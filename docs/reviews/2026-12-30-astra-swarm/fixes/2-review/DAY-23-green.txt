@@ -1,0 +1,42 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/end-screen.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) the end looks ahead: the minutes run up to today's, each exercise lands on the day it comes back, then the mole speaks [27.20ms]
+(pass) under Reduce Motion the whole ending stands at once, Done holding the keys [3.36ms]
+(pass) the end asks for the plan he is on from memory, shows the real one beside what he said, and asks once in a few days [8.82ms]
+(pass) a plan he never scrolled to is asked for again at the next end [5.70ms]
+(pass) an empty Enter on the plan is Done, and a held one is nothing [2.10ms]
+(pass) what he recalled is said as it was: all of it, one, none, and a day caught up short of its goal [7.67ms]
+(pass) a minute not yet passed is under one, a day with no goal counts minutes alone, and past midnight they are the new day's [7.24ms]
+(pass) the quick quiz has no mole: it says a rare thing in plain words, and nothing on an ordinary day [1.66ms]
+(pass) the mole's room is held, unseen, until he speaks, with the exercise his line names under it [6.90ms]
+(pass) what the mole says at a session's end (D243): one line, the rarest true thing or his verdict, and only what the numbers say [0.31ms]
+(pass) then and now keeps the milestone and hides both answers until asked (D248) [3.91ms]
+(pass) D252: a caught-up session still names the new exercises held until tomorrow  [1.41ms]
+(pass) the end screen has no try line, even with a try open [1.17ms]
+(pass) what he missed today: a quiet count beside Done opens each missed question with its answer, and Back returns [7.47ms]
+(pass) the skill shows optional use only once earned [2.06ms]
+(pass) the end header announces a partial minute once, through the heading alone [1.53ms]
+
+apps/desktop/test/ring.test.tsx:
+(pass) goal minutes stay below the target until enough time has elapsed (F877) [0.03ms]
+(pass) a ring is one smooth arc: how far he is, a paler arc for what today would add, and nothing at nothing (D467) [2.48ms]
+(pass) a ring that started the day part full shows today's part apart from what was there [0.10ms]
+(pass) a bar is as full as his share, never less than nothing or more than whole [0.21ms]
+(pass) how far he has read is one line on the picture, as wide as his share, and no dots (D326) [0.11ms]
+(pass) the mark beside a wait is one arc on its track, whatever the wait is for [0.13ms]
+(pass) nothing glows but the lamp and a reward (D323): no blurred shadow in a colour elsewhere, and no halo behind a gem [1.84ms]
+(pass) a source's type is written in sentence case, like every other label [0.76ms]
+(pass) a failed feed has one main button: Try again; Unfollow is quiet [0.51ms]
+
+apps/desktop/test/review-end.test.ts:
+(pass) the end screen's rescued line only when rescues are a minority of the session: over a backlog it would be every card (daily-session doc) [0.03ms]
+(pass) a goal that closes on a miss gets one more card first, the likeliest recall of the next ten (D177) [0.13ms]
+(pass) the end screen names the longest gap he recalled across, from a week up (D177) [0.01ms]
+(pass) a span of memory reads in the unit a person would say it in (D197) [0.05ms]
+
+ 29 pass
+ 0 fail
+ 156 expect() calls
+Ran 29 tests across 3 files. [322.00ms]

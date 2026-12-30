@@ -1,0 +1,50 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/try-asked.test.ts:
+(pass) a try asked about once today is not asked again today, wherever it was asked (F2301) [2.66ms]
+(pass) a try he wrote up rests a few days before it is asked about again (F2301) [0.05ms]
+(pass) a session ends on the plan of a try that is new or left alone a few days, and asks for one plan once in that time [0.42ms]
+(pass) yesterday's question does not count today [0.01ms]
+(pass) the check-in uses the plans the picker asked for, and asks for them itself for another pick [0.63ms]
+(pass) the plan on today's path is the one asked about; without it, the one left alone longest [0.07ms]
+
+apps/desktop/test/try-progress.test.ts:
+(pass) only the first saved use earns a gem moment [0.03ms]
+(pass) three uses since Not yet offer the habit once, never on a finished try [0.06ms]
+
+apps/desktop/test/forge.test.tsx:
+(pass) a superseded plan undo leaves the other window's edit and retires the step [36.57ms]
+(pass) a superseded plan redo leaves the other window's edit and retires the step [11.63ms]
+(pass) Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal) [17.80ms]
+(pass) Save plan in a rehearsal refuses a try completed on the other device [15.52ms]
+(pass) queued plan saves cannot replace an intervening edit after the first save fails [6.99ms]
+(pass) Undo during a plan refresh restores the last successful edit before Second [11.17ms]
+(pass) Undo during a plan refresh restores the last successful edit before Original [8.35ms]
+(pass) a failed second save keeps the next plan draft through the first refresh [9.34ms]
+(pass) continuing a draft on a reopened plan survives the old editor's write and the new editor's read [5.66ms]
+(pass) a failed list refresh leaves the saved edit available to Undo [5.55ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write lands [13.19ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write fails [9.61ms]
+(pass) a try with no plan yet reads as his own note on the passage, not the passage alone [17.85ms]
+(pass) a try says what he wrote and when, wherever it is named: with a plan too, his note on the passage stays (month rehearsal) [7.42ms]
+(pass) a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42) [18.72ms]
+(pass) asked again about a try he wrote up, he sees what he wrote and can end it with It's mine [2.77ms]
+(pass) the debrief asks what happened, then what he'll do next time; the answer is the next plan, the mole answers it there, and he goes on without waiting [6.23ms]
+(pass) a use written up on the iPhone gets the mole's line when its try is opened on the Mac, asked for once [11.67ms]
+(pass) the moment of a use takes its skill's colour [1421.21ms]
+(pass) a plan's moment says When away from its label, unless it opens with a time of its own [0.10ms]
+(pass) Next time I'll keeps the When of a plan written in one line [0.20ms]
+(pass) a next plan taken back and given again waits as a draft no longer, also where its When was filled in [0.31ms]
+(pass) in Review, going on saves what he wrote about the use, once, and a save that fails keeps him and his words there [2.25ms]
+(pass) in Review, going on still starts the review when a redo cleared the draft under words he sees [0.87ms]
+(pass) Ten minutes drops a pending try when Review asks it during recall [55.99ms]
+(pass) choosing a note section replaces Ten minutes even while its page stays mounted [1.16ms]
+(pass) the recap follows Undo and Redo of its own use, even without a reflection [5.51ms]
+(pass) Review shows the last nonblank reflection once before Yes and once while reflecting [3.99ms]
+(pass) a first use saved after leaving the check-in stays saved without a gem over the exercise [1.84ms]
+(pass) a first use saved on the check-in earns its gem until Start review [1422.48ms]
+
+ 38 pass
+ 0 fail
+ 290 expect() calls
+Ran 38 tests across 3 files. [3.35s]

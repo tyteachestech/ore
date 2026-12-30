@@ -1,0 +1,49 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/try-asked.test.ts:
+(pass) a try asked about once today is not asked again today, wherever it was asked (F2301) [2.73ms]
+(pass) a try he wrote up rests a few days before it is asked about again (F2301) [0.05ms]
+(pass) a session ends on the plan of a try that is new or left alone a few days, and asks for one plan once in that time [0.44ms]
+(pass) yesterday's question does not count today [0.01ms]
+(pass) the check-in uses the plans the picker asked for, and asks for them itself for another pick [0.62ms]
+(pass) the plan on today's path is the one asked about; without it, the one left alone longest [0.06ms]
+
+apps/desktop/test/ten-minutes.test.ts:
+(pass) Ten minutes (D442) > picks a part never recalled first, in the note's order, and skips parts with no lines [0.04ms]
+(pass) Ten minutes (D442) > once every part was recalled, the one recalled longest ago [0.01ms]
+(pass) Ten minutes (D442) > no part with lines: none [0.01ms]
+(pass) Ten minutes (D442) > a plan has the steps that can happen, always ending on the recap [0.02ms]
+(pass) Ten minutes (D442) > after the recall comes the try or the recap: what he missed is read from the compare itself [0.03ms]
+
+apps/desktop/test/forge.test.tsx:
+(pass) a superseded plan undo leaves the other window's edit and retires the step [34.02ms]
+(pass) a superseded plan redo leaves the other window's edit and retires the step [10.55ms]
+(pass) Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal) [17.88ms]
+(pass) Save plan in a rehearsal refuses a try completed on the other device [12.65ms]
+(pass) queued plan saves cannot replace an intervening edit after the first save fails [8.23ms]
+(pass) Undo during a plan refresh restores the last successful edit before Second [8.86ms]
+(pass) Undo during a plan refresh restores the last successful edit before Original [7.63ms]
+(pass) a failed second save keeps the next plan draft through the first refresh [10.51ms]
+(pass) continuing a draft on a reopened plan survives the old editor's write and the new editor's read [5.70ms]
+(pass) a failed list refresh leaves the saved edit available to Undo [8.49ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write lands [10.30ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write fails [10.68ms]
+(pass) a try with no plan yet reads as his own note on the passage, not the passage alone [16.69ms]
+(pass) a try says what he wrote and when, wherever it is named: with a plan too, his note on the passage stays (month rehearsal) [7.16ms]
+(pass) a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42) [16.98ms]
+(pass) asked again about a try he wrote up, he sees what he wrote and can end it with It's mine [2.76ms]
+(pass) the debrief asks what happened, then what he'll do next time; the answer is the next plan, the mole answers it there, and he goes on without waiting [6.05ms]
+(pass) a use written up on the iPhone gets the mole's line when its try is opened on the Mac, asked for once [11.48ms]
+(pass) the moment of a use takes its skill's colour [1421.17ms]
+(pass) a plan's moment says When away from its label, unless it opens with a time of its own [0.10ms]
+(pass) Next time I'll keeps the When of a plan written in one line [0.24ms]
+(pass) a next plan taken back and given again waits as a draft no longer, also where its When was filled in [0.31ms]
+(pass) in Review, going on saves what he wrote about the use, once, and a save that fails keeps him and his words there [2.35ms]
+(pass) in Review, going on still starts the review when a redo cleared the draft under words he sees [0.92ms]
+(pass) Ten minutes drops a pending try when Review asks it during recall [53.54ms]
+(pass) choosing a note section replaces Ten minutes even while its page stays mounted [1.56ms]
+
+ 37 pass
+ 0 fail
+ 278 expect() calls
+Ran 37 tests across 3 files. [1.90s]

@@ -1,0 +1,685 @@
+diff --git a/apps/desktop/src/DayLine.tsx b/apps/desktop/src/DayLine.tsx
+index 3fefdf444..d43e09011 100644
+--- a/apps/desktop/src/DayLine.tsx
++++ b/apps/desktop/src/DayLine.tsx
+@@ -121,10 +121,12 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
+   useEffect(() => {
+     let x = to.current.x, v = 0, lift = 0, frame = 0, last = 0;
+     const dot = () => svg.current?.querySelector<SVGCircleElement>(".day-dot");
+-    const draw = (t: number) => {
++    const draw = (t?: number) => {
+       const s = to.current, el = svg.current;
+       if (!el) return;
+-      const down = s.landed ? Math.min(1, (t - s.landed) / 120) : 0, wave = s.landed ? (t - s.landed) / (LAND_MS + 120) : -1;
++      // No frame time under Reduce Motion: land at once, without a wave.
++      const elapsed = s.landed && t !== undefined ? Math.max(0, t - s.landed) : 0;
++      const down = s.landed && t === undefined ? 1 : Math.min(1, elapsed / 120), wave = elapsed / (LAND_MS + 120);
+       dot()?.setAttribute("cx", x.toFixed(2));
+       dot()?.setAttribute("cy", String(BASE + 10 * (1 - (1 - down) ** 3)));
+       dot()?.setAttribute("r", String(5 - 2 * down));
+@@ -142,7 +144,12 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
+       else frame = requestAnimationFrame(step);
+     };
+     run.current = () => {
+-      if (still()) return (x = to.current.x), (v = 0), (lift = 0), draw(0);
++      if (still()) {
++        cancelAnimationFrame(frame);
++        frame = last = v = lift = 0;
++        x = to.current.x;
++        return draw();
++      }
+       if (!frame) frame = requestAnimationFrame(step);
+     };
+     draw(0);
+diff --git a/apps/desktop/src/EndScreen.tsx b/apps/desktop/src/EndScreen.tsx
+index f60c9fa1c..53ec943a9 100644
+--- a/apps/desktop/src/EndScreen.tsx
++++ b/apps/desktop/src/EndScreen.tsx
+@@ -204,7 +204,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
+   return (
+     <div className="review-end" role="status" ref={setHost} data-missed={missedOpen || undefined}>
+       <header className="end-day" data-closed={closed && !calm ? "" : undefined}>
+-        {goal && <Ring value={part(t)} from={end.turned ? 0 : part(b)} met={t.met} size={56} label={`${minutes(t.active_ms, goalMs)} of ${t.goal_minutes} minutes today`} />}
++        {goal && <Ring value={part(t)} from={end.turned ? 0 : part(b)} met={t.met} size={56} label={null} />}
+         <h2>
+           <span aria-hidden="true"><Letters text={shown} />{unit}</span>
+           <span className="sr-only">{minutesText(t.active_ms, goalMs)}{unit}</span>
+diff --git a/apps/desktop/src/Forge.tsx b/apps/desktop/src/Forge.tsx
+index 45a26ae22..5e5aa125b 100644
+--- a/apps/desktop/src/Forge.tsx
++++ b/apps/desktop/src/Forge.tsx
+@@ -160,7 +160,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string, /**
+ 
+ /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
+  *  here on (left out: the same plan). With its way back. */
+-export const writeUse = (t: Try, text: string, mine: boolean, next?: string, color?: string) => {
++export const writeUse = (t: Try, text: string, mine: boolean, next?: string, color?: string, showFirst = () => true) => {
+   /** When it was saved: redone, it is the same use, and what he said about it finds it. */
+   let at = "";
+   return {
+@@ -169,7 +169,9 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string, col
+     const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]), ...(at ? [opt("at", at)] : [])).catch(stale);
+     if (at && text) askMole(t.id); // redone: Undo took the mole's line with the use
+     at = (mine ? saved.done_at : saved.uses?.at(-1)?.ts) ?? "";
+-    if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit", color);
++    if (firstUse(saved)) {
++      if (showFirst()) showTryMoment(t, "first", color);
++    } else if (mine) showTryMoment(t, "habit", color);
+     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
+   },
+   undo: async () => {
+@@ -276,9 +278,9 @@ export function useTries(skill: string, notify: Notify, openId?: string, color?:
+       }));
+     },
+     /** He used it: how it went, and whether it is his now or stays in the works, with the plan he takes from it. */
+-    did: async (t: Try, text: string, mine: boolean, next?: string) => {
++    did: async (t: Try, text: string, mine: boolean, next?: string, show?: Change["show"]) => {
+       const use = writeUse(t, text, mine, next, color);
+-      const ok = await step(use.msg, use.run, use.undo, mine ? "info" : "quiet");
++      const ok = await save({ message: use.msg, kind: mine ? "info" : "quiet", show, write: on => on ? use.run() : use.undo() });
+       if (ok && text) askMole(t.id, () => void reload());
+       return ok;
+     },
+@@ -420,6 +422,12 @@ export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boole
+  *  moved, and the button was no longer under the finger, so the tap saved nothing. */
+ export const keepField = (e: { preventDefault: () => void }) => e.preventDefault();
+ 
++/** What he wrote last time, both when deciding if he used it again and when reflecting (D465). */
++export function lastTime(t: Try) {
++  const last = t.uses?.findLast(u => u.reflection?.trim())?.reflection;
++  return last && <p className="try-last"><small>Last time</small> {last}</p>;
++}
++
+ /** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
+  *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
+  *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
+@@ -487,8 +495,6 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
+     return () => void (out.current = null);
+   });
+   if (saved !== null) return <Told t={t} plan={saved} onward={onward} onClose={onClose} onEscape={onEscape} />;
+-  // A thing done once can end here too, and what he wrote last time is in front of him (D465).
+-  const last = t.uses?.findLast((u) => u.reflection)?.reflection;
+   const keys = (enter: () => void) => (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+     keepKeysIn(e); // ⌘Z still reaches the app history
+     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+@@ -502,7 +508,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
+   };
+   return (
+     <div className="try-did">
+-      {last && <p className="try-last"><small>Last time</small> {last}</p>}
++      {lastTime(t)}
+       <label>
+         <span>What happened</span>
+         <Grow ref={field} className="field" value={v} placeholder="What you did, and why it went that way"
+diff --git a/apps/desktop/src/PartRecall.tsx b/apps/desktop/src/PartRecall.tsx
+index e4d4ddfc4..2e3e9b279 100644
+--- a/apps/desktop/src/PartRecall.tsx
++++ b/apps/desktop/src/PartRecall.tsx
+@@ -13,8 +13,14 @@ import { ExerciseText, Formulas } from "./ExerciseText";
+ import { Working } from "./Working";
+ 
+ /** What one run of recalls did, part after part, for the recap at its end. */
+-export type RecallRun = { recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[]; /** How his try went, in Ten minutes. */ tried?: string };
+-export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [] });
++export type RecallRun = {
++  recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[];
++  /** Each run and each use has its own identity, even with identical reflections. */
++  use: symbol;
++  /** How his try went in Ten minutes. Empty for a use with no reflection, absent for no use. */
++  tried?: string;
++};
++export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [], use: Symbol() });
+ 
+ /** A recall in progress outlives its page: a passage opened in the Reader and Back return to it as he left it. In
+  *  memory only, by skill; the page drops it when he leaves the recall himself. */
+diff --git a/apps/desktop/src/Review.tsx b/apps/desktop/src/Review.tsx
+index 2db434eae..d9ad4ea38 100644
+--- a/apps/desktop/src/Review.tsx
++++ b/apps/desktop/src/Review.tsx
+@@ -280,6 +280,9 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+   // Midnight with an exercise open: the quick quiz's ring starts the new day at once, not at the next rating.
+   const day = useDay();
+   useEffect(() => s.dayChanged(), [day]); // eslint-disable-line react-hooks/exhaustive-deps
++  useEffect(() => {
++    if (card) void s.refreshForecast(card);
++  }, [card, day, s, s.turn]);
+ 
+   // A setting changed while the session is open: its goal and the day's new-exercise limit follow the saved ones.
+   const changes = useLibraryChanges();
+@@ -630,7 +633,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+       // Consume the second click of the same press, even when it reached us late.
+       if ((click?.detail ?? 0) > 1 || Date.now() - guardAt.current < GUARD_MS) return click?.preventDefault();
+     }
+-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
++    const after = momentFor(s.forecast(card), rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
+     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
+     void s.rate({
+       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
+@@ -922,7 +925,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
+   const rateRow = phase === "checked" && card && entry && !end && (
+     <>
+-      <RateLine key={card.id} next={card.history?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
++      <RateLine key={card.id} next={s.forecast(card)?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
+         {(place) => RATINGS.map((r, i) => (
+           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
+             <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, !e.detail, e)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
+diff --git a/apps/desktop/src/ReviewCheckIn.tsx b/apps/desktop/src/ReviewCheckIn.tsx
+index c2bb497c2..660abba04 100644
+--- a/apps/desktop/src/ReviewCheckIn.tsx
++++ b/apps/desktop/src/ReviewCheckIn.tsx
+@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
+ import { X } from "./icons";
+ import { escTaken, Hint } from "./Hint";
+ import { change } from "./change";
+-import { amendUse, askMole, Did, planOf, TryLine, whenSaid, writeUse } from "./Forge";
++import { amendUse, askMole, Did, lastTime, planOf, TryLine, whenSaid, writeUse } from "./Forge";
+ import { ore, type Skill, type Try } from "./ore";
+ import { askable, asksPlans, checkedIn, checkIn, firstAsked, markAsked, plansFor } from "./try-asked";
+ import { Trap } from "./Trap";
+@@ -99,6 +99,8 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under,
+ 
+ function Question({ t: asked, color, notify, pass, notYet, onUsed, out }: { out: { current: (() => void) | null }; t: Try; color?: string; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
+   const [t, setT] = useState(asked);
++  // A save can outlive this question. Its first-use moment ends when the question leaves, even then.
++  const question = useRef<HTMLDivElement>(null);
+   /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
+   const reads = useRef(0);
+   const again = () => {
+@@ -121,7 +123,7 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed, out }: { out:
+     setBusy(true);
+     onUsed(true); // from the press: leaving while it saves is no "Not yet"
+     // ⌘Z takes the use back: the questions about it go too, and he is asked again.
+-    const ok = await (habit ? write(amendUse(t, "", true, undefined, color)) : write(writeUse(t, "", false, undefined, color), on => {
++    const ok = await (habit ? write(amendUse(t, "", true, undefined, color)) : write(writeUse(t, "", false, undefined, color, () => !!question.current), on => {
+       stands.current = on;
+       onUsed(on);
+       if (!on) setUsed(false);
+@@ -154,11 +156,12 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed, out }: { out:
+     if (ok) pass();
+   };
+   return (
+-    <div className="checkin" data-try={t.id} data-color={color}>
++    <div ref={question} className="checkin" data-try={t.id} data-color={color}>
+       <p className="checkin-ask"><TryMark t={t} size={20} />{used ? "How did it go?" : habit ? "Is this just how you work now?" : "Did it come up?"}</p>
+       <h1 className="checkin-plan"><TryLine t={t} /></h1>
+       {t.when && <p className="checkin-when">{whenSaid(t.when)}</p>}
+       {!t.point && planOf(t) && <p className="checkin-when said">“<Formulas text={passageText(t.exact, true)} />”</p>}
++      {!used && !habit && lastTime(t)}
+       {busy && <Working label="Saving…" />}
+       {used ? <Did t={t} keeps out={out} skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
+         <button className="pill-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
+diff --git a/apps/desktop/src/memory.ts b/apps/desktop/src/memory.ts
+index 1160810b1..3cdfa6ec0 100644
+--- a/apps/desktop/src/memory.ts
++++ b/apps/desktop/src/memory.ts
+@@ -38,12 +38,12 @@ export const heightOf = (held: number, steps: readonly Step[]) => 0.16 + 0.84 *
+  *  longest always rises past everything before it. After a miss it keeps part of its height (something learned well and
+  *  missed is not back at nothing), and the recall after it always lifts it. */
+ export function heightsOf(steps: readonly Step[]): number[] {
+-  const out: number[] = [];
+-  steps.forEach((s, i) => {
+-    const lifted = steps[i - 1]?.rating === 1 ? out[i - 1]! + 0.08 : 0;
+-    out.push(s.rating === 1 ? 0.45 * heightOf(s.best, steps) : Math.max(heightOf(s.held, steps), lifted));
++  return steps.map(s => {
++    const miss = 0.45 * heightOf(s.best, steps);
++    if (s.rating === 1) return miss;
++    // Still recovering, even if the miss is off the left edge. Keep the first lift until the gap earns more.
++    return Math.max(heightOf(s.held, steps), s.held < s.best ? miss + 0.08 : 0);
+   });
+-  return out;
+ }
+ 
+ /** "12 days", "8 weeks", "5 months": a gap in the unit a person would say, rounded down so it never says more than he held. */
+diff --git a/apps/desktop/src/review-session.ts b/apps/desktop/src/review-session.ts
+index 792b14122..0dd045e9b 100644
+--- a/apps/desktop/src/review-session.ts
++++ b/apps/desktop/src/review-session.ts
+@@ -275,6 +275,7 @@ export class ReviewSession<S> {
+     // `session start`, not after it: this read waited a whole command for a write it doesn't use.
+     // What to review may have asked already.
+     const args = pickArgs(this.pick, this.source);
++    const opened = localDay();
+     const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
+     dropAhead();
+     opening.catch(() => {});
+@@ -311,6 +312,7 @@ export class ReviewSession<S> {
+         if (asked > 0) q.unshift(...q.splice(asked, 1));
+         // The first question can travel with the queue. Only its own head
+         // can consume it, once, just like the following questions.
++        if (first) this.forecasts.set(first, { day: opened, history: first.history });
+         this.ahead = first && first.id === q[0]?.id ? { id: first.id, card: Promise.resolve(first), armed: true } : null;
+         this.setQueue(q);
+       } catch (e) {
+@@ -397,9 +399,11 @@ export class ReviewSession<S> {
+   }
+   private dayTurned = () => !!this.before && localDay() !== this.beforeDay;
+ 
+-  /** Midnight with an exercise open: the quick quiz's ring starts the new day at once, not at the next rating. */
++  /** Midnight with an exercise open: drop yesterday's preview and restart the quick quiz's ring. */
+   dayChanged() {
+-    if (this.dayTurned()) void this.run<Today>("today").then((t) => this.dayTurned() && this.newDay(t, Math.min(this.turnedMs, t.active_ms)), () => {});
++    if (!this.dayTurned()) return;
++    this.dropAhead();
++    void this.run<Today>("today").then((t) => this.dayTurned() && this.newDay(t, Math.min(this.turnedMs, t.active_ms)), () => {});
+   }
+ 
+   /** A setting changed while the session is open (paused on a source, Settings, then back): the goal it counts
+@@ -458,9 +462,26 @@ export class ReviewSession<S> {
+ 
+   // The exercise on screen: its card and its clock.
+ 
++  // A restored answer can outlive the day its dates were computed for. Keep the original card (including
++  // its review count for the rated-elsewhere check) and refresh just the forecast, without taking focus.
++  private forecasts = new WeakMap<CardFull, { day: string; history: CardFull["history"] }>();
++  forecast(card: CardFull) {
++    const read = this.forecasts.get(card);
++    return read?.day === localDay() ? read.history : undefined;
++  }
++  async refreshForecast(card: CardFull) {
++    const day = localDay(), turn = this.turn;
++    if (this.forecasts.get(card)?.day === day || card.id !== this.queue?.[0]?.id) return;
++    const fresh = await this.load(card.id).catch(() => null);
++    if (!fresh || this.turn !== turn || localDay() !== day) return;
++    this.forecasts.set(card, { day, history: fresh.history });
++    this.changed();
++  }
+   load = async (id: string) => {
++    const day = localDay();
+     const card = await this.run<CardFull>("card", "show", id, "--review");
+     if (card.id !== id) throw new Error("This exercise changed. Close Review and start again.");
++    this.forecasts.set(card, { day, history: card.history });
+     return card;
+   };
+   dropAhead = () => void (this.ahead = null);
+diff --git a/apps/desktop/src/skill/recall-run.tsx b/apps/desktop/src/skill/recall-run.tsx
+index 66c1aa884..391749736 100644
+--- a/apps/desktop/src/skill/recall-run.tsx
++++ b/apps/desktop/src/skill/recall-run.tsx
+@@ -47,7 +47,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+   const [run, setRun] = useHeld<RecallRun>(`${skill.id} run`, newRun);
+   const [recap, setRecap] = useHeld(`${skill.id} recap`, false);
+   /** Ten minutes on this skill, while it runs (D442), and whether its recall is at Read what you missed. */
+-  const [ten, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
++  const [planned, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
+   const [reading, setReading] = useState(false);
+   /** Bumped when the strip goes back to Recall: the recall starts again from its field, not where it was. */
+   const [round, setRound] = useState(0);
+@@ -78,7 +78,15 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+   /** He is done with part `i`: what it showed goes (a recall started there again starts fresh). */
+   const leavePart = (i: number) => dropHeld(`${skill.id} ${i} `);
+   /** Whatever was on ends, and a new run starts. */
+-  const fresh = () => (dropHeld(`${skill.id} `), setPartAt(null), setRecap(false), setRun(newRun()), onStart?.());
++  const fresh = () => {
++    dropHeld(`${skill.id} `);
++    setTen(null);
++    setReading(false);
++    setPartAt(null);
++    setRecap(false);
++    setRun(newRun());
++    onStart?.();
++  };
+   const start = (i: number) => (fresh(), setPartAt(i));
+   /** On the overview: the part itself, else the thing to do next. */
+   const homeSpot = (i?: number) => (i === undefined ? null : home?.current?.querySelector<HTMLElement>(`.sh-part[data-part="${i}"]`)) ?? home?.current?.querySelector<HTMLElement>(".sh-ask");
+@@ -105,6 +113,10 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+   const nowTry = tries.ts?.find((t) => t.active);
+   /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
+   const asksPlans = useAsksPlans(), askTry = useAskable(nowTry) && asksPlans;
++  // Review may have asked while he recalled the note. Keep an open form when it marks itself asked.
++  const ten = planned && planned.at !== "try" && !askTry
++    ? { ...planned, steps: planned.steps.filter(s => s !== "try") }
++    : planned;
+   // Asked here, so Review's check-in leaves it for today.
+   useEffect(() => void (ten?.at === "try" && nowTry && markAsked(nowTry.id)), [ten?.at, nowTry?.id]);
+   /** Once run on this visit, the button stays where Stop puts focus back, even when its try was just asked (F2255). */
+@@ -137,6 +149,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+     tenButton()?.focus();
+   }, [ten]);
+   const tenTo = (at: TenStep) => {
++    if (at === "try" && (!asksPlans || !nowTry || !askable(nowTry))) at = "recap";
+     if (ten?.part != null && at !== "read") leavePart(ten.part);
+     setReading(false);
+     if (at === "recall") setRound((r) => r + 1);
+@@ -191,10 +204,13 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+             skip="Not yet"
+             onSkip={() => { markHabit(nowTry.id, { notYet: new Date().toISOString() }); tenTo("recap"); }}
+             onward="Next: the recap"
+-            onSave={async (text, mine, next) => {
+-              const ok = await tries.did(nowTry, text, mine, next);
+-              if (ok) setRun((r) => ({ ...r, tried: text }));
+-              return ok;
++            onSave={(text, mine, next) => {
++              const use = Symbol();
++              return tries.did(nowTry, text, mine, next, on => setRun(r => {
++                // Undo only this use. Redo only over the same recap it originally changed.
++                if (r.use !== (on ? run.use : use)) return r;
++                return { ...r, use: on ? use : run.use, tried: on ? text : run.tried };
++              }));
+             }}
+             onClose={() => tenTo("recap")}
+             onEscape={stopTen}
+diff --git a/apps/desktop/src/try-asked.ts b/apps/desktop/src/try-asked.ts
+index c0d4ff50a..6fbbbd23f 100644
+--- a/apps/desktop/src/try-asked.ts
++++ b/apps/desktop/src/try-asked.ts
+@@ -5,7 +5,7 @@ import { loadPath } from "./home-path";
+ import type { ReviewSettings } from "../../../packages/cli/src/answers";
+ import { ore, type Try } from "./ore";
+ import { pickArgs } from "./review-session";
+-import { kept, load, save, useLibraryChanges } from "./util";
++import { kept, load, save, useDay, useLibraryChanges } from "./util";
+ 
+ /** "Did you try it?" is asked about one try at most once a day, wherever it comes up (Review's check-in, D324, or
+  *  Ten minutes' Your try, D442), and not in the days after he wrote how it went (F2301: in the learning-week
+@@ -70,6 +70,7 @@ export function useAsksPlans(): boolean {
+ 
+ /** `askable`, drawn again when a question is asked anywhere in the app. */
+ export function useAskable(t: Pick<Try, "id" | "uses" | "done_at"> | undefined): boolean {
++  useDay();
+   useSyncExternalStore(listen, () => version);
+   return !!t && askable(t);
+ }
+diff --git a/apps/desktop/test/end-screen.test.tsx b/apps/desktop/test/end-screen.test.tsx
+index 3f94a6670..f79588206 100644
+--- a/apps/desktop/test/end-screen.test.tsx
++++ b/apps/desktop/test/end-screen.test.tsx
+@@ -320,3 +320,31 @@ test("the skill shows optional use only once earned", async () => {
+     body.remove();
+   }
+ });
++
++test("the end header announces a partial minute once, through the heading alone", async () => {
++  const s = await mount(end([], today(false, 0), today(false, 29_000)));
++  expect(text(s.body, ".end-day h2 .sr-only")).toBe("<1 of 10 min");
++  expect(s.q('.end-day .ring[aria-hidden="true"]')).toBe(1);
++  expect(s.q(".end-day .ring[aria-label]")).toBe(0);
++});
++
++test("Reduce Motion lands the rating dot on its day immediately and lifts it after a failed save", async () => {
++  reduce = true;
++  const { RateLine } = await import("../src/DayLine");
++  const host = document.createElement("div");
++  const root = createRoot(host);
++  const next = { 1: days(1), 2: days(3), 3: days(7), 4: days(10) };
++  const draw = (landed?: number) => act(async () => root.render(
++    <RateLine next={next} at={3} landed={landed} onAim={() => {}} onPick={() => {}}>{() => null}</RateLine>
++  ));
++  const dot = () => ["cx", "cy", "r"].map(k => Number(host.querySelector(".day-dot")!.getAttribute(k)));
++  try {
++    await draw();
++    const idle = dot();
++    await draw(1);
++    expect(dot()).toEqual([0, 50, 3]);
++    await draw();
++    expect(dot()).toEqual(idle);
++    expect(idle.slice(1)).toEqual([40, 5]);
++  } finally { await act(async () => root.unmount()); }
++});
+diff --git a/apps/desktop/test/forge.test.tsx b/apps/desktop/test/forge.test.tsx
+index 439097c96..4d5abd3a1 100644
+--- a/apps/desktop/test/forge.test.tsx
++++ b/apps/desktop/test/forge.test.tsx
+@@ -516,3 +516,147 @@ test("in Review, going on still starts the review when a redo cleared the draft
+   await act(async () => root.unmount());
+   at.remove();
+ });
++
++// Ten minutes shares the active try, the asked-today record and the window's Undo history with Review.
++async function guided() {
++  const { useSkillRecall } = await import("../src/skill/recall-run");
++  const id = crypto.randomUUID();
++  const plan = { id, item: "book", note: "Ask first", status: "open", active: true, point: true };
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++    if (args[0] === "tries") return { tries: [plan], warning: null };
++    if (args[0] === "settings") return { review: { ask_plans: true } };
++    if (args[0] === "tried") return plan;
++    return [];
++  } } });
++  const host = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(host);
++  let recall!: ReturnType<typeof useSkillRecall>, history!: ReturnType<typeof useToast>;
++  function Page() {
++    history = useToast();
++    const tries = useTries(id, history.notify);
++    recall = useSkillRecall({
++      skill: { id, name: "Learning" } as Skill, notes: { text: "Note" } as never,
++      parts: ["Retrieval", "Counterexamples"].map(heading => ({ heading, depth: 2, lines: ["A line"] })),
++      tries, blocked: false, notify: history.notify, host: { current: host }, toPart() {}, tenButton: () => null,
++      onOpenSource() {}, onPassage() {},
++    });
++    return <TooltipProvider>{recall.view}</TooltipProvider>;
++  }
++  await act(async () => root.render(<Page />));
++  await act(async () => recall.onTen!());
++  return { id, host, get recall() { return recall; }, get history() { return history; },
++    click: (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click()),
++    close: () => act(async () => { root.unmount(); host.remove(); }) };
++}
++
++test("Ten minutes drops a pending try when Review asks it during recall", async () => {
++  const { markAsked } = await import("../src/try-asked");
++  const g = await guided();
++  try {
++    expect(g.host.textContent).toContain("Your try");
++    await act(async () => markAsked(g.id));
++    expect(g.host.textContent).not.toContain("Your try");
++    expect(g.host.querySelectorAll(".ten-seg")).toHaveLength(3);
++    await g.click('[aria-label="Skip to Recap"]');
++    expect(g.host.textContent).toContain("Ten minutes done");
++  } finally { await g.close(); }
++});
++
++test("choosing a note section replaces Ten minutes even while its page stays mounted", async () => {
++  const g = await guided();
++  try {
++    expect(g.host.textContent).toContain("Retrieval");
++    await act(async () => g.recall.start(1));
++    expect(g.host.textContent).toContain("Counterexamples");
++    expect(g.host.querySelector(".ten-strip")).toBeNull();
++    await act(async () => g.recall.close());
++    expect(g.recall.view).toBeNull();
++  } finally { await g.close(); }
++});
++
++test("the recap follows Undo and Redo of its own use, even without a reflection", async () => {
++  const g = await guided();
++  try {
++    await g.click('[aria-label="Skip to Your try"]');
++    await g.click(".try-did-actions button");
++    const recap = () => g.host.querySelector(".recap-did")?.textContent;
++    expect(recap()).toContain("Logged a use");
++    await act(async () => g.history.undo());
++    expect(recap()).not.toContain("Logged a use");
++    await act(async () => g.history.redo());
++    expect(recap()).toContain("Logged a use");
++    await act(async () => g.recall.onTen!());
++    await g.click('[aria-label="Skip to Recap"]');
++    await act(async () => g.history.undo());
++    await act(async () => g.history.redo());
++    expect(recap()).not.toContain("Logged a use");
++  } finally { await g.close(); }
++});
++
++async function checkIn(uses: { ts: string; reflection?: string }[], save = Promise.resolve()) {
++  const previousEvent = g.CustomEvent;
++  g.CustomEvent = w.CustomEvent; // Radix dispatches its focus events on this window.
++  const { ReviewCheckIn } = await import("../src/ReviewCheckIn");
++  const { TryMoment, clearTryMoment } = await import("../src/TryMoment");
++  const plan = { id: crypto.randomUUID(), note: "Pause before answering", point: true, ts: "2020-01-01", status: "open", uses };
++  localStorage.removeItem("ore.try-checkin");
++  let writes = 0;
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++    if (args[0] === "settings") return { review: { ask_plans: true } };
++    if (args[0] === "tries") return [plan];
++    if (args[0] === "tried") {
++      await save;
++      writes++;
++      plan.uses.push({ ts: new Date().toISOString() });
++      return plan;
++    }
++    return [];
++  } } });
++  const host = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(host);
++  function Page() {
++    const { notify } = useToast();
++    return <TooltipProvider><ReviewCheckIn pick={null} skills={[]} notify={notify} onClose={() => {}}>First exercise</ReviewCheckIn><TryMoment /></TooltipProvider>;
++  }
++  await act(async () => root.render(<Page />));
++  return { host, get writes() { return writes; },
++    click: (label: string) => act(async () => [...host.querySelectorAll("button")].find(b => b.textContent === label)!.click()),
++    close: () => act(async () => { root.unmount(); clearTryMoment(plan.id); host.remove(); g.CustomEvent = previousEvent; }) };
++}
++
++test("Review shows the last nonblank reflection once before Yes and once while reflecting", async () => {
++  const q = await checkIn([{ ts: "2020-02-01", reflection: "They had time to think." }, { ts: "2020-03-01", reflection: "  " }]);
++  try {
++    const prior = () => [...q.host.querySelectorAll(".try-last")].map(p => p.textContent);
++    expect(q.host.textContent).toContain("Did it come up?");
++    expect(prior()).toEqual(["Last time They had time to think."]);
++    expect(q.writes).toBe(0);
++    await q.click("Yes, I used it");
++    expect(q.writes).toBe(1);
++    expect(prior()).toEqual(["Last time They had time to think."]);
++  } finally { await q.close(); }
++});
++
++test("a first use saved after leaving the check-in stays saved without a gem over the exercise", async () => {
++  const held = Promise.withResolvers<void>();
++  const q = await checkIn([], held.promise);
++  try {
++    expect(q.host.querySelector(".try-last")).toBeNull();
++    await q.click("Yes, I used it");
++    await q.click("Not yet");
++    expect(q.host.textContent).toBe("First exercise");
++    await act(async () => held.resolve());
++    expect(q.writes).toBe(1);
++    expect(q.host.querySelector(".try-moment")?.textContent).toBeUndefined();
++  } finally { await q.close(); }
++});
++
++test("a first use saved on the check-in earns its gem until Start review", async () => {
++  const q = await checkIn([]);
++  try {
++    await q.click("Yes, I used it");
++    expect(q.host.querySelector(".try-moment")?.textContent).toContain("Your first real use");
++    await q.click("Start review");
++    expect(q.host.textContent).toBe("First exercise");
++  } finally { await q.close(); }
++});
+diff --git a/apps/desktop/test/moment.test.ts b/apps/desktop/test/moment.test.ts
+index 9b016f6dc..a3864dc1b 100644
+--- a/apps/desktop/test/moment.test.ts
++++ b/apps/desktop/test/moment.test.ts
+@@ -93,3 +93,16 @@ test("the first time he solves one as a new case says so instead (D66)", () => {
+   expect(line([[70, 3], [38, 3]], 2, { remix: true })).toBe("held: +7 days");
+   expect(line([[70, 3], [38, 3]], 3, { remix: true, applied: true })).toBe("held: +5 weeks");
+ });
++
++test("successive recoveries stay above the miss even when it falls outside the memory line", () => {
++  for (const rating of [2, 3] as const) {
++    const steps = stepsOf(h([[130, 3], [40, 3], [4, 1], [3, 3], [0, rating]]).reviews);
++    const miss = heightsOf(steps)[2]!;
++    for (const length of [8, 4, 2]) {
++      const [first, second] = heightsOf(steps.slice(-length)).slice(-2);
++      expect(first).toBeCloseTo(miss + 0.08);
++      expect(second).toBe(first);
++    }
++    expect(steps.at(-1)).toMatchObject({ held: 3, best: 90 });
++  }
++});
+diff --git a/apps/desktop/test/review-session.test.ts b/apps/desktop/test/review-session.test.ts
+index 90974289c..299859392 100644
+--- a/apps/desktop/test/review-session.test.ts
++++ b/apps/desktop/test/review-session.test.ts
+@@ -1493,3 +1493,40 @@ test("the end asks for no plan once he has turned those questions off", async ()
+     expect(t.s.end?.tries).toEqual(ask_plans ? [{ id: "t1" }] as never : []);
+   }
+ });
++
++for (const quick of [false, true]) test(`midnight drops yesterday's prefetched rating dates (${quick ? "quick quiz" : "Review"})`, async () => {
++  try {
++    const { t } = await late(undefined, quick);
++    t.s.loadAhead("b");
++    setSystemTime(new Date(2026, 0, 6, 0, 1));
++    t.s.dayChanged();
++    t.on("a");
++    t.s.later();
++    expect(t.s.takeAhead("b")).toBeUndefined();
++  } finally { setSystemTime(); }
++});
++
++test("a new day's forecast belongs only to the same turn, including after undoing Later", async () => {
++  try {
++    setSystemTime(new Date(2026, 2, 7, 23, 59));
++    const first = { ...card("a"), history: { next: { 1: "yesterday's forecast" } } } as CardFull;
++    const t = await open({ first, slow: ["card"] });
++    const a = (await t.s.takeAhead("a"))!;
++    expect(t.s.forecast(a)?.next[1]).toBe("yesterday's forecast");
++    setSystemTime(new Date(2026, 2, 8, 9, 0));
++    t.s.dayChanged();
++    const stale = t.s.refreshForecast(a);
++    expect(t.s.forecast(a)).toBeUndefined();
++    t.on("a", "typed and checked");
++    t.s.later();
++    await t.steps.at(-1)!.undo!();
++    expect(t.s.takeRestored("a")).toBe("typed and checked");
++    const fresh = t.s.refreshForecast(a);
++    t.waiting[1]!.land({ ...a, history: { next: { 1: "tomorrow" } } });
++    await fresh;
++    t.waiting[0]!.land({ ...a, history: { next: { 1: "stale" } } });
++    await stale;
++    expect(t.s.forecast(a)?.next[1]).toBe("tomorrow");
++    expect(t.wrote("card show a --review")).toHaveLength(2);
++  } finally { setSystemTime(); }
++});
+diff --git a/packages/core/src/today.ts b/packages/core/src/today.ts
+index 4ac2e7d50..154756270 100644
+--- a/packages/core/src/today.ts
++++ b/packages/core/src/today.ts
+@@ -8,7 +8,7 @@ import { readItemDir } from "./items.ts";
+ import type { Library } from "./library.ts";
+ import { readReviews, type reviewHistory, type Review } from "./reviews.ts";
+ import { readSessions } from "./sessions.ts";
+-import { loadSkills, unfiled, type Skill } from "./skills.ts";
++import { archivedOnly, loadSkills, unfiled, type Skill } from "./skills.ts";
+ import { localDay } from "./ids.ts";
+ import { firstAnswers } from "./then-now.ts";
+ import { loadParams, merged, nextState, zoneOf } from "./scheduler.ts";
+@@ -281,7 +281,7 @@ function progress({ reviews, selected, w }: DayInputs) {
+   const totals = {
+     goal_minutes: s.goal_minutes, goal_ms: goal, counts: counts(day), active_ms: activeMs, met,
+     ...({ returning: selected.returning } as Pick<Today, "returning">), due: queue.length, new_per_day: s.new_per_day,
+-    new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs).length - drafts.length,
++    new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs && !archivedOnly(c.skills, selected.skills)).length - drafts.length,
+     exercises: cards.filter((c) => c.state !== "retired").length,
+   };
+   return { totals, s, day, byDay, counts, queue, history, w };
+diff --git a/packages/core/test/today.test.ts b/packages/core/test/today.test.ts
+index 6eacbe55d..6f37e0011 100644
+--- a/packages/core/test/today.test.ts
++++ b/packages/core/test/today.test.ts
+@@ -1153,3 +1153,22 @@ test("what follows the easy opening after a break is still paced: at most two li
+   expect(ids.slice(0, 8).every((id) => id.startsWith("good"))).toBe(true);
+   expect(ids.slice(8, 26).map((id) => id[0]).join("")).toBe("hhg".repeat(6));
+ });
++
++test("Home and Review exclude archived-only drafts from tomorrow's count until unarchived", async () => {
++  const { lib, item } = await library(1);
++  await archiveSkill(lib, "learning", true);
++  const now = T();
++  expect(today(lib, now)).toMatchObject({ exercises: 1, due: 0, new_waiting: 0 });
++  const explicit = reviewOpening(lib, now, { item: item.meta.id, newLimit: false });
++  expect(explicit.queue).toHaveLength(1);
++  expect(explicit.today?.new_waiting).toBe(0);
++  for (const skills of [[], ["learning", "teaching"]]) {
++    writeNewCard(lib, { kind: "card", item: item.meta.id, skills, topics: [], content_type: "fact", question: `Q ${skills.length}?`, answer: "A", rubric: [] });
++  }
++  await setReviewSettings(lib, { new_per_day: 0 });
++  expect(today(lib, now)).toMatchObject({ exercises: 3, due: 0, new_waiting: 2 });
++  await setReviewSettings(lib, { new_per_day: 1 });
++  expect(today(lib, now)).toMatchObject({ due: 1, new_waiting: 1 });
++  await archiveSkill(lib, "learning", false);
++  expect(today(lib, now)).toMatchObject({ due: 1, new_waiting: 2 });
++});

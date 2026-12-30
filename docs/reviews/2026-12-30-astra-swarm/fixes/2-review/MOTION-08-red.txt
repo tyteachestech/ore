@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/forge.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+645 |     await q.click("Yes, I used it");
+646 |     await q.click("Not yet");
+647 |     expect(q.host.textContent).toBe("First exercise");
+648 |     await act(async () => held.resolve());
+649 |     expect(q.writes).toBe(1);
+650 |     expect(q.host.querySelector(".try-moment")?.textContent).toBeUndefined();
+                                                                   ^
+error: expect(received).toBeUndefined()
+
+Received: "Your first real use of thisPause before answering"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/forge.test.tsx:650:62)
+(fail) a first use saved after leaving the check-in stays saved without a gem over the exercise [1445.59ms]
+(pass) a first use saved on the check-in earns its gem until Start review [1426.03ms]
+
+ 1 pass
+ 28 filtered out
+ 1 fail
+ 6 expect() calls
+Ran 2 tests across 1 file. [3.12s]

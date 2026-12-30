@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/forge.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+553 |   const { markAsked } = await import("../src/try-asked");
+554 |   const g = await guided();
+555 |   try {
+556 |     expect(g.host.textContent).toContain("Your try");
+557 |     await act(async () => markAsked(g.id));
+558 |     expect(g.host.textContent).not.toContain("Your try");
+                                         ^
+error: expect(received).not.toContain(expected)
+
+Expected to not contain: "Your try"
+Received: "Recall a partabout 3 minRead what you missedabout 4 minYour try1 minRecap2 minStopNoteStep 1 of 4 · RecallRetrievalIn your own words. Your note and the list stay hidden until you compare.Compare with my note ⌘↵"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/forge.test.tsx:558:36)
+(fail) Ten minutes drops a pending try when Review asks it during recall [73.11ms]
+
+ 0 pass
+ 24 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [343.00ms]

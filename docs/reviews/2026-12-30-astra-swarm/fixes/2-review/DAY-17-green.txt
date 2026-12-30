@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/moment-chip.test.tsx:
+(pass) the chip leaves by itself, and waits while the pointer is on it [12.01ms]
+
+apps/desktop/test/moment.test.ts:
+(pass) the line rises only to gaps he recalled across, falls on a miss, and keeps the longest he held [0.07ms]
+(pass) a recall sooner than the last gap never lowers the line [0.02ms]
+(pass) the relearn pass on the day of a miss is no gap held, and an evening to the next morning is a day [0.04ms]
+(pass) a second go minutes later is no gap held, even across midnight, and the day keeps every rating he gave [0.03ms]
+(pass) a recall never draws the line lower, however short its gap after a miss [0.08ms]
+(pass) a new case solved in the day's second go shows its words with no line: nothing on the line rose [0.06ms]
+(pass) a gap is said in the unit a person would use, never more than he held [0.02ms]
+(pass) an estimate is said to the nearest, and nothing under half a day [0.02ms]
+(pass) a recall shows one number, the days it adds, and says the total apart; a miss only its line, once he held it a week (D479) [0.12ms]
+(pass) winning a memory back shows once, when he passes the gap he had [0.04ms]
+(pass) the first time he solves one as a new case says so instead (D66) [0.03ms]
+(pass) successive recoveries stay above the miss even when it falls outside the memory line [0.06ms]
+
+ 13 pass
+ 0 fail
+ 64 expect() calls
+Ran 13 tests across 2 files. [152.00ms]

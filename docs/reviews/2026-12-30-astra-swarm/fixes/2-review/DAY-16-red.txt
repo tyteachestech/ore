@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/forge.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+580 |     await g.click('[aria-label="Skip to Your try"]');
+581 |     await g.click(".try-did-actions button");
+582 |     const recap = () => g.host.querySelector(".recap-did")?.textContent;
+583 |     expect(recap()).toContain("Logged a use");
+584 |     await act(async () => g.history.undo());
+585 |     expect(recap()).not.toContain("Logged a use");
+                              ^
+error: expect(received).not.toContain(expected)
+
+Expected to not contain: "Logged a use"
+Received: "Logged a use of your try"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/forge.test.tsx:585:25)
+(fail) the recap follows Undo and Redo of its own use, even without a reflection [79.09ms]
+
+ 0 pass
+ 26 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [339.00ms]

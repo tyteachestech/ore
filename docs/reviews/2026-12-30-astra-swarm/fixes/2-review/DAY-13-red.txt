@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/forge.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+565 | test("choosing a note section replaces Ten minutes even while its page stays mounted", async () => {
+566 |   const g = await guided();
+567 |   try {
+568 |     expect(g.host.textContent).toContain("Retrieval");
+569 |     await act(async () => g.recall.start(1));
+570 |     expect(g.host.textContent).toContain("Counterexamples");
+                                     ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "Counterexamples"
+Received: "Recall a partabout 3 minRead what you missedabout 4 minYour try1 minRecap2 minStopNoteStep 1 of 4 · RecallRetrievalIn your own words. Your note and the list stay hidden until you compare.Compare with my note ⌘↵"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/forge.test.tsx:570:32)
+(fail) choosing a note section replaces Ten minutes even while its page stays mounted [69.49ms]
+
+ 0 pass
+ 25 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [325.00ms]

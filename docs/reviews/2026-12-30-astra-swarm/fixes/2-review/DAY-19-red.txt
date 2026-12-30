@@ -1,0 +1,45 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/review-session.test.ts:
+1500 |     t.s.loadAhead("b");
+1501 |     setSystemTime(new Date(2026, 0, 6, 0, 1));
+1502 |     t.s.dayChanged();
+1503 |     t.on("a");
+1504 |     t.s.later();
+1505 |     expect(t.s.takeAhead("b")).toBeUndefined();
+                                      ^
+error: expect(received).toBeUndefined()
+
+Received: Promise { <pending> }
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/review-session.test.ts:1505:32)
+(fail) midnight drops yesterday's prefetched rating dates (Review) [3.27ms]
+1500 |     t.s.loadAhead("b");
+1501 |     setSystemTime(new Date(2026, 0, 6, 0, 1));
+1502 |     t.s.dayChanged();
+1503 |     t.on("a");
+1504 |     t.s.later();
+1505 |     expect(t.s.takeAhead("b")).toBeUndefined();
+                                      ^
+error: expect(received).toBeUndefined()
+
+Received: Promise { <pending> }
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/review-session.test.ts:1505:32)
+(fail) midnight drops yesterday's prefetched rating dates (quick quiz) [1.44ms]
+1510 |   try {
+1511 |     setSystemTime(new Date(2026, 2, 7, 23, 59));
+1512 |     const first = { ...card("a"), history: { next: { 1: "yesterday's forecast" } } } as CardFull;
+1513 |     const t = await open({ first, slow: ["card"] });
+1514 |     const a = (await t.s.takeAhead("a"))!;
+1515 |     expect(t.s.forecast(a)?.next[1]).toBe("yesterday's forecast");
+                      ^
+TypeError: t.s.forecast is not a function. (In 't.s.forecast(a)', 't.s.forecast' is undefined)
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/review-session.test.ts:1515:16)
+(fail) a new day's forecast belongs only to the same turn, including after undoing Later [1.41ms]
+
+ 0 pass
+ 72 filtered out
+ 3 fail
+ 2 expect() calls
+Ran 3 tests across 1 file. [196.00ms]

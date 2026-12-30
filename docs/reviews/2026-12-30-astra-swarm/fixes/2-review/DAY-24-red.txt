@@ -1,0 +1,29 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/forge.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+627 | test("Review shows the last nonblank reflection once before Yes and once while reflecting", async () => {
+628 |   const q = await checkIn([{ ts: "2020-02-01", reflection: "They had time to think." }, { ts: "2020-03-01", reflection: "  " }]);
+629 |   try {
+630 |     const prior = () => [...q.host.querySelectorAll(".try-last")].map(p => p.textContent);
+631 |     expect(q.host.textContent).toContain("Did it come up?");
+632 |     expect(prior()).toEqual(["Last time They had time to think."]);
+                          ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "Last time They had time to think.",
+- ]
++ []
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/forge.test.tsx:632:21)
+(fail) Review shows the last nonblank reflection once before Yes and once while reflecting [18.27ms]
+
+ 0 pass
+ 27 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [219.00ms]

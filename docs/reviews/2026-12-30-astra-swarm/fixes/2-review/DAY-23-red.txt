@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/end-screen.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+322 | });
+323 | 
+324 | test("the end header announces a partial minute once, through the heading alone", async () => {
+325 |   const s = await mount(end([], today(false, 0), today(false, 29_000)));
+326 |   expect(text(s.body, ".end-day h2 .sr-only")).toBe("<1 of 10 min");
+327 |   expect(s.q('.end-day .ring[aria-hidden="true"]')).toBe(1);
+                                                          ^
+error: expect(received).toBe(expected)
+
+Expected: 1
+Received: 0
+
+      at <anonymous> (~/Developer/ore-swarm-fix-2/apps/desktop/test/end-screen.test.tsx:327:53)
+(fail) the end header announces a partial minute once, through the heading alone [19.80ms]
+
+ 0 pass
+ 15 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [270.00ms]
