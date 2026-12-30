@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-sheet.test.tsx:
+13 |       <PhoneSheet label="Questions" large={false} onLarge={() => {}} onClose={() => {}}>
+14 |         {ask && <input autoFocus aria-label="New question" />}
+15 |       </PhoneSheet>,
+16 |     ));
+17 |     expect(page.inert).toBe(true);
+18 |     expect(document.activeElement?.getAttribute("aria-label")).toBe(ask ? "New question" : "Questions");
+                                                                    ^
+error: expect(received).toBe(expected)
+
+Expected: "New question"
+Received: "Questions"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/phone-sheet.test.tsx:18:64)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) phone sheet keeps the new question focused and returns focus to its opener [18.16ms]
+(pass) phone sheet takes focus without an autofocus field and returns focus to its opener [9.88ms]
+
+ 1 pass
+ 1 fail
+ 7 expect() calls
+Ran 2 tests across 1 file. [358.00ms]

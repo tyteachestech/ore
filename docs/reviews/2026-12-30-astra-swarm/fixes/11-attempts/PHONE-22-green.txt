@@ -1,0 +1,78 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-settings.test.tsx:
+(pass) phone Settings clears a failed read on reload (PARITY-21) [48.78ms]
+(pass) phone Settings clears a failed read on Try again (PARITY-21) [12.79ms]
+(pass) a late phone Settings read cannot replace a newer goal edit (PARITY-21) [13.72ms]
+(pass) reopened phone Settings follows Undo and Redo of a goal set before it opened [29.56ms]
+
+apps/desktop/test/settings-search.test.ts:
+(pass) Settings search > finds a setting by its title, its section, its group or a word for it [2.37ms]
+(pass) Settings search > ignores case, accents, curly quotes and extra spaces [0.66ms]
+(pass) Settings search > every word must match; nothing for an empty search [0.28ms]
+(pass) Settings search > a title that starts with what was typed comes before one that only holds it [0.26ms]
+(pass) Settings search > shortcuts come after settings, and every shortcut can be found [39.33ms]
+(pass) Settings search > every Row in Settings can be found [0.43ms]
+(pass) Settings search > every Row in the iPhone's Settings can be found there [0.12ms]
+(pass) Settings search > anchors are stable slugs [0.02ms]
+
+apps/desktop/test/wakes.test.ts:
+(pass) a rename, delete or restore of a skill or source wakes open screens; other skill settings don't [0.11ms]
+(pass) a source filed in or out of a skill wakes open screens [0.02ms]
+(pass) course Archive, Restore, filing and rename wake dependent screens; course reads do not [0.02ms]
+(pass) a source's write touches its row; a course's every row; reads nothing [0.03ms]
+
+apps/desktop/test/history.test.ts:
+(pass) undo walks back a run of steps, redo walks forward, newest first [0.28ms]
+(pass) a new step drops what could be redone [0.04ms]
+(pass) undoing a step that can't be redone ends the redo run [0.02ms]
+(pass) a forgotten step is gone from undo, as if it never went on [0.04ms]
+(pass) a toast's own Undo takes back its step out of order, and its Redo does it again [0.09ms]
+(pass) an undo whose write fails goes back on the history and says why; redo can't replay it [0.14ms]
+(pass) a redo whose write fails goes back to the redo stack [0.07ms]
+(pass) a toast's own Undo whose write fails puts the step back, and so does its Redo [0.11ms]
+(pass) the history keeps the newest 50 steps; the oldest fall off [0.16ms]
+(pass) no undo or redo step throws away its write's promise [26.96ms]
+(pass) a step that lands is reported, so screens opened since can read their data again; one that fails isn't [1.29ms]
+(pass) it names what undo and redo would take and says each time that changes, for the iPhone's shake and swipe (F161) [1.25ms]
+(pass) a held step's undo and redo wait for its write, then run in the order asked (review of #442) [0.13ms]
+(pass) a step after a slow undo waits for it: each undo's write lands in the order he pressed ⌘Z (review of #442) [0.06ms]
+(pass) a held step whose write fails is taken off, and an undo already asked for never runs (review of #442) [0.06ms]
+(pass) an undo that can never apply says why and leaves the history: the next ⌘Z takes the step before [0.12ms]
+(pass) Redo pressed while its Undo is out does nothing when that Undo fails: what it would do again still stands [0.17ms]
+(pass) a step whose Undo fails late goes back under what he did since, and a failed Redo he has moved on from is gone [0.08ms]
+
+apps/desktop/test/kept.test.ts:
+(pass) a draft kept before the store stamped its rows ({...draft, at}) still comes back [0.10ms]
+(pass) one older than a day reads as gone, without writing while it is read; the next write drops it [0.19ms]
+(pass) Review drafts can outlast a day but are dropped after their retention limit [0.07ms]
+(pass) a write waits a moment, and goes at once as the app quits or the page goes [0.06ms]
+(pass) a damaged draft row cannot erase neighboring drafts [0.02ms]
+(pass) a failed storage write stays pending across a second window's update until the next flush [0.10ms]
+(pass) one failed exit callback cannot prevent other saves or hang Quit [0.09ms]
+(pass) an unreadable store cannot be mistaken for an empty one, and invalid JSON does not block new drafts [0.11ms]
+(pass) a single failure on final flush is retried before quit acknowledgement [0.07ms]
+(pass) an older pending change cannot overwrite a newer answer from Quick Quiz [0.11ms]
+(pass) an older pending delete cannot overwrite a newer answer from Quick Quiz [0.08ms]
+(pass) with no room for the note of when a draft was cleared, the shorter list is still written, which makes room [0.11ms]
+
+apps/desktop/test/phone-reminder.test.ts:
+(pass) before the time, today's reminder comes first, then one a day at the same time [0.15ms]
+(pass) today's goes once the goal is met, nothing is due, or the time has passed; later days stay [0.02ms]
+(pass) weekdays only leaves the weekend out; off means none at all [0.02ms]
+(pass) it says his plan, and today's minutes from the slice, later days the goal [0.04ms]
+
+apps/desktop/test/settings-saves.test.ts:
+(pass) phone: an older failed goal save never hides the newer saved goal, and Undo returns to the saved predecessor (PHONE-05) [0.72ms]
+(pass) phone: two failed goal saves restore the last persisted goal (PHONE-05) [0.16ms]
+(pass) mac: an older failed goal save never hides the newer saved goal, and Undo returns to the saved predecessor (PHONE-05) [0.23ms]
+(pass) mac: two failed goal saves restore the last persisted goal (PHONE-05) [0.60ms]
+
+apps/desktop/test/in-order.test.ts:
+(pass) inOrder > writes to one source land in the order they were made, even when the first is slowest [52.71ms]
+(pass) inOrder > a failed write doesn't stop the next one, and other sources don't wait [1.30ms]
+
+ 56 pass
+ 0 fail
+ 313 expect() calls
+Ran 56 tests across 8 files. [555.00ms]

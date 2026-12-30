@@ -1,0 +1,62 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/key-dispatch.test.ts:
+(pass) KEYS-01 composition stays in text editing > Add, Tutor, Review and TitleField ignore composition commands {"isComposing":true,"keyCode":13} [1.71ms]
+(pass) KEYS-01 composition stays in text editing > Add, Tutor, Review and TitleField ignore composition commands {"isComposing":false,"keyCode":229} [0.37ms]
+(pass) KEYS-01 composition stays in text editing > Tutor's mention picker leaves composing navigation and confirmation to the IME [0.17ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Meta shortcuts reach every checked-answer action [1.48ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Ctrl shortcuts reach every checked-answer action [0.69ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Alt shortcuts reach every checked-answer action [0.70ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Shift shortcuts reach every checked-answer action [0.64ms]
+(pass) KEYS-03 modified Review shortcuts > modified shortcuts keep text focus, repeat and answer-delay protection; fixed ratings stay unmodified [1.90ms]
+(pass) KEYS-04 one held Retire press removes only one exercise after its save completes [130.05ms]
+(pass) KEYS-05 Review accepts keypad confidence and ratings > top-row and keypad digits choose confidence 1–3 and ratings 1–4 [0.89ms]
+(pass) KEYS-05 Review accepts keypad confidence and ratings > keypad navigation, modifiers, typing and held ratings do not rate [1.47ms]
+(pass) KEYS-05 Review accepts keypad confidence and ratings > an existing custom keypad shortcut still runs instead of rating or choosing confidence [0.54ms]
+197 |     for (const key of ["Enter", "Escape"]) {
+198 |       for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+199 |         let bubbled = true;
+200 |         const e = event(key, { ...composition, stopPropagation: () => { bubbled = false; } });
+201 |         on(e);
+202 |         expect(e.defaultPrevented).toBe(false);
+                                         ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/key-dispatch.test.ts:202:36)
+(fail) Settings leaves composing Enter and Escape in the field, including WebKit's final 229 [0.72ms]
+197 |     for (const key of ["Enter", "Escape"]) {
+198 |       for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+199 |         let bubbled = true;
+200 |         const e = event(key, { ...composition, stopPropagation: () => { bubbled = false; } });
+201 |         on(e);
+202 |         expect(e.defaultPrevented).toBe(false);
+                                         ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/key-dispatch.test.ts:202:36)
+(fail) Skills leaves composing Enter and Escape in the field, including WebKit's final 229 [0.18ms]
+198 |       for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+199 |         let bubbled = true;
+200 |         const e = event(key, { ...composition, stopPropagation: () => { bubbled = false; } });
+201 |         on(e);
+202 |         expect(e.defaultPrevented).toBe(false);
+203 |         expect(bubbled).toBe(false);
+                              ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/key-dispatch.test.ts:203:25)
+(fail) Reader leaves composing Enter and Escape in the field, including WebKit's final 229 [0.28ms]
+
+ 12 pass
+ 3 fail
+ 96 expect() calls
+Ran 15 tests across 1 file. [191.00ms]

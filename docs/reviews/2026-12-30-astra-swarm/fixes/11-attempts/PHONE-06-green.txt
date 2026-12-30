@@ -1,0 +1,29 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/part-recall-drafts.test.tsx:
+(pass) closing Recall while comparing clears only the submitted draft on success (saved) [21.82ms]
+(pass) closing Recall while comparing clears only the submitted draft on success (failed) [6.85ms]
+(pass) closing Recall while comparing clears only the submitted draft on success (retyped) [6.57ms]
+
+apps/desktop/test/ten-minutes.test.ts:
+(pass) Ten minutes (D442) > picks a part never recalled first, in the note's order, and skips parts with no lines [0.11ms]
+(pass) Ten minutes (D442) > once every part was recalled, the one recalled longest ago [0.02ms]
+(pass) Ten minutes (D442) > two parts of one name are told apart by their lines, and a recall of two that hold the same is both's [0.10ms]
+(pass) Ten minutes (D442) > a part inside another of its name gets the recalls of its own lines, the outer one those of all of them [0.04ms]
+(pass) Ten minutes (D442) > no part with lines: none
+(pass) Ten minutes (D442) > a plan has the steps that can happen, always ending on the recap [0.03ms]
+(pass) Ten minutes (D442) > after the recall comes the try or the recap: what he missed is read from the compare itself [0.02ms]
+
+apps/desktop/test/recall-marks.test.tsx:
+(pass) deleting a part of the note leaves the next one its Recall, and the page standing [68.23ms]
+
+apps/desktop/test/recap-due.test.tsx:
+(pass) the recap offers Review only a skill's exercises once some are known to be due (F2300) [6.34ms]
+(pass) the recap's late Review leaves the keys on the choice he tabbed to (F2300) [4.04ms]
+(pass) an open recall keeps its original heading when sync inserts another part above it [3.65ms]
+(pass) Recall shows his note's lines as the note does, beside what he wrote and in the recap: formulas set, no backslash before a dash [17.11ms]
+
+ 15 pass
+ 0 fail
+ 41 expect() calls
+Ran 15 tests across 4 files. [481.00ms]

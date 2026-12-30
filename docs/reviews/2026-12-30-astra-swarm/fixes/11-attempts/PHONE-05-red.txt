@@ -1,0 +1,68 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/review-drafts.test.ts:
+(pass) rating an exercise clears its own answer, never a newer one typed in the other window [0.35ms]
+(pass) an answer brought back or judged surer in the other window is cleared once it is rated [0.09ms]
+(pass) the answer he broke off last is known, today's only, and not one with no words in it [0.18ms]
+(pass) a draft typed for another wording of the exercise is dropped as it opens [0.02ms]
+(pass) how sure he is, set in a window he hasn't typed in, leaves the words typed in the other one [0.06ms]
+(pass) how sure he is of one wording never takes in, or takes away, an answer typed to another wording in the other window [0.03ms]
+(pass) words typed in one window just after the other rated that exercise stay, and a draft typed before it goes [7.18ms]
+137 | });
+138 | 
+139 | test("Hint and More stay with an unfinished attempt, even before typing, through confidence, retry and Later", () => {
+140 |   const [review, quiz] = windows();
+141 |   const source = "Effortful retrieval";
+142 |   review.hint(card, source, 1);
+               ^
+TypeError: review.hint is not a function. (In 'review.hint(card, "Effortful retrieval", 1)', 'review.hint' is undefined)
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/review-drafts.test.ts:142:10)
+(fail) Hint and More stay with an unfinished attempt, even before typing, through confidence, retry and Later [0.68ms]
+154 | 
+155 | test("a hint leaves newer quiz words alone and does not follow them into a new attempt", () => {
+156 |   const [review, quiz] = windows();
+157 |   review.open(card);
+158 |   quiz.keep(card, "newer words");
+159 |   review.hint(card, "retrieval", 1);
+               ^
+TypeError: review.hint is not a function. (In 'review.hint(card, "retrieval", 1)', 'review.hint' is undefined)
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/review-drafts.test.ts:159:10)
+(fail) a hint leaves newer quiz words alone and does not follow them into a new attempt [0.08ms]
+
+ 7 pass
+ 2 fail
+ 23 expect() calls
+Ran 9 tests across 1 file. [155.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/review-drafts.test.ts:
+(pass) rating an exercise clears its own answer, never a newer one typed in the other window [0.48ms]
+(pass) an answer brought back or judged surer in the other window is cleared once it is rated [0.10ms]
+(pass) the answer he broke off last is known, today's only, and not one with no words in it [0.19ms]
+(pass) a draft typed for another wording of the exercise is dropped as it opens [0.02ms]
+(pass) how sure he is, set in a window he hasn't typed in, leaves the words typed in the other one [0.06ms]
+(pass) how sure he is of one wording never takes in, or takes away, an answer typed to another wording in the other window [0.04ms]
+(pass) words typed in one window just after the other rated that exercise stay, and a draft typed before it goes [7.98ms]
+(pass) Hint and More stay with an unfinished attempt, even before typing, through confidence, retry and Later [0.14ms]
+(pass) a hint leaves newer quiz words alone and does not follow them into a new attempt [0.09ms]
+166 |   const [review, quiz] = windows();
+167 |   const at = Date.now() - 1000;
+168 |   for (const source of ["retrieval", "a different answer"]) {
+169 |     review.set(card.id, { asked: "\n" + card.question, text: "my draft", cue: { source: "retrieval", level: 1 } }, at);
+170 |     const rated = source === "retrieval" ? at + 1 : at - 1;
+171 |     expect(quiz.open(card, source, rated)?.cue).toBeUndefined();
+                                                      ^
+error: expect(received).toBeUndefined()
+
+Received: {
+  source: "retrieval",
+  level: 1,
+}
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/review-drafts.test.ts:171:49)
+(fail) a later rating or changed hint source retires the cue without renewing the words [0.45ms]
+
+ 9 pass
+ 1 fail
+ 30 expect() calls
+Ran 10 tests across 1 file. [171.00ms]

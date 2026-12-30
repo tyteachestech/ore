@@ -1,0 +1,25 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/part-recall-drafts.test.tsx:
+42 |       await type(text);
+43 |       await leave();
+44 |     }
+45 |     await act(async () => outcome === "failed" ? reply.reject("Offline") : reply.resolve({ text: text.trim(), left_out: [] }));
+46 |     await show();
+47 |     expect(field().value).toBe(outcome === "saved" ? "" : text);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: ""
+Received: "  Practice retrieval. "
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/part-recall-drafts.test.tsx:47:27)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) closing Recall while comparing clears only the submitted draft on success (saved) [25.36ms]
+(pass) closing Recall while comparing clears only the submitted draft on success (failed) [8.15ms]
+(pass) closing Recall while comparing clears only the submitted draft on success (retyped) [8.33ms]
+
+ 2 pass
+ 1 fail
+ 6 expect() calls
+Ran 3 tests across 1 file. [396.00ms]

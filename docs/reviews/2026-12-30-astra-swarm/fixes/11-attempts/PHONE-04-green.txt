@@ -1,0 +1,82 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/ten-minutes.test.ts:
+(pass) Ten minutes (D442) > picks a part never recalled first, in the note's order, and skips parts with no lines [0.21ms]
+(pass) Ten minutes (D442) > once every part was recalled, the one recalled longest ago [0.03ms]
+(pass) Ten minutes (D442) > two parts of one name are told apart by their lines, and a recall of two that hold the same is both's [0.07ms]
+(pass) Ten minutes (D442) > a part inside another of its name gets the recalls of its own lines, the outer one those of all of them [0.04ms]
+(pass) Ten minutes (D442) > no part with lines: none
+(pass) Ten minutes (D442) > a plan has the steps that can happen, always ending on the recap [0.03ms]
+(pass) Ten minutes (D442) > after the recall comes the try or the recap: what he missed is read from the compare itself [0.04ms]
+
+apps/desktop/test/skill-next.test.ts:
+(pass) the one thing to do first > what is due, before anything else [0.04ms]
+(pass) the one thing to do first > then the source he is in, before his note [0.04ms]
+(pass) the one thing to do first > then the note, before a source he has not started
+(pass) the one thing to do first > then the top of his list
+(pass) the one thing to do first > an empty skill asks for a source, one that didn't load says so
+(pass) the one thing to do first > the source he was in last, of several [0.24ms]
+(pass) the one thing to do first > moved on in on the other device counts, as Home counts it [0.04ms]
+(pass) the parts to say from memory > never recalled first, then the longest ago; a bare heading is none [0.07ms]
+(pass) the parts to say from memory > six at most, the ones that need it, in the note's own order [0.09ms]
+(pass) the parts to say from memory > one recalled on this visit stays where he pressed it, and the next is another [0.03ms]
+(pass) the parts to say from memory > all of them recalled on this visit: nothing is asked again [0.02ms]
+(pass) the arrow keys go to the nearest thing that way > 0 ArrowRight [0.10ms]
+(pass) the arrow keys go to the nearest thing that way > 0 ArrowDown
+(pass) the arrow keys go to the nearest thing that way > 2 ArrowRight
+(pass) the arrow keys go to the nearest thing that way > 3 ArrowRight
+(pass) the arrow keys go to the nearest thing that way > 4 ArrowUp
+(pass) the arrow keys go to the nearest thing that way > 1 ArrowLeft
+(pass) the arrow keys go to the nearest thing that way > none that way, or no arrow [0.02ms]
+
+apps/desktop/test/forge.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) a superseded plan undo leaves the other window's edit and retires the step [38.98ms]
+(pass) a superseded plan redo leaves the other window's edit and retires the step [13.74ms]
+(pass) Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal) [22.18ms]
+(pass) Save plan in a rehearsal refuses a try completed on the other device [17.44ms]
+(pass) queued plan saves cannot replace an intervening edit after the first save fails [7.01ms]
+(pass) Undo during a plan refresh restores the last successful edit before Second [12.24ms]
+(pass) Undo during a plan refresh restores the last successful edit before Original [10.47ms]
+(pass) a failed second save keeps the next plan draft through the first refresh [11.72ms]
+(pass) continuing a draft on a reopened plan survives the old editor's write and the new editor's read [8.12ms]
+(pass) a failed list refresh leaves the saved edit available to Undo [6.91ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write lands [17.35ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write fails [13.05ms]
+(pass) a try with no plan yet reads as his own note on the passage, not the passage alone [10.65ms]
+(pass) a try says what he wrote and when, wherever it is named: with a plan too, his note on the passage stays (month rehearsal) [7.96ms]
+(pass) a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42) [18.10ms]
+(pass) asked again about a try he wrote up, he sees what he wrote and can end it with It's mine [2.87ms]
+(pass) the debrief asks what happened, then what he'll do next time; the answer is the next plan, the mole answers it there, and he goes on without waiting [10.52ms]
+(pass) a use written up on the iPhone gets the mole's line when its try is opened on the Mac, asked for once [14.97ms]
+(pass) the moment of a use takes its skill's colour [1422.06ms]
+(pass) a plan's moment says When away from its label, unless it opens with a time of its own [0.18ms]
+(pass) Next time I'll keeps the When of a plan written in one line [0.22ms]
+(pass) a next plan taken back and given again waits as a draft no longer, also where its When was filled in [0.32ms]
+(pass) in Review, going on saves what he wrote about the use, once, and a save that fails keeps him and his words there [3.44ms]
+(pass) in Review, going on still starts the review when a redo cleared the draft under words he sees [1.12ms]
+(pass) Ten minutes drops a pending try when Review asks it during recall [61.16ms]
+(pass) choosing a note section replaces Ten minutes even while its page stays mounted [1.32ms]
+(pass) the recap follows Undo and Redo of its own use, even without a reflection [7.51ms]
+(pass) Review shows the last nonblank reflection once before Yes and once while reflecting [4.99ms]
+(pass) a first use saved after leaving the check-in stays saved without a gem over the exercise [1.67ms]
+(pass) a first use saved on the check-in earns its gem until Start review [1422.49ms]
+
+apps/desktop/test/recall-marks.test.tsx:
+(pass) deleting a part of the note leaves the next one its Recall, and the page standing [66.86ms]
+
+apps/desktop/test/recall-start.test.tsx:
+(pass) Ten minutes waiting for history cannot take over after choosing Questions [2.73ms]
+(pass) Ten minutes waiting for history cannot take over after choosing another recall [1.87ms]
+(pass) Ten minutes waiting for history cannot take over after choosing leave [1.97ms]
+
+apps/desktop/test/recap-due.test.tsx:
+(pass) the recap offers Review only a skill's exercises once some are known to be due (F2300) [3.83ms]
+(pass) the recap's late Review leaves the keys on the choice he tabbed to (F2300) [2.60ms]
+(pass) an open recall keeps its original heading when sync inserts another part above it [2.79ms]
+(pass) Recall shows his note's lines as the note does, beside what he wrote and in the recap: formulas set, no backslash before a dash [17.88ms]
+
+ 63 pass
+ 0 fail
+ 323 expect() calls
+Ran 63 tests across 6 files. [3.59s]

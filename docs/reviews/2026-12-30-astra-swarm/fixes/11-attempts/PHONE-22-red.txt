@@ -1,0 +1,26 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-settings.test.tsx:
+(pass) phone Settings clears a failed read on reload (PARITY-21) [53.62ms]
+(pass) phone Settings clears a failed read on Try again (PARITY-21) [13.49ms]
+(pass) a late phone Settings read cannot replace a newer goal edit (PARITY-21) [18.11ms]
+63 |   await act(async () => [...goal().querySelectorAll("button")].find(b => b.textContent === "5")!.click());
+64 |   await open(2);
+65 |   expect(selected()).toBe("5");
+66 |   await act(async () => history.undo());
+67 |   expect(minutes).toBe(10);
+68 |   expect(selected()).toBe("10");
+                          ^
+error: expect(received).toBe(expected)
+
+Expected: "10"
+Received: "5"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/phone-settings.test.tsx:68:22)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) reopened phone Settings follows Undo and Redo of a goal set before it opened [19.27ms]
+
+ 3 pass
+ 1 fail
+ 12 expect() calls
+Ran 4 tests across 1 file. [5.58s]

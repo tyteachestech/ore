@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/recall-undo.test.tsx:
+52 |   await act(async () => { await expect(undo()).rejects.toBeDefined(); });
+53 |   expect(add().disabled).toBe(true);
+54 |   fail = false;
+55 |   await act(async () => { await undo(); });
+56 |   expect(file).not.toContain(text);
+57 |   expect(add().disabled).toBe(false);
+                              ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/recall-undo.test.tsx:57:26)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Recall follows its wording through a Reader trip, failed Undo, Undo and Redo, only in its own run [100.42ms]
+
+ 0 pass
+ 1 fail
+ 6 expect() calls
+Ran 1 test across 1 file. [2.90s]

@@ -1,0 +1,84 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/part-recall-drafts.test.tsx:
+(pass) closing Recall while comparing clears only the submitted draft on success (saved) [20.55ms]
+(pass) closing Recall while comparing clears only the submitted draft on success (failed) [6.75ms]
+(pass) closing Recall while comparing clears only the submitted draft on success (retyped) [6.78ms]
+
+apps/desktop/test/question-note.test.tsx:
+(pass) his answer goes into a note with no heading, signed with the sources of its pieces and no other [59.77ms]
+(pass) a new skill asks him to write what he knows until there is something to recall, goal or not [0.06ms]
+(pass) a saved question and its Undo and Redo refresh the list without closing a newer question [5.50ms]
+
+apps/desktop/test/recall-undo.test.tsx:
+(pass) Recall follows its wording through a Reader trip, failed Undo, Undo and Redo, only in its own run [72.92ms]
+
+apps/desktop/test/forge.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) a superseded plan undo leaves the other window's edit and retires the step [23.70ms]
+(pass) a superseded plan redo leaves the other window's edit and retires the step [10.93ms]
+(pass) Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal) [21.42ms]
+(pass) Save plan in a rehearsal refuses a try completed on the other device [13.32ms]
+(pass) queued plan saves cannot replace an intervening edit after the first save fails [11.88ms]
+(pass) Undo during a plan refresh restores the last successful edit before Second [8.85ms]
+(pass) Undo during a plan refresh restores the last successful edit before Original [7.81ms]
+(pass) a failed second save keeps the next plan draft through the first refresh [10.62ms]
+(pass) continuing a draft on a reopened plan survives the old editor's write and the new editor's read [7.61ms]
+(pass) a failed list refresh leaves the saved edit available to Undo [8.14ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write lands [12.75ms]
+(pass) a queued plan save keeps the next draft and Undo after the previous write fails [11.47ms]
+(pass) a try with no plan yet reads as his own note on the passage, not the passage alone [7.19ms]
+(pass) a try says what he wrote and when, wherever it is named: with a plan too, his note on the passage stays (month rehearsal) [6.70ms]
+(pass) a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42) [9.64ms]
+(pass) asked again about a try he wrote up, he sees what he wrote and can end it with It's mine [3.02ms]
+(pass) the debrief asks what happened, then what he'll do next time; the answer is the next plan, the mole answers it there, and he goes on without waiting [12.87ms]
+(pass) a use written up on the iPhone gets the mole's line when its try is opened on the Mac, asked for once [13.18ms]
+(pass) the moment of a use takes its skill's colour [1421.19ms]
+(pass) a plan's moment says When away from its label, unless it opens with a time of its own [0.09ms]
+(pass) Next time I'll keeps the When of a plan written in one line [0.20ms]
+(pass) a next plan taken back and given again waits as a draft no longer, also where its When was filled in [0.29ms]
+(pass) in Review, going on saves what he wrote about the use, once, and a save that fails keeps him and his words there [2.10ms]
+(pass) in Review, going on still starts the review when a redo cleared the draft under words he sees [0.85ms]
+(pass) Ten minutes drops a pending try when Review asks it during recall [17.07ms]
+(pass) choosing a note section replaces Ten minutes even while its page stays mounted [1.44ms]
+(pass) the recap follows Undo and Redo of its own use, even without a reflection [7.28ms]
+(pass) Review shows the last nonblank reflection once before Yes and once while reflecting [4.63ms]
+(pass) a first use saved after leaving the check-in stays saved without a gem over the exercise [1.78ms]
+(pass) a first use saved on the check-in earns its gem until Start review [1422.40ms]
+
+apps/desktop/test/notes-hook.test.ts:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) switching notes drops the last one's draft and loads the new one [7.19ms]
+(pass) a save queued behind another is based on what the first one wrote [0.92ms]
+(pass) leaving a note with two saves in flight bases the second on the first [63.31ms]
+(pass) coming back to a note while its saves are in flight shows what they wrote [93.24ms]
+(pass) an append after a failed save keeps his unsaved text [0.70ms]
+(pass) words typed while an append is on its way stay, and their save merges it in [22.17ms]
+(pass) leaving a note whose save failed keeps the draft for when he comes back [4.20ms]
+(pass) a note that failed to load says so where the editor goes, and Try again loads it [25.80ms]
+(pass) quitting the app saves the words typed in a note's last moment [1.65ms]
+(pass) a note's text goes to `ore` on stdin, never in its arguments, which have a size limit (F929) [1.64ms]
+(pass) a switch right after typing saves what the editor shows, before it has reported it [12.63ms]
+(pass) back from time away, the note shows what the file gained outside, unless he has typed since (F173) [4.10ms]
+(pass) a save that begins while the note is read again keeps what the file gained: the reading from before it is let go [858.19ms]
+(pass) words typed while a save that merges an outside edit is in flight are kept, and saved next [31.89ms]
+(pass) words whose save failed are kept in the page's storage, for when the app is opened again (F1013) [11.92ms]
+(pass) an answer's line says whether it put itself in the note: one he already had is not taken out with the answer [11.76ms]
+(pass) taking an answer's line back out keeps what he types while it is on its way [185.01ms]
+(pass) Undo of his typing takes back his words alone when a save merged another writer's in [6.53ms]
+
+apps/desktop/test/recall-start.test.tsx:
+(pass) Ten minutes waiting for history cannot take over after choosing Questions [19.18ms]
+(pass) Ten minutes waiting for history cannot take over after choosing another recall [2.98ms]
+(pass) Ten minutes waiting for history cannot take over after choosing leave [2.31ms]
+
+apps/desktop/test/recap-due.test.tsx:
+(pass) the recap offers Review only a skill's exercises once some are known to be due (F2300) [9.41ms]
+(pass) the recap's late Review leaves the keys on the choice he tabbed to (F2300) [4.38ms]
+(pass) an open recall keeps its original heading when sync inserts another part above it [4.78ms]
+(pass) Recall shows his note's lines as the note does, beside what he wrote and in the recap: formulas set, no backslash before a dash [14.21ms]
+
+ 62 pass
+ 0 fail
+ 371 expect() calls
+Ran 62 tests across 7 files. [5.11s]

@@ -1,0 +1,53 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/recall-start.test.tsx:
+28 |     await act(async () => {
+29 |       if (move === "another recall") recall.start(0);
+30 |       else root.render(move === "leave" ? null : <Page place={move} />);
+31 |     });
+32 |     await act(async () => history.resolve([]));
+33 |     expect(starts).toBe(move === "another recall" ? 1 : 0);
+                        ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/recall-start.test.tsx:33:20)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Ten minutes waiting for history cannot take over after choosing Questions [68.04ms]
+28 |     await act(async () => {
+29 |       if (move === "another recall") recall.start(0);
+30 |       else root.render(move === "leave" ? null : <Page place={move} />);
+31 |     });
+32 |     await act(async () => history.resolve([]));
+33 |     expect(starts).toBe(move === "another recall" ? 1 : 0);
+                        ^
+error: expect(received).toBe(expected)
+
+Expected: 1
+Received: 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/recall-start.test.tsx:33:20)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Ten minutes waiting for history cannot take over after choosing another recall [2.91ms]
+28 |     await act(async () => {
+29 |       if (move === "another recall") recall.start(0);
+30 |       else root.render(move === "leave" ? null : <Page place={move} />);
+31 |     });
+32 |     await act(async () => history.resolve([]));
+33 |     expect(starts).toBe(move === "another recall" ? 1 : 0);
+                        ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/recall-start.test.tsx:33:20)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Ten minutes waiting for history cannot take over after choosing leave [2.30ms]
+
+ 0 pass
+ 3 fail
+ 6 expect() calls
+Ran 3 tests across 1 file. [273.00ms]
