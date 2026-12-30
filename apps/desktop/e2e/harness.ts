@@ -618,9 +618,15 @@ async function calm(page: Page) {
 /** Waits for every `ore` call the page has made to answer, however long a slow machine takes (past the library
  *  lock's 15 s, so a write stuck there answers with its error first); a call that never answers is named. */
 export async function settled(page: Page, ms = 20_000) {
-  // Quiet at two looks running: an Undo that writes in steps is quiet between them too (F3261).
-  let quiet = 0;
-  await until("its ore calls have answered", async () => (quiet = (await page.evaluate(() => (window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING)) ? 0 : quiet + 1) > 1, ms).catch(async () => {
+  // Quiet at two looks running with no call made between them: an Undo that writes in steps is quiet for an instant
+  // between them (F3261), and one look can fall before the click is handled and the next in that instant.
+  let quiet = -1;
+  await until("its ore calls have answered", async () => {
+    const [out, made] = await page.evaluate(() => { const w = window as unknown as { __ORE_PENDING?: number; __ORE_SEQ?: number }; return [w.__ORE_PENDING ?? 0, w.__ORE_SEQ ?? 0] as const; });
+    const was = quiet;
+    quiet = out ? -1 : made;
+    return !out && was === made;
+  }, ms).catch(async () => {
     throw new Error(`ore calls still in flight: ${JSON.stringify(await page.evaluate(() => (window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT))}`);
   });
 }
