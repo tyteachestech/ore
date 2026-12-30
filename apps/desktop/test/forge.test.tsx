@@ -521,9 +521,9 @@ test("in Review, going on still starts the review when a redo cleared the draft 
 async function guided() {
   const { useSkillRecall } = await import("../src/skill/recall-run");
   const id = crypto.randomUUID();
-  const plan = { id, item: "book", note: "Ask first", status: "open", active: true, point: true };
+  const plan: { id: string; uses?: { ts: string }[] } & Record<string, unknown> = { id, item: "book", note: "Ask first", status: "open", active: true, point: true };
   Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
-    if (args[0] === "tries") return { tries: [plan], warning: null };
+    if (args[0] === "tries") return { tries: [{ ...plan }], warning: null };
     if (args[0] === "settings") return { review: { ask_plans: true } };
     if (args[0] === "tried") return plan;
     return [];
@@ -542,9 +542,12 @@ async function guided() {
     });
     return <TooltipProvider>{recall.view}</TooltipProvider>;
   }
-  await act(async () => root.render(<Page />));
+  let visit = 0;
+  /** Leaves the skill page and comes back to it. */
+  const reopen = () => act(async () => root.render(<Page key={++visit} />));
+  await reopen();
   await act(async () => recall.onTen!());
-  return { id, host, get recall() { return recall; }, get history() { return history; },
+  return { id, host, plan, reopen, get recall() { return recall; }, get history() { return history; },
     click: (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click()),
     close: () => act(async () => { root.unmount(); host.remove(); }) };
 }
@@ -562,7 +565,7 @@ test("Ten minutes drops a pending try when Review asks it during recall", async 
   } finally { await g.close(); }
 });
 
-test("Ten minutes keeps Your try to come back to once it was opened in this run", async () => {
+test("Ten minutes keeps Your try to come back to once it was opened in this run, until it is written up", async () => {
   const g = await guided();
   try {
     await g.click('[aria-label="Skip to Your try"]');
@@ -570,6 +573,13 @@ test("Ten minutes keeps Your try to come back to once it was opened in this run"
     expect(g.host.querySelectorAll(".ten-seg")).toHaveLength(4);
     await g.click('[aria-label="Back to Your try"]');
     expect(g.host.textContent).toContain("Did it come up?");
+    await g.click('[aria-label="Skip to Recap"]');
+    await g.reopen();
+    expect(g.host.querySelector('[aria-label="Back to Your try"]')).toBeTruthy();
+    // Written up: going back would ask, and could count, the same use twice.
+    g.plan.uses = [{ ts: new Date().toISOString() }];
+    await g.reopen();
+    expect(g.host.querySelectorAll(".ten-seg")).toHaveLength(3);
   } finally { await g.close(); }
 });
 

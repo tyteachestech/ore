@@ -348,6 +348,7 @@ export class ReviewSession<S> {
       }
     })();
     this.mounted = true;
+    const unfollow = store.follow("retired", (keys) => this.retireHeard(keys));
     const doc = typeof document === "undefined" ? null : document;
     const seen = () => this.away(!!doc?.hidden);
     doc?.addEventListener("visibilitychange", seen);
@@ -355,6 +356,7 @@ export class ReviewSession<S> {
     return () => {
       live = false;
       this.mounted = false;
+      unfollow();
       doc?.removeEventListener("visibilitychange", seen);
     };
   }
@@ -573,29 +575,60 @@ export class ReviewSession<S> {
   aside(on: boolean) {
     this.reading = on;
     this.pause();
+    if (!on) for (const id of this.crossed.splice(0)) this.recheck(id);
     // The passage's editor can change the answer under a checked exercise. Ask that one
     // afresh, keeping the session and Later order. An unrelated edit leaves the check intact.
     if (!on) return;
-    const touched = new Set<string>();
-    const stop = store.follow("exercises", (keys) => {
-      for (const e of this.queue ?? []) if (keys.includes(`exercises/${e.id}`)) touched.add(e.id);
+    return store.follow("exercises", (keys) => {
       if (this.ahead && keys.includes(`exercises/${this.ahead.id}`)) this.dropAhead();
       if (this.queue?.[0] && keys.includes(`exercises/${this.queue[0].id}`)) {
         this.turn++;
         this.changed();
       }
     });
-    return () => {
-      stop();
-      // One he retired from the passage leaves the session as he comes back.
-      for (const id of this.mounted ? touched : [])
-        void this.outOfReview(id).then((out) => {
-          if (!out || this.busy || this.end || !this.queue) return;
-          this.retired.add(id);
-          if (this.ahead?.id === id) this.dropAhead();
-          this.setQueue(this.queue.filter((e) => e.id !== id));
+  }
+  /** Exercises retired or brought back from the passage under a pause, with where each stood in the queue. */
+  private aways = new Map<string, { entry: ReviewEntry; at: number }>();
+  /** Those to look at again once he is back in Review. */
+  private crossed: string[] = [];
+  private checks: Promise<unknown> = Promise.resolve();
+  private retireHeard(keys: readonly string[]) {
+    for (const key of keys) {
+      const id = key.startsWith("retired/") ? key.slice("retired/".length) : "";
+      const at = this.queue?.findIndex((e) => e.id === id) ?? -1;
+      if (this.reading && at >= 0) this.aways.set(id, { entry: this.queue![at]!, at });
+      // What this session retires and brings back itself is not in there: it moves its own queue.
+      if (!this.aways.has(id)) continue;
+      if (!this.reading) this.recheck(id);
+      else if (!this.crossed.includes(id)) this.crossed.push(id);
+    }
+  }
+  /** One retired from the passage leaves the session once he is back in it, and comes back in when that is undone.
+   *  One at a time, each once no write is out. */
+  private recheck(id: string) {
+    this.checks = this.checks.then(async () => {
+      if (!this.mounted) return;
+      const out = await this.outOfReview(id);
+      while (this.busy) await this.idle();
+      if (!this.mounted || !this.queue) return;
+      if (this.reading) return void (this.crossed.includes(id) || this.crossed.push(id));
+      if (out) {
+        if (this.end || !this.queue.some((e) => e.id === id)) return;
+        this.retired.add(id);
+        if (this.ahead?.id === id) this.dropAhead();
+        this.setQueue(this.queue.filter((e) => e.id !== id));
+      } else if (this.retired.has(id)) {
+        const { entry, at } = this.aways.get(id)!;
+        await this.hold(async () => {
+          if (this.end) await this.reopen(this.end);
+          this.retired.delete(id);
+          this.dropAhead();
+          // Never over the one he is on.
+          const rest = this.queue ?? [];
+          this.setQueue(rest.toSpliced(Math.max(1, at), 0, entry));
         });
-    };
+      }
+    }).catch(() => {});
   }
   private hidden = false;
   private reading = false;

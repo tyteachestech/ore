@@ -1732,3 +1732,38 @@ test("an exercise retired from the passage leaves the paused session; one retire
   await t.rate("b");
   expect(t.ids()).toEqual(["c"]);
 });
+
+test("the exercise on screen, retired and brought back in the passage, keeps its checked answer", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const t = await open();
+  const turn = t.s.turn;
+  t.s.aside(true);
+  for (const sub of ["retire", "restore"]) await store.writing(touches(["card", sub, "a"]), Promise.resolve());
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  expect(t.s.turn).toBe(turn);
+});
+
+test("one retired from the passage leaves once a write that was out is done, and an Undo back in Review returns it", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const rig: { retired: string[] } = { retired: ["b"] };
+  const t = await open(rig);
+  t.s.aside(true);
+  await store.writing(touches(["card", "retire", "b"]), Promise.resolve());
+  const write = Promise.withResolvers<void>();
+  const held = t.s.hold(() => write.promise);
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  write.resolve();
+  await held;
+  await tick();
+  expect(t.ids()).toEqual(["a", "c"]);
+  rig.retired = [];
+  await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+});

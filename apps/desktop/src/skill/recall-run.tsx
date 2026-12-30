@@ -11,7 +11,7 @@ import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } fr
 import { SkillRecall, TenStrip, tenStep } from "../SkillPage";
 import { afterStep, pickPart, planTen, type Ten, type TenStep } from "../ten-minutes";
 import { passageText } from "../text";
-import { askable, markAsked, useAskable, useAsksPlans } from "../try-asked";
+import { askable, markAsked, resting, useAskable, useAsksPlans } from "../try-asked";
 import type { Notify } from "../util";
 import type { noteParts } from "../../../../packages/core/src/note-parts";
 
@@ -113,16 +113,17 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const nowTry = tries.ts?.find((t) => t.active);
   /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
   const asksPlans = useAsksPlans(), askTry = useAskable(nowTry) && asksPlans;
+  // Asked in this run and not written up yet: he can go back to it, though it counts as asked for today.
+  const tryStays = !!nowTry && planned?.opened === nowTry.id && !resting(nowTry) && asksPlans;
   // Review may have asked while he recalled the note. Keep an open form when it marks itself asked.
-  const [tryOpened, setTryOpened] = useState(false);
-  const ten = planned && planned.at !== "try" && !askTry && !tryOpened
+  const ten = planned && planned.at !== "try" && !askTry && !tryStays
     ? { ...planned, steps: planned.steps.filter(s => s !== "try") }
     : planned;
   // Asked here, so Review's check-in leaves it for today.
   useEffect(() => {
     if (ten?.at !== "try" || !nowTry) return;
     markAsked(nowTry.id);
-    setTryOpened(true); // its step stays for the rest of this run, to come back to
+    setTen((t) => t && { ...t, opened: nowTry.id });
   }, [ten?.at, nowTry?.id]);
   /** Once run on this visit, the button stays where Stop puts focus back, even when its try was just asked (F2255). */
   const [tenRan, setTenRan] = useState(false);
@@ -136,7 +137,6 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
     setTenRan(true);
     // A recall or recap he started it from ends: Stop comes back to the note, not to that.
     fresh();
-    setTryOpened(false);
     setTen(plan);
   };
   /** Stop or Esc: back on the note, at the button that started it. What he wrote in a recall stays a draft. */
@@ -155,7 +155,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
     tenButton()?.focus();
   }, [ten]);
   const tenTo = (at: TenStep) => {
-    if (at === "try" && (!asksPlans || !nowTry || !(tryOpened || askable(nowTry)))) at = "recap";
+    if (at === "try" && (!asksPlans || !nowTry || !(tryStays || askable(nowTry)))) at = "recap";
     if (ten?.part != null && at !== "read") leavePart(ten.part);
     setReading(false);
     if (at === "recall") setRound((r) => r + 1);
