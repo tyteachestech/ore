@@ -1,6 +1,7 @@
 // Search on the iPhone runs the core's own SQL over sql.js, whose stock build has FTS4, not FTS5
 // (src/phone/sqlite.ts rewrites it). Run the real search so its SQL and bindings change together.
 import { beforeAll, expect, spyOn, test } from "bun:test";
+import { Database as MacDatabase } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { LibraryIndex } from "../../../packages/core/src/db";
 import { Database, ready } from "../src/phone/sqlite";
@@ -148,3 +149,58 @@ test("a hyphenated word is one word on the phone too, and a highlight's snippet 
   expect(hits.map((h) => h.ref)).toEqual(["h1"]);
   expect(hits[0]!.snippet.replace(/[[\]]/g, "")).toBe("Voting over samples is self-consistency at work.");
 });
+
+for (const engine of ["FTS5", "FTS4"]) {
+  const make = (name: string) => {
+    const db = engine === "FTS4" ? new Database(name) : new MacDatabase(":memory:");
+    db.exec(core.match(/const SCHEMA = `([^`]+)`/)![1]!);
+    return new LibraryIndex(db as LibraryIndex["db"], { root: name });
+  };
+
+  test(`${engine} counts distinct places before limiting sources in last-touched order`, () => {
+    const lib = make("many-places");
+    try {
+      const add = (ref: string) => lib.db.run("insert into fts values ('annotation', ?, 'a', 'card: Handbook', 'Retrieval', '')", [ref]);
+      lib.db.transaction(() => {
+        for (let i = 0; i < 501; i++) add(String(i));
+        add("0"); // a copied folder
+        lib.db.run("insert into fts values ('notes', 'z', 'z', 'My notes: Essay', 'Retrieval', ''), ('skill-notes', 'practice', null, 'Notes: Practice', 'Retrieval', '')");
+        for (const [id, archived, preview] of [["old", 1, 0], ["feed", 0, 1]] as const) {
+          lib.db.run("insert into sources (path, id, indexed, archived, preview) values (?, ?, 1, ?, ?)", [id, id, archived, preview]);
+          lib.db.run("insert into fts values ('item', ?, ?, 'Title', 'Retrieval', '')", [id, id]);
+        }
+      })();
+      const groups = (limit: number) => lib.search("retriev", limit, false, ["old", "feed", "z", "a"], undefined, { fold: true });
+      expect(groups(2).map(h => [h.item, h.matches])).toEqual([["z", 1], ["a", 501]]);
+      expect(groups(3)[2]?.ref).toBe("practice");
+      const all = lib.search("retriev", Infinity, false, undefined, undefined, { only: "a" });
+      expect(all).toHaveLength(501);
+      expect(groups(2)[1]!.ref).toBe(all[0]!.ref);
+      expect(all.every(h => h.snippet.includes("[Retrieval]"))).toBe(true);
+    } finally {
+      lib.close();
+    }
+  });
+
+  test(`${engine} folded and expanded matches keep real words and exclude generated labels`, () => {
+    const lib = make("own-words");
+    try {
+      const add = (kind: string, ref: string, title: string, body: string, chars = "") =>
+        lib.db.run("insert into fts values (?, ?, 'a', ?, ?, ?)", [kind, ref, title, body, chars]);
+      add("annotation", "h", "card: Forests", "Café, self-consistency, 毎朝勉強する。", "毎 朝 勉 強 す る");
+      add("annotation", "k", "keep: Forests", "B₁₂", "B12");
+      add("notes", "n", "My notes: Forests", "Cardamom grows here.");
+      add("card", "q", "Where does water go?", "Into the soil.");
+      const title = 'Study "tips"*';
+      add("item", "a", title, "");
+      for (const mode of [{ fold: true }, { only: "a" }]) {
+        for (const [q, ref] of Object.entries({ card: "n", cafe: "h", "forests caf": "h", "self-consist": "h", "勉強": "h", b12: "k", water: "q", [title]: "a", keep: "", notes: "", forests: "" })) {
+          const hits = lib.search(q, 20, false, undefined, undefined, mode);
+          expect([q, hits.map(h => h.ref)]).toEqual([q, ref ? [ref] : []]);
+        }
+      }
+    } finally {
+      lib.close();
+    }
+  });
+}

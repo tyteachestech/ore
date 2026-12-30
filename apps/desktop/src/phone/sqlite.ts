@@ -63,8 +63,7 @@ const params = (p: unknown[]) => bind(p.length === 1 && Array.isArray(p[0]) ? p[
 const matchParams = (sql: string, p: unknown[]) => {
   const values = params(p);
   // Only the MATCH expression uses FTS syntax. Later parameters can be literal source titles.
-  const match = /\bfts match \?/i.exec(sql);
-  if (match) {
+  for (const match of sql.matchAll(/\b(?:fts|body|chars) match \?/gi)) {
     const i = sql.slice(0, match.index).split("?").length - 1;
     const term = values[i];
     if (typeof term === "string") values[i] = term.replace(/"([^"]*)"\*/g, '"$1*"');

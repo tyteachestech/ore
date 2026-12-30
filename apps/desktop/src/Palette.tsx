@@ -9,7 +9,7 @@ import { SkillIcon } from "./IconPicker";
 import { SkillChips, SkillSaid } from "./Skills";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
-import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
+import { courseThumb, landing, lessonsOf, nextLesson, ore, oreWith, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
 import { Formulas } from "./ExerciseText";
 import { aiMath } from "./math-md";
 import { cellsOnLine, FORMULA } from "./text";
@@ -285,7 +285,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const skillById = useMemo(() => new Map(skills.map((s) => [s.id, s])), [skills]);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
-  const touchedAt = useMemo(() => new Map(items.map((i) => [i.id, touched(i)])), [items]);
+  const recentIds = useMemo(() => PHONE ? byRecent.map((i) => i.id).join("\n") : null, [byRecent]);
   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
   // Rank the library once per query. Moving through the results, showing a preview or receiving
@@ -373,12 +373,19 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
-      // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
-      // theirs could be all of them and "In the text" came up empty.
-      ore<SearchHit[]>("search", opt("query", query), ...(PHONE ? ["--limit", "500"] : ["--fold"]), ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
+      // Exclude the titles already listed before limiting sources. On the phone the order is
+      // last touched first (no bm25), including when more than 500 sources match.
+      oreWith<SearchHit[]>(recentIds, "search", opt("query", query), "--fold",
+        ...(PHONE ? ["--limit", "500"] : []),
+        ...(recentIds ? ["--within"] : []),
+        ...(titled.current.length ? [opt("without", titled.current.join(","))] : []),
+      ).then(
         (rows) => {
           if (!live) return;
-          setMatches(toHits(rows));
+          const found = toHits(rows);
+          setMatches(found);
+          // Back from a result restores the places he had opened.
+          for (const h of found) if (h.item && unfolded.has(h.item) && (h.matches ?? 0) > 1) void fold([h], true);
           setError(null);
         },
         (e) => {
@@ -393,7 +400,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       live = false;
       clearTimeout(t);
     };
-  }, [q, page, searchAttempt]);
+  }, [q, page, searchAttempt, recentIds]);
 
   const retry = async () => {
     inputRef.current?.focus();
@@ -480,13 +487,11 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     };
   };
 
-  // The Mac's search answers with each source's best match and how many it has (a book's own highlights hid every
-  // other source, F1294); the phone's holds them all. The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
-  const inText = bySource(textHits(PHONE ? [...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")) : hits, listed, query));
+  const inText = bySource(textHits(hits, listed, query));
   const placesOf = (l: Hit[]) => l[0]!.matches ?? l.length;
-  const fold = async (l: Hit[]) => {
+  const fold = async (l: Hit[], restore = false) => {
     const id = l[0]!.item!;
-    if (unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
+    if (!restore && unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
     if (l.length < placesOf(l)) {
       try {
         const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
@@ -499,7 +504,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         return;
       }
     }
-    setUnfolded((u) => new Set([...u, id]));
+    if (!restore) setUnfolded((u) => new Set([...u, id]));
   };
   // The first match he opened comes into view: under the list's last row nothing seemed to happen.
   useEffect(() => {

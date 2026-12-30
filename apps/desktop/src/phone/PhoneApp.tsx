@@ -1,5 +1,5 @@
 import { addedAgain, importHistory } from "../import-actions";
-import { sourceLists } from "../source-rows";
+import { sourceLists, useSourceSearch, WantsLine } from "../source-rows";
 import { store } from "../store";
 // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
@@ -20,7 +20,6 @@ import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick 
 import { usePullToSearch } from "./pull-search";
 import { EmptyStart, Home, rowLine } from "../Home";
 import type { Sub } from "../Forge";
-import { ranked } from "../match";
 import { SkillPage } from "../SkillPage";
 import { PhoneSettings } from "./Settings";
 import { useSyncJob } from "../Settings";
@@ -36,13 +35,13 @@ import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { PickBar } from "../PickBar";
 import { linesOf, type Line } from "../lines";
 import { FIELDS, kindLabel, oneSkill, options, passes, summary, toggle, type Filter } from "../filters";
-import { Palette } from "../Palette";
+import { Palette, snippet } from "../Palette";
 import { SkillEditor, SkillSaid, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
+import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -266,7 +265,7 @@ type RowActions = {
 };
 
 /** A list row with Mail's swipes (row-swipe.ts): left archives, right moves it between To read and Done. */
-function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowActions; onOpen: (id: string) => void }) {
+function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item; passage?: ReactNode; row: RowActions; onOpen: (id: string) => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
   const filling = useFilling(item.id);
@@ -274,7 +273,8 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
   picking.current = !!row.picked;
   const on = !!row.picked?.includes(item.id);
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
-  const line = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
+  const said = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
+  const line = item.unavailable ? said : passage ?? said;
   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
   const { side, swiped } = useRowSwipe(ref, {
     // While he picks, a row only takes taps, as Mail's do in Select.
@@ -312,7 +312,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
           ) : (
             <span className="phone-title phone-lined">
               <span>{item.title}</span>
-              {line && <small>{line}</small>}
+              {line && <small className={passage ? "palette-passage" : undefined}>{line}</small>}
             </span>
           )}
           {/* A finished lesson's tick, as in the Mac's list of a course. */}
@@ -350,7 +350,7 @@ function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Lin
 
 /** The list stays mounted behind the Reader for its Back swipe. Avoid rebuilding hundreds
  *  of inert rows while reading. Back always renders with current data and handlers. */
-const Rows = memo(function Rows({ lines, row, onOpen, place }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void; place?: string }) {
+const Rows = memo(function Rows({ lines, row, onOpen, place, search }: { lines: Line[]; search?: ReturnType<typeof useSourceSearch>; row: RowActions; onOpen: (id: string) => void; place?: string }) {
   // Keep every title, selection and button available to VoiceOver and scroll restoration.
   // As on the Mac, only build the heavy context menus as their rows approach the screen.
   const list = useId();
@@ -360,9 +360,11 @@ const Rows = memo(function Rows({ lines, row, onOpen, place }: { lines: Line[]; 
         {lines.map((l, i) => {
           const key = l.kind === "course" ? `course:${l.id}` : l.item.id;
           const id = `${list}-${key}`;
+          const snip = search?.hits.snip.get(key);
           return (
             <OnScreen id={id} key={key} full={i < 24}>
-              {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} />}
+              {search && snip === "" && <WantsLine id={key} want={search.wantSnippet} />}
+              {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} passage={search && snip ? snippet(snip, search.hits.q) : undefined} />}
             </OnScreen>
           );
         })}
@@ -1365,9 +1367,11 @@ function LibraryApp() {
   const skillOf = skills.find((s) => s.id === skill);
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
   const childItems = child === "archive" ? archived : loose;
-  const mine = skill ? (items ?? []).filter((i) => i.skills.includes(skill)) : [];
+  const mine = useMemo(() => skill && items ? items.filter((i) => i.skills.includes(skill)) : [], [items, skill]);
   const q = skillQuery.trim();
-  const matches = skill && q ? ranked(mine, q, searchFieldsOf(mine, skills)) : [];
+  // Searched, the sources that match, best first, lessons on their own (the Mac's filter, D203).
+  const readingSearch = useSourceSearch(mine, skills, q, confirmed);
+  const matches = skill && q ? [...readingSearch.byTitle, ...readingSearch.byText] : [];
   // A skill search and a filtered list show individual lessons; otherwise a course stands for them.
   const list = course ? courseOf : skill ? (q ? matches : mine) : child ? childItems : shownItems;
   const grouped = !course && (skill ? !q : child ? child === "loose" : !filters.length);
@@ -1723,6 +1727,8 @@ function LibraryApp() {
               phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || (reviewing && !paused) || settings || (skillSub && skillSub !== "note")) }}
             >
               {(() => {
+                const { hits } = readingSearch;
+                const current = hits.q === q ? readingSearch : undefined;
                 const readingRow = { ...row, mayAnswer };
                 const found: Line[] = matches.map((item) => ({ kind: "item", item }));
                 const next = linesOf(mine, "toread");
@@ -1734,7 +1740,12 @@ function LibraryApp() {
                     {readStatus}
                     {!course && pickBar}
                     {q ? (
-                      found.length ? <Rows lines={found} row={readingRow} onOpen={open} /> : <p className="quiet">No sources match “{q}”.</p>
+                      <>
+                        {found.length > 0 && <Rows lines={found} row={readingRow} search={current} onOpen={(id) => open(id, current?.hits.at.get(id))} />}
+                        {!readStatus && (!current ? <p className="quiet"><Working label="Searching sources…" /></p>
+                          : hits.error ? <p className="quiet" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</p>
+                          : !found.length && <p className="quiet">No sources match “{q}”.</p>)}
+                      </>
                     ) : (
                       <>
                         {/* Up next as big pictures, a shelf he swipes along (Apple Books' Continue); Done as plain rows. */}

@@ -2,7 +2,7 @@ import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
 import { tellUndrafted } from "./drafting";
 import { addedAgain, courseAdded, importHistory } from "./import-actions";
-import { sourceLists } from "./source-rows";
+import { sourceLists, useSourceSearch, WantsLine } from "./source-rows";
 import { ranked } from "./match";
 import { AskIcon, ReadIcon, Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
@@ -21,7 +21,7 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseAuthor, courseThumb, inListOrder, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab } from "./ore";
+import { cancelOre, courseAuthor, courseThumb, inListOrder, lessonsOf, loadSkills, ore, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type Skill, type Tab, type Today, inTab } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -40,7 +40,7 @@ import { Settings, useReminderAgent, type SettingsSection } from "./Settings";
 import { Shortcuts } from "./Shortcuts";
 import { SkillIcon } from "./IconPicker";
 import { Hint } from "./Hint";
-import { LongList, OnScreen, useLite } from "./Lite";
+import { LongList, OnScreen } from "./Lite";
 import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
@@ -1331,22 +1331,13 @@ export function App() {
    *  finds it), then sources whose text, highlights or note match (`ore search`), each with its line. */
   const filterRef = useRef<HTMLInputElement>(null);
   const q = query.trim();
-  const pasted = useRef<string | null>(null);
+  const { byTitle, byText, titled, hits, wantSnippet, pasted } = useSourceSearch(tabRows, skills, q, sourcesReady);
   const searchSources = (value: string, input?: InputEvent) => {
     const next = value.trim();
     pasted.current = next !== q && input?.inputType === "insertFromPaste" && !input.isComposing ? next : null;
     setQuery(value);
     setCursor(null);
   };
-  /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
-   *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
-   *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
-  const [hits, setHits] = useState<{ q: string; snip: Map<string, string>; at: Map<string, string | undefined>; error?: string }>({ q: "", snip: new Map(), at: new Map() });
-  const fieldsOf = useMemo(() => searchFieldsOf(tabRows, skills), [tabRows, skills]);
-  const byTitle = useMemo(() => (q ? ranked(tabRows, q, fieldsOf) : tabRows), [tabRows, q, fieldsOf]);
-  const titled = useMemo(() => new Set(byTitle), [byTitle]);
-  /** The rows a match in the text can add, in the list's order (one per line, `--within`): the first ones get their line. */
-  const rest = useMemo(() => (q ? tabRows.flatMap((r) => (titled.has(r) ? [] : [r.id])).join("\n") : ""), [q, tabRows, titled]);
   /** The other tabs that hold a source known by the words, when this one has none: the search says where it is
    *  (an archived source he looked for read as gone, real-use rounds 8 to 13). By name only, as the first rows are. */
   const elsewhere = useMemo(() => {
@@ -1358,55 +1349,6 @@ export function App() {
       return n ? [{ id: t.id, label: t.label, n }] : [];
     });
   }, [q, byTitle, inSkill, archivedInSkill, status, filters, skills]);
-  /** Rows past those, shown without their line, ask for it as they near the screen. */
-  const asked = useRef(new Set<string>());
-  const wanted = useRef(new Set<string>());
-  const flushWanted = useRef(0);
-  useEffect(() => {
-    if (!q || !sourcesReady) return;
-    const paste = pasted.current === q;
-    pasted.current = null;
-    let live = true;
-    const t = setTimeout(() => {
-      oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
-        (r) => {
-          const snip = new Map<string, string>();
-          const at = new Map<string, string | undefined>();
-          for (const h of r) if (h.item) (snip.set(h.item, h.snippet ?? ""), at.set(h.item, landing(h, q)));
-          if (!live) return;
-          asked.current = new Set();
-          setHits({ q, snip, at });
-        },
-        (e) => live && setHits({ q, snip: new Map(), at: new Map(), error: errorText(e) }),
-      );
-    }, paste ? 0 : 120);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [q, rest, sourcesReady]);
-  const wantSnippet = useCallback(
-    (id: string) => {
-      if (asked.current.has(id)) return;
-      asked.current.add(id);
-      wanted.current.add(id);
-      clearTimeout(flushWanted.current);
-      flushWanted.current = window.setTimeout(() => {
-        const ids = [...wanted.current];
-        wanted.current = new Set();
-        const at = hits.q;
-        oreWith<SearchHit[]>(ids.join("\n"), "search", opt("query", at), "--sources", "--within").then(
-          (r) => setHits((h) => (h.q !== at ? h : { ...h, snip: new Map([...h.snip, ...r.flatMap((x) => (x.item && x.snippet ? [[x.item, x.snippet] as const] : []))]) })),
-          () => {}, // the row keeps no line, as before it asked
-        );
-      }, 50);
-    },
-    [hits.q],
-  );
-  const byText = useMemo(
-    () => (q && hits.q === q ? tabRows.filter((r) => hits.snip.has(r.id) && !titled.has(r)) : []),
-    [tabRows, titled, hits, q],
-  );
   /** Opens a row of the list: one found by its text at the match, as ⌘K opens it. */
   const openRow = useCallback(
     (id: string) => openSource(id, byText.some((r) => r.id === id) && (place === "sources" || onSkillPage) ? hits.at.get(id) : undefined),
@@ -2878,13 +2820,4 @@ function DragRow({ id, dragged, children, ref, ...props }: { id: string; dragged
       <span role="gridcell" className="cell">{children}</span>
     </div>
   );
-}
-
-/** A row found in its text but shown without its line: asks for it once the row nears the screen. */
-function WantsLine({ id, want }: { id: string; want: (id: string) => void }) {
-  const lite = useLite();
-  useEffect(() => {
-    if (!lite) want(id);
-  }, [lite, id, want]);
-  return null;
 }

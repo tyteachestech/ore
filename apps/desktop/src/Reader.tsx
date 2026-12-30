@@ -1103,6 +1103,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** ⌘F: open with the bump that refocuses it; the query stays for the next ⌘F, as in Safari. `note`:
    *  opened by ⌘K on a match in the source note, so it searches only there. */
   const [find, setFind] = useState<{ open: boolean; focus: number; query: string; note?: boolean; near?: string }>({ open: false, focus: 0, query: "" });
+  const cancelNoteFind = useRef<() => void>(undefined);
   const [barsHidden, setBarsHidden] = useState(false);
   const lastTop = useRef(0);
   // When his finger last moved the text: never, at first. A 0 here made the first two seconds after a launch
@@ -1648,7 +1649,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       p.onShowSide("note", true);
       // An exercise made from the note: no words to find in it.
       if (!query) return;
-      return onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
+      cancelNoteFind.current = onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
+      return cancelNoteFind.current;
     }
   }, [ready, p.jumpTo]);
 
@@ -2244,6 +2246,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     lastClosed.current = closedBook;
     if (lastOpen.current === notesShown) return;
     lastOpen.current = notesShown;
+    // Both Back and the edge swipe leave the note. Its text can still be loading off screen.
+    if (PHONE && !notesShown) {
+      cancelNoteFind.current?.();
+      setFind((f) => f.note ? { open: false, focus: f.focus, query: "" } : f);
+    }
     // An arrow along the panel's tabs opened or left the note: the keys stay on the tabs, for the next arrow
     // (F1578). A click on a tab holds no keyboard ring, so the note still takes the caret.
     if (document.activeElement?.matches(`.side-tabs [role=tab][data-tab="${sideTab}"]:focus-visible`)) return;
@@ -4269,7 +4276,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const closeFind = () => {
     setFind((f) => ({ ...f, open: false }));
-    scrollRef.current?.focus({ preventScroll: true });
+    (PHONE && notesShown ? sideBody : scrollRef).current?.focus({ preventScroll: true });
   };
 
   const copyLink = (item: Item) =>
@@ -4671,6 +4678,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
     : undefined;
 
+  const phoneNoteFind = PHONE && find.note;
+  const findBar = find.open && !closedBook && (
+    <FindBar
+      // Text read in order: the source and, when it is open, the note. Collected has its own filter, and the
+      // Original tab is a picture of the page (D219).
+      roots={() => [...(find.note ? [] : [pageRef.current]), notesShown ? sideBody.current : null]}
+      scope={find.note ? "note" : notesShown ? "source and note" : "source"}
+      within={readerRef.current}
+      query={find.query}
+      near={find.near}
+      onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
+      focus={find.focus}
+      onClose={closeFind}
+      onJump={() => {
+        if (words) following.current = false;
+        dropEarlyLink();
+        // A search result's own words, not a Find he typed here.
+        if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
+        findMarked.current = true;
+      }}
+    />
+  );
+
   return (
     <div className={`reader${closedBook ? " quizzing" : ""}${PHONE && panelShown ? " noting" : ""}${barsHidden && !find.open ? " bars-hidden" : ""}`} ref={readerRef}>
       {/* On the phone the page slid away is out of reach of VoiceOver and Tab, as a pushed screen's is. */}
@@ -4750,27 +4780,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           </button>
         </Hint>
       )}
-      {find.open && !closedBook && (
-        <FindBar
-          // Text read in order: the source and, when it is open, the note. Collected has its own filter, and the
-          // Original tab is a picture of the page (D219).
-          roots={() => [...(find.note ? [] : [pageRef.current]), notesShown ? readerRef.current?.querySelector<HTMLElement>(".mynotes-text") : null]}
-          scope={find.note ? "note" : notesShown ? "source and note" : "source"}
-          within={readerRef.current}
-          query={find.query}
-          near={find.near}
-          onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
-          focus={find.focus}
-          onClose={closeFind}
-          onJump={() => {
-            if (words) following.current = false;
-            dropEarlyLink();
-            // A search result's own words, not a Find he typed here.
-            if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
-            findMarked.current = true;
-          }}
-        />
-      )}
+      {!phoneNoteFind && findBar}
       {barShown && (
         <div ref={touchBar} className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
@@ -5174,7 +5184,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           original={!!pdf || !!deck}
           tool={questionsShown && !PHONE && <SearchButton label="Filter collected" button={sideFilterButton} pressed={sideFilterShown} onClick={() => (sideFilterShown ? (setSideFilter(""), setSideFiltering(false)) : setSideFiltering(true))} />}
           bar={
-            questionsShown && !PHONE && sideFilterShown && (
+            phoneNoteFind && notesShown ? findBar : questionsShown && !PHONE && sideFilterShown && (
               <SearchField
                 className="side-filter"
                 label="Filter collected"
