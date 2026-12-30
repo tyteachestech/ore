@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
 import { Locked, withLock } from "../lock.ts";
-import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
+import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, wasHere, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
@@ -76,7 +76,7 @@ function requireLocal(root: string) {
   if (path.startsWith(join(homedir(), "Library/Mobile Documents") + "/")) throw new Error("This library is in iCloud Drive. Use the ~/Ore link to copy and verify it before turning on Ore Sync.");
 }
 
-const knownFiles = (state: State) => Object.values(state.files).filter((f) => f.hash !== null).map((f) => f.path);
+const knownFiles = (state: State) => Object.values(state.files).filter(wasHere).map((f) => f.path);
 
 /** A stale Show button must never make a key or turn sync back on. */
 export function showCode(root = libraryRoot()): string {

@@ -3,7 +3,7 @@
 // on screen, and as it leaves (iOS gives a few seconds). The library key is the Mac's recovery code, kept in the
 // Keychain; the session stays in the shell (`sync_call`), never in the page.
 import { invoke } from "@tauri-apps/api/core";
-import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
+import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, wasHere, type Result, type State } from "../../../../packages/core/src/sync/client";
 import { fileId, fromRecoveryCode, keysFrom, recoveryCode, type Keys } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
@@ -239,7 +239,7 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       // A restored or recreated folder can have a valid cursor but none of its files.
       // Check before pulling. Even one new remote edit could disguise the loss.
       if (saved && !settings()) {
-        const known = Object.values(saved.files).filter((f) => f.hash !== null);
+        const known = Object.values(saved.files).filter(wasHere);
         if (known.some((f) => f.path === "skills.yaml") || (known.length && !known.some((f) => existsSync(`${prefix}/${f.path}`))))
           throw new Error(MISSING_LIBRARY);
       }
@@ -275,7 +275,7 @@ const flight = singleFlight(async (): Promise<Result | null> => {
         // A different code tried offline, or refused by the library, must not replace a
         // paused device’s last good history with an untouched cursor. Files the server took count
         // too: another device's write in between leaves the cursor where it was.
-        if (saved || state.seq || Object.keys(state.files).length) await save();
+        if (saved || state.seq || Object.values(state.files).some((f) => f.version)) await save();
         throw e;
       }
       await save();

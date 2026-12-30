@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import fs, { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
@@ -215,7 +215,12 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
           onDisk(p, () => writeFileSync(staged, bytes));
           unchanged(p, before);
           alone(p);
-          onDisk(p, () => renameSync(staged, full));
+          // An editor or an agent takes no lock: a new file takes its name only while it is free. The library's lock needs
+          // hard links already (lock.ts).
+          onDisk(p, () => (before ? renameSync(staged, full) : fs.linkSync(staged, full)));
+        } catch (e) {
+          const { code, syscall } = e as NodeJS.ErrnoException;
+          throw code === "EEXIST" && syscall === "link" ? new Changed(p) : e;
         } finally {
           if (existsSync(staged)) rmSync(staged); // A path too long for the disk can't be removed either.
         }

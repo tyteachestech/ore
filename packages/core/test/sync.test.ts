@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, jest, test } from "bun:test";
 import * as fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, wasHere, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
@@ -685,6 +685,155 @@ describe("devices in step", () => {
     await sync(mac!.d);
     expect(mac!.text()[path]).toBe("Notes\nPhone\nNew\nMac");
     expect(phone!.text()).toEqual(mac!.text());
+  });
+
+  // The line can also drop part way through the answer: a 200 with nothing in it.
+  test.each([["deleted", null, new Error("the line dropped")], ["edited", "a slip\n", new Error("the line dropped")], ["deleted", null, new SyncError("the line dropped", 200)]])("a file %s here, the server's answer lost, then put back as it was, stays put back on both devices", async (_, slip, lost) => {
+    const server = standIn();
+    const path = "items/2026/a/notes.md";
+    const start = { "skills.yaml": "skills: []\n", [path]: "his words\n" };
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    if (slip) mac!.map.set(path, enc.encode(slip));
+    else mac!.map.delete(path);
+    const dropped: Remote = { ...server.remote, put: async (...a) => {
+      await server.remote.put(...a);
+      throw lost;
+    } };
+    await expect(sync({ ...mac!.d, remote: dropped })).rejects.toThrow("the line dropped");
+    // ⌘Z, then the app is opened again: what sync knows is what it saved.
+    mac!.map.set(path, enc.encode("his words\n"));
+    mac!.d.state = JSON.parse(JSON.stringify(mac!.d.state));
+    expect((await sync(mac!.d)).conflicts).toEqual([]);
+    await sync(phone!.d);
+    expect(mac!.text()).toEqual(start);
+    expect(phone!.text()).toEqual(start);
+  });
+
+  test("a delete the server refused, then undone, isn't mistaken for the same delete made on another device since", async () => {
+    const server = standIn();
+    const path = "items/2026/a/notes.md";
+    const [mac, phone] = await devices(2, server.remote, [{ "skills.yaml": "skills: []\n", [path]: "his words\n" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete(path);
+    await expect(sync({ ...mac!.d, remote: { ...server.remote, put: async () => { throw new SyncError("Sign in again.", 401); } } })).rejects.toThrow("Sign in again.");
+    mac!.map.set(path, enc.encode("his words\n"));
+    phone!.map.delete(path);
+    await sync(phone!.d);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(Object.keys(mac!.text())).toEqual(["skills.yaml"]);
+    expect(Object.keys(phone!.text())).toEqual(["skills.yaml"]);
+  });
+
+  test("a delete here that never reached the server, then undone, isn't mistaken for the same delete made on another device", async () => {
+    const server = standIn();
+    const path = "items/2026/a/notes.md";
+    const [mac, phone] = await devices(2, server.remote, [{ "skills.yaml": "skills: []\n", [path]: "his words\n" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete(path);
+    await expect(sync({ ...mac!.d, remote: { ...server.remote, put: async () => { throw new Error("offline"); } } })).rejects.toThrow("offline");
+    mac!.map.set(path, enc.encode("his words\n"));
+    // Another file that can't come in yet doesn't keep the mark.
+    phone!.map.set("items/2026/b/doc.md", enc.encode("new\n"));
+    await sync(phone!.d);
+    const read = mac!.d.files.read;
+    mac!.d.files.read = async (p) => {
+      if (p.startsWith("items/2026/b/")) throw new Away(p);
+      return read(p);
+    };
+    expect((await sync(mac!.d)).pending).toBe(true);
+    await sync(phone!.d);
+    phone!.map.delete(path);
+    await sync(phone!.d);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(Object.keys(mac!.text())).toEqual(["skills.yaml"]);
+    expect(Object.keys(phone!.text()).sort()).toEqual(["items/2026/b/doc.md", "skills.yaml"]);
+  });
+
+  test.each([["answered", false], ["lost too", true]])("a delete the server takes only after he put the file back and synced again (%s) doesn't delete it", async (_, lost) => {
+    const server = standIn();
+    const path = "items/2026/a/notes.md";
+    const start = { "skills.yaml": "skills: []\n", [path]: "his words\n" };
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete(path);
+    let late = () => server.remote.put("", 0, null, 0);
+    await expect(sync({ ...mac!.d, remote: { ...server.remote, put: async (...a) => {
+      late = () => server.remote.put(...a);
+      throw new Error("the line dropped");
+    } } })).rejects.toThrow("the line dropped");
+    mac!.map.set(path, enc.encode("his words\n"));
+    // Sent again: it arrives first, or its line drops as well and the delete arrives first.
+    if (lost) await expect(sync({ ...mac!.d, remote: { ...server.remote, put: async () => { throw new Error("the line dropped"); } } })).rejects.toThrow("the line dropped");
+    else await sync(mac!.d);
+    expect((await late()).ok).toBe(lost);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(mac!.text()).toEqual(start);
+    expect(phone!.text()).toEqual(start);
+  });
+
+  test("a file put back on one device beats an older delete another device had not sent", async () => {
+    const server = standIn();
+    const start = { "skills.yaml": "skills: []\n", "items/2026/a/doc.md": "words\n" };
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("items/2026/a/doc.md");
+    phone!.map.delete("items/2026/a/doc.md");
+    await sync(phone!.d);
+    phone!.map.set("items/2026/a/doc.md", enc.encode("words\n"));
+    await sync(phone!.d);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(mac!.text()).toEqual(start);
+    expect(phone!.text()).toEqual(start);
+  });
+
+  test.each([["new", false], ["made where another device had deleted one", true]])("a file (%s) whose answer was lost, then gone with its folder, stops the sync", async (_, deleted) => {
+    const server = standIn();
+    const { mkdirSync, renameSync } = await import("node:fs");
+    const lib = await tempLibrary();
+    const [other] = await devices(1, server.remote, [{}]);
+    if (deleted) {
+      other!.map.set("items/a/doc.md", enc.encode("old\n"));
+      await sync(other!.d);
+      other!.map.delete("items/a/doc.md");
+      await sync(other!.d);
+    }
+    const state = emptyState();
+    const run = (remote = server.remote) => sync({ keys: other!.d.keys, remote, files: folderFiles(lib, Object.values(state.files).filter(wasHere).map((f) => f.path)), state });
+    await run();
+    mkdirSync(join(lib.root, "items/a"), { recursive: true });
+    await Bun.write(join(lib.root, "items/a/doc.md"), "new\n");
+    await expect(run({ ...server.remote, put: async (...a) => {
+      await server.remote.put(...a);
+      throw new Error("the line dropped");
+    } })).rejects.toThrow("the line dropped");
+    renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+    await expect(run()).rejects.toThrow(LIBRARY_GONE);
+    await sync(other!.d);
+    expect(other!.text()["items/a/doc.md"]).toBe("new\n");
+  });
+
+  test("a first sync cut off as the server took a file: his edit since is a newer version, never set aside", async () => {
+    const server = standIn();
+    const [mac] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n" }]);
+    const dropped: Remote = { ...server.remote, put: async (...a) => {
+      await server.remote.put(...a);
+      throw new Error("the line dropped");
+    } };
+    await expect(sync({ ...mac!.d, remote: dropped })).rejects.toThrow("the line dropped");
+    mac!.map.set("skills.yaml", enc.encode("skills: [reading]\n"));
+    expect((await sync(mac!.d)).replaced).toBeUndefined();
+    expect(mac!.text()).toEqual({ "skills.yaml": "skills: [reading]\n" });
+    expect(mac!.kept.size).toBe(0);
   });
 
   test("losing the connection while fetching a note’s common version leaves both edits for the next sync", async () => {
@@ -1490,6 +1639,31 @@ describe("a library that lost its files", () => {
     await sync(phone!.d);
     expect(Object.keys(phone!.text())).toEqual(["cards/c0.md", "skills.yaml"]);
   });
+});
+
+test.each([["new", null], ["one that was here", "as last synced\n"]])("a note saved by another program while a file coming in is being written (%s) stays, for the next sync to merge", async (_, was) => {
+  const lib = await tempLibrary();
+  const path = "items/2026/a/notes.md";
+  const full = join(lib.root, path);
+  if (was) await Bun.write(full, was);
+  else (await import("node:fs")).mkdirSync(dirname(full), { recursive: true });
+  // Saves its note as soon as anything new shows beside it, as an editor that takes no lock may.
+  const editor = Bun.spawn([process.execPath, "-e", `
+    const { readdirSync, writeFileSync } = require("node:fs");
+    const [dir, full] = process.argv.slice(-2);
+    process.stdout.write("ready");
+    while (!readdirSync(dir).some((n) => n.endsWith(".tmp")));
+    writeFileSync(full, "unsynced draft");
+  `, dirname(full), full], { stdout: "pipe" });
+  await editor.stdout.getReader().read();
+  const files = folderFiles(lib);
+  // Big enough that writing it takes far longer than the editor's save.
+  const wrote = await files.write(path, new Uint8Array(100_000_000).fill(97), was === null ? null : enc.encode(was)).catch((e) => e);
+  await editor.exited;
+  expect(await Bun.file(full).slice(0, 20).text()).toBe("unsynced draft");
+  expect(wrote).toBeInstanceOf(Changed);
+  expect((await files.list()).filter((p) => p.startsWith("items/"))).toEqual([path]);
+  expect([...new Bun.Glob("**/*.tmp").scanSync({ cwd: lib.root, dot: true })]).toEqual([]);
 });
 
 test("the Mac sets a replaced copy aside in .ore/conflicts, which never syncs (F2163)", async () => {
