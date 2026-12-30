@@ -179,7 +179,7 @@ export function sweep(phone: boolean) {
     if (!unseen.has(el))
       unseen.set(el, later(400).then(() => {
         unseen.delete(el);
-        if (el.isConnected && live(el) && opacity(el) < 0.05) add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)");
+        if (el.isConnected && live(el) && !moving(el) && seen(el).whole && opacity(el) < 0.05) add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)");
       }));
   };
 

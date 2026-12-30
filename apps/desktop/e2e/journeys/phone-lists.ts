@@ -1298,18 +1298,23 @@ journey("every-control sweep: a control cut by the side of the screen only for a
   await put("probe left cut", 400);
   await page.clock.fastForward("00:02");
   await page.waitForFunction(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "probe moving in")?.style.left === "20px");
-  // One cut as the journey's last check starts, home just after.
-  await put("probe at the end", 500);
-  // And one not yet drawn, as a held row's menu is on its first frame (CI on #1009).
-  await put("probe fading in", 600);
-  await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent === "probe fading in")!; b.style.left = "20px"; b.style.opacity = "0"; });
   const seen = await page.evaluate(async () => {
     const w = window as unknown as { __controlsCheck: () => Promise<string[]>; __controls: Map<string, string> };
+    // One cut as the journey's last check starts, and one not yet drawn, as a held row's menu is on its first frame
+    // (CI on #1009): both home just after. Put here, not from the runner: its round trips can outlast the 400 ms (F981).
+    const put = (name: string, css: string) => {
+      const b = document.body.appendChild(document.createElement("button"));
+      b.textContent = name;
+      b.style.cssText = `position: fixed; width: 120px; height: 48px; z-index: 99999; ${css}`;
+      return b;
+    };
+    const end = put("probe at the end", "left: -60px; top: 500px");
+    const fading = put("probe fading in", "left: 20px; top: 600px; opacity: 0");
     const last = w.__controlsCheck();
     // 100 ms on real time (the page's timers are the faked clock's).
     await document.documentElement.appendChild(document.createElement("i")).animate([{ opacity: 0 }, { opacity: 0 }], 100).finished;
-    [...document.querySelectorAll("button")].find((b) => b.textContent === "probe at the end")!.style.left = "20px";
-    [...document.querySelectorAll("button")].find((b) => b.textContent === "probe fading in")!.style.opacity = "1";
+    end.style.left = "20px";
+    fading.style.opacity = "1";
     const found = (await last).filter((f) => f.includes("probe "));
     for (const k of [...w.__controls.keys()]) if (k.includes("probe ")) w.__controls.delete(k);
     for (const b of document.querySelectorAll("button")) if (b.textContent?.startsWith("probe ")) b.remove();
