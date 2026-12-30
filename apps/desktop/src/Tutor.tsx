@@ -585,10 +585,10 @@ const STARTERS_READING: [string, Icon][] = [["Explain this simply", TextAlignLef
 const STARTERS: [string, Icon][] = [["What have I been learning?", Stack], ["Explain something I saved", BookOpen], ["Practice", PencilSimple]];
 
 /** The tutor (D128): a chat docked at the window's right, like Notion AI's and Linear's Ask panels,
- *  opened from the bubble at the bottom left or ⌘J. It sees the source he is reading (the chip over
+ *  opened from the bubble at the bottom right or ⌘J. It sees the source he is reading (the chip over
  *  the field, removable) and what he @-mentions, answers from his sources with numbered citations that open the passage
  *  (the panel stays), says when an answer is from general knowledge, and gives hints, not answers, on
- *  practice. It floats over the bottom left corner (floating is Notion AI's default) or docks at the right in the
+ *  practice. It floats over the bottom right corner (floating is Notion AI's default) or docks at the right in the
  *  side panel's place; the header switches, and the choice is remembered. The thread lives in App, so
  *  it survives navigation; + starts a new one. */
 export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, skillPage, sources, skills, onOpen, onClose, onQuiz, onWrite }: {
@@ -597,7 +597,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   onWrite: (exercise: { heading: string; prompts: string[] }, source: { id: string; title: string }) => void;
   /** Quiz me: Review on his due cards in these skills (none: all of them). */
   onQuiz: (skills: string[]) => void;
-  /** Docked at the right, in the side panel's place; else floating over the bottom left corner. */
+  /** Docked at the right, in the side panel's place; else floating over the bottom right corner. */
   docked: boolean;
   onFit: () => void;
   /** What @ can point at. */
@@ -1628,7 +1628,7 @@ function Cases({ cases, open, said, onSaid, onSend }: { cases: string[]; open: b
 
 const FileIcon = ({ kind }: { kind: ChatFile["kind"] }) => (kind === "image" ? <Image size={12} aria-hidden="true" /> : kind === "pdf" ? <FilePdf size={12} aria-hidden="true" /> : <FileText size={12} aria-hidden="true" />);
 
-/** The tutor's button (D492, after Notion AI's bubble; at the bottom left): the mole, where the floating tutor
+/** The tutor's button (D494, after Notion AI's at the bottom right): the mole, where the floating tutor
  *  opens. A reply that landed while it was closed comes out of it as a speech bubble (D159, after Cult UI's
  *  speech bubble): a click opens the tutor at it. */
 /** The mole comes out of its hole once a launch, not each time the tutor closes (⌘J is a 100-times-a-day key). */
@@ -1662,7 +1662,7 @@ export function TutorBubble({ onOpen, said = null, failed = false, thinking = fa
           </svg>
         </div>
       )}
-      <Hint text={name} keys={keys} side={said ? "top" : "right"}>
+      <Hint text={name} keys={keys} side={said ? "top" : "left"}>
         <button
           ref={mole}
           className="tutor-bubble"

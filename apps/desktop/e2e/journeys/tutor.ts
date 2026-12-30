@@ -14,12 +14,12 @@ function quizRequest(page: Page, ...skills: string[]) {
   });
 }
 
-journey("tutor mole: it sits at the bottom left on every screen, a quiz panel's too, and pages keep room to scroll clear of it (D492)", async (page) => {
+journey("tutor mole: it sits at the bottom right on every screen, left of a quiz panel, and pages keep room to scroll clear of it (D494, D168)", async (page) => {
   const button = page.getByRole("button", { name: "Open the tutor" });
   const vp = page.viewportSize()!;
   const check = async (where: string, scroller: string) => {
     const b = (await button.boundingBox())!;
-    if (Math.abs(b.x - 16) > 1 || Math.abs(vp.height - (b.y + b.height) - 16) > 1) throw new Error(`${where}: the mole is not 16px in from the bottom left corner (${b.x}, ${b.y})`);
+    if (Math.abs(vp.width - (b.x + b.width) - 16) > 1 || Math.abs(vp.height - (b.y + b.height) - 16) > 1) throw new Error(`${where}: the mole is not 16px in from the bottom right corner (${b.x}, ${b.y})`);
     // The last line of what scrolls under it can come up above it.
     const room = await page.locator(scroller).first().evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
     if (room < vp.height - b.y) throw new Error(`${where}: ${scroller} keeps ${room}px at its foot, less than the mole's ${vp.height - b.y}px`);
@@ -32,9 +32,16 @@ journey("tutor mole: it sits at the bottom left on every screen, a quiz panel's 
   await check("reader", ".mynotes-text");
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.locator("section.quiz").waitFor();
-  await check("Finish", ".sidebar");
-  const [radio, quiz] = [(await page.locator(".radio-orb").boundingBox())!, (await page.locator("section.quiz").boundingBox())!];
-  if (radio.x + radio.width > quiz.x) throw new Error("the quiz panel covers the radio");
+  // Finish holds the corner: the mole and his chat stand to its left, and the source's lines end before him.
+  const edge = (sel: string, side: "left" | "right") => page.evaluate(([sel, side]) => document.querySelector(sel!)!.getBoundingClientRect()[side as "left"], [sel, side]);
+  await until("the mole is left of Finish", async () => (await edge(".tutor-bubble", "right")) <= (await edge("section.quiz", "left")));
+  await until("the lines end before the mole", async () => (await edge(".reader-scroll .doc", "right")) <= (await edge(".tutor-bubble", "left")));
+  await page.setViewportSize({ width: 900, height: 700 });
+  await button.click();
+  await page.locator("aside.tutor.float").waitFor();
+  await until("his chat is left of Finish", async () => (await edge("aside.tutor.float", "right")) <= (await edge("section.quiz", "left")));
+  await page.keyboard.press("Meta+j");
+  await page.locator("aside.tutor").waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
 });
 
@@ -158,8 +165,6 @@ journey("tutor: words he selects in the source ride with his next message as a v
   const chip = tutor.locator(".tutor-chip", { has: page.getByRole("button", { name: "Leave the selected words out" }) });
   await field.waitFor();
   if (await chip.count()) throw new Error("a quote with nothing selected");
-  await chatMode(page, "Sidebar"); // floating, it stands over the start of the lines he selects
-  await until("the page is still", async () => (await page.locator("html[data-morph]").count()) === 0);
   // A few words that sit in one run of text, from the nth paragraph long enough to have them.
   const wordsOf = (n: number) => page.evaluate((n) => {
     const runs = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8).slice(0, 1));
@@ -200,7 +205,6 @@ journey("tutor: words he selects in the source ride with his next message as a v
   await field.fill("And then?");
   await page.keyboard.press("Enter");
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
-  await chatMode(page, "Floating");
 });
 
 // F2298 (learning week, 2026-12-22): ⌘J took the passage he had picked; the tutor's button,
@@ -692,7 +696,6 @@ journey("tutor skill page: opened on a skill's page it is scoped to that skill, 
     // A skill with no sources has nothing to search: no chip, nothing scoped.
     await skillPage(/^Distributed/);
     await page.keyboard.press("Meta+j");
-    await chatMode(page, "Sidebar"); // floating, it stands over the sidebar's skills
     if (await fresh.isEnabled()) await fresh.click(); // an earlier journey's thread
     if (skillsIn(await send("Hi")).length) throw new Error("a skill with no sources was sent");
     if (await chips.count()) throw new Error(`a skill with no sources shows a chip: ${await chips.allTextContents()}`);
@@ -744,7 +747,6 @@ journey("tutor skill page: opened on a skill's page it is scoped to that skill, 
     if (await chips.locator(".skill-icon").count()) throw new Error("a skill chip shows beside the open source");
     if (!(await send("Why?")).some((a) => a.startsWith("--item="))) throw new Error("the open source was not sent");
   } finally {
-    await chatMode(page, "Floating").catch(() => {});
     await page.unroute(/\/ore$/);
   }
   await page.keyboard.press("Escape");
@@ -2238,24 +2240,25 @@ journey("tutor citation: one to a highlight he has since removed says the highli
 });
 
 journey("tutor: with the chat floating, the popup of words selected beside it opens clear of the chat", async (page) => {
+  await page.setViewportSize({ width: 1100, height: 800 }); // the page left of the chat is narrower than the popup's room
   await openSource(page, AGENTS);
   await page.keyboard.press("Meta+j");
   const chat = (await page.locator("aside.tutor.float").boundingBox())!;
-  const words = await page.evaluate((right) => {
+  const words = await page.evaluate((left) => {
     for (const p of document.querySelectorAll(".doc p")) for (const n of p.childNodes) {
       if (n.nodeType !== 3) continue;
       for (const w of n.textContent!.matchAll(/\S+ \S+ \S+/g)) {
         const r = document.createRange();
         r.setStart(n, w.index); r.setEnd(n, w.index + w[0].length);
         const b = r.getBoundingClientRect();
-        if (r.getClientRects().length === 1 && b.left > right + 4 && b.left < right + 80) return w[0];
+        if (r.getClientRects().length === 1 && b.right < left - 4 && b.right > left - 80) return w[0];
       }
     }
     return "";
-  }, chat.x + chat.width);
-  if (!words) throw new Error("no words just right of the chat");
+  }, chat.x);
+  if (!words) throw new Error("no words just left of the chat");
   await select(page, words);
   const popup = page.locator(".popup");
   await popup.waitFor();
-  await until("the popup starts after the chat", async () => (await popup.boundingBox())!.x >= chat.x + chat.width);
+  await until("the popup ends before the chat", async () => { const b = (await popup.boundingBox())!; return b.x + b.width <= chat.x; });
 });
