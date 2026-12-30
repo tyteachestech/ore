@@ -216,7 +216,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const [room, setRoom] = useState(() => Number(load(ROOM)) || 0);
   /** How tall the words over the buttons he sees are now; 0 while he sees none. */
   const over = useRef(0);
-  const [moved, setMoved] = useState(false);
+  const [moved, setMoved] = useState(0); // when
   // Words that take other room than is held move the buttons and the steps under them: the buttons go for a moment and
   // nothing answers a press, so a finger on its way to one opens nothing else.
   useLayoutEffect(() => {
@@ -224,11 +224,11 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     if (first && took) (setRoom(took), save(ROOM, String(took)));
     const was = over.current;
     over.current = waits && !room ? 0 : took;
-    if (was && over.current && Math.abs(was - over.current) >= 0.1) setMoved(true);
-  }, [first?.question, first === null, firstSkill?.name, waits, canStart]);
+    if (was && over.current && Math.abs(was - over.current) >= 0.1) setMoved(performance.now());
+  }, [first?.question, first === null, firstSkill?.name, waits, canStart, reviewed]);
   useEffect(() => {
     if (!moved) return;
-    const t = setTimeout(() => setMoved(false), 300);
+    const t = setTimeout(() => setMoved(0), 300);
     return () => clearTimeout(t);
   }, [moved]);
   const start = useCallback((straight = false) => onReview(chosen, false, first?.id, straight), [onReview, chosen, first]);
@@ -426,7 +426,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       {/* One short way through the day: recall, read, settle a question, then use it. The step he is on is large and has
           the one button; a step he has done closes to a line, and the way on from it fills. */}
       {steps.length > 0 && (
-      <section className="home-path" aria-label="Today" data-moved={moved || undefined}>
+      <section className="home-path" aria-label="Today" data-moved={!!moved || undefined}>
         {today && !empty && (
           <div className="home-step" {...frame("review")} data-color={first && !reviewed ? firstSkill?.color : undefined}>
             {node(firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />, reviewed && today.counts)}
