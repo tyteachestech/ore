@@ -2294,6 +2294,19 @@ describe("a library that lost its files", () => {
       }
     });
 
+    test("settings he changed in a library with no skills yet come back over a fresh library's", async () => {
+      const { mac, start } = await emptiedMac();
+      const his = { ...start, "skills.yaml": "ai: codex\nskills: []\n" };
+      for (const [path, text] of Object.entries(his)) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      mac.map.clear();
+      mac.map.set("skills.yaml", enc.encode("ai: claude\nskills: []\n"));
+      const { emptied } = await sync(mac.d);
+      const { replaced } = await sync({ ...mac.d, emptied: { folders: emptied!.map((e) => e.folder), back: true } });
+      expect(replaced).toEqual(["skills.yaml"]);
+      expect(mac.text()).toEqual(his);
+    });
+
     test("one skill made again by the same name doesn't make a fresh library's settings his", async () => {
       const { mac, start } = await emptiedMac();
       const skills = "ai: claude\nskills:\n" + ["ai", "b", "c"].map((id) => `  - id: ${id}\n    name: ${id}\n`).join("");
@@ -2532,11 +2545,13 @@ describe("a library that lost its files", () => {
       mac.map.set("cards/c0.md", enc.encode("another\n"));
       // Only what was saved along the way is left.
       let saved = "";
-      const progress = () => {
-        if (saved) throw new Error("shut down");
-        if (mac.kept.size) saved = JSON.stringify(mac.d.state);
+      const write = mac.d.files.write;
+      mac.d.files.write = async (path, ...rest) => {
+        await write(path, ...rest);
+        if (path === "cards/c0.md") throw new Error("shut down");
       };
-      await expect(sync({ ...mac.d, emptied: back, progress })).rejects.toThrow("shut down");
+      await expect(sync({ ...mac.d, emptied: back, checkpoint: () => void (saved = JSON.stringify(mac.d.state)) })).rejects.toThrow("shut down");
+      mac.d.files.write = write;
       mac.d.state = JSON.parse(saved);
       expect((await sync(mac.d)).replaced).toEqual(["cards/c0.md"]);
       expect((await sync(mac.d)).replaced).toBeUndefined();

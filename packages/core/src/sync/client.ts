@@ -518,13 +518,14 @@ async function answered(d: Device, id: string, version: number, unsure: (string 
 }
 
 const linesOf = (bytes: Uint8Array) => new Set(new TextDecoder().decode(bytes).split("\n").filter((line) => line.trim()));
-/** Settings that lack most of the skills `common` had: a fresh library's, perhaps with a skill or two in it already.
+/** Settings that lack most of the skills `common` had (or, when it had none, any line of it): a fresh library's, perhaps with a skill or two in it already.
  *  Settings that outlived the loss (`own`) are one only without any of them. */
 const fresh = (common: Uint8Array, local: Uint8Array, own?: boolean) => {
   const ids = (settings: Uint8Array) => [...linesOf(settings)].flatMap((line) => /^[\s-]*id:\s*(.+?)\s*$/.exec(line)?.[1] ?? []);
   const [his, here] = [ids(common), new Set(ids(local))];
   const kept = his.filter((id) => here.has(id)).length;
-  return own ? his.length > 0 && !kept : kept * 2 < his.length;
+  if (own) return his.length > 0 && !kept;
+  return his.length ? kept * 2 < his.length : adds(local, common);
 };
 /** Whether a file has words `common` lacks. */
 const adds = (common: Uint8Array, local: Uint8Array) => {
@@ -660,17 +661,23 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     // Only checkpoint additions. A shorter result could already be a prefix of
     // the old file, so matching it would not prove the replacement landed.
     // Set aside first: a crash after it only sets the same copy aside again.
-    if (stale) await d.files.keep(path, local);
+    if (stale) {
+      await d.files.keep(path, local);
+      const { length } = (result.replaced ??= (d.state.unsaid ??= { conflicts: [] }).replaced ??= []);
+      if (!result.replaced.includes(path)) result.replaced.push(path);
+      // Saved for the first alone, since there may be hundreds: shut down here, the next sync still says it.
+      if (!length) await d.checkpoint?.();
+    }
     if (!stale && was && local && merged.bytes && merged.bytes.length > local.length) {
       was.replacing = { next, size: merged.bytes.length, hash: await hashOf(merged.bytes), conflict: merged.conflict };
       await d.checkpoint?.();
     }
     if (!(await put(d, path, merged.bytes, local, result))) {
       if (was) delete was.replacing;
+      if (stale) result.replaced!.splice(result.replaced!.indexOf(path), 1);
       return false;
     }
     accept(next, merged.conflict);
-    if (stale) (result.replaced ??= (d.state.unsaid ??= { conflicts: [] }).replaced ??= []).push(path);
   } else {
     if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
     accept(next);
