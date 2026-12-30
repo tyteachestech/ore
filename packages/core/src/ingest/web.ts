@@ -1587,8 +1587,8 @@ function lastSections(doc: Document) {
 
 /** The works an article names at its end: the extractor took a list of them for the site's links to more pages (Econlib's
  *  "Further Reading"). A work opens with its author or title in plain words and one of them has a year; the site's cards for
- *  its other pages open with the link. */
-function worksNamed(doc: Document) {
+ *  its other pages open with the link or all lead there. */
+function worksNamed(doc: Document, url: string) {
   for (const h of doc.querySelectorAll("h2, h3, h4")) {
     if (!/^\s*(?:further reading|references|(?:selected )?bibliography|works cited|sources)\s*:?\s*$/i.test(h.textContent ?? "")) continue;
     const works: Element[] = [];
@@ -1601,7 +1601,8 @@ function worksNamed(doc: Document) {
       const text = e.textContent!;
       return ((a ? text.slice(0, text.indexOf(a.textContent!)) : text).match(/\p{L}{2,}/gu) ?? []).length >= 2;
     };
-    if (!works.length || !works.every(opens) || !works.some((e) => /\b(?:1[5-9]|20)\d\d\b/.test(e.textContent!) && !/©/.test(e.textContent!))) continue;
+    const own = (e: Element) => [...e.querySelectorAll("a[href]")].some((a) => URL.parse(a.getAttribute("href")!, url)?.host === URL.parse(url)?.host);
+    if (!works.length || works.every(own) || !works.every(opens) || !works.some((e) => /\b(?:1[5-9]|20)\d\d\b/.test(e.textContent!) && !/©/.test(e.textContent!))) continue;
     h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
     // The line on the author goes with all that follows it, so a list in its own box goes in front.
     const box = h.parentElement!;
@@ -2906,12 +2907,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     }
     const { places, heads } = linkedPlaces(document as unknown as Document);
     // Its id may hold a word of a site's box too ("representation.metadata"); the links to it are read by now.
-    // So may one made from its heading: Sphinx's `handling-errors-for-yield-fixture` read as an error message. A site's own box has a short one.
+    // So may one made from its heading: Sphinx's `handling-errors-for-yield-fixture` read as an error message.
     const letters = (t: string | null | undefined) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-    const slug = (s: Element) => {
-      const head = s.querySelector("h2, h3, h4, h5, h6, summary")?.textContent?.trim() ?? "";
-      return s.id.split("-").length > 2 && letters(s.id) === letters(head) && !/^(?:about|comments?|newsletter|related|share|subscribe|sign|join|follow|more)\b/i.test(head);
-    };
+    const slug = (s: Element) => /(?:^|-)errors?(?:-|$)/.test(s.id) && letters(s.id) === letters(s.querySelector("h2, h3, h4, h5, h6, summary")?.textContent);
     for (const s of document.querySelectorAll(".section-content[id]")) if (IN_PARTS.test(s.textContent ?? "") || slug(s)) s.removeAttribute("id");
     // A paper's title with its footnote on it ("ReasonersThanks: Work done while at…") stood under the title again.
     for (const n of document.querySelectorAll(".ltx_title_document .ltx_pubnotes, .ltx_title_document .ltx_note")) n.remove();
@@ -2968,7 +2966,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       if (links.length > 2 && Array.from(links).reduce((n, a) => n + letters(a), 0) * 2 < letters(list)) (links[0]!.closest("sup") ?? links[0]!).before(Object.assign(document.createElement("code"), { textContent: POINT }));
     }
     lastSections(document as unknown as Document);
-    worksNamed(document as unknown as Document);
+    worksNamed(document as unknown as Document, url);
     // A figure's picture in a span (OpenStax, arXiv): the extractor sets its description under it as a caption, a line the page doesn't show.
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });

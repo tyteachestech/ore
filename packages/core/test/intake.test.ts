@@ -206,6 +206,7 @@ describe("import coverage: web pages", () => {
     test("a section whose id is made from its heading stays, though the id holds a word of a site's box", async () => {
       expect(await withPart('<section id="handling-errors-for-a-stuck-pen"><h2>Handling errors for a stuck pen</h2><p>Lift the pen and mark the gap on the paper.</p></section>')).toContain("## Handling errors for a stuck pen\n\nLift the pen and mark the gap on the paper.");
       expect(await withPart('<section id="comments"><h2>Comments on this article</h2><p>I once saw a zebra drink from this river while reading the gauge there.</p></section>')).not.toContain("zebra");
+      expect(await withPart('<section id="what-to-read-next"><h2>What to read next</h2><p>The upper gauge has a page of its own.</p></section>')).not.toContain("a page of its own");
     });
     test("the works an article names at its end stay, also after a line on its author; the site's own links to more pages go", async () => {
       const author = "<hr><div><h2>About the Author</h2><div><p>Ana Ruiz is the editor of this almanac. She was formerly a gauge reader on the upper river.</p></div></div>";
@@ -213,6 +214,7 @@ describe("import coverage: web pages", () => {
       for (const end of [works, `${author}<hr>${works}`]) expect(await withPart(end, "end")).toEndWith("## Further Reading\n\nLee, Ben. *Rivers in Flood.* London: Weir, 1994.\n\nMoor, Ida. “Staffs.” In *The Gauge Book.* Vol. 3, pp. 4–15.\n");
       expect(await withPart('<div><h2>Further Reading</h2><p><a href="/flood">The flood of 1994</a></p><p><a href="/boats">Boats on the upper river</a></p></div>', "end")).not.toContain("Boats on the upper river");
       expect(await withPart('<div><h2>Further Reading</h2><p><a href="/flood">The flood of 1994</a> by Ana Ruiz, 12 May 2024</p><p><a href="/boats">Boats on the upper river</a> by Ben Lee, 3 June 2024</p></div>', "end")).not.toContain("Boats on the upper river");
+      expect(await withPart('<div><h2>Further Reading</h2><p>By Ana Ruiz, 12 May 2024: <a href="/flood">The flood</a></p><p>By Ben Lee, 3 June 2024: <a href="/boats">Boats on the upper river</a></p></div>', "end")).not.toContain("Boats on the upper river");
     });
     test("the title leaves out the site's part when the heading holds a button's words too", async () => {
       const page = web("parts-in-odd-boxes.html").replace(/<title>[^<]*/, "<title>Reading a river gauge &nbsp;|&nbsp; Articles &nbsp;|&nbsp; rivers.example").replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "<h1>Reading a river gauge <div hidden>Stay organized with collections</div></h1>");
