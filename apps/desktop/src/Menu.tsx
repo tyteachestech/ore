@@ -85,12 +85,21 @@ const Later = ({ children }: { children: () => ReactNode }) => <>{children()}</>
 /** Keeps the click WebKit may send as the finger now down lifts from pressing anything. `next`: the event that begins
  *  the finger after it. */
 function swallowLift(next: "touchstart" | "pointerdown") {
+  let t: ReturnType<typeof setTimeout> | undefined;
   const swallow = (e: Event) => (e.preventDefault(), e.stopPropagation(), done());
-  const done = () => (clearTimeout(t), removeEventListener("click", swallow, true), removeEventListener(next, done, true));
+  // Counted from the lift: he may hold as long as he likes, reading the menu that opened (F3260).
+  const lifted = () => (clearTimeout(t), (t = setTimeout(done, 800)));
+  const done = () => {
+    clearTimeout(t);
+    removeEventListener("click", swallow, true);
+    removeEventListener(next, done, true);
+    for (const up of LIFTS) removeEventListener(up, lifted, true);
+  };
   addEventListener("click", swallow, true);
   addEventListener(next, done, true); // The next touch's click is a real tap,
-  const t = setTimeout(done, 800); // and so is a pointer's or a key's once the lift has passed.
+  for (const up of LIFTS) addEventListener(up, lifted, true); // and so is a pointer's or a key's once the lift has passed.
 }
+const LIFTS = ["touchend", "touchcancel", "pointerup"] as const;
 
 /** A tap outside an open menu only closes it, as in iOS. Radix closes at the finger's landing, so its lift pressed
  *  what lay under it: a tab, + or another row. Its own touchstart is still to come, so the next finger begins at a

@@ -333,7 +333,8 @@ journey("phone: a held row in a skill's list opens its own menu only; Return in 
   await row.waitFor();
   const b = (await row.boundingBox())!;
   await row.evaluate((el, [x, y]) => el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, clientX: x, clientY: y })), [b.x + b.width / 2, b.y + b.height / 2]);
-  await press(page, row, 900);
+  // Held long enough to read the menu: letting go still picks nothing from it (F3260).
+  await press(page, row, 1700);
   await page.getByRole("menuitem", { name: "Review this source" }).waitFor();
   await Bun.sleep(200);
   if (await page.getByRole("menuitem", { name: "Search sources" }).count()) throw new Error("the section's menu opened over the row's");
