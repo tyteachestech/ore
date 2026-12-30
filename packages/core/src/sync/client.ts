@@ -299,8 +299,8 @@ export interface Device {
 }
 
 /** Files held back in this pull must not be sent back as edits or deletes. `seen` are the files that were here as this
- *  sync began, or came in it; `late` that some of them have gone since. */
-const held = new WeakMap<Result, { ids: Set<string>; seen: Set<string>; late?: boolean; problem?: string }>();
+ *  sync began, or came in it. */
+const held = new WeakMap<Result, { ids: Set<string>; seen: Set<string>; problem?: string }>();
 const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set(), seen: new Set() }).get(result)!;
 
 /** What the server took is saved this long after, even while the next call stalls: an app closed part way would
@@ -313,18 +313,6 @@ const ROUNDS = 5;
 
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
-  const first = await pass(device);
-  if (!held.get(first)?.late) return first;
-  // Files went while it ran: from its start, a second pass can tell an emptied folder from a delete.
-  const { conflicts, replaced } = first;
-  if (conflicts.length || replaced) device.state.unsaid = { conflicts, ...(replaced && { replaced }) };
-  const second = await pass({ ...device, emptied: undefined });
-  second.changed += first.changed;
-  if (held.get(second)?.late) second.pending = true;
-  return second;
-}
-
-async function pass(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
   // A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
   // mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so it
@@ -518,14 +506,14 @@ async function answered(d: Device, id: string, version: number, unsure: (string 
 }
 
 const linesOf = (bytes: Uint8Array) => new Set(new TextDecoder().decode(bytes).split("\n").filter((line) => line.trim()));
-/** Settings that lack most of the skills `common` had (or, when it had none, any line of it): a fresh library's, perhaps with a skill or two in it already.
+/** Settings that lack most of the skills `common` had (or, when it had none, just as `ore init` writes them): a fresh library's, perhaps with a skill or two in it already.
  *  Settings that outlived the loss (`own`) are one only without any of them. */
 const fresh = (common: Uint8Array, local: Uint8Array, own?: boolean) => {
   const ids = (settings: Uint8Array) => [...linesOf(settings)].flatMap((line) => /^[\s-]*id:\s*(.+?)\s*$/.exec(line)?.[1] ?? []);
   const [his, here] = [ids(common), new Set(ids(local))];
   const kept = his.filter((id) => here.has(id)).length;
   if (own) return his.length > 0 && !kept;
-  return his.length ? kept * 2 < his.length : adds(local, common);
+  return his.length ? kept * 2 < his.length : [...linesOf(local)].every((line) => /^(#|ai: claude$|skills: \[\]$)/.test(line));
 };
 /** Whether a file has words `common` lacks. */
 const adds = (common: Uint8Array, local: Uint8Array) => {
@@ -711,7 +699,8 @@ async function push(d: Device, result: Result, saveSoon: () => void): Promise<bo
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const missing = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id));
   const gone = missing.filter(([, f]) => !heldBack(result).seen.has(f.path) || f.lost === "drop").map(([id]) => id);
-  heldBack(result).late = gone.length < missing.length;
+  // What went while this sync ran waits for the next one, which can tell an emptied folder from a delete.
+  if (gone.length < missing.length) result.pending = true;
   let again = false;
   // The more often a send failed, the later it goes: failing again (a big file on a slow line), it holds back nothing else.
   const late = (id: string) => d.state.files[id]?.unsure?.length ?? 0;

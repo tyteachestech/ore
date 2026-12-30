@@ -1,4 +1,5 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
+import { defaultSkillsYaml } from "../src/skills.ts";
 import { describe, expect, jest, test } from "bun:test";
 import * as fc from "fast-check";
 import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptiedNames, emptyState, recoverNote, sync, wasHere, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
@@ -2300,11 +2301,23 @@ describe("a library that lost its files", () => {
       for (const [path, text] of Object.entries(his)) mac.map.set(path, enc.encode(text));
       await sync(mac.d);
       mac.map.clear();
-      mac.map.set("skills.yaml", enc.encode("ai: claude\nskills: []\n"));
+      mac.map.set("skills.yaml", enc.encode(defaultSkillsYaml()));
       const { emptied } = await sync(mac.d);
       const { replaced } = await sync({ ...mac.d, emptied: { folders: emptied!.map((e) => e.folder), back: true } });
       expect(replaced).toEqual(["skills.yaml"]);
       expect(mac.text()).toEqual(his);
+    });
+
+    test("the first skill he adds to a library with none stays, though his only folder of files goes before it syncs", async () => {
+      const { mac, start } = await emptiedMac();
+      for (const [path, text] of Object.entries({ ...start, "skills.yaml": defaultSkillsYaml() })) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      const his = "ai: claude\nskills:\n  - id: first\n    name: First\n";
+      mac.map.set("skills.yaml", enc.encode(his));
+      for (const path of Object.keys(start)) if (/^(cards|items)\//.test(path)) mac.map.delete(path);
+      await sync(mac.d);
+      await sync({ ...mac.d, emptied: { folders: ["cards", "items"], back: true } });
+      expect(mac.text()).toEqual({ ...start, "skills.yaml": his });
     });
 
     test("one skill made again by the same name doesn't make a fresh library's settings his", async () => {
@@ -2444,30 +2457,32 @@ describe("a library that lost its files", () => {
       expect(mac.text()["cards/c0.md"]).toBe("brought back\n");
     });
 
-    test("a folder emptied again as Put back ends is asked about at once", async () => {
+    test("a folder emptied again as Put back ends is asked about by the next sync", async () => {
       const { server, mac, lose, back } = await emptiedMac();
       await sync(mac.d);
-      const { emptied } = await sync({ ...mac.d, emptied: back, progress: (done, of) => { if (done === of) lose(); } });
+      expect((await sync({ ...mac.d, emptied: back, progress: (done, of) => { if (done === of) lose(); } })).pending).toBe(true);
       expect(deletes(server)).toBe(0);
-      expect(emptied).toEqual([{ folder: "cards", count: 12 }]);
+      expect((await sync(mac.d)).emptied).toEqual([{ folder: "cards", count: 12 }]);
     });
 
-    test("exercises and a review log that go while a sync is under way are asked about at its end, never sent as deletes", async () => {
+    test("exercises and a review log that go while a sync is under way are asked about by the next, never sent as deletes", async () => {
       const { server, mac, start, lose } = await emptiedMac();
       for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
       await sync(mac.d);
       const slow: Remote = { ...server.remote, changes: async (since) => (lose(), server.remote.changes(since)) };
-      expect((await sync({ ...mac.d, remote: slow })).emptied).toEqual([{ folder: "cards", count: 12 }]);
+      expect((await sync({ ...mac.d, remote: slow })).pending).toBe(true);
+      expect((await sync(mac.d)).emptied).toEqual([{ folder: "cards", count: 12 }]);
       expect(deletes(server)).toBe(0);
     });
 
-    test("one exercise he deletes while a sync is under way goes with that sync", async () => {
+    test("one exercise he deletes while a sync is under way waits for the next", async () => {
       const { server, mac, start } = await emptiedMac();
       for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
       await sync(mac.d);
       const slow: Remote = { ...server.remote, changes: async (since) => (mac.map.delete("cards/c0.md"), server.remote.changes(since)) };
-      const { pending } = await sync({ ...mac.d, remote: slow });
-      expect(pending).toBeUndefined();
+      expect((await sync({ ...mac.d, remote: slow })).pending).toBe(true);
+      expect(deletes(server)).toBe(0);
+      expect((await sync(mac.d)).pending).toBeUndefined();
       expect(deletes(server)).toBe(1);
     });
 
