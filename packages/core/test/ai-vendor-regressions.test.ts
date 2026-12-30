@@ -213,7 +213,7 @@ test("Try feedback retries a blank reply and trims the readable replacement", as
   expect(readFileSync(join(dir, "count"), "utf8")).toBe("2");
 });
 
-// F-new-codex-own-tools: a page he imports could have steered a call that held his mail, files and screen.
+// F3338: a page he imports could have steered a call that held his mail, files and screen.
 test("Codex runs with none of his own tools, on the model, effort and provider his config names", async () => {
   const home = process.env.CODEX_HOME;
   process.env.CODEX_HOME = dir;
