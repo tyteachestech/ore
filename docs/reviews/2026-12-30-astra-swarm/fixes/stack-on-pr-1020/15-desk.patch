@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/e2e/journeys/home.ts b/apps/desktop/e2e/journeys/home.ts
-index b436cae48..f4b1b5418 100644
+index b436cae48..f97ce65c8 100644
 --- a/apps/desktop/e2e/journeys/home.ts
 +++ b/apps/desktop/e2e/journeys/home.ts
 @@ -609,3 +609,39 @@ journey("Home: in a narrow window today's path comes first and the sources go un
@@ -18,7 +18,8 @@ index b436cae48..f4b1b5418 100644
 +    await page.setViewportSize({ width, height: 480 });
 +    await page.locator(".app.collapsed.tutoring").waitFor();
 +    await settled(page);
-+    const fits = await page.locator(".home").evaluate((home) => {
++    // The sidebar slides away first: Home is where it stays only after that.
++    await until(`docked chat leaves Home whole at ${width}`, () => page.locator(".home").evaluate((home) => {
 +      const pane = home.getBoundingClientRect();
 +      const radio = document.querySelector(".radio-orb")?.getBoundingClientRect();
 +      if (radio && home.querySelector(".home-jump h2")!.getBoundingClientRect().left < radio.right) return false;
@@ -26,8 +27,7 @@ index b436cae48..f4b1b5418 100644
 +        const box = el.getBoundingClientRect();
 +        return box.width > 0 && box.left >= pane.left && box.right <= pane.right;
 +      });
-+    });
-+    if (!fits) throw new Error(`Docked chat clipped Home at ${width}`);
++    }));
 +  }
 +  await page.setViewportSize({ width: 1600, height: 800 });
 +  await page.locator(".sidebar:not([hidden])").waitFor();
