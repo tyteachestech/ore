@@ -172,10 +172,13 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
     m = now;
     if (!mine.size) return;
     for (const [id, e] of now) if (!fresh(e)) now.delete(id);
+    // First, so the other window knows when as it hears of the change. On its own: with no room left for it, the
+    // shorter list of drafts is what makes room.
     try {
-      // First, so the other window knows when as it hears of the change.
       const at = Object.entries({ ...gone(), ...Object.fromEntries([...cleared].filter(([id]) => mine.has(id) && !m.has(id))) }).filter(([, t]) => Date.now() - t <= DRAFT_MS);
       if (at.length || localStorage.getItem(goneKey)) localStorage.setItem(goneKey, JSON.stringify(Object.fromEntries(at)));
+    } catch { /* the other window may bring one back; none is lost */ }
+    try {
       localStorage.setItem(key, JSON.stringify([...now]));
       mine.clear();
       cleared.clear();

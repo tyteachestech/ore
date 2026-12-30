@@ -966,7 +966,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             ranges.current.delete(id);
             setPopup((cur) => (cur?.id === id ? null : cur));
           },
-          on: () => void (range && ranges.current.set(id, range)),
+          on: (moved) => void (range && !moved && ranges.current.set(id, range)), // moved: found again from its words
         };
       },
       unsaved: unsavedNotes,
@@ -2717,7 +2717,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         keptFromFeed(ann);
         if (fresh.current === tmp) fresh.current = ann.id;
         const r = ranges.current.get(tmp);
-        const old = ranges.current.get(ann.id) ?? (was && rangeOfAnn(was));
+        // Grown or moved on another screen since this one drew it, it is where the library had it.
+        const drawn = annOf(ann.id);
+        const old = (was && !(drawn?.exact === was.exact && drawn.start === was.start) && rangeOfAnn(was)) || ranges.current.get(ann.id);
         ranges.current.delete(tmp);
         if (r) ranges.current.set(ann.id, r);
         // The passage was already highlighted (`was`): the core gave that highlight back, so the popup edits it.

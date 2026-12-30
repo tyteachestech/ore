@@ -40,7 +40,7 @@ function open(list: Annotation[] = []) {
       return Object.assign(() => void (step.forgotten = true), { undo: () => {}, hold: (w: Promise<unknown>) => void (step.held = w) }) as Forget;
     },
     label: (i) => ({ keep: "Highlight", card: "Key point", question: "Question", apply: "Try it" })[i],
-    page: (id) => ({ off: () => page.push(`off ${id}`), on: () => page.push(`on ${id}`) }),
+    page: (id) => ({ off: () => page.push(`off ${id}`), on: (moved) => page.push(`on ${id}${moved ? " elsewhere" : ""}`) }),
     unsaved,
   });
   hl.read(list, false);
@@ -845,4 +845,28 @@ test("a question asked on a passage already highlighted is one step: its words, 
   t.hl.set((l) => l.map((a) => ({ ...a, questionText: "Reworded" })));
   await expect(s.remove()).rejects.toThrow("changed since");
   expect(t.hl.find("a")).toMatchObject({ questionText: "Reworded", exact: "a b" });
+});
+
+test("Undo of a question reworded on another screen, not read here yet, leaves it as it is there", async () => {
+  const had = ann("a", { marks: [] } as Partial<Annotation>), now = ann("a", { marks: ["question"], questionText: "Why?" } as Partial<Annotation>);
+  const theirs = ann("a", { marks: ["question"], questionText: "Why does it rise?" } as Partial<Annotation>);
+  const t = open([now]);
+  const back = t.hl.spanStep("a", had, now, undefined, "question", { from: "", to: "Why?" }).remove();
+  (await t.last("annotate a --mark question --enabled false --field question --note= --note-was=Why?")).ok({ ...theirs, marks: [], merged: true, had: theirs });
+  await tick();
+  (await t.last("annotate a --exact=a --start 0 --mark question --enabled true --field question --note=Why does it rise?")).ok(theirs);
+  await expect(back).rejects.toThrow("changed since");
+  expect(t.hl.find("a")).toMatchObject({ marks: ["question"], questionText: "Why does it rise?" });
+});
+
+test("a highlight grown on another screen before it was removed here comes back where it was there", async () => {
+  const t = open([ann("a")]);
+  const removed = t.hl.remove("a");
+  (await t.last("annotate a --status deleted")).ok(ann("a", { status: "deleted", had: ann("a", { exact: "a b", end: 3 }) }));
+  await removed;
+  const undo = t.steps[0]!.undo!();
+  (await t.last("annotate a --status open --marks= --field keep --note=")).ok();
+  await undo;
+  expect(t.hl.find("a")).toMatchObject({ exact: "a b" });
+  expect(t.page).toEqual(["off a", "on a elsewhere"]);
 });

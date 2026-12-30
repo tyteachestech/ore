@@ -53,9 +53,11 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
       const { active, earlier } = answers(c);
       set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, firstTry: firstTry ?? active?.firstTry });
     },
-    /** How sure he is, set beside the words of his answer. Ones typed since in the other window stay. */
+    /** How sure he is, set beside the words of his answer. Ones typed since in the other window, to the same question, stay. */
     sure(c: Asked, text: string, conf?: number) {
-      const now = store.get(c.id)?.text;
+      const draft = store.get(c.id);
+      const now = draft?.asked === askedOf(c) ? draft.text : undefined;
+      if (draft?.text.trim() && now === undefined && !text.trim()) return; // an answer to another wording outlives a rating of how sure
       const was = seen.get(c.id);
       this.keep(c, now !== undefined && now !== was ? now : text, conf);
       seen.set(c.id, was);

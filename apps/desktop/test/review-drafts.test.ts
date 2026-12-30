@@ -93,6 +93,18 @@ test("how sure he is, set in a window he hasn't typed in, leaves the words typed
   expect(quiz.answers(card).active?.text).toBe("typed in the quiz");
 });
 
+test("how sure he is of one wording never takes in, or takes away, an answer typed to another wording in the other window", () => {
+  const [review, quiz] = windows();
+  const other = { ...card, variant: "v1", question: "The same thing, asked another way?" };
+  review.open(card);
+  quiz.keep(other, "an answer to the other wording");
+  review.sure(card, "", 2);
+  expect(quiz.answers(other).active?.text).toBe("an answer to the other wording");
+  expect(review.answers(card).active).toBeUndefined();
+  review.sure(card, "his own words", 2);
+  expect(review.answers(card).active).toMatchObject({ text: "his own words", conf: 2 });
+});
+
 test("words typed in one window just after the other rated that exercise stay, and a draft typed before it goes", async () => {
   // Two pages, each with its own copy of what is stored.
   const key = `t.review-drafts.pages`;

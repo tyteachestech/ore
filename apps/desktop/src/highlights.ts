@@ -67,8 +67,8 @@ export function highlights(io: {
   /** A mark's name, for the history ("Added Key point"). */
   label: (intent: Intent) => string;
   /** Where highlight `id` sits on the page, the Reader's: `off` as it leaves the list (its place is kept aside and
-   *  its popup closes), `on` as it comes back. */
-  page: (id: string) => { off: () => void; on: () => void };
+   *  its popup closes), `on` as it comes back; `moved` when it covers other words than when it left. */
+  page: (id: string) => { off: () => void; on: (moved: boolean) => void };
   /** A note he typed whose save failed, kept for the next time its highlight opens. */
   unsaved: { get: (id: string) => { note: string } | undefined; set: (id: string, v: { note: string; was: string }) => void; delete: (id: string) => void };
 }) {
@@ -170,6 +170,7 @@ export function highlights(io: {
    *  highlight as the library had it when it went, its marks and note included, changed on another screen or not. */
   function step(rid: string, seed?: Annotation) {
     let ann: Annotation | undefined = seed;
+    let moved = false;
     const page = io.page(rid);
     const drop = () => {
       ann = list.find((a) => a.id === rid) ?? ann;
@@ -177,7 +178,8 @@ export function highlights(io: {
       set((l) => l.filter((a) => a.id !== rid));
     };
     const restore = () => {
-      page.on();
+      page.on(moved);
+      moved = false;
       if (ann) set((l) => (l.some((a) => a.id === rid) ? l : [...l, ann!]));
     };
     // Brought back whole, type and note too: a note changed while it was gone (an older step of the history
@@ -186,8 +188,9 @@ export function highlights(io: {
     const erase = () => annotate<Annotation>(rid, "--status", "deleted").then((r) => {
       if (!r?.had) return;
       const { had } = r, on = ann;
+      moved = !!on && (on.exact !== had.exact || on.start !== had.start);
       // Removed on another screen first, it comes back as it was here, never as removed. Its place in the text is this screen's to know.
-      ann = { ...had, status: had.status === "deleted" ? on?.status ?? "open" : had.status, ...(on?.anchor && on.exact === had.exact && on.start === had.start && { anchor: on.anchor }) };
+      ann = { ...had, status: had.status === "deleted" ? on?.status ?? "open" : had.status, ...(!moved && on?.anchor && { anchor: on.anchor }) };
     });
     return {
       drop,
@@ -335,7 +338,14 @@ export function highlights(io: {
       const args = resized ? [opt("exact", exact), "--start", String(start)] : [];
       if (added) args.push("--mark", added, "--enabled", String(on));
       if (asked) args.push("--field", "question", opt("note", on ? asked.to : asked.from), opt("note-was", on ? asked.from : asked.to));
-      return annotate(id, ...args).catch((e) => { show(!on); throw e; });
+      const r = await annotate<Annotation & { merged?: boolean }>(id, ...args).catch((e) => { show(!on); throw e; });
+      if (!asked || !r?.merged || !r.had) return;
+      // Reworded on another screen, which this one hadn't read: that question stands, so the step puts it back.
+      const { had } = r, theirs = markText(had, "question");
+      await annotate(id, opt("exact", had.exact), "--start", String(had.start), "--mark", "question", "--enabled", String(hasMark(had, "question")), "--field", "question", opt("note", theirs));
+      show(!on);
+      set((l) => l.map((a) => (a.id === id ? withMarkText(a, "question", theirs) : a)));
+      throw new Stale("Left as it is: the question was changed since");
     };
     return { remove: () => go(false), bring: () => go(true) };
   }
@@ -375,7 +385,7 @@ export function highlights(io: {
       set((l) => [...l, draft]);
       // The save decides what the original step does. Even an immediate ⌘Z waits
       // to find out whether to remove a new highlight or resize an existing one.
-      let savedStep: ReturnType<typeof spanStep> | undefined;
+      let savedStep: { remove: () => Promise<unknown>; bring: () => Promise<unknown> } | undefined;
       const act = (f: "remove" | "bring") => () => track(save.then(() => savedStep?.[f](), () => {}));
       const forget = io.notify("Highlighted", "quiet", act("remove"), act("bring"));
       save.then(

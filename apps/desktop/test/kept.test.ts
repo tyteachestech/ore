@@ -148,3 +148,17 @@ test.each(["change", "delete"])("an older pending %s cannot overwrite a newer an
   await flushKept();
   expect(kept<string>(key).get("id")).toBe("new answer");
 });
+
+test("with no room for the note of when a draft was cleared, the shorter list is still written, which makes room", async () => {
+  const key = "t.kept.no-room";
+  const store = kept<string>(key);
+  store.set("id", "a long drawing");
+  await flushKept();
+  store.delete("id");
+  const ok = g.localStorage;
+  try {
+    g.localStorage = { getItem: (k: string) => w.localStorage.getItem(k), setItem: (k: string, v: string) => { if (k.endsWith(".gone")) throw Error("full"); w.localStorage.setItem(k, v); } };
+    await flushKept();
+  } finally { g.localStorage = ok; }
+  expect(localStorage.getItem(key)).toBe("[]");
+});
