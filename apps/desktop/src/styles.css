@@ -3812,7 +3812,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-chip button { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; color: var(--faint); }
 .tutor-chip button:hover, .tutor-chip button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
 .tutor-general { margin: 6px 0 0; font: 600 11px/1.4 var(--label); color: var(--faint); }
-/* The tutor's mole (D-new-mole-right, D168): a round button at the bottom right, where the floating tutor opens (Notion AI's bubble).
+/* The tutor's mole (D494, D168): a round button at the bottom right, where the floating tutor opens (Notion AI's bubble).
    Scrolling pages keep --mole-room at their foot so their last line
    can scroll clear of it. */
 .tutor-bubble {

@@ -2386,7 +2386,7 @@ export function App() {
             </Hint>
           </div>
         )}
-        {/* The tutor's mole floats at the bottom right (D-new-mole-right). Its live line stays when the mole hides (an overlay),
+        {/* The tutor's mole floats at the bottom right (D494). Its live line stays when the mole hides (an overlay),
             so VoiceOver hears a reply that lands then (D159). */}
         {tutorButton}
         {/* The ambience radio, the mole's twin at the bottom left (D254). */}

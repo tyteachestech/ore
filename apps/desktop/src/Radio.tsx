@@ -7,7 +7,7 @@ import { RadioIcon } from "./icons";
 import { still } from "./still";
 import { LampRing } from "./Lamp";
 
-/* The ambience radio (D254): a round button at the bottom left, the mole's twin at the bottom right (D-new-mole-right). Off until
+/* The ambience radio (D254): a round button at the bottom left, the mole's twin at the bottom right (D494). Off until
    he picks a channel. While one plays, its icon is lit in the button inside a ring that breathes with the sound;
    hovering says the channel and how long it has played. A click opens five pads, one per channel, under that same line.
    Desktop only. */

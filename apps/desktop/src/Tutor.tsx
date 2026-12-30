@@ -1628,7 +1628,7 @@ function Cases({ cases, open, said, onSaid, onSend }: { cases: string[]; open: b
 
 const FileIcon = ({ kind }: { kind: ChatFile["kind"] }) => (kind === "image" ? <Image size={12} aria-hidden="true" /> : kind === "pdf" ? <FilePdf size={12} aria-hidden="true" /> : <FileText size={12} aria-hidden="true" />);
 
-/** The tutor's button (D-new-mole-right, after Notion AI's at the bottom right): the mole, where the floating tutor
+/** The tutor's button (D494, after Notion AI's at the bottom right): the mole, where the floating tutor
  *  opens. A reply that landed while it was closed comes out of it as a speech bubble (D159, after Cult UI's
  *  speech bubble): a click opens the tutor at it. */
 /** The mole comes out of its hole once a launch, not each time the tutor closes (⌘J is a 100-times-a-day key). */

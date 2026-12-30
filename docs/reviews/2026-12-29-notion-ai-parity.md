@@ -4,7 +4,7 @@ Tyler: "the mole and the ai should mimic notion's ai exactly" (D492). This lists
 
 | Notion AI | Ore | Checked by |
 | --- | --- | --- |
-| A round face button in the corner on every page | Same, at the bottom right (D-new-mole-right) | e2e "tutor mole: it sits at the bottom right" |
+| A round face button in the corner on every page | Same, at the bottom right (D494) | e2e "tutor mole: it sits at the bottom right" |
 | Opens a floating chat in that corner | Same | e2e "tutor: ⌘J opens it" |
 | "Switch chat mode" at the top: Sidebar (right) or Floating, remembered | Same | e2e "tutor: ⌘J opens it" |
 | Header: face, chat title and ⌄ for past chats at the left; new chat, mode, close at the right (» in the sidebar) | Same; the face shows once there is a reply, since the greeting has it before | e2e "tutor: New chat" |
