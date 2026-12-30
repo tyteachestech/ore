@@ -379,6 +379,12 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
     // Esc in the try's box ends it too, not only the box.
     const how = page.getByRole("textbox", { name: "What happened" });
     await strip.getByRole("button", { name: "Skip to Your try" }).click();
+    // Begun and left for the recall, it is still a step of this run, with his words in it.
+    await how.fill("Counted to three first");
+    await strip.getByRole("button", { name: "Back to Recall a part" }).click();
+    await strip.getByRole("button", { name: "Skip to Your try" }).click();
+    if ((await how.inputValue()) !== "Counted to three first") throw new Error("his words about the try were lost on the way back to it");
+    await how.fill("");
     await how.click();
     await page.keyboard.press("Escape");
     await page.locator(".skill-note").waitFor();

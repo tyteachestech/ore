@@ -19,7 +19,7 @@ import { questionOpened, wantedQuestion } from "./skill/open-question";
 import { ShownCounts, ShownLine } from "./Shown";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
-import { questionText, useQuestionEdits, useQuestions } from "./Questions";
+import { useQuestionDraft, questionText, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName, SkillSaid } from "./Skills";
 import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
@@ -180,7 +180,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
   const [question, setQuestion] = useState<string | null>(() => wantedQuestion(skill.id));
   useEffect(questionOpened, []);
-  const [asking, setAsking] = useState(false);
+  // Held here, not in the field: a sheet closed while one saves neither loses its words nor opens on a blank field next time.
+  const ask = useQuestionDraft();
+  const setAsking = (on: boolean) => (on ? ask.begin() : ask.setDraft(null));
   const [asked, setAsked] = useState({ query: "", open: false });
   const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
   const recalls = useRecalls(skill.id);
@@ -387,7 +389,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             </>}>
               <QuestionsView
                 one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
-                open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={asking} onAsking={setAsking}
+                open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={!!ask.draft} onAsking={setAsking} ask={ask}
                 onSource={fromQuestion}
                 onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}
               />

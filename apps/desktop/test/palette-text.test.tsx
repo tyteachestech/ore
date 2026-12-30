@@ -241,3 +241,86 @@ test("a completed paste searches once without the typing delay and a replacement
     jest.useRealTimers();
   }
 });
+
+/** Search on screen, with `reply` answering each command, and a way to type into it. */
+async function palette(reply: (args: string[]) => unknown, over: Record<string, unknown> = {}) {
+  const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
+  Object.assign(w, { __TAURI_INTERNALS__: { convertFileSrc: (p: string) => p, invoke: async (_: string, { args }: { args: string[] }) => reply(args) } });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const none = () => {};
+  const items = [{ id: "book", title: "A long book", type: "article", status: "reading", skills: [], captured_at: "2026-11-01T00:00:00Z" }] as unknown as Item[];
+  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} {...over} />));
+  const type = async (text: string) => {
+    const input = at.querySelector<HTMLInputElement>("[cmdk-input]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => new Promise<void>((r) => setTimeout(r, 250)));
+  };
+  return { at, type, close: async () => { await act(async () => root.unmount()); at.remove(); } };
+}
+
+test("a source's match count opens at once, reads its other matches once, and a second press folds it though they come late", async () => {
+  const hit = (ref: string) => ({ kind: "annotation", ref, item: "book", title: "card: passage", snippet: `on [spacing] ${ref}` }) as unknown as SearchHit;
+  const asked: ReturnType<typeof Promise.withResolvers<SearchHit[]>>[] = [];
+  const { at, type, close } = await palette((args) => {
+    if (args[0] !== "search") return [];
+    if (!args.some((a) => a.startsWith("--only="))) return [{ ...hit("one"), matches: 3 }];
+    asked.push(Promise.withResolvers());
+    return asked.at(-1)!.promise;
+  });
+  try {
+    await type("spacing");
+    const count = () => at.querySelector<HTMLButtonElement>(".palette-more")!;
+    const press = () => act(async () => count().click());
+    const rows = () => at.querySelectorAll("[cmdk-item] .palette-hit").length;
+    await press();
+    expect([count().getAttribute("aria-expanded"), count().getAttribute("aria-busy")]).toEqual(["true", "true"]);
+    await press();
+    expect([count().getAttribute("aria-expanded"), count().getAttribute("aria-busy")]).toEqual(["false", null]);
+    await act(async () => asked[0]!.resolve([hit("one"), hit("two"), hit("three")]));
+    expect([count().getAttribute("aria-expanded"), rows(), asked.length]).toEqual(["false", 1, 1]);
+    await press();
+    expect([rows(), asked.length]).toEqual([3, 1]);
+  } finally {
+    await close();
+  }
+});
+
+test("matches that could not be read fold the source again and say so", async () => {
+  const { at, type, close } = await palette((args) => {
+    if (args[0] !== "search") return [];
+    if (args.some((a) => a.startsWith("--only="))) throw new Error("The library is busy.");
+    return [{ kind: "annotation", ref: "one", item: "book", title: "card: passage", snippet: "on [spacing]", matches: 3 }];
+  });
+  try {
+    await type("spacing");
+    await act(async () => at.querySelector<HTMLButtonElement>(".palette-more")!.click());
+    expect(at.querySelector(".palette-more")!.getAttribute("aria-expanded")).toBe("false");
+    expect(at.textContent).toContain("The library is busy.");
+  } finally {
+    await close();
+  }
+});
+
+test("a skill made in Search opens its page only while Search is still up", async () => {
+  for (const cancelled of [false, true]) {
+    const saved = Promise.withResolvers<object>();
+    const made: unknown[][] = [];
+    let closed = 0;
+    const { at, type, close } = await palette((args) => (args[0] === "skills" ? saved.promise : []), { onCreated: (...a: unknown[]) => made.push(a), onClose: () => closed++ });
+    const option = (words: string) => act(async () => [...at.querySelectorAll<HTMLElement>("[cmdk-item]")].find((r) => r.textContent!.includes(words))!.click());
+    await type("New skill");
+    await option("New skill");
+    await type("Mapping");
+    await option("Create skill");
+    if (cancelled) await close();
+    await act(async () => saved.resolve({ id: "mapping", name: "Mapping" }));
+    // Closing again would close a Search opened since.
+    expect([made, closed]).toEqual([[[{ id: "mapping", name: "Mapping" }, !cancelled]], cancelled ? 0 : 1]);
+    if (!cancelled) await close();
+  }
+});

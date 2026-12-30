@@ -34,6 +34,24 @@ journey("skill page Questions: ↑ ↓ move between the rows, each opens beside 
   await page.keyboard.press("Escape");
 });
 
+journey("skill page Questions: a question still saving as he leaves is there on the way back, with no blank field open over the list", async (page) => {
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Questions");
+  await page.getByRole("button", { name: "Ask a question" }).first().click();
+  const field = page.getByLabel("New question");
+  await field.fill("Where could spacing help at work?");
+  await hold(page, "snippet");
+  await page.keyboard.press("Enter");
+  await until("the save is out", () => isHeld(page, "snippet"));
+  await page.locator(".desk-home").click();
+  await field.waitFor({ state: "detached" });
+  await unhold(page, "snippet");
+  await settled(page);
+  await skillTab(page, "Questions");
+  await page.locator(".desk-row[data-kind=question]", { hasText: "Where could spacing help at work?" }).waitFor();
+  if (await field.count()) throw new Error("a blank New question opened by itself");
+});
+
 journey("answer pieces: one click rewrites a piece in place, ⌘Z puts the old words back; emptied, it goes with Undo", async (page) => {
   await openKids(page);
   const box = page.getByLabel("Your answer to Does this hold for kids?");

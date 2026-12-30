@@ -69,6 +69,26 @@ for (const [name, input, found, wait, action] of [
   });
 }
 
+test("phone Add saves a page already read as an article at once, though its address looks like a feed's", async () => {
+  const slot = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(slot);
+  const calls: string[][] = [];
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    calls.push(args);
+    if (args[0] === "peek") return { title: "Atoms", type: "article", words: 900 };
+    if (args[1] === "find") return new Promise(() => {}); // still asking the site
+    return {};
+  } } });
+  await act(async () => root.render(<AddLink notify={quiet} onClose={() => {}} onAdded={() => {}} />));
+  const url = "https://example.org/atom/basics";
+  await type(slot.querySelector("textarea")!, url);
+  await act(() => Bun.sleep(600));
+  await act(async () => slot.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+  expect(calls.filter((c) => c[0] === "inbox")).toEqual([["inbox", "--add", url]]);
+  await act(async () => root.unmount());
+  slot.remove();
+});
+
 for (const follow of [false, true]) {
   test(`phone ${follow ? "Follow" : "Add"} leaves Enter and Escape to composition (PARITY-22)`, async () => {
     const slot = document.body.appendChild(document.createElement("div"));

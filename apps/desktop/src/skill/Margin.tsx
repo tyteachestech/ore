@@ -8,22 +8,36 @@ import { noteLines, partHeads, type NotePart } from "../../../../packages/core/s
 import { SourceLine, useSources } from "./sources";
 import { QuestionMark, TryMark } from "./Marks";
 
+/** A link, its address with parentheses in it, plain or escaped: "[Set](https://en.wikipedia.org/wiki/Set_(mathematics))". */
+const LINK = /(?<!\\)\[((?:[^\]\\]|\\.)*)\]\((?:\\.|[^()\\]|\((?:\\.|[^()\\])*\))*\)/g;
 /** A heading's words as drawn: strip Markdown and the editor's paired marks (editor/colors.ts). */
 const color = `\\s+data-color="(?:${SKILL_COLORS.join("|")})"`;
 const highlight = new RegExp(`<mark(?:${color})?\\s*>(.*?)</mark>`, "g");
 const colored = new RegExp(`<span${color}\\s*>(.*?)</span>`, "g");
 export const plain = (t: string) => t
+  .replace(LINK, "$1")
   .replace(/\\(?=[!-/:-@[-`{-~])/g, "")
   .replace(/<u\s*>(.*?)<\/u>/g, "$1").replace(highlight, "$1").replace(colored, "$1")
   .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
 
+/** What a heading is matched by, the same from the file and from the page: an equation is its LaTeX, which the page draws
+ *  as KaTeX's own text. Twice, as an escaped `\[x\](y)` in the file is drawn as the `[x](y)` that `plain` reads as a link. */
+const same = (t: string) => plain(plain(t)).replace(/[$\s]/g, "");
+const drawn = (h: HTMLElement) => {
+  if (!h.querySelector("[data-math]")) return h.textContent ?? "";
+  const copy = h.cloneNode(true) as HTMLElement;
+  for (const m of copy.querySelectorAll<HTMLElement>("[data-math]")) m.textContent = `$${m.dataset.math}$`;
+  return copy.textContent ?? "";
+};
+
 /** Each part's own heading in the drawn note, in order; a part folded away has none. */
 export function headingsOf(box: HTMLElement, parts: NotePart[]): (HTMLElement | undefined)[] {
   const out: (HTMLElement | undefined)[] = parts.map(() => undefined);
+  const want = parts.map((p) => `${p.depth} ${same(p.heading)}`);
   let k = 0;
   for (const h of box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")) {
     if (h.closest("blockquote")) continue;
-    const i = parts.findIndex((p, j) => j >= k && p.depth === Number(h.tagName[1]) && plain(p.heading) === plain(h.textContent ?? ""));
+    const i = want.indexOf(`${h.tagName[1]} ${same(drawn(h))}`, k);
     if (i < 0) continue;
     if (!h.closest(".toggle.closed")) out[i] = h;
     k = i + 1;

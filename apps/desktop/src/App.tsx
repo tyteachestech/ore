@@ -2636,10 +2636,10 @@ export function App() {
             if (collapsed) toggleSidebar();
             setCollectionAsk((c) => ({ name, rename, n: (c?.n ?? 0) + 1 }));
           }}
-          onCreated={(s) => {
+          onCreated={(s, here) => {
             reloadSkills();
             madeSkill(s);
-            openSkill(s.id);
+            if (here) openSkill(s.id);
           }}
           onClose={() => setPalette(false)}
         />

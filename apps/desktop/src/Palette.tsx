@@ -16,7 +16,7 @@ import { cellsOnLine, FORMULA } from "./text";
 import { Thumb } from "./Thumb";
 import { stampBefore } from "./transcript";
 import { kindLabel, kindOf } from "./filters";
-import { useLate, Working } from "./Working";
+import { Spinner, useLate, Working } from "./Working";
 import { useSwipeDown } from "./phone/sheet";
 import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
@@ -50,7 +50,8 @@ type Props = {
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];
   /** A skill made from the palette (New skill, New collection). */
-  onCreated: (s: Skill) => void;
+  /** `here`: Search was still up when it was made, so its page opens. Cancelled meanwhile, he is somewhere else by now. */
+  onCreated: (s: Skill, here: boolean) => void;
   /** New skill… on the Mac: the sidebar's own name field opens at its top, so the palette guesses no
    *  collection for it. Left out on the phone, which names the skill here. */
   onNewSkill?: () => void;
@@ -448,14 +449,22 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     inputRef.current?.focus();
   };
 
+  const up = useRef(true);
+  useEffect(() => {
+    up.current = true; // again after React's dev remount
+    return () => void (up.current = false);
+  }, []);
   const create = async (name: string) => {
     if (!page || page.kind === "source" || !name || busy) return;
     setBusy(true);
     try {
       const made = await ore<Skill>("skills", "add", opt("name", name), opt("collection", page.kind === "skill" ? page.collection : ""));
-      onClose();
-      await leave?.();
-      onCreated(made);
+      const here = up.current;
+      if (here) {
+        onClose();
+        await leave?.();
+      }
+      onCreated(made, here);
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -489,27 +498,40 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
 
   const inText = bySource(textHits(hits, listed, query));
   const placesOf = (l: Hit[]) => l[0]!.matches ?? l.length;
+  /** The sources whose other matches are being read, by the words asked: a second press meanwhile folds them, and asks nothing. */
+  const reading = useRef(new Map<string, Set<string>>());
+  const [, setReading] = useState(0);
+  const isReading = (id: string) => !!reading.current.get(q)?.has(id);
   const fold = async (l: Hit[], restore = false) => {
     const id = l[0]!.item!;
-    if (!restore && unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
-    if (l.length < placesOf(l)) {
-      try {
-        const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
-        if (inputRef.current?.value !== q) return;
-        // Null: he changed the words and back meanwhile, so a new search is on its way.
-        setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
-        setError(null);
-      } catch (e) {
-        if (inputRef.current?.value === q) setError(`Couldn’t search the text: ${errorText(e)}`);
-        return;
-      }
+    const close = () => setUnfolded((u) => new Set([...u].filter((x) => x !== id)));
+    if (!restore) {
+      if (unfolded.has(id)) return close();
+      setUnfolded((u) => new Set([...u, id]));
     }
-    if (!restore) setUnfolded((u) => new Set([...u, id]));
+    if (l.length >= placesOf(l) || isReading(id)) return;
+    const out = reading.current.get(q) ?? new Set<string>();
+    reading.current.set(q, out.add(id));
+    setReading((n) => n + 1);
+    try {
+      const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
+      if (inputRef.current?.value !== q) return;
+      // Null: he changed the words and back meanwhile, so a new search is on its way.
+      setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
+      setError(null);
+    } catch (e) {
+      if (inputRef.current?.value !== q) return;
+      close();
+      setError(`Couldn’t search the text: ${errorText(e)}`);
+    } finally {
+      out.delete(id);
+      setReading((n) => n + 1);
+    }
   };
   // The first match he opened comes into view: under the list's last row nothing seemed to happen.
   useEffect(() => {
     if (!PHONE && unfolded.size) sheet.current?.querySelector('[cmdk-item][data-selected="true"] + [cmdk-item]:has(.under)')?.scrollIntoView({ block: "nearest" });
-  }, [unfolded]);
+  }, [unfolded, matches]);
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
@@ -629,6 +651,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                 <button
                   className={`palette-more${open ? " open" : ""}`}
                   aria-expanded={open}
+                  aria-busy={(open && isReading(h!.item!)) || undefined}
                   aria-label={`${placesOf(l)} matches${open ? "" : ", show all"}`}
                   // The Mac's caret stays in the field, so the arrows and his next word still go to it.
                   onMouseDown={(e) => !PHONE && e.preventDefault()}
@@ -638,7 +661,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                   }}
                 >
                   {placesOf(l)}
-                  <CaretRight size={12} aria-hidden="true" />
+                  {open && isReading(h!.item!) ? <Spinner /> : <CaretRight size={12} aria-hidden="true" />}
                 </button>
               ),
             },

@@ -452,6 +452,34 @@ journey("phone: Start review in Search asks which skills, remembers today's pick
   if (await picker.count()) throw new Error("The picker stayed over Review");
 }, "phone");
 
+journey("phone: Start review in Search says it is getting today's exercises, and going elsewhere calls it off", async (page) => {
+  await phoneTab(page, "Sources");
+  await page.addInitScript(() => {
+    localStorage.removeItem("ore.today");
+    const held = Promise.withResolvers<void>();
+    Object.assign(window, { __ORE_SLOW: { today: held.promise }, letToday: held.resolve });
+  });
+  await page.reload();
+  const ask = async () => {
+    await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
+    await page.locator("[cmdk-input]").fill("Start review");
+    await tap(page, page.getByRole("option", { name: "Start review" }));
+  };
+  const waiting = page.locator(".toast").filter({ hasText: "Getting today’s exercises…" });
+  const picker = page.getByRole("dialog", { name: "What to review" });
+  await ask();
+  await waiting.waitFor();
+  await phoneTab(page, "Skills");
+  await waiting.waitFor({ state: "detached" });
+  await ask();
+  await waiting.waitFor();
+  await page.evaluate(() => (window as unknown as { letToday: () => void }).letToday());
+  await picker.waitFor();
+  await waiting.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await picker.waitFor({ state: "detached" });
+}, "phone");
+
 journey("phone: Search reveals the collection heading or edits its name in Skills (PARITY-32)", async (page) => {
   const name = "Ty Teaches Tech";
   const heading = page.locator(".phone-skills h2").filter({ hasText: name });

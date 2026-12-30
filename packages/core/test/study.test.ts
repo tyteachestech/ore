@@ -486,6 +486,23 @@ describe("review loop", () => {
     }
   });
 
+  test("a list's own search finds a source by its words, never by the label Ore puts on its note or highlights", async () => {
+    const lib = await tempLibrary();
+    const named = await addSnippet(lib, { text: "Field notes from Spain." });
+    const other = await addSnippet(lib, { text: "The oak drops an acorn." });
+    writeFileSync(join(other.item.dir, "notes.md"), "South for the winter.\n");
+    const idx = openIndex(lib);
+    try {
+      const ids = [other.item.meta.id, named.item.meta.id];
+      const find = (q: string) => idx.search(q, Infinity, true, ids).map((h) => h.item);
+      expect(find("notes")).toEqual([ids[1]!]);
+      expect(find("winter")).toEqual([ids[0]!]);
+      expect(find("acorn")).toEqual([ids[0]!]);
+    } finally {
+      idx.close();
+    }
+  });
+
   // Count full scans at the SQLite boundary. The same test must work on a
   // busy machine, where timing a small library cannot detect a quadratic pass.
   function searchDrops(runChanges: () => void) {

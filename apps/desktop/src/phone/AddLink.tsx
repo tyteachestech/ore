@@ -144,7 +144,9 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   const link = only.length === 1 && only[0]!.kind === "link" && /^https?:\/\/[^\s/]+\.[^\s.]+\S*$/i.test(only[0]!.url) ? only[0]!.url : null;
   const peek = usePeek(link);
   // Feed discovery shares the phone's write queue. Ordinary pages go straight to the inbox.
-  const candidate = link && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
+  // A page already read as an article goes in at once, whatever its address looks like.
+  const article = !!peek && !("refused" in peek);
+  const candidate = link && !article && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
   const { feed, find } = useFeedOf(candidate);
   const direct = feed?.url === candidate;
   const preview = direct ? `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));

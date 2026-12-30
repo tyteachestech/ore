@@ -225,7 +225,7 @@ export function sourceLists(io: Lists) {
 const editable = (i: Item) => JSON.stringify([i.title, i.author, i.status, i.skills, i.priority, i.pinned_at, i.archived_at, i.course]);
 
 /** The Mac's lists and Reading on the phone: metadata first, then passages in the remaining sources (D203). */
-export function useSourceSearch(tabRows: Item[], skills: Skill[], q: string, sourcesReady: boolean) {
+export function useSourceSearch(tabRows: Item[], skills: Skill[], q: string, sourcesReady: boolean, /** A source is open over the list: what he changes there can change what matches, so the text is searched again on the way back. */ covered = false) {
   const pasted = useRef<string | null>(null);
   /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
    *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
@@ -241,7 +241,7 @@ export function useSourceSearch(tabRows: Item[], skills: Skill[], q: string, sou
   const wanted = useRef(new Set<string>());
   const flushWanted = useRef(0);
   useEffect(() => {
-    if (!q || !sourcesReady) return;
+    if (!q || !sourcesReady || covered) return;
     const paste = pasted.current === q;
     pasted.current = null;
     let live = true;
@@ -262,7 +262,7 @@ export function useSourceSearch(tabRows: Item[], skills: Skill[], q: string, sou
       live = false;
       clearTimeout(t);
     };
-  }, [q, rest, sourcesReady]);
+  }, [q, rest, sourcesReady, covered]);
   const wantSnippet = useCallback(
     (id: string) => {
       if (asked.current.has(id)) return;

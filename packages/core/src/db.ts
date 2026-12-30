@@ -363,7 +363,7 @@ export class LibraryIndex {
     // words itself, or a title's word counted every highlight. A word in a script without spaces isn't told apart (`chars`,
     // which otherwise holds only words with small digits).
     // Both FTS4 and FTS5 accept a single column on the left of MATCH. Only FTS5 has a column set.
-    const own = (fold || only) && !unspaced.length ? terms.map(ask).map((t) => `(${t})`).join(" OR ") : undefined;
+    const own = (fold || only || bySource || within) && !unspaced.length ? terms.map(ask).map((t) => `(${t})`).join(" OR ") : undefined;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db

@@ -236,7 +236,7 @@ function focusDestination() {
 }
 
 /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
-type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string } } | null };
+type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string; /** The passage whose note led to the skill open over it. */ from?: string } } | null };
 export const PLACE = "ore-phone-place";
 function loadPlace(): Place {
   try {
@@ -726,7 +726,7 @@ function LibraryApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: openId ? reviewing.paused : undefined } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: reviewing.paused && (openId || linkedNow.current) ? { ...reviewing.paused, from: linkedNow.current ? backToSourceNote.current?.source : undefined } : undefined } } satisfies Place));
     } catch {}
   }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing, reviewOver]);
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
@@ -989,7 +989,7 @@ function LibraryApp() {
   const backTo = useRef<string[]>([]);
   /** The source whose note a link to a skill left: that skill's Back opens it again, on its note (real-use round 13).
    *  Only that skill's: another one reached since has its own way back. */
-  const backToSourceNote = useRef<{ source: string; skill: string } | null>(null);
+  const backToSourceNote = useRef<{ source: string; skill: string } | null>(start.review?.paused?.from && start.skill ? { source: start.review.paused.from, skill: start.skill } : null);
   const linkedNow = useRef(false);
   const open = (id: string, at?: string, from?: "link" | "search") => {
     if (from !== "link") {
@@ -1008,7 +1008,12 @@ function LibraryApp() {
   };
   // Leaving and returning is still a change of destination, including Search over the same tab.
   const destination = useRef(0);
-  useLayoutEffect(() => { destination.current++; }, [tab, openId, reviewing, skill, skillSub, course, settings, searching, following, naming, editingSkill, exercisesOf, picking]);
+  /** Start review waits for today's numbers: going anywhere else meanwhile calls it off. */
+  const waitingToStart = useRef(false);
+  useLayoutEffect(() => {
+    destination.current++;
+    if (waitingToStart.current) setAsking(null);
+  }, [tab, openId, reviewing, skill, skillSub, course, settings, searching, following, naming, editingSkill, exercisesOf, picking]);
   // Closing Add after success is part of that same request. Opening another sheet is a new one.
   useLayoutEffect(() => { if (adding) destination.current++; }, [adding]);
   /** A post tapped in the Feed opens in the reader as a preview. He went elsewhere, or tapped another
@@ -1251,6 +1256,21 @@ function LibraryApp() {
     if (asksWhat(seen, choices)) setAsking(seen);
     else startReview({ pick: null });
   };
+  const gettingToday = asking === "loading";
+  const waitSlot = useId();
+  useEffect(() => {
+    if (!gettingToday) return;
+    waitingToStart.current = true;
+    const say = (words: string, kind: "progress" | "quiet") => notify(words, kind, undefined, undefined, undefined, undefined, waitSlot);
+    // Said once it has taken a moment, so a quick answer never flashes it.
+    let said = false;
+    const t = setTimeout(() => (said = true, say("Getting today’s exercises…", "progress")), 300);
+    return () => {
+      waitingToStart.current = false;
+      clearTimeout(t);
+      if (said) say("", "quiet");
+    };
+  }, [gettingToday]);
   const choosing = !!asking;
   useEffect(() => {
     if (!choosing) return;
@@ -1380,7 +1400,7 @@ function LibraryApp() {
   const mine = useMemo(() => skill && items ? items.filter((i) => i.skills.includes(skill)) : [], [items, skill]);
   const q = skillQuery.trim();
   // Searched, the sources that match, best first, lessons on their own (the Mac's filter, D203).
-  const readingSearch = useSourceSearch(mine, skills, q, confirmed);
+  const readingSearch = useSourceSearch(mine, skills, q, confirmed, !!openId);
   const matches = skill && q ? [...readingSearch.byTitle, ...readingSearch.byText] : [];
   // A skill search and a filtered list show individual lessons; otherwise a course stands for them.
   const list = course ? courseOf : skill ? (q ? matches : mine) : child ? childItems : shownItems;

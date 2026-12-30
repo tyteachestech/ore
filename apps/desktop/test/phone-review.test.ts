@@ -123,19 +123,26 @@ test("a link from one skill to the next, or a source opened there, keeps the way
 test("relaunch on a passage restores the pause, its exercise and the source underneath Review", () => {
   const save = phone.slice(phone.indexOf("localStorage.setItem(PLACE"), phone.indexOf("} catch", phone.indexOf("localStorage.setItem(PLACE")));
   const load = phone.slice(phone.indexOf("const [reviewing, setReviewing]"), phone.indexOf("const [reviewOver"));
-  const reopen = new Function("previous", ts.transformSync(`
-    const tab = "today", skill = null, skillSub = null, course = null, settings = false, openId = "passage";
+  const way = phone.slice(phone.indexOf("const backToSourceNote = "), phone.indexOf("const linkedNow = "));
+  const reopen = new Function("previous", "openId", "skill", "back", ts.transformSync(`
+    const tab = "today", skillSub = null, course = null, settings = false;
     const previews = {current:new Map()}, items = [], recorded = false, noting = false, side = "note", finishing = false, reviewOver = false;
     let start;
     const PLACE = "place", localStorage = { setItem: (_, value) => start = JSON.parse(value) };
-    { const reviewing = previous; ${save} }
-    const useState = initial => [initial];
+    { const reviewing = previous, backToSourceNote = { current: back }, linkedNow = { current: !!back && back.skill === skill }; ${save} }
+    const useState = initial => [initial], useRef = current => ({ current });
     ${load}
-    return reviewing;
+    ${way}
+    return { ...reviewing, way: backToSourceNote.current };
   `));
   for (const before of [null, "origin"]) {
     const paused = { before, exercise: "checked" };
-    expect(reopen({ pick: ["a"], short: true, paused })).toMatchObject({ pick: ["a"], short: true, paused, first: "checked" });
+    expect(reopen({ pick: ["a"], short: true, paused }, "passage", null, null)).toMatchObject({ pick: ["a"], short: true, paused, first: "checked", way: null });
+    // On the skill its note linked to, and on a source opened from there: Back still leads to the passage.
+    const link = { source: "passage", skill: "learning" };
+    for (const openId of [null, "other"]) expect(reopen({ pick: ["a"], paused }, openId, "learning", link)).toMatchObject({ paused, first: "checked", way: link });
   }
-  expect(reopen({ pick: null, source: "original" }).paused).toBeUndefined();
+  // Nothing over it any more: Review is no longer paused.
+  expect(reopen({ pick: ["a"], paused: { before: null, exercise: "checked" } }, null, null, null).paused).toBeUndefined();
+  expect(reopen({ pick: null, source: "original" }, "passage", null, null).paused).toBeUndefined();
 });

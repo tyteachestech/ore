@@ -59,3 +59,18 @@ test("Contents reaches a heading whose marks the note editor escapes", () => {
   expect(plain(parts[0]!.heading)).toBe("R&D costs");
   expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["a", "b", "c"]);
 });
+
+test("Contents finds a heading with an equation, a link whose address has parentheses, or an escaped link", () => {
+  const parts = noteParts("## Area is $\\pi r^2$\n\n## [Sets](https://en.wikipedia.org/wiki/Set_(mathematics))\n\n## [Maps](https://a.org/Map_\\(x\\))\n\n## \\[x\\](y)\n\n## Last");
+  box.innerHTML = '<div class="note-editor"><h2 id="math">Area is <span data-math="\\pi r^2"><span class="katex">πr2πr^2</span></span></h2><h2 id="paren"><a>Sets</a></h2><h2 id="escaped"><a>Maps</a></h2><h2 id="literal">[x](y)</h2><h2 id="last">Last</h2></div>';
+  expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["math", "paren", "escaped", "literal", "last"]);
+  expect(parts.slice(1, 3).map((p) => plain(p.heading))).toEqual(["Sets", "Maps"]);
+});
+
+test("finding every heading of a long note reads each part a fixed number of times, not once per heading above it", () => {
+  let reads = 0;
+  const parts = Array.from({ length: 300 }, (_, i) => ({ depth: 2, lines: [], get heading() { reads++; return `Part ${i}`; } }));
+  box.innerHTML = `<div class="note-editor">${parts.map((_, i) => `<h2 id="p${i}">Part ${i}</h2>`).join("")}</div>`;
+  expect(headingsOf(box, parts as never).map((h) => h?.id)).toEqual(parts.map((_, i) => `p${i}`));
+  expect(reads).toBeLessThanOrEqual(600);
+});
