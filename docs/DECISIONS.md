@@ -1040,9 +1040,14 @@ Tyler: "run five impeccable passes to improve the design of everything, because 
   - **The reading** is the source that may answer today's question, else one nearly read (70%), else the one he read last. A long book closes after ten more minutes of it. The question is ranked as in D484. Ten minutes, 70% and the ranking's weights are guesses.
   - **Any step can be done first,** and none is required: a path is an order to follow, never a quota (D23).
   - **2 minutes** stands beside Start review until the goal is met, because a small start helps on any day, not only after days away.
-  - Gone from Home: the reading list (it is in Sources), pictures, skill chips, picking several rows, the ring and the panel.
+  - Gone from Home: the reading list and its pictures (back beside the path, D496), skill chips, picking several rows, the ring and the panel.
   - Revisit if he often leaves Home for Sources to find what to read, if the path feels like homework, or if he uses both devices in a day and the two paths differ.
 - D493. **Wherever Ore names a skill, its icon in its colour stands before the name** (Tyler, 2026-12-29: "all [skill] mentions should have colored icon + maybe the pill with it. including for the source metadata. why isnt that the case?"; adds to D196). It wasn't because Home, search, the end screen and a few titles wrote the name as plain text of their own. They now share one build (`SkillSaid`), and `skill-mentions.test.ts` fails on a bare one.
+- D496. **Home puts today's path on the right and the sources to jump back in to on the left** (Tyler, 2026-12-30: "Home should have this current suggested sequence for the day in the sidebar on the right, maybe, but other things on the left, such as pinned, recently added, or recently opened sources, to jump back in"; picked "Today on the right" over the path in the main column, which Claude recommended; amends D489's one column and its "Gone: the reading list, pictures").
+  - **One list, not three:** what he pinned, in his order with a pin mark, then what he last opened or added in the last week, newest first, an unopened one marked New. Six on the Mac, four on the iPhone; pins leave two rows for the rest. Today's reading is left out, since the path holds it.
+  - A window too narrow for both (under 860px of page) and the iPhone show the path first and the sources under it. With nothing to jump back in to, the path stands alone in the middle, large.
+  - Why it is back a day after it went: getting back to a source he had in mind took a trip through Sources. The path keeps the one filled button.
+  - Revisit if the list pulls him past the review most days: the other layout (path in the main column) is the fix to try first.
   - **The pill** is Claude's reading of his "maybe": on a tint of the skill's colour where a skill stands among a source's other facts (the Reader's byline, search's preview), bare in lists, where a pill on every row is a column of boxes (his pick of 2026-11-10 stands there).
   - Toasts, hover hints and ⌘K's commands stay words: they are read once or typed at. Revisit if he misses the icon there, or wants the pill in lists too.
 
