@@ -420,6 +420,7 @@ describe("devices in step", () => {
     const lib = await tempLibrary();
     rmSync(join(lib.root, "skills"), { recursive: true, force: true });
     const state = emptyState();
+    await Bun.write(join(lib.root, "skills"), "his own");
     const mac = () => sync({ keys: sender!.d.keys, remote, files: folderFiles(lib, Object.values(state.files).map((f) => f.path)), state });
     for (const text of ["one", "two", "three"]) {
       sender!.map.set("skills", enc.encode(text));
