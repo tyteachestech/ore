@@ -8641,6 +8641,9 @@ describe("shapes the live check found", () => {
     expect(doc.markdown).toContain("![A score](https://site.example/score.png)");
     expect(doc.markdown).not.toMatch(/browser|<audio|click\.mp3/);
     expect(doc.markdown).toContain("written G△⁷, the diminished D°⁷ or vii⦰⁷, and 2ⁿ is a power");
+    // Wikipedia's first one, before the text, kept its caption and lost the score.
+    const lead = await htmlToDoc(page("Cadence", `<h1>Cadence</h1><div class="thumb"><div><img src="https://site.example/lead.png" alt="A score" width="191" height="125"><div><audio controls><source src="//site.example/lead.mp3"><div>Audio playback is not supported.</div></audio></div></div><div class="thumbcaption">The final two chords present a cadence.</div></div>${prose("cadences", 9)}`), "https://site.example/lead");
+    expect(lead.markdown).toMatch(/lead\.png\)[\s\S]*The final two chords/);
   });
 
   test("a long page of numbered sections comes in whole, its cross-references with their words", async () => {

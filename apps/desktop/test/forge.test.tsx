@@ -433,6 +433,15 @@ test("a use written up on the iPhone gets the mole's line when its try is opened
   }
 });
 
+test("the moment of a use takes its skill's colour", async () => {
+  const { showTryMoment, clearTryMoment, TryMoment } = await import("../src/TryMoment");
+  const slot = document.createElement("div");
+  const root = createRoot(slot);
+  await act(async () => (showTryMoment({ id: "t", note: "Ask first", item: "book" } as never, "first", "blue"), root.render(<TryMoment />)));
+  expect(slot.querySelector(".try-moment")?.getAttribute("data-color")).toBe("blue");
+  await act(async () => (clearTryMoment("t"), root.unmount()));
+});
+
 test("a plan's moment says When away from its label, unless it opens with a time of its own", async () => {
   const { whenSaid } = await import("../src/Forge");
   expect(["he starts whining", "When I pitch", "on Tuesdays", "Ifeoma calls", " ", undefined].map(whenSaid)).toEqual(["When he starts whining", "When I pitch", "On Tuesdays", "When Ifeoma calls", undefined, undefined]);

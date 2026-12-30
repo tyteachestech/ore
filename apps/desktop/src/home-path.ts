@@ -135,13 +135,13 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
     next.ask = ask.q.id;
   }
 
-  const useToday = (t: Try) => t.uses?.findLast((u) => today(u.ts));
-  const used = (t: Try) => t.status === "done" || !!useToday(t);
+  const usedToday = (t: Try) => t.uses?.findLast((u) => today(u.ts));
+  const used = (t: Try) => t.status === "done" || !!usedToday(t);
   const plan = tries.find((t) => t.id === kept.plan && !(t.status === "done" && before(t.done_at))) ?? (ready ? tryInPlay(tries.filter((t) => !used(t)), skills) : undefined);
   const skill = plan && skillFor(plan, items, skills);
   if (plan && skill) {
     // A use can leave him with another plan, which is tomorrow's: the closed step says the one he used.
-    const use = plan.status === "open" ? useToday(plan) : undefined;
+    const use = plan.status === "open" ? usedToday(plan) : undefined;
     path.plan = { t: use?.plan ? { ...plan, note: use.plan, when: use.when } : plan, skill, done: used(plan) };
     next.plan = plan.id;
   }

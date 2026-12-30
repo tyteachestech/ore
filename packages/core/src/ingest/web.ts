@@ -109,11 +109,11 @@ function videoLinks(document: Document, url: string) {
     const link = document.createElement("a");
     link.href = src ?? "";
     link.textContent = "Listen";
-    const figure = audio.closest("figure");
+    const figure = audio.closest("figure, .thumb");
     if (!src || !audio.hasAttribute("controls")) audio.remove();
     else if (!figure) audio.replaceWith(link);
     else {
-      // A figure is kept as its picture and caption alone.
+      // A figure is kept as its picture and caption alone, and Wikipedia's first one, with a link in it, not at all.
       const line = document.createElement("p");
       line.append(link);
       figure.after(line);
@@ -2386,7 +2386,7 @@ export function shownDate(document: Document): string | undefined {
   const table = start.closest("table");
   for (const el of all.slice(all.indexOf(start) + (h1 ? 1 : 0))) {
     // A title figure's caption (Distill's) is not yet the text.
-    if (away(el) || el.closest("figure") || (el.closest("table") && el.closest("table") !== table)) continue;
+    if (away(el) || el.closest("figure, .thumb") || (el.closest("table") && el.closest("table") !== table)) continue;
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
     if (el !== start && el.matches("p") && isProse(text)) break;
     const own = ownText(el);
