@@ -3513,8 +3513,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-finish { display: flex; justify-content: center; padding: 32px 0 96px; }
 .phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink); border: 0; font: 500 16px var(--font); }
 .phone-source .find-bar { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; height: 44px; }
-.phone-source .find-bar input { font-size: 16px; }
-.phone-source .find-bar button { width: 44px; height: 44px; }
+.phone-skill .find-bar { position: sticky; top: 0; right: auto; width: auto; max-width: none; height: 44px; }
+:is(.phone-source, .phone-skill) .find-bar input { font-size: 16px; }
+:is(.phone-source, .phone-skill) .find-bar button { width: 44px; height: 44px; }
 .phone .mynotes-text { padding-top: 12px; }
 .add-box .chips-button { max-width: 260px; }
 .add-box .chips { flex-wrap: nowrap; min-width: 0; }
@@ -4495,6 +4496,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .sheet-sec { margin: 18px 0 12px; font-size: 20px; font-weight: 600; }
 .sheet-body .phone-sources > .sheet-sec:first-of-type, .sheet-body .phone-sources > :first-child.sheet-sec { margin-top: 6px; }
 .phone .phone-sheet .phone-sources { padding: 0; }
+.phone .phone-sheet .pick-bar { position: absolute; }
+.phone-sheet .sheet-body:has(.pick-bar) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px + (var(--type, 1) - 1) * 50px); }
+.shelf-pic .phone-pick-dot { position: absolute; top: 10px; right: 10px; }
+.shelf-pic .phone-pick-dot:not([data-on]) { background: var(--bg); }
+.phone .phone-sheet .pick-bar button:not(.pick-x) { min-width: 54px; }
 
 .phone .phone-sheet .answered-toggle { min-height: 44px; }
 

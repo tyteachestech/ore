@@ -16,7 +16,7 @@ import { PhoneFeed } from "./Feed";
 import { closeFeedPost, dropFeedPost, feedProof, openFeedPost, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
 import { LongList, OnScreen } from "../Lite";
-import { lastToday } from "../ReviewPick";
+import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "../ReviewPick";
 import { usePullToSearch } from "./pull-search";
 import { EmptyStart, Home, rowLine } from "../Home";
 import type { Sub } from "../Forge";
@@ -42,7 +42,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, inListOrder, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
+import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -250,9 +250,10 @@ function loadPlace(): Place {
 /** What a source row does, shared by its swipes and its long-press menu. `retitle` is false when the write failed. */
 type RowActions = {
   behindReader: boolean;
+  mayAnswer?: Map<string, string[]>;
   archive: (item: Item) => void;
   toggle: (item: Item) => void;
-  menu: (item: Item) => MenuAction[];
+  menu: (item: Item, rename?: () => void) => MenuAction[];
   retitle: (item: Item, title: string) => Promise<boolean>;
   /** A course row: a tap opens its lessons; a long press its menu. */
   course: (id: string) => void;
@@ -273,7 +274,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
   picking.current = !!row.picked;
   const on = !!row.picked?.includes(item.id);
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
-  const line = item.unavailable ? "Unavailable" : rowLine(item, at);
+  const line = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
   const { side, swiped } = useRowSwipe(ref, {
     // While he picks, a row only takes taps, as Mail's do in Select.
@@ -285,7 +286,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
   return (
     // Rename… goes after Open, and edits the title in place (Finder, the Mac's rows); not on an archived row.
     // Select starts a pick with this row in it (Files, Photos), in a list only: Today's rows have no pick.
-    <WithMenu actions={() => row.menu(item).flatMap((a) => (a.id === "rename" ? [{ ...a, run: () => setRenaming(true) }] : a.id === "open" ? [a, { id: "select", label: "Select", run: () => row.pick(item.id) }] : [a]))}>
+    <WithMenu actions={() => row.menu(item, () => setRenaming(true))}>
       <li id={id}>
         {side && <span className={`phone-swipe ${side}`}>{side === "left" ? (item.archived_at ? "Restore" : "Archive") : item.status === "done" ? "To read" : "Done"}</span>}
         {renaming && (
@@ -373,6 +374,8 @@ const Rows = memo(function Rows({ lines, row, onOpen, place }: { lines: Line[]; 
 /** A source on a skill's Up next shelf (D438): its picture large, 16:10, the title on two
  *  lines and where he is in it. A tap opens it; held, the row's own menu (Archive, Done, Rename…). */
 function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen: (id: string) => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [renaming, setRenaming] = useState(false);
   if (line.kind === "course") {
     const cover = courseThumb(line.lessons);
     return (
@@ -389,18 +392,28 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
   }
   const item = line.item;
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
-  const said = item.unavailable ? "Unavailable" : rowLine(item, at);
+  const on = !!row.picked?.includes(item.id);
+  const said = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
   return (
-    <WithMenu actions={() => row.menu(item)} hold>
+    <WithMenu actions={row.picked || renaming ? [] : () => row.menu(item, () => setRenaming(true))} hold>
       <li>
-        <button className="shelf-card" onClick={() => onOpen(item.id)}>
+        <button ref={ref} className="shelf-card" disabled={renaming} aria-hidden={renaming || undefined} aria-pressed={row.picked ? on : undefined} onClick={() => row.picked ? row.pick(item.id) : onOpen(item.id)}>
           <span className="shelf-pic thumb-at">
             <Thumb item={item} className="thumb" iconSize={16} />
             {at > 0 && <ThumbLine share={at} />}
+            {row.picked && <span className="phone-pick-dot" data-on={on || undefined} aria-hidden="true">{on && <Check size={12} />}</span>}
           </span>
-          <span className="shelf-title">{item.title}</span>
-          {said && <small>{said}</small>}
+          {!renaming && <span className="shelf-title">{item.title}</span>}
+          {!renaming && said && <small>{said}</small>}
         </button>
+        {renaming && (
+          <div className="phone-row-rename">
+            <TitleField value={item.title} onSave={(t) => row.retitle(item, t)} onClose={(byKey) => {
+              flushSync(() => setRenaming(false));
+              if (byKey) ref.current?.focus({ preventScroll: true });
+            }} />
+          </div>
+        )}
       </li>
     </WithMenu>
   );
@@ -641,7 +654,10 @@ function LibraryApp() {
     subOf.current = skill;
   }, [skill]);
   const viaForge = !!skillSub && skillSub !== directPlan;
+  const [skillFind, setSkillFind] = useState<{ id: string; query: string } | null>(null);
+  if (skillFind && skillFind.id !== skill) setSkillFind(null);
   const skillBack = () => {
+    setSkillFind(null);
     if (viaForge) return setSkillSub(skillSub === "forge" || skillSub === "note" ? null : "forge");
     const from = backToSourceNote.current;
     backToSourceNote.current = null;
@@ -653,6 +669,7 @@ function LibraryApp() {
     }
     setSkill(null);
   };
+  const [mayAnswer, setMayAnswer] = useState(() => new Map<string, string[]>());
   const [skillQuery, setSkillQuery] = useState("");
   useEffect(() => setSkillQuery(""), [skill]);
   const [settings, setSettings] = useState(!!start.settings);
@@ -684,6 +701,7 @@ function LibraryApp() {
     // A pull can leave the name focused. Give it the same save on blur as a tap before removing the field.
     document.querySelector<HTMLInputElement>(".phone-new-skill input:focus")?.blur();
     searched.current = null;
+    setAsking(null);
     flushSync(() => (setNaming(false), setSearching(true)));
   };
   const feedRefresh = useRef<(() => void) | null>(null);
@@ -1126,6 +1144,19 @@ function LibraryApp() {
   // skill's list shows some of them, and Done lists by when each was finished).
   const pinMoves = (item: Item): MenuAction[] => (item.status === "done" || skill || tab !== "sources" ? [] : sources.pinMoves(item, pinned()));
   const [renamingCollection, setRenamingCollection] = useState<{ collection: string; draft?: string } | null>(null);
+  // Skills and Search both get the saved skill before the next read. Otherwise the
+  // missing-skill check closes its page while the old list is still on screen.
+  const madeSkill = (made: Skill, here = true) => {
+    flushSync(() => {
+      editSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
+      if (here) setSkill(made.id);
+    });
+    if (here) focusDestination();
+    skillMade(made, notify, () => void refresh(), (id) => {
+      if (skillNow.current === id) setSkill(null);
+    });
+    void refresh();
+  };
   const menuOf = skillMenu({
     skills,
     actions: skillActions(lists),
@@ -1147,15 +1178,23 @@ function LibraryApp() {
     // A change that takes them out of this list ends the pick; one the library refused gives it back, as on the Mac:
     // the same tap tries again (real-use round 10).
     const act = (run: () => Promise<boolean>) => () => (setPicking(null), void run().then((ok) => !ok && setPicking((now) => now ?? sel.map((i) => i.id))));
-    // One that leaves them here (Done, a skill) keeps them picked for the next: picking the same pair again was
-    // three taps (real-use round 11), and the Mac's pick stays too. A skill's page lists by To read and Done, so
-    // there a move takes them off the tab, and the pick ends with it.
+    // Keep visible rows picked for the next action (F1141). As before, a move on the skill page ends the pick.
     const stay = (run: () => Promise<boolean>) => () => void run();
     const moved = skill ? act : stay;
     if (sel.every((i) => i.archived_at)) return [{ id: "restore", label: `Restore ${what}`, run: act(() => sources.restoreMany(sel)) }];
     const to: Item["status"] = sel.every((i) => i.status === "done") ? "reading" : "done";
     return [
-      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: moved(() => sources.moveMany(sel, to)) },
+      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: moved(async () => {
+        // Keep Mark done → To read available with the same rows in sight.
+        const here = destination.current;
+        const follow = tab === "sources" && !skill && !course;
+        setFiling(picking);
+        if (follow) setPart(to === "done" ? "done" : "toread");
+        const ok = await sources.moveMany(sel, to);
+        if (follow && !ok && destination.current === here) setPart(part);
+        setFiling((now) => now === picking ? null : now);
+        return ok;
+      }) },
       ...(skills.length
         ? [{
             id: "skills",
@@ -1163,7 +1202,10 @@ function LibraryApp() {
             run: () => {},
             sub: skills.map((k) => {
               const all = sel.every((i) => i.skills.includes(k.id));
-              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: stay(() => sources.fileMany(sel, k, !all)) };
+              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: () => {
+                setFiling(picking);
+                void sources.fileMany(sel, k, !all).then(() => setFiling((now) => now === picking ? null : now));
+              } };
             }),
           }]
         : []),
@@ -1172,8 +1214,6 @@ function LibraryApp() {
       { id: "archive", label: `Archive ${what}`, danger: true, run: act(() => sources.archiveMany(sel)) },
     ];
   };
-  /** The picked sources still there, in the list's order. */
-  const many = picking ? (tab === "archive" && !skill ? archived ?? [] : items ?? []).filter((i) => picking.includes(i.id)) : [];
   /** Sources' filter sheet: a field, then its values with how many sources each holds; a tap ticks one and the sheet stays (D286). */
   const live = useMemo(() => (items ?? []).filter((i) => !i.archived_at), [items]);
   const skillLabel = (id: string) => skills.find((k) => k.id === id)?.name ?? id;
@@ -1191,42 +1231,39 @@ function LibraryApp() {
     <button className="phone-head-tool" onClick={() => setPicking([])}>Select</button>
   );
   const readerOpen = !!openId && (startKnown || openId !== start.openId);
-  const row: RowActions = {
-    behindReader: readerOpen,
-    skills,
-    picked: picking,
-    pick: (id) => setPicking((p) => (!p ? [id] : p.includes(id) ? p.filter((x) => x !== id) : [...p, id])),
-    course: setCourse,
-    courseMenu: (c) => [
-      { id: "open", label: c.next && c.next !== c.lessons[0] ? "Continue" : "Open", run: () => open((c.next ?? c.lessons[0]!).id) },
-      { id: "lessons", label: "Show lessons", run: () => setCourse(c.id) },
-      ...(c.url ? [{ id: "original", label: "Open original", run: () => void openUrl(c.url!).catch((e) => notify(errorText(e), "error")) }] : []),
-      { id: "archive", label: "Archive course", danger: true, divider: true, run: () => archiveCourse(c) },
-    ],
-    archive: (item) => (item.archived_at ? restore(item) : void archive(item)),
-    toggle: (item) => void moveTo(item, item.status === "done" ? "reading" : "done"),
-    // Long-press: the Mac row menu, less what needs a Finder or a keyboard.
-    retitle: (item, t) => sources.retitle(item.id, item.title, t),
-    menu: (item) => item.archived_at ? [
-      { id: "open", label: "Open", run: () => open(item.id) },
-      { id: "restore", label: "Restore", run: () => restore(item) },
-    ] : [
-      { id: "open", label: "Open", run: () => open(item.id) },
-      // Each list types the new title on its own row: SwipeRow and Today's Home set what Rename… runs (F48).
-      { id: "rename", label: "Rename…", run: () => {} },
-      { id: "review-source", label: "Review this source", run: () => setReviewing({ pick: null, source: item.id, run: 0 }) },
-      { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: item.id }) },
-      { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
-      ...pinMoves(item),
-      { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
-      ...(item.url ? [{ id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) }] : []),
-      ...(skills.length
-        ? [{ id: "skills", label: "Skills", run: () => {}, sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: item.skills.includes(k.id), run: () => void fileUnder(item, k) })) }]
-        : []),
-      { id: "importance", label: "Importance", run: () => {}, sub: sourceImportanceActions(item, skills, (p) => void setImportance(item, p)) },
-      { id: "archive", label: "Archive", danger: true, divider: true, run: () => row.archive(item) },
-    ],
+  // Search offers the Mac's choice (D80). Today's main button keeps its own one-tap start.
+  const [asking, setAsking] = useState<Today | "loading" | null>(null);
+  const askReview = () => {
+    const seen = lastToday();
+    const choices = pickerSkills(seen, skills, !skillsKnown);
+    if (!seen || !knowsDue(seen, choices)) return setAsking("loading");
+    if (asksWhat(seen, choices)) setAsking(seen);
+    else setReviewing({ pick: null, run: 0 });
   };
+  const choosing = !!asking;
+  useEffect(() => {
+    if (!choosing) return;
+    // A late count cannot reopen a dismissed picker or start a second session.
+    const here = destination.current;
+    let left = false;
+    const start = () => {
+      setAsking(null);
+      setReviewing({ pick: null, run: 0 });
+    };
+    ore<Today>("today").then((today) => {
+      if (left) return;
+      if (destination.current !== here) return setAsking(null);
+      rememberToday(today);
+      if (asking !== "loading") setAsking(today.due ? today : null);
+      else if (asksWhat(today, pickerSkills(today, skills, !skillsKnown))) setAsking(today);
+      else start();
+    }, () => {
+      if (left || asking !== "loading") return;
+      if (destination.current !== here) setAsking(null);
+      else start();
+    });
+    return () => { left = true; };
+  }, [choosing]);
   const endReview = () => {
     setReviewing(null);
     void planReminders();
@@ -1327,6 +1364,56 @@ function LibraryApp() {
   const shownItems = useMemo(() => (items && filters.length ? items.filter((i) => passes(i, filters)) : items), [items, filters]);
   const skillOf = skills.find((s) => s.id === skill);
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
+  const childItems = child === "archive" ? archived : loose;
+  const mine = skill ? (items ?? []).filter((i) => i.skills.includes(skill)) : [];
+  const q = skillQuery.trim();
+  const matches = skill && q ? ranked(mine, q, searchFieldsOf(mine, skills)) : [];
+  // A skill search and a filtered list show individual lessons; otherwise a course stands for them.
+  const list = course ? courseOf : skill ? (q ? matches : mine) : child ? childItems : shownItems;
+  const grouped = !course && (skill ? !q : child ? child === "loose" : !filters.length);
+  const many = picking ? (list ?? []).filter((i) => picking.includes(i.id)
+    && (!grouped || !i.course) && (course || skill || child || inTab(i.status, part))) : [];
+  // A refused filing puts the rows back. Keep their ids only until it settles, and only for
+  // this pick: a new tap starts with the visible rows, even while the write is out.
+  const [filing, setFiling] = useState<string[] | null>(null);
+  const picked = picking && many.map((i) => i.id);
+  if (picked && picked.length !== picking?.length && picking !== filing) setPicking(picked);
+  const row: RowActions = {
+    behindReader: readerOpen,
+    skills,
+    picked,
+    pick: (id) => setPicking(picked?.includes(id) ? picked.filter((x) => x !== id) : [...(picked ?? []), id]),
+    course: setCourse,
+    courseMenu: (c) => [
+      { id: "open", label: c.next && c.next.status !== "inbox" ? "Continue" : "Open", run: () => open((c.next ?? c.lessons[0]!).id) },
+      { id: "lessons", label: "Show lessons", run: () => setCourse(c.id) },
+      ...(c.url ? [{ id: "original", label: "Open original", run: () => void openUrl(c.url!).catch((e) => notify(errorText(e), "error")) }] : []),
+      { id: "archive", label: "Archive course", danger: true, divider: true, run: () => archiveCourse(c) },
+    ],
+    archive: (item) => (item.archived_at ? restore(item) : void archive(item)),
+    toggle: (item) => void moveTo(item, item.status === "done" ? "reading" : "done"),
+    // Long-press: the Mac row menu, less what needs a Finder or a keyboard.
+    retitle: (item, t) => sources.retitle(item.id, item.title, t),
+    menu: (item, rename) => [
+      { id: "open", label: "Open", run: () => open(item.id) },
+      ...(rename ? [{ id: "select", label: "Select", run: () => row.pick(item.id) }] : []),
+      ...(item.archived_at ? [{ id: "restore", label: "Restore", run: () => restore(item) }] : [
+        // Lists supply their inline editor; Today and the overview bind Rename themselves.
+        { id: "rename", label: "Rename…", run: rename ?? (() => {}) },
+        { id: "review-source", label: "Review this source", run: () => setReviewing({ pick: null, source: item.id, run: 0 }) },
+        { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: item.id }) },
+        { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
+        ...pinMoves(item),
+        { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
+        ...(item.url ? [{ id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) }] : []),
+        ...(skills.length
+          ? [{ id: "skills", label: "Skills", run: () => {}, sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: item.skills.includes(k.id), run: () => void fileUnder(item, k) })) }]
+          : []),
+        { id: "importance", label: "Importance", run: () => {}, sub: sourceImportanceActions(item, skills, (p) => void setImportance(item, p)) },
+        { id: "archive", label: "Archive", danger: true, divider: true, run: () => row.archive(item) },
+      ]),
+    ],
+  };
   // A skill gone from the library (deleted on the Mac) closes its page and note, as a gone source does.
   const skillGone = skillsKnown && !!skill && !skillOf;
   useEffect(() => void (skillGone && setSkill(null)), [skillGone]);
@@ -1354,10 +1441,10 @@ function LibraryApp() {
     }).then((ok) => ok || void refresh());
   };
 
+  const pickBar = picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />;
   const pushed = !!(skillOf || courseOf.length || settings || review || reader);
   const covered = !!child || pushed;
   comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
-  const childItems = child === "archive" ? archived : loose;
   // Only the page in front can announce the read.
   const [checking, setChecking] = useState(false);
   const tryAgain = async () => {
@@ -1502,19 +1589,9 @@ function LibraryApp() {
                     flushSync(() => {
                       if (here) setNaming(false);
                       setAttempt((current) => current === attempt ? {} : current);
-                      if (!made) return;
-                      editSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
-                      if (here) setSkill(made.id);
                     });
                     if (!made) return newSkillRef.current?.focus({ preventScroll: true });
-                    // Focus on its page's Back, not on <body>: the keyboard goes, and keys still have a place to act.
-                    if (here) focusDestination();
-                    // On the history, as on the Mac: Undo deletes it (F160).
-                    // Undone, its page closes and focus goes to Skills.
-                    skillMade(made, notify, () => void refresh(), (id) => {
-                      if (skillNow.current === id) setSkill(null);
-                    });
-                    void refresh();
+                    madeSkill(made, here);
                   }} />
                 ) : (
                   <button ref={newSkillRef} className="phone-new" onClick={startName}>
@@ -1638,16 +1715,16 @@ function LibraryApp() {
               importance={menuOf(skillOf).find((a) => a.id === "importance")?.sub ?? []}
               onBringBack={() => menuOf(skillOf).find((a) => a.id === "unarchive")?.run()}
               notify={notify}
-              onFound={() => {}}
+              onMatches={setMayAnswer}
+              findInNote={skillFind?.query}
+              onFound={() => setSkillFind(null)}
               sub={skillSub}
-              onSub={(sub) => { setDirectPlan(null); setSkillSub(sub); }}
-              phone={{ bar: skillBar, covered: !!(openId || adding || course || (reviewing && !paused) || settings || (skillSub && skillSub !== "note")) }}
+              onSub={(sub) => { if (sub !== "note") setSkillFind(null); setDirectPlan(null); setSkillSub(sub); }}
+              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || (reviewing && !paused) || settings || (skillSub && skillSub !== "note")) }}
             >
               {(() => {
-                const mine = (items ?? []).filter((i) => i.skills.includes(skill));
-                const q = skillQuery.trim();
-                // Searched, the sources that match, best first, lessons on their own (the Mac's filter, D203).
-                const found: Line[] = q ? ranked(mine, q, searchFieldsOf(mine, skills)).map((item) => ({ kind: "item", item })) : [];
+                const readingRow = { ...row, mayAnswer };
+                const found: Line[] = matches.map((item) => ({ kind: "item", item }));
                 const next = linesOf(mine, "toread");
                 const done = linesOf(mine, "done");
                 const coming = q ? [] : waiting.filter((l) => l.skills.includes(skill));
@@ -1655,15 +1732,16 @@ function LibraryApp() {
                   <div className="phone-sources">
                     <WaitingLinks links={coming} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
                     {readStatus}
+                    {!course && pickBar}
                     {q ? (
-                      found.length ? <Rows lines={found} row={row} onOpen={open} /> : <p className="quiet">No sources match “{q}”.</p>
+                      found.length ? <Rows lines={found} row={readingRow} onOpen={open} /> : <p className="quiet">No sources match “{q}”.</p>
                     ) : (
                       <>
                         {/* Up next as big pictures, a shelf he swipes along (Apple Books' Continue); Done as plain rows. */}
                         <h3 className="sheet-sec">Up next</h3>
                         {next.length ? (
                           <ul className="phone-shelf">
-                            {next.map((l) => <ShelfCard key={l.kind === "course" ? `course:${l.id}` : l.item.id} line={l} row={row} onOpen={open} />)}
+                            {next.map((l) => <ShelfCard key={l.kind === "course" ? `course:${l.id}` : l.item.id} line={l} row={readingRow} onOpen={open} />)}
                           </ul>
                         ) : readStatus || coming.length ? null : (
                           <p className="quiet">Nothing to read. Add one with +.</p>
@@ -1671,7 +1749,7 @@ function LibraryApp() {
                         {done.length > 0 && (
                           <>
                             <h3 className="sheet-sec">Done</h3>
-                            <Rows lines={done} row={row} onOpen={open} />
+                            <Rows lines={done} row={readingRow} onOpen={open} />
                           </>
                         )}
                       </>
@@ -1701,10 +1779,15 @@ function LibraryApp() {
       {!linkedSkill && review}
       {reader}
       {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
+      {asking && asking !== "loading" && (
+        <ReviewPick today={asking} skills={pickerSkills(asking, skills, !skillsKnown)}
+          onClose={() => setAsking(null)}
+          onStart={(pick) => { setAsking(null); setReviewing({ pick, run: 0 }); }} />
+      )}
       {searching && (
         <Palette
           actions={[
-            { id: "review", label: "Start review", keywords: ["cards", "quiz"], run: () => setReviewing({ pick: null, run: 0 }) },
+            { id: "review", label: "Start review", keywords: ["cards", "quiz"], run: askReview },
             { id: "today", label: "Today", keywords: ["home"], run: () => go("today") },
             { id: "feed", label: "Feed", keywords: ["posts", "blogs", "newsletters"], run: () => go("feed") },
             { id: "follow", label: "Follow a feed…", keywords: ["rss", "newsletter", "blog", "subscribe", "channel"], typed: true, run: () => setFollowing(true) },
@@ -1719,19 +1802,29 @@ function LibraryApp() {
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}
-          onSkillNote={(id) => setSkill(id)}
+          onSkillNote={(id, query) => { setSkillFind({ id, query }); setSkill(id); }}
           onOpen={(id, at) => open(id, at, "search")}
           left={searched}
           onLink={{
             follow: (url) => setFollowing(url),
             add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),
           }}
-          onCreated={(s) => (void refresh(), setSkill(s.id))}
+          onCollection={(collection, rename) => {
+            flushSync(() => {
+              go("skills");
+              setRenamingCollection(rename ? { collection } : null);
+            });
+            const target = rename ? document.querySelector<HTMLInputElement>(".phone-collection-name")
+              : [...document.querySelectorAll<HTMLElement>(".phone-skills h2[tabindex]")].find((h) => h.textContent === collection);
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: "center" });
+          }}
+          onCreated={madeSkill}
           onClose={() => setSearching(false)}
         />
       )}
       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
-      {picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
+      {(!skill || course) && pickBar}
       {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added} onFollowed={followed}
         onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (

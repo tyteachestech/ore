@@ -54,8 +54,7 @@ type Props = {
   /** New skill… on the Mac: the sidebar's own name field opens at its top, so the palette guesses no
    *  collection for it. Left out on the phone, which names the skill here. */
   onNewSkill?: () => void;
-  /** A collection found by its name: go to it in the sidebar, or open its name there to rename (the Mac; a
-   *  collection has no page of its own, so the sidebar is where it is). */
+  /** Reveal or rename the collection heading in the sidebar or the phone’s Skills list. */
   onCollection?: (collection: string, rename: boolean) => void;
   onClose: () => void;
   /** The search a row was picked from: this one opens on it again, for Back from the source (the phone). */
@@ -604,8 +603,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       ], query ? undefined : 0.9),
       byTitle,
       ...(query ? [group("Actions", commands.map(commandRow))] : PHONE ? [] : TASKS.map((task) => group(task, commands.filter((a) => taskOf(a.id) === task).map(commandRow)))),
-      // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
-      group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
+      // An archived-only group has no heading on the phone. Keep its name for creation checks above.
+      group("Collections", query && onCollection ? collections.flatMap((c): Row[] => PHONE && !skills.some((s) => s.collection === c && !s.archived) ? [] : [
         { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" /><Name>{c}</Name></>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <Name>Rename collection “{c}”…</Name>, run: () => onCollection(c, true) },
       ]) : []),

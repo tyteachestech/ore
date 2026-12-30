@@ -93,7 +93,7 @@ export type Props = {
    *  parts from the bar's Contents. `bar` is
    *  the slot in the screen's top bar where Contents goes; `covered`, another screen or sheet is over the page
    *  (a source opened from Sources, Add): its sheet goes while it is, and is back with Back. */
-  phone?: { bar: HTMLElement | null; covered?: boolean };
+  phone?: { bar: HTMLElement | null; onCloseReading?: () => void; covered?: boolean };
 };
 
 
@@ -166,10 +166,11 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   /** `note`: opened by ⌘K on a match in the skill note, so it searches only there. */
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {
+    if (!onNote && find.note) setFind((f) => ({ ...f, open: false, note: false, query: "" }));
     if (!loaded || !findInNote) return;
     if (!onNote) return onSub("note");
     const query = findInNote;
-    return onceFound(() => noteCol.current?.querySelector<HTMLElement>(".skill-note"), query, () => {
+    return onceFound(() => noteCol.current, query, () => {
       setFind((f) => ({ open: true, query, focus: f.focus + 1, note: true }));
       onFound();
     });
@@ -289,7 +290,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     >
       {find.open && (
         <FindBar
-          roots={() => [find.note ? noteCol.current?.querySelector<HTMLElement>(".skill-note") : pageRef.current]}
+          roots={() => [find.note ? noteCol.current : pageRef.current]}
           scope={find.note ? "note" : "page"}
           within={pageRef.current}
           query={find.query}
@@ -301,7 +302,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             const note = find.note;
             setFind((f) => ({ ...f, open: false }));
             const page = pageRef.current;
-            const to = [note ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
+            const to = [note ? noteCol.current?.querySelector<HTMLElement>("[contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
             if (to) focusQuietly(to);
           }}
         />
@@ -368,7 +369,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             </PhoneSheet>
           )}
           {onTop === "sources" && (
-            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => { phone.onCloseReading?.(); setSheet(null); }} head={<>
               <h2>Reading</h2>
               <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
               <button className="phone-icon" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={18} aria-hidden="true" /></button>
