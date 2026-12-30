@@ -456,23 +456,23 @@ export class ReviewSession<S> {
 
   /** Which exercises still belong in this session after another window or device changed the library, each with
    *  whether a miss elsewhere already used its retry. Read again when a rating or an Undo crossed it: the older
-   *  answer took away the exercise an Undo had just brought back. */
-  async availableExercises(): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
+   *  answer took away the exercise an Undo had just brought back. `and`: one no longer in the queue to ask about too. */
+  async availableExercises(and?: ReviewEntry): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
     for (;;) {
       if (this.busy) await this.idle();
       const at = this.writes;
-      const due = await this.available();
+      const due = await this.available(and);
       if (at === this.writes || !this.mounted) return due;
     }
   }
-  private async available(): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
+  private async available(and?: ReviewEntry): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
     const args = pickArgs(this.pick, this.source);
     const due = await this.run<ReviewEntry[]>("due", "--review", "--all", ...args);
     if (!this.practising) return new Map(due.map((e) => [e.id, e]));
 
     const future = await this.run<ReviewEntry[]>("due", "--review", ...args, "--early");
     const current = new Map([...future, ...due].map((e) => [e.id, e]));
-    return new Map(this.queue?.filter((e) => {
+    return new Map([...(this.queue ?? []), ...(and ? [and] : [])].filter((e) => {
       const fresh = current.get(e.id);
       // The schedule can see a practice retry as a future review if he already rated it today.
       // Keep it at the date its miss saved, and drop it if another rating moved that date.
@@ -588,7 +588,7 @@ export class ReviewSession<S> {
     });
   }
   /** Exercises retired or brought back from the passage under a pause, with where each stood in the queue. */
-  private aways = new Map<string, { entry: ReviewEntry; at: number }>();
+  private aways = new Map<string, { entry: ReviewEntry; at: number; answered?: boolean }>();
   /** Those to look at again once he is back in Review. */
   private crossed: string[] = [];
   private checks: Promise<unknown> = Promise.resolve();
@@ -597,8 +597,9 @@ export class ReviewSession<S> {
       const id = key.startsWith("retired/") ? key.slice("retired/".length) : "";
       const at = this.queue?.findIndex((e) => e.id === id) ?? -1;
       if (this.reading && at >= 0) this.aways.set(id, { entry: this.queue![at]!, at });
-      // What this session retires and brings back itself is not in there: it moves its own queue.
-      if (!this.aways.has(id)) continue;
+      // What this session retires and brings back itself is not in there: it moves its own queue. One he rated before
+      // he retired it in the passage is looked at too, so taking back that rating doesn't bring it back.
+      if (!this.aways.has(id) && !(this.reading && this.undos.some((u) => u.card === id))) continue;
       if (!this.reading) this.recheck(id);
       else if (!this.crossed.includes(id)) this.crossed.push(id);
     }
@@ -621,10 +622,14 @@ export class ReviewSession<S> {
       } else if (!this.queue.some((e) => e.id === id) && (back || this.retired.has(id))) {
         const held = this.aways.get(id);
         // Only one still due: not one answered elsewhere meanwhile, nor one whose check above could not be read.
-        if (!held || !(await this.availableExercises()).has(id)) return;
+        if (!held || held.answered) return void this.retired.delete(id);
+        const due = await this.availableExercises(held.entry).catch(() => null);
         while (this.busy) await this.idle();
         if (!this.mounted) return;
-        if (this.reading) return void (this.crossed.includes(id) || this.crossed.push(id));
+        // Not read, or in the passage again: once he is next back.
+        if (!due || this.reading) return void (this.crossed.includes(id) || this.crossed.push(id));
+        // An Undo meanwhile may have put it back already.
+        if (!due.has(id) || held.answered || this.queue.some((e) => e.id === id)) return;
         const { entry, at } = held;
         await this.hold(async () => {
           if (this.end) await this.reopen(this.end);
@@ -906,7 +911,8 @@ export class ReviewSession<S> {
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
     const on = this.screen.shown();
     const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
-    this.aways.delete(id);
+    const away = this.aways.get(id);
+    if (away) away.answered = true;
     this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
