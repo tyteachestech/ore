@@ -1,3 +1,22 @@
+diff --git a/apps/desktop/e2e/journeys/phone-lists.ts b/apps/desktop/e2e/journeys/phone-lists.ts
+index 42cdcf290..a778cca74 100644
+--- a/apps/desktop/e2e/journeys/phone-lists.ts
++++ b/apps/desktop/e2e/journeys/phone-lists.ts
+@@ -1503,6 +1503,14 @@ journey("phone: Reading hands focus to Edit exercises and keeps Select inside it
+   await press(page, row);
+   await tap(page, page.getByRole("menuitem", { name: "Select" }));
+   await bar.getByText("1 picked").waitFor();
++  // A source found by its text alone is picked and counted too (PARITY-01, PARITY-07).
++  await tap(page, bar.getByRole("button", { name: "Clear the pick" }));
++  await sheet.locator("input").fill("strengthens the route back");
++  const passage = sheet.locator("li button").filter({ has: page.locator(".palette-passage") }).first();
++  await passage.scrollIntoViewIfNeeded();
++  await press(page, passage);
++  await tap(page, page.getByRole("menuitem", { name: "Select" }));
++  await bar.getByText("1 picked").waitFor();
+   await tap(page, sheet.getByRole("button", { name: "Close", exact: true }));
+   await sheet.waitFor({ state: "detached" });
+   await skillSheet(page, "Reading");
 diff --git a/apps/desktop/src/PickBar.tsx b/apps/desktop/src/PickBar.tsx
 index be22d9be2..220333185 100644
 --- a/apps/desktop/src/PickBar.tsx
