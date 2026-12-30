@@ -352,23 +352,33 @@ export function highlights(io: {
 
   return {
     spanStep,
-    /** Reserve the visible move before even waiting for a stand-in's id. History waits for the write. */
-    async resize(id: string, from: Pick<Annotation, "exact" | "start">, to: typeof from, moved?: (on: boolean) => void) {
-      const current = editing(id, "span");
-      const show = ({ exact, start }: typeof from) =>
+    /** An edge he let go: shown and on the history at once, even while a stand-in waits for its id; Undo waits for
+     *  the write. `moved` paints a span on the page: the one Undo or Redo brings, or with `failed` the last one saved,
+     *  which a refused move goes back to, never to an edge that was itself refused. */
+    async resize<S extends Pick<Annotation, "exact" | "start">>(id: string, from: S, to: S, moved: (at: S, failed?: true) => void) {
+      const current = editing(id, "span"), base = baseOf<S>(id, "span", from);
+      let before = from;
+      const show = ({ exact, start }: S) =>
         set((l) => l.map((a) => same(a.id, id) ? { ...a, exact, start, end: start + exact.length } : a));
       show(to);
       const wake = wakeOnLanding();
       const write = track(realId(id).then((rid) => annotateWaking(wake, rid, [opt("exact", to.exact), "--start", String(to.start)])));
-      const step = () => spanStep(idOf(id), from, to, moved);
+      const step = () => spanStep(idOf(id), before, to, (on) => moved(on ? to : before));
       const forget = io.notify("Moved the highlight’s edge", "quiet", () => step().remove(), () => step().bring());
       forget.hold(write);
       try {
         await write;
+        before = base.saved;
+        base.saved = to;
       } catch (e) {
         forget();
-        if (current()) show(from);
+        if (current()) {
+          show(base.saved);
+          moved(base.saved, true);
+        }
         throw e;
+      } finally {
+        settledBase(base);
       }
     },
     /** The highlights on screen. */

@@ -2917,15 +2917,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setRepaint((n) => n + 1);
     openPopup(id, range);
     try {
-      await hl.resize(id, from, to, moveBetween(id, from.range, to.range));
-    } catch (e) {
-      const rid = idOf(id);
-      if (ranges.current.get(rid) === range) {
-        ranges.current.set(rid, was);
+      await hl.resize(id, from, to, (at, failed) => {
+        ranges.current.set(idOf(id), at.range);
         setRepaint((n) => n + 1);
-        setPopup((cur) => (cur && sameId(cur.id, id) ? { ...cur, ...popupAt(was) } : cur));
-        if (wasFresh && fresh.current === null) fresh.current = rid;
-      }
+        setPopup((cur) => (!sameId(cur?.id, id) ? cur : failed && cur ? { ...cur, ...popupAt(at.range) } : null));
+        if (failed && wasFresh && fresh.current === null) fresh.current = idOf(id);
+      });
+    } catch (e) {
       p.notify(placeError(e), "error");
     }
   }

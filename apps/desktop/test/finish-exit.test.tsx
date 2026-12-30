@@ -13,10 +13,11 @@ function panel(check: (t: {
   reply: Map<string, () => unknown>;
   click: (label: string) => Promise<void>;
   leave: () => Promise<void>;
+  reopen: () => Promise<void>;
   history: ReturnType<typeof useToast>["history"];
-}) => Promise<void>, recall?: string) {
+}) => Promise<void>, recall?: string, was: Partial<Doc> = {}) {
   return withRoot(async (w, slot, root) => {
-    const doc = { id: `exit-${++id}`, title: "Tides", body: "The tide turns.", skills: [], status: "reading", recall: recall && { text: recall } } as unknown as Doc;
+    const doc = { id: `exit-${++id}`, title: "Tides", body: "The tide turns.", skills: [], status: "reading", recall: recall && { text: recall }, ...was } as unknown as Doc;
     const calls: string[][] = [];
     const reply = new Map<string, () => unknown>([
       ["show", () => ({ annotations: [] })],
@@ -30,7 +31,7 @@ function panel(check: (t: {
     function Host({ open }: { open: boolean }) {
       toast = useToast();
       return <HintProvider>
-        {open && <Finish doc={doc} blocked={false} notify={toast.notify} setReveal={() => {}} onCancel={() => {}}
+        {open && <Finish doc={doc} blocked={false} notify={toast.notify} setReveal={() => {}} onCancel={(r) => calls.push(["back", r?.recall?.text ?? ""])}
           onDone={() => calls.push(["close"])} flushNotes={async () => true} onNotes={() => {}} />}
         {toast.view}
       </HintProvider>;
@@ -39,7 +40,7 @@ function panel(check: (t: {
     const click = (label: string) => act(async () => {
       [...slot.querySelectorAll(".quiz-foot button")].find((b) => b.textContent?.startsWith(label))!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
     });
-    await check({ slot, calls, reply, click, history: toast.history, leave: () => act(async () => root.render(<Host open={false} />)) });
+    await check({ slot, calls, reply, click, history: toast.history, leave: () => act(async () => root.render(<Host open={false} />)), reopen: () => act(async () => root.render(<Host open />)) });
   });
 }
 
@@ -83,6 +84,25 @@ test("a recall left unsaved is absent from the Finish receipt, even over an earl
   await click("Mark done without saving");
   expect(slot.querySelector(".quiz-made-list")?.textContent).toBe("1 highlight");
 }, "My earlier recall."));
+
+test("words left unsaved go back to the Reader once Finish is taken back, never as saved", () => panel(async ({ click, calls, reply, slot, leave, history, reopen }) => {
+  reply.set("recall", () => { throw new Error("disk full"); });
+  await click("Continue");
+  await click("Mark done without saving");
+  await act(async () => { history.undo(); });
+  await leave();
+  await reopen();
+  expect(slot.textContent).not.toContain("Your recall, saved");
+  await click("Keep reading");
+  expect(calls.at(-1)).toEqual(["back", "Tides follow the moon."]);
+}, "Tides follow the moon."));
+
+test("Redo of a source finished before keeps the day it was first finished", () => panel(async ({ click, calls, history }) => {
+  await click("Just mark done");
+  await act(async () => { history.undo(); });
+  await act(async () => { history.redo(); });
+  expect(calls.at(-1)).toEqual(["status", calls.at(-1)![1]!, "done", "--at=2026-10-01T09:00:00.000Z"]);
+}, undefined, { status: "done", finished_at: "2026-10-01T09:00:00.000Z" }));
 
 test("Finish counts a recall saved on retry even if feedback fails", () => panel(async ({ click, reply, slot }) => {
   reply.set("recall", () => { throw new Error("disk full"); });

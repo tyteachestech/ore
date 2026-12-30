@@ -11,6 +11,7 @@ import { Hint } from "./Hint";
 import { inTextField, is } from "./keys";
 import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
 import { leftForMac } from "./home-path";
+import { statusArgs } from "./list-actions";
 import { stampBefore, VIDEO_END } from "./transcript";
 import { errorText, focusPicked, inQuotes, kept, stepLabel, type Notify } from "./util";
 import { Spinner, OVER_MS, useLate, Working } from "./Working";
@@ -51,7 +52,7 @@ type Props = NotesSync & {
 const SURE = ["Guess", "Think so", "Sure"] as const;
 
 // Typed text survives closing the panel (Esc) and reopening it while the reader stays open (D52).
-type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; leave: string; qs: Prequestion[]; feedback?: boolean };
+type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; leave: string; qs: Prequestion[]; feedback?: boolean; unsaved?: boolean };
 const drafts = new Map<string, Draft>();
 /** It survives quitting the app too (for a day, `kept`), once he has typed something: kept without the questions
  *  (they are read from the source again) but with what they were and when it was written, so a draft for questions
@@ -92,6 +93,8 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const upTo = useMemo(() => partway ? (stampBefore(doc.body, reached) ?? headingBefore(doc.body, reached, doc.title)) : undefined, [partway, doc.body, reached, doc.title]);
   const [step, setStep] = useState(draft?.step ?? 0); // 0 recall, 1..n questions, n + 1 done
   const [recall, setRecall] = useState(draft?.recall ?? doc.recall?.text ?? "");
+  /** Marked done without saving it: the receipt leaves it out, and it stays in the panel for an Undo to go back to. */
+  const [unsaved, setUnsaved] = useState(draft?.unsaved ?? false);
   const [answers, setAnswers] = useState(() => draft?.answers ?? qs.map((q) => q.after ?? ""));
   const [conf, setConf] = useState<(number | undefined)[]>(() => draft?.conf ?? qs.map((q) => q.confidence));
   const [use, setUse] = useState(draft?.use ?? "");
@@ -127,12 +130,12 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const isChecked = qi >= 0 && checked[qi]!;
 
   useEffect(() => {
-    drafts.set(doc.id, { step, recall, answers, conf, use, leave, qs, feedback: wantFeedback });
+    drafts.set(doc.id, { step, recall, answers, conf, use, leave, qs, feedback: wantFeedback, unsaved });
     // Once the source is Done only the closing card's line is his unsaved work.
     const typed = marked ? !!use.trim() : wantFeedback || recall !== (doc.recall?.text ?? "") || answers.some((a, i) => a !== (qs[i]?.after ?? "")) || !!use.trim() || leave !== (doc.leave_out?.text ?? "");
-    if (typed) keptDrafts.set(doc.id, marked ? { step, recall: "", answers: [], conf: [], use, leave: "", asked: askedIn(qs) } : { step, recall, answers, conf, use, leave, feedback: wantFeedback, asked: askedIn(qs) });
+    if (typed) keptDrafts.set(doc.id, marked ? { step, recall: "", answers: [], conf: [], use, leave: "", asked: askedIn(qs) } : { step, recall, answers, conf, use, leave, feedback: wantFeedback, unsaved, asked: askedIn(qs) });
     else keptDrafts.delete(doc.id);
-  }, [doc.id, step, recall, answers, conf, use, leave, qs, marked, wantFeedback]);
+  }, [doc.id, step, recall, answers, conf, use, leave, qs, marked, wantFeedback, unsaved]);
 
   // D56: key points for every prequestion, written while he does the free recall.
   const pointsRun = useRef<Promise<unknown> | null>(null);
@@ -266,7 +269,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       if (!on) active = false;
       if (!(await saved)) return;
       try {
-        await ore("status", doc.id, on ? "done" : "reading");
+        await ore("status", doc.id, ...statusArgs(doc, on ? "done" : "reading")); // a source Done before keeps its first date
         active = on;
       } catch (e) {
         active = !on;
@@ -331,6 +334,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       if (left === null) return;
       if (recall.trim()) {
         await ore("recall", doc.id, opt("text", recall.trim()));
+        setUnsaved(false);
         onNotes();
         // Feedback on the recall is AI, which the phone can't run (D78.3): nothing to wait for or fail.
         if (!PHONE) setWantFeedback(true);
@@ -431,8 +435,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       await markDone();
       if (away.current) return;
       onMarked?.(true);
-      // “Mark done without saving” skips the recall. Only submitRecall carries words to the receipt.
-      setRecall("");
+      setUnsaved(true);
       setStep(left + 1);
     } catch (e) {
       notify(errorText(e), "error");
@@ -759,9 +762,9 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
               </div>
             </div>
           )}
-          {(recall.trim() || !!(made && (made.highlights || made.questions))) && (
+          {((recall.trim() && !unsaved) || !!(made && (made.highlights || made.questions))) && (
             <ul className="quiz-made-list">
-              {recall.trim() && <li>Your recall, saved to the source note</li>}
+              {recall.trim() && !unsaved && <li>Your recall, saved to the source note</li>}
               {!!made?.highlights && <li>{made.highlights} {made.highlights === 1 ? "highlight" : "highlights"}</li>}
               {!!made?.questions && <li>{made.questions} {made.questions === 1 ? "question" : "questions"}, {doc.skills.length ? "waiting on the skill page" : "in Collected"}</li>}
             </ul>

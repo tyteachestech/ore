@@ -1583,6 +1583,8 @@ export function App() {
     if (!revealAdded) return;
     if (openId || place !== "sources" || cursor !== revealAdded) return setRevealAdded(null);
     const item = inSkill.find((i) => i.id === revealAdded);
+    // Moved to another skill since, or archived, it is not in this list to be shown.
+    if (!item && items?.some((i) => i.id === revealAdded)) return setRevealAdded(null);
     if (!item || overlay) return;
     if (!passes(item, filters)) return setFilters(filters.filter((f) => passes(item, [f])));
     if (!found) {
@@ -1597,7 +1599,7 @@ export function App() {
     listRef.current?.focus({ preventScroll: true });
     document.getElementById(`row-${revealAdded}`)?.scrollIntoView({ block: "nearest" });
     setRevealAdded(null);
-  }, [revealAdded, cursor, openId, place, inSkill, overlay, filters, found, q, hits.q, openCourses, status, groups, onSkillPage, showAll]);
+  }, [revealAdded, cursor, openId, place, items, inSkill, overlay, filters, found, q, hits.q, openCourses, status, groups, onSkillPage, showAll]);
 
   // The row he moved to stays in view, and a new search or filter starts at its first row. Never just because the library
   // was read again: each read makes its rows anew, and one that came while he scrolled took him back up (F2402).
