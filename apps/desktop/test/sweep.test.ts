@@ -172,7 +172,7 @@ describe("a tester from a library folder (F360)", () => {
 });
 
 test("a sweep names its own model and Codex settings, and never leaves the sandbox", () => {
-  expect(codexCommand({}, "/wt").slice(0, 6)).toEqual(["codex", "exec", "-m", "gpt-6.3-astra", "-c", "model_reasoning_effort=high"]);
+  expect(codexCommand({}, "/wt").slice(0, 7)).toEqual(["codex", "exec", "--ignore-user-config", "-m", "gpt-6.3-astra", "-c", "model_reasoning_effort=high"]);
   const own = codexCommand({ model: "x", model_reasoning_effort: "xhigh", "agents.max_threads": 6 }, "/wt").join(" ");
   expect(own).toContain("-m x -c model_reasoning_effort=xhigh -c agents.max_threads=6");
   expect(own).toContain("--sandbox workspace-write -C /wt");

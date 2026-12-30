@@ -31,10 +31,11 @@ export async function copyLibrary(from: string, lib: string) {
 /** How a tester's library is made, as the plan says it: a folder it is copied from, or its seed. */
 export const seedLabel = (t: Tester) => (t.from ? `from ${t.from}` : `seed ${t.seed}${t.scale ? ` ×${t.scale}` : ""}`);
 
-/** The command that starts a tester, before its prompt. `settings` is sweep.json's `codex`. */
+/** The command that starts a tester, before its prompt. `settings` is sweep.json's `codex`. Tyler's own Codex config
+ *  stays out: its MCP servers (computer use, Raycast) run outside the sandbox, and testers read strangers' pages. */
 export function codexCommand(settings: Record<string, string | number | boolean>, root: string): string[] {
   const { model, ...rest } = { model: "gpt-6.3-astra", model_reasoning_effort: "high", ...settings };
-  return ["codex", "exec", "-m", String(model), ...Object.entries(rest).flatMap(([k, v]) => ["-c", `${k}=${v}`]),
+  return ["codex", "exec", "--ignore-user-config", "-m", String(model), ...Object.entries(rest).flatMap(([k, v]) => ["-c", `${k}=${v}`]),
     "-c", "sandbox_workspace_write.network_access=true", "--sandbox", "workspace-write", "-C", root];
 }
 
