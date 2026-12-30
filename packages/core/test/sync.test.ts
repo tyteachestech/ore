@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, jest, test } from "bun:test";
 import * as fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, BlockedPath, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
@@ -1363,7 +1363,7 @@ describe("a library that lost its files", () => {
       const lib = await tempLibrary();
       await Bun.write(join(lib.root, "cards/c0.md"), "here\n");
       await Bun.write(join(lib.root, "cards/.c0.md.icloud"), "");
-      await expect(folderFiles(lib, ["cards/c0.md"]).write("cards/c0.md", enc.encode("new\n"), enc.encode("here\n"))).rejects.toThrow();
+      await expect(folderFiles(lib, ["cards/c0.md"]).write("cards/c0.md", enc.encode("new\n"), enc.encode("here\n"))).rejects.toBeInstanceOf(BlockedPath);
       expect(await Bun.file(join(lib.root, "cards/c0.md")).text()).toBe("here\n");
     });
 

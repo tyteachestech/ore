@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { requireLocal, writeAtomic } from "../fsutil.ts";
+import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { Away, BlockedPath, Changed, LIBRARY_GONE, synced, type Files } from "./client.ts";
@@ -65,9 +65,12 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   // The main folders this sync began with, before the slow look for offloaded files. An empty one made in a lost one's
   // place has the name only.
   const began = new Map<string, string>();
+  const missing = new Set<string>();
   for (const top of OWN) {
-    const id = top === SETTINGS ? undefined : identityIfHere(join(lib.root, top));
+    if (top === SETTINGS) continue;
+    const id = identityIfHere(join(lib.root, top));
     if (id) began.set(top, id);
+    else if (!existsSync(standIn(join(lib.root, top)))) missing.add(top);
   }
   // Where the disk reads Cards/ and cards/ as one folder, as a Mac's does, a path under either is in the main one.
   const folds = [...began].some(([top, id]) => existsSync(join(lib.root, top.toUpperCase())) && identity(join(lib.root, top.toUpperCase())) === id);
@@ -84,7 +87,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   // and its files then pass for deleted, and of all of them before sync looks for deletes.
   const had = new Set(known.map(topOf));
   // One that should be here and wasn't: whatever is made in its place since is another.
-  for (const top of had) if (OWN.includes(top) && top !== SETTINGS && !began.has(top) && !existsSync(standIn(join(lib.root, top)))) began.set(top, "");
+  for (const top of had) if (missing.has(top)) began.set(top, "");
   // A file read or written now is known from now on: a first pull that finds the same file here takes it without a write.
   const seen = new Set(known);
   // The folder a path is in, when this sync made it itself.
@@ -204,7 +207,8 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
           made(p); // Known while it is still empty.
           onDisk(p, () => writeFileSync(staged, bytes));
           unchanged(p, before);
-          requireLocal(full);
+          // Finder can leave a stand-in beside a readable file. Which of them is his is not known: this file waits.
+          if (existsSync(standIn(full))) throw new BlockedPath(`Ore Sync is waiting for “${p}”. Download it in Finder, then try again.`);
           onDisk(p, () => renameSync(staged, full));
         } finally {
           rmSync(staged, { force: true });
