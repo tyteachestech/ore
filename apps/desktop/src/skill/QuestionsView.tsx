@@ -45,7 +45,8 @@ type Common = {
 
 const opening = (words: string) => plain(words).slice(0, 48).toLowerCase();
 /** Whether the note has these words. */
-const holds = (text: string, words: string): boolean => opening(words).length >= 8 && plain(text).toLowerCase().includes(opening(words));
+const holds = (text: string, words: string): boolean =>
+  opening(words).length < 8 ? text.split("\n").some((l) => /^- /.test(l) && plain(l.slice(2)).toLowerCase().replace(/ \([^)]*\)$/, "") === opening(words)) : plain(text).toLowerCase().includes(opening(words));
 /** The part whose lines hold these words, wherever he has moved them since. */
 function partHolding(text: string, parts: NotePart[], words: string): number {
   const want = opening(words);
@@ -133,26 +134,27 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   /** A note with no heading takes it too, after his words there (or before the first dig). */
   const takes = noteText !== null;
   // Signed with the sources its pieces came from. The one he only asked it in may say the opposite.
-  const line = (words: string) => {
-    const from = [...new Map(q.answers.flatMap((a) => (a.item ? [[a.item, sources.get(a.item)?.title ?? a.item_title] as const] : [])))];
+  const line = (words: string, pieces: { item?: string }[] = q.answers) => {
+    const from = [...new Map(pieces.flatMap((a) => (a.item ? [[a.item, sources.get(a.item)?.title ?? q.answers.find((b) => b.item === a.item)?.item_title] as const] : [])))];
     const links = from.flatMap(([id, title]) => (title ? [`[${title.replace(/[[\]]/g, "")}](ore:item/${id})`] : []));
     return `- ${words.replace(/\s*\n\s*/g, " ")}${links.length ? ` (${links.join(", ")})` : ""}`;
   };
-  const to = () => ({ heading: parts[goes]?.heading, at: goes >= 0 ? goes : undefined });
-  const toNote = (words: string) => append(line(words), to().heading, to().at);
+  const to = { heading: parts[goes]?.heading, at: goes >= 0 ? goes : undefined };
+  const toNote = (words: string) => append(line(words), to.heading, to.at);
   const a = useAnswer({
     q, notify, onRewrite: qs.reload, onWriting: qs.writing,
     onSaved: (saved, how, words) => {
       // Its line in the note is part of the answer: one Undo takes back both.
-      const put = how !== "contribution" && words && takes ? { line: line(words), ...to() } : null;
+      const put = how !== "contribution" && words && takes ? { line: line(words, saved.question.answers), ...to } : null; // its pieces as saved: one he has just removed is out
+      let added: Promise<boolean> | undefined;
       const step: Notify = !put ? notify : (message, kind, undo, redo) => notify(
         message, kind,
-        undo && (async () => (await undo(), await strike(put.line))),
-        redo && (async () => (await redo(), void (await append(put.line, put.heading, put.at, true)))),
+        undo && (async () => (await undo(), void ((await added) && (await strike(put.line))))),
+        redo && (async () => (await redo(), void (await (added = append(put.line, put.heading, put.at, true))))),
       );
       announce(q, saved, how, step, qs.reload);
       qs.reload();
-      if (put) void append(put.line, put.heading, put.at, true);
+      if (put) added = append(put.line, put.heading, put.at, true);
     },
   });
   const { text, setText, busy, answers, card } = a;

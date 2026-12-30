@@ -448,12 +448,16 @@ test("a plan's moment says When away from its label, unless it opens with a time
 });
 
 test("Next time I'll keeps the When of a plan written in one line", async () => {
-  const { nextPlan } = await import("../src/Forge");
+  const { cueOf, nextPlan } = await import("../src/Forge");
   const t = { note: "When he whines at the door, I'll ask for the lorry" } as never;
   expect(nextPlan(t, "crouch down first")).toBe("When he whines at the door, I'll crouch down first");
   expect(nextPlan(t, "I’ll crouch down first")).toBe("When he whines at the door, I'll crouch down first");
   expect(nextPlan(t, "When he is hungry, I'll feed him")).toBe("When he is hungry, I'll feed him");
   expect(nextPlan(t, " ")).toBe("");
+  // The end of a session asks by the same When.
+  expect(cueOf(t)).toEqual({ when: "When he whines at the door", does: "ask for the lorry" });
+  expect(cueOf({ note: "ask for the lorry", when: "he whines" } as never)).toEqual({ when: "When he whines", does: "ask for the lorry" });
+  expect(cueOf({ note: "Ask for the lorry" } as never)).toEqual({ when: undefined, does: "Ask for the lorry" });
   // His moment can hold an I'll of its own.
   expect(nextPlan({ note: "When I think I'll be late, I'll text her" } as never, "ring her")).toBe("When I think I'll be late, I'll ring her");
   expect(nextPlan({ note: "When he whines I will ask for the lorry" } as never, "crouch")).toBe("When he whines I will crouch");

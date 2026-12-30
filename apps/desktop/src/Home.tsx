@@ -378,8 +378,10 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const opening = useLate(waitingForToday, 300);
   const elapsed = today ? minutesText(today.active_ms, today.counts ? today.goal_ms : 0) : "";
   const message = today && !(empty && today.due === 0) ? subline(today, empty, !!read) : "";
-  // Before his first exercise there is nothing to recall, and a tick there would say he had done something.
-  const recall = !!today && !empty && (!!today.exercises || !!today.active_ms || !!today.due || (ready && !path.read && !!items.length));
+  // Before his first exercise there is nothing to recall, and a tick there would say he had done something. With nothing
+  // to read either, its line still says what to do.
+  const any = !!today && (!!today.exercises || !!today.active_ms || !!today.due);
+  const recall = !!today && !empty && (any || (ready && !path.read && !!items.length));
   const steps = [
     ...(recall ? [{ kind: "review" as const, done: reviewed }] : []),
     ...(path.read && (today || error) ? [{ kind: "read" as const, done: path.read.done }] : []),
@@ -391,7 +393,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   /** One step's frame. How full the way on from it is: whole once it is done, and the review's by its minutes. */
   const frame = (kind: (typeof steps)[number]["kind"]) => {
     const done = !!steps.find((s) => s.kind === kind)?.done;
-    const share = done && (kind !== "review" || today?.counts) ? 1 : kind === "review" && today?.goal_ms ? Math.min(1, today.active_ms / today.goal_ms) : 0;
+    const share = done && (kind !== "review" || (today?.counts && any)) ? 1 : kind === "review" && today?.goal_ms ? Math.min(1, today.active_ms / today.goal_ms) : 0;
     return { "data-step": kind, "data-on": kind === on || undefined, "data-done": done || undefined, "data-last": steps.at(-1)?.kind === kind || undefined, style: { "--way": share } as CSSProperties };
   };
   const node = (mark: ReactNode, done?: boolean) => <span className="home-node" aria-hidden="true">{done ? <Check size={16} weight="bold" /> : mark}</span>;
@@ -432,11 +434,11 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       <section className="home-path" aria-label="Today" data-moved={!!moved || undefined}>
         {recall && today && (
           <div className="home-step" {...frame("review")} data-color={first && !reviewed ? firstSkill?.color : undefined}>
-            {node(firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />, reviewed && today.counts)}
+            {node(firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />, reviewed && today.counts && any)}
             <div className="home-text">
               <div className="home-said" ref={reviewed ? undefined : said} style={waits && room ? { minHeight: room } : undefined}>
               {reviewed ? (
-                <p className="home-title"><span>{message}</span></p>
+                <p className="home-title"><span>{any ? message : READ_NEW}</span></p>
               ) : first ? (
                 <button className="home-title home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`}><span><ExerciseText text={asking(first.question)} inline /></span></button>
               ) : (

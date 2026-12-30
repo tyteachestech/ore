@@ -388,13 +388,20 @@ export const whenSaid = (when?: string): string | undefined => {
   return /^(when|whenever|if|before|after|at|on|in|during|every|each|once|while|as|next|by|until)\b/i.test(said) ? said[0]!.toUpperCase() + said.slice(1) : `When ${said}`;
 };
 
-/** His next plan as it is saved: one written in a line ("When he whines, I'll…") keeps its When, as "Next time I'll" asks
- *  only for the rest. */
-export const nextPlan = (t: Try, said: string): string => {
-  const next = said.trim();
-  // The I'll after the comma, or the only one: "When I think I'll be late, I'll text her".
+/** The When of a plan written in one line, up to its I'll: the one after the comma, or the only one ("When I think I'll be late, I'll text her"). */
+const leadOf = (t: Try): string | undefined => {
+  if (t.when) return undefined;
   const plan = planOf(t), lone = (plan.match(/\bI(?:[’']ll| will)\s/gi) ?? []).length === 1;
-  const lead = !t.when && (/^when\b.+?,\s+I(?:[’']ll| will)\s+/is.exec(plan) ?? (lone ? /^when\b.+?\s+I(?:[’']ll| will)\s+/is.exec(plan) : null))?.[0];
+  return (/^when\b.+?,\s+I(?:[’']ll| will)\s+/is.exec(plan) ?? (lone ? /^when\b.+?\s+I(?:[’']ll| will)\s+/is.exec(plan) : null))?.[0];
+};
+/** Its moment and what he'll do then, whether he wrote them apart or in one line. */
+export const cueOf = (t: Try): { when?: string; does: string } => {
+  const lead = leadOf(t);
+  return lead ? { when: lead.replace(/,?\s+I(?:[’']ll| will)\s+$/i, ""), does: planOf(t).slice(lead.length) } : { when: whenSaid(t.when), does: planOf(t) };
+};
+/** His next plan as it is saved: one written in a line keeps its When, as "Next time I'll" asks only for the rest. */
+export const nextPlan = (t: Try, said: string): string => {
+  const next = said.trim(), lead = leadOf(t);
   return next && lead && !/^when\b/i.test(next) ? lead + next.replace(/^I(?:[’']ll| will)\s+/i, "") : next;
 };
 
@@ -421,7 +428,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
   const [saved, setSaved] = useState<string | null>(null);
   // ⌘Z puts his two answers back in their fields, and ⇧⌘Z saves them again. Words he changed in between stay.
   const told = useRef<{ use: string; v: string; next: string; plan: string } | null>(null);
-  const planned = next.trim() && nextPlan(t, next) !== (t.note ?? "") ? nextPlan(t, next) : undefined;
+  const wrote = nextPlan(t, next), planned = wrote && wrote !== (t.note ?? "") ? wrote : undefined;
   useEffect(() => {
     const heard = (which: string, stands: boolean) => {
       // A form opened again since (⌘Z took the use itself back too) holds the words from their draft: once they stand, they are said.

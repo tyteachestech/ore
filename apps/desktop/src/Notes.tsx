@@ -35,7 +35,7 @@ type MyNotes = {
   flush: () => Promise<boolean>;
   /** `ore notes --append` under `heading`, or before the first one with none given (`at`: the note's part of that place, from 0, D441); resolves
    *  false when it failed (already reported). */
-  append: (text: string, heading?: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`). */ stepless?: boolean) => Promise<boolean>;
+  append: (text: string, heading?: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`): resolves true only when this put it there, so a line he already had stays. */ stepless?: boolean) => Promise<boolean>;
   /** Takes one whole line back out, if it still stands as it was written; nothing if he has changed it since. */
   strike: (line: string) => Promise<void>;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
@@ -228,7 +228,8 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
           return r.text;
         };
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
-        if (before === undefined || stepless) return (await add(), true);
+        if (stepless) return (await add()) !== before && before !== undefined;
+        if (before === undefined) return (await add(), true);
         // His typing before it is a step of its own, under this one: so it goes on first, and stays (it is saved)
         // if the append then fails.
         checkpoint(key, before);

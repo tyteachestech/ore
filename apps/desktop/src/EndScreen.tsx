@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AheadLine } from "./DayLine";
 import { endMood, endSays, endVoice, sessionLine, recallLine, weeksAgo } from "./end-says";
 import { ExerciseText } from "./ExerciseText";
-import { planOf, Stone, usesOf, whenSaid } from "./Forge";
+import { cueOf, Stone, usesOf } from "./Forge";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
 import { waiting } from "./Home";
@@ -58,10 +58,11 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone:
     seen.observe(ask.current!);
     return () => seen.disconnect();
   }, [t.id]);
+  const cue = cueOf(t);
   const show = () => (setShown(true), onShown());
   return (
     <section className="end-plan" aria-label="Your plan, from memory">
-      <p ref={ask} className="end-plan-ask" data-color={skill?.color}><Stone uses={usesOf(t)} size={16} /> <span>{t.when ? <>{whenSaid(t.when)}, what’s your plan?</> : <>What’s your plan{skill && <> for <SkillSaid skill={skill} /></>}?</>} Say it from memory.</span></p>
+      <p ref={ask} className="end-plan-ask" data-color={skill?.color}><Stone uses={usesOf(t)} size={16} /> <span>{cue.when ? <>{cue.when}, what’s your plan?</> : <>What’s your plan{skill && <> for <SkillSaid skill={skill} /></>}?</>} Say it from memory.</span></p>
       {!shown ? (
         <>
           <Grow className="field" aria-label="Your plan, from memory" placeholder="I’ll…" value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}
@@ -76,7 +77,7 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone:
       ) : (
         <dl ref={real}>
           {v.trim() && <><dt>You said</dt><dd>{v.trim()}</dd></>}
-          <dt>I’ll</dt><dd data-plan>{planOf(t)}</dd>
+          <dt>I’ll</dt><dd data-plan>{cue.does}</dd>
         </dl>
       )}
     </section>

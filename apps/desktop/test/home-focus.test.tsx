@@ -1,3 +1,5 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { Check } from "../src/icons";
 import { expect, test } from "bun:test";
 import { withRoot } from "./fixtures/root";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
@@ -158,6 +160,16 @@ test("the path starts at the reading until he has an exercise", () => withRoot(a
     return [...slot.querySelectorAll<HTMLElement>("[data-step]")].map((s) => s.dataset.step);
   };
   expect(await steps("a")).toEqual(["read"]);
+  // Nothing to read either: it says what to do, and ticks nothing.
+  item.status = "done";
+  localStorage.removeItem("ore.path");
+  expect(await steps("none")).toEqual(["review"]);
+  expect(slot.querySelector(".home-path")!.textContent).toContain("Read something new.");
+  const tick = /d="([^"]+)"/.exec(renderToStaticMarkup(<Check />))![1];
+  expect(slot.querySelector(".home-node path")?.getAttribute("d")).toBeTruthy();
+  expect(slot.querySelector(".home-node path")?.getAttribute("d")).not.toBe(tick);
+  item.status = "reading";
+  localStorage.removeItem("ore.path");
   today = { ...today, exercises: 3 };
   expect(await steps("b")).toEqual(["review", "read"]);
 }));

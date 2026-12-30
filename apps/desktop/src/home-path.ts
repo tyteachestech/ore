@@ -7,9 +7,9 @@ import { kept, load, save } from "./util";
 // chosen once a day and kept, so a step he has done stands closed until tomorrow and nothing takes its place. Only the
 // reading follows him: what he reads on in instead of it becomes the day's reading.
 
-/** `from`: where each source he had begun stood when the day's path was chosen, so what he reads today counts whichever
+/** `over`: the reading he read his day's worth of, so going back up in it opens nothing again. `from`: where each source he had begun stood when the day's path was chosen, so what he reads today counts whichever
  *  source it is in. `at`: when the reading was chosen. */
-type Kept = { day: string; read?: string; from?: Record<string, number>; at?: string; ask?: string; plan?: string };
+type Kept = { day: string; read?: string; from?: Record<string, number>; over?: string; at?: string; ask?: string; plan?: string };
 export type Path = {
   read?: { item: Item; done: boolean };
   /** `fed`: today's reading may answer it. */
@@ -114,14 +114,18 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
   const over = (i: Item) => (i.status === "done" ? before(i.finished_at) : before(left(i)));
   const waits = (i: Item) => i.status !== "done" && !i.archived_at && !left(i);
   const open = reading.filter(waits);
-  const from = kept.from ?? Object.fromEntries(items.filter((i) => i.status !== "done" && !i.archived_at && readTo(i.id) > 0).map((i) => [i.id, readTo(i.id)]));
+  // A place he moved to on another day, heard of only now from his other device, is where he began today.
+  const from = Object.fromEntries(items.filter((i) => i.status !== "done" && !i.archived_at && readTo(i.id) > 0)
+    .flatMap((i) => (!kept.from || before(movedAt(i.id)) ? [[i.id, readTo(i.id)]] : i.id in kept.from ? [[i.id, kept.from[i.id]!]] : [])));
   const read = (i: Item) => {
     const at = readTo(i.id), start = from[i.id] ?? 0;
-    return i.status === "done" || today(left(i)) || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= AT_END && start < AT_END);
+    return i.status === "done" || today(left(i)) || kept.over === i.id || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= AT_END && start < AT_END);
   };
   const chosen = items.find((i) => i.id === kept.read && !i.archived_at && !over(i));
+  // When he finished it, or left it for the Mac's quiz.
+  const ended = (i: Item) => (i.status === "done" ? i.finished_at : left(i)) ?? "";
   // Since the last choice: what he had finished before it gives way to what he chose then.
-  const finished = items.filter((i) => i.status === "done" && !i.archived_at && today(i.finished_at) && i.finished_at! > (kept.at ?? "")).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0];
+  const finished = items.filter((i) => !i.archived_at && today(ended(i)) && ended(i) > (kept.at ?? "")).sort((a, b) => ended(b).localeCompare(ended(a)))[0];
   // Opened only to check something is not read on in, and a reading he has done stays. One he read to its end counts too.
   const instead = chosen && !read(chosen)
     ? finished ?? items.filter((i) => !i.archived_at && !i.preview && !over(i) && movedAt(i.id) > (kept.at ?? "")).sort((a, b) => movedAt(b.id).localeCompare(movedAt(a.id)))[0] : undefined;
@@ -131,6 +135,7 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
   if (item) {
     const same = item.id === kept.read;
     path.read = { item, done: read(item) };
+    if (path.read.done && item.status !== "done" && !left(item)) next.over = item.id;
     Object.assign(next, { read: item.id, from, at: same ? kept.at : new Date(now).toISOString() });
   }
   if (ask) {

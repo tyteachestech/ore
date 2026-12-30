@@ -100,11 +100,23 @@ test("a short source read to its end today closes the step; one that stood at it
   expect(run({ kept: end.kept, readTo: () => 1 }).path.read?.done).toBe(false);
 });
 
+test("reading on another day, heard of late, closes nothing today; what he read today stays read as he goes back up in it", () => {
+  const { kept } = run();
+  const synced = run({ kept, readTo: () => 1, movedAt: () => new Date(now - 86_400_000).toISOString() });
+  expect(synced.path.read?.done).toBe(false);
+  expect(synced.kept.from).toEqual({ a: 1, b: 1, c: 1 });
+  const end = run({ kept, readTo: () => 0.99, movedAt: () => today });
+  expect(end.path.read?.done).toBe(true);
+  expect(run({ kept: end.kept, readTo: () => 0.65, movedAt: () => today }).path.read?.done).toBe(true);
+});
+
 test("a finish that waits for the Mac closes the iPhone's step that day and is no reading there after, until he reads on in it", () => {
   const { kept } = run({ readTo: () => 0.99 });
   const waits = (at: string, moved = "") => ({ readTo: () => 0.99, leftAt: (id: string) => (id === "a" ? at : ""), movedAt: (id: string) => (id === "a" ? moved : "") });
   expect(run({ kept, ...waits(today) }).path.read).toMatchObject({ item: { id: "a" }, done: true });
   expect(run(waits(yesterday, yesterday)).path.read?.item.id).toBe("b");
+  // Also when it was not the one Home had chosen.
+  expect(run({ kept: { day, read: "b", from: { a: 0.99, b: 0.99 }, at: yesterday }, ...waits(today) }).path.read).toMatchObject({ item: { id: "a" }, done: true });
   expect(run({ kept: { ...kept, read: "a" }, ...waits(yesterday, yesterday) }).path.read?.item.id).toBe("b");
   expect(run(waits(yesterday, today)).path.read?.item.id).toBe("a");
 });

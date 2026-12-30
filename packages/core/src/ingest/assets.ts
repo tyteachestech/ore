@@ -93,8 +93,8 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
   };
   await all(urls);
   // Refused for asking too fast: that site's rest again, after the moment it asks for, while more come each time
-  // (Wikipedia sent 13 of an article's 43, and one more go left 30 as links), a minute of waiting at most.
-  for (let had = -1, left = 60; saved.size > had; ) {
+  // (Wikipedia sent 13 of an article's 43, and one more go left 30 as links), five times and a minute of waiting at most.
+  for (let round = 0, had = -1, left = 60; round < 5 && saved.size > had; round++) {
     const soon = new Map([...busy].filter(([, wait]) => wait <= LONGEST));
     const wait = Math.max(...soon.values());
     if (!soon.size || wait > left) break;
