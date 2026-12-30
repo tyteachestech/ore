@@ -54,6 +54,7 @@ describe("shortcut hints", () => {
 // on hover through <Hint> (ChatGPT's and Claude's Send, Linear's toolbar): an icon alone is a guess. One
 // that can't is listed here, by file and aria-label, with the reason.
 const ICON_ONLY_OK: Record<string, string> = {
+  "Timeline.tsx total": "the iPhone's tap on a recall's chip (PHONE): a touch screen has no hover; the Mac's chip has the hint",
   "Palette.tsx Clear": "phone only (PHONE): a touch screen has no hover",
   "IconPicker.tsx label(icon)": "one of hundreds of cells in the icon grid; the filter field names them, and a tooltip each would cost the grid its speed",
   "phone/AddLink.tsx Close add": "the phone app: a touch screen has no hover",

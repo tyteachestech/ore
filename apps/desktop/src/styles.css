@@ -4051,27 +4051,33 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .timeline i { position: absolute; width: 14px; height: 18px; border-radius: 4px; translate: -50% -50%; }
 .review-memory { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .timeline-list { flex-basis: 100%; }
-.timeline-held { flex: none; color: var(--muted); font-size: 13px; }
 /* A rating waiting for its second press. */
 .review-guard { margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 /* What a rating showed (D271, D479): a chip in the head bar, its line climbing to the gap he just held, then
    the words. It never sits over the question or a button, and never holds the next exercise back. */
-.review-moment { position: absolute; z-index: 5; left: 50%; top: 6px; display: flex; align-items: center; gap: 12px; height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 0 16px 0 12px; box-shadow: var(--float); border-radius: 999px; background: var(--bg-raised, var(--bg)); translate: -50% 0; overflow: hidden; animation: moment-drop var(--t-4) var(--ease-out) both, moment-leave var(--t-3) var(--ease-out) 3.2s forwards; pointer-events: none; }
-.review-moment[data-kind="miss"] { animation-delay: 0s, 4.7s; }
+.review-moment { position: absolute; z-index: 5; left: 50%; top: 6px; display: flex; align-items: center; gap: 12px; height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 0 16px 0 12px; box-shadow: var(--float); border-radius: 999px; background: var(--bg-raised, var(--bg)); translate: -50% 0; overflow: hidden; animation: moment-drop var(--t-4) var(--ease-out) both; }
+.review-moment[data-leaving] { animation: moment-leave var(--t-3) var(--ease-out) forwards; }
+.moment-more { position: absolute; inset: 0; }
+/* The rest of the way it should stay strong: an estimate, so dotted and paler. It stretches out once the rise has landed. */
+.memory-ahead { transform-box: fill-box; transform-origin: left; }
+.memory-ahead .memory-path { stroke-dasharray: 0.5 4.5; }
+.memory-ahead .memory-fill { opacity: 0.08; }
+.memory-line[data-fresh] .memory-ahead { animation: memory-stretch var(--t-moment) var(--ease-out) 460ms backwards; }
 .review-moment .memory-dot[data-missed] { fill: var(--bg-raised, var(--bg)); }
-.moment-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.moment-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--skill, var(--text)) var(--word), var(--text)); }
 .memory-line[data-fresh] .memory-path[data-now] { stroke-dasharray: 1; animation: memory-climb var(--t-moment) var(--ease-out) 120ms backwards; }
 .memory-line[data-fresh] .memory-dot[data-now] { transform-box: fill-box; transform-origin: center; animation: memory-land var(--t-3) var(--ease-out) 460ms backwards; }
 /* Winning one back is the rare one: its landing springs. */
 .memory-line[data-back] .memory-dot[data-now] { animation: memory-land-big var(--t-moment) var(--ease-spring) 460ms backwards; }
 @keyframes memory-climb { from { stroke-dashoffset: 1; } }
+@keyframes memory-stretch { from { transform: scaleX(0); } }
 @keyframes memory-land { from { opacity: 0; } }
 @keyframes memory-land-big { from { opacity: 0; transform: scale(2.6); } }
 /* The quick quiz and the iPhone keep the chip among the head bar's buttons. */
 :is(.quick, .phone) .review-moment { position: static; flex: 0 1 auto; translate: none; }
 .quick .review-moment { height: 30px; }
 /* An iPhone's head bar is narrow: the words take a second line, never an ellipsis. */
-.phone .review-moment { gap: 8px; margin-right: -14px; padding: 0 12px; }
+.phone .review-moment { gap: 8px; height: 44px; margin-right: -14px; padding: 0 12px; }
 .phone .moment-why { white-space: normal; line-height: 16px; }
 .quick .quick-ring { order: -1; }
 /* At the top, over the centred exercise: the answer's controls and the ratings are the foot (D414), and there it lay

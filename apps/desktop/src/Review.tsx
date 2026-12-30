@@ -29,11 +29,10 @@ import { SkillChip } from "./Skills";
 import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { LAND_MS, RATINGS, RateLine } from "./DayLine";
-import { MemoryLine, Timeline } from "./Timeline";
+import { MomentChip, Timeline } from "./Timeline";
 import { ExerciseText, Formulas } from "./ExerciseText";
 import { spoken } from "./math-md";
-import { stepsOf } from "./memory";
-import { daysSince, momentFor, type Moment } from "./moment";
+import { momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { stampBefore } from "./transcript";
 import { codeIn, passagesIn } from "./text";
@@ -165,11 +164,6 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   const guardAt = useRef(0);
   /** What the last rating showed (moment.ts). It sits in the head bar over the next card and never holds it back. */
   const [moment, setMoment] = useState<(Moment & { n: number; color?: string }) | null>(null);
-  useEffect(() => {
-    if (!moment) return;
-    const t = setTimeout(() => setMoment(null), moment.kind === "miss" ? 5000 : 3500);
-    return () => clearTimeout(t);
-  }, [moment]);
   /** Why the exercise could not load; why the session could not start is the session's. */
   const [cardError, setError] = useState<string | null>(null);
   const error = cardError ?? s.error;
@@ -633,12 +627,11 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       // Consume the second click of the same press, even when it reached us late.
       if ((click?.detail ?? 0) > 1 || Date.now() - guardAt.current < GUARD_MS) return click?.preventDefault();
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant, longest: s.longestGap });
+    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
-      gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
       saved: () => {
         tick.rate();
         // A rating with nothing to say leaves the last one showing to run its time.
@@ -1003,11 +996,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
-          <div className="review-moment" key={moment.n} data-kind={moment.kind} data-color={moment.color} role="status">
-            {/* The iPhone's head bar and the quick quiz have room for the newest rise and its words. */}
-            {moment.reviews.length > 0 && <MemoryLine steps={stepsOf(moment.reviews).slice(PHONE || quick ? -2 : -4)} high={28} past={moment.past} fresh />}
-            <span className="moment-why">{moment.line}</span>
-          </div>
+          <MomentChip key={moment.n} moment={moment} short={PHONE || !!quick} onGone={() => setMoment(null)} />
         )}
         {quick ? (
           // The quick quiz has no fixed length; what matters is that it counts toward today's goal (D60).

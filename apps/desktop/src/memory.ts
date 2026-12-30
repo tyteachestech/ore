@@ -1,7 +1,7 @@
 import type { CardHistory } from "./ore";
 
-// What he has shown he can remember, from his reviews alone (D479): the gaps he recalled an exercise
-// across. No estimate counts here, so a line drawn from it never claims more than he did.
+// An exercise's memory from its reviews (D479): the gaps he recalled it across, which set how high its line stands, and
+// how long FSRS expects it to stay strong after each (strong.ts), which sets how it slopes.
 
 type Rated = CardHistory["reviews"][number];
 /** One review on its exercise's line. `gap`: whole days since the one before. `held`: the longest gap he has recalled it
@@ -24,7 +24,7 @@ export function stepsOf(reviews: readonly Rated[]): Step[] {
     const was = out.at(-1), gap = was ? daysBetween(was.ts, r.ts) : 0;
     if (was && !gap) {
       // Missed on a second look that day: the day ends on a miss.
-      out[out.length - 1] = { ...was, ...(r.rating === 1 ? { rating: 1, held: 0 } : {}), day: [...was.day, r] };
+      out[out.length - 1] = { ...was, ...(r.rating === 1 ? { rating: 1, held: 0 } : {}), strong: r.strong, day: [...was.day, r] };
       continue;
     }
     const held = r.rating === 1 ? 0 : Math.max(was?.held ?? 0, gap);
@@ -50,4 +50,10 @@ export function heightsOf(steps: readonly Step[]): number[] {
 export function span(days: number): string {
   const [n, unit] = days < 14 ? [days, "day"] : days < 61 ? [Math.floor(days / 7), "week"] : days < 730 ? [Math.floor(days / 30.44), "month"] : [Math.floor(days / 365), "year"];
   return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
+/** An estimate in the same units, to the nearest; "" under half a day. */
+export function about(days: number): string {
+  const unit = days < 13.5 ? 1 : days < 61 ? 7 : days < 730 ? 30.44 : 365;
+  return days < 0.5 ? "" : span(Math.ceil(Math.round(days / unit) * unit));
 }
