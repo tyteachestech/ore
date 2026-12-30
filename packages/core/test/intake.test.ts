@@ -1,3 +1,4 @@
+import { FEED_REFUSAL, feedAddress, isFeedText } from "../src/feed-link.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1652,6 +1653,44 @@ describe("import coverage: web pages", () => {
     } finally {
       delete process.env.ORE_ANSWER_MS;
     }
+  });
+
+  test("F3314: a page that stops partway, or an HTTP/2 stream the site resets, offers the browser and is never saved half-read", async () => {
+    const lib = await tempLibrary();
+    const url = "https://workshop.example.org/paper-folding";
+    const half = `<html><head><title>Folds</title></head><body><article>${"<p>Fold the two corners together and mark the centre with a light pinch.</p>".repeat(20)}`;
+    const answers = (type: string) => (async () => {
+      let sent = false;
+      return new Response(new ReadableStream({
+        pull(c) {
+          if (sent) c.error(new Error("HTTP2StreamReset fetching the page"));
+          else c.enqueue(new TextEncoder().encode(half));
+          sent = true;
+        },
+      }), { headers: { "content-type": type } });
+    }) as unknown as typeof fetch;
+    globalThis.fetch = answers(HTML);
+    const why = "The page stopped loading partway. Try again, or open it in your browser and add it from the browser";
+    await expect(addSource(lib, url)).rejects.toThrow(why);
+    expect(await peekLink(url)).toEqual({ refused: expect.stringContaining(why) });
+    // A file opens in no reader page of the browser: only another try helps.
+    globalThis.fetch = answers("application/pdf");
+    await expect(addSource(lib, `${url}.pdf`)).rejects.toThrow(/^The download stopped partway\. Try again\.$/);
+    globalThis.fetch = (async () => { throw Object.assign(new Error("HTTP2StreamReset fetching the page"), { code: "HTTP2StreamReset" }); }) as unknown as typeof fetch;
+    await expect(addSource(lib, url)).rejects.toThrow("workshop.example.org hung up on Ore: some sites only answer a web browser.");
+    expect(listItems(lib)).toHaveLength(0);
+  });
+
+  test("F3315: a feed named by nothing but its own text is refused as a feed, which is what makes Add follow it", async () => {
+    for (const xml of ['<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Notes</atom:title></atom:feed>', '<?xml version="1.0"?><?xml-stylesheet href="s.xsl"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"></rdf:RDF>']) {
+      globalThis.fetch = (async () => new Response(xml, { headers: { "content-type": "application/xml" } })) as unknown as typeof fetch;
+      await expect(addSource(await tempLibrary(), "https://streams.example.org/latest")).rejects.toThrow(FEED_REFUSAL);
+    }
+    // RDF that isn't RSS (a vocabulary) is no feed.
+    expect(isFeedText('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:owl="http://www.w3.org/2002/07/owl#"></rdf:RDF>')).toBe(false);
+    // One whose server turned Ore away is asked again as a feed when its address reads as one.
+    for (const url of ["https://www.youtube.com/feeds/videos.xml?playlist_id=PL1", "https://keep.md/api/x-rss/someone", "https://a.example/feed", "https://feeds.example.com/show", "https://a.example/index.xml", "https://a.example/?feed=rss2", "https://a.example/?format=rss&n=1", "https://a.example/rss2", "https://a.example/feed#new", "https://a.example/index.rdf"]) expect({ url, feed: feedAddress(url) }).toEqual({ url, feed: true });
+    for (const url of ["https://a.example/how-to-feed-a-cat", "https://a.example/feedback/2", "https://atomic.example.com/rssi"]) expect({ url, feed: feedAddress(url) }).toEqual({ url, feed: false });
   });
 
   test("F2308: a link that now redirects to a landing page is refused with where it leads, never saved as the page", async () => {
@@ -4811,6 +4850,26 @@ describe("import coverage: EPUB", () => {
     expect(item.body).toContain("A second paragraph sets a box in the middle of its words.\n\nA box of its own words, said nowhere else.");
     expect(item.body).toContain("He called it the most important idea in the book."); // a styled phrase is the sentence's
     expect(item.body.match(/Simple advice is surprisingly/gi)?.length).toBe(1); // the paragraph's own, not the quote
+  });
+
+  test("F3313: a quote the book marks as a pull quote is taken out of the word it splits however short, after an accent and as a <q>, in order", async () => {
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Pottery</dc:title></metadata>
+<manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`),
+      "OEBPS/ch1.xhtml": strToU8(xhtml(`<h1>One</h1><p>The potter checked the thick<span epub:type="pullquote">Go <em>slowly</em>.</span>ness of the foot and set the stone<span class="margin pull-quote">Keep a chart.</span>ware on a shelf.</p><p>Her notebook was labelled ce\u0301<q role="doc-pullquote">Test a tile first.</q>ramique.</p><p>The s<span class="calibre7">to</span>ne had a re<span class="pullquote-caption">d</span>dish edge. She called it <q>rust</q>.</p><p>A good fo<span class="pullquote"> Low. </span>ot is le<span class="pullquote"><img src="i.png" alt="A level"/></span>vel.</p>`)),
+      "OEBPS/i.png": new Uint8Array(200).fill(7),
+    });
+    const path = join(lib.root, "pottery.epub");
+    writeFileSync(path, epub);
+    const item = await addSource(lib, path);
+    expect(item.body.normalize("NFC")).toContain("The potter checked the thickness of the foot and set the stoneware on a shelf.\n\nGo *slowly*.\n\nKeep a chart.\n\nHer notebook was labelled céramique.\n\nTest a tile first.");
+    expect(item.body).toContain("The stone had a reddish edge. She called it rust."); // no mark, or another class: the word's own letters
+    // Letters inside "slowly" don't say "Low.", and a picture says nothing the chapter could say.
+    expect(item.body).toMatch(/A good foot is level\.\n\nLow\.\n\n!\[A level\]\(assets\/[^)]+\)/);
   });
 
   test("EPUB: a link to another place in the book lands on the heading there; one with nowhere to land keeps its words (F1028)", async () => {

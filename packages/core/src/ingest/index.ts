@@ -8,6 +8,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { addHighlight, annotationRevs, readAnnotations, reanchorAnnotations, reviseAnnotation, type Annotation, type Intent } from "../annotations.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
+import { FEED_REFUSAL, isFeedText } from "../feed-link.ts";
 import { isUlid, localDay, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
 import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, wordCount as listedWords, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
@@ -324,8 +325,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     const file = await markdownFile(plain?.body ?? text, plain?.title ?? fileStem(name));
     return { type: "markdown", ...file, author: file.author ?? cleanAuthor(plain?.author), published: file.published ?? plain?.published, url, source: { ext, data: bytes } };
   }
-  if (/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<(?:rss|feed)\b/.test(text.slice(0, 2000)))
-    throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
+  if (isFeedText(text)) throw new Error(FEED_REFUSAL);
   // An article that embeds a video keeps both: its text, then the video's transcript (D92). A Claude
   // Academy lesson names its video in a script, not the page; the video is the lesson's, so it must load.
   const page = await pageDraft(text, base ?? `file://${name}`, { savedCaptions: opts.savedCaptions, video: base ? await academyVideo(text, base) : undefined });
@@ -571,7 +571,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   }
   if (/(rss|atom)\+xml/.test(ctype) || (/xml/.test(ctype) && /\b(feed|rss|podcast)\b/i.test(url))) {
     await res.body?.cancel();
-    throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
+    throw new Error(FEED_REFUSAL);
   }
   const bytes = await readCapped(res);
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(urlName, ctype) ?? "html");
@@ -630,7 +630,11 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
   let size = 0;
   // The stream's own reader, not `for await`: iOS 26's web view can't iterate a body, so every download failed there.
   const reader = res.body?.getReader();
-  for (let r = await reader?.read(); r && !r.done; r = await reader!.read()) {
+  // A page a site cuts off is one to read in the browser, as when it never answers; a file is one to fetch again.
+  const next = () => reader?.read().catch((): never => {
+    throw new Error(/html/i.test(res.headers.get("content-type") ?? "") ? `The page stopped loading partway. Try again, or open it in your browser and ${FROM_TAB}, or paste its text here instead.` : "The download stopped partway. Try again.");
+  });
+  for (let r = await next(); r && !r.done; r = await next()) {
     size += r.value.length;
     if (size > MAX_BYTES) {
       await reader!.cancel();

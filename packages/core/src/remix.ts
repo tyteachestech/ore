@@ -62,13 +62,16 @@ export const originalPoints = (c: Card) => (c.rubric.length ? c.rubric : [c.answ
 /** The original as a variant is written from: its question, answer and key points (D66.2). */
 const madeFrom = (c: Card) => sha256(JSON.stringify([c.question, c.answer, originalPoints(c)]));
 
+const blank = (texts: string[]) => texts.some((t) => !t.trim());
+
 /** Variants written from the card as it is now: an edit to its question, answer or key points leaves the
  *  old ones testing what it no longer says. One saved before `from` was recorded counts while each of its
  *  points still names one of the card's. */
 function current(c: Card, variants: Variant[]): Variant[] {
   const from = madeFrom(c);
   const n = originalPoints(c).length;
-  return variants.filter((v) => (v.from ? v.from === from : v.maps.every((i) => i < n)));
+  // A blank one is dropped here, not as the file is read: there, the wording before it would come back.
+  return variants.filter((v) => !blank([v.question, v.answer, ...v.rubric]) && (v.from ? v.from === from : v.maps.every((i) => i < n)));
 }
 
 export function readVariants(lib: Library, cardId: string): Variant[] {
@@ -184,6 +187,7 @@ export function variantProblem(c: Card, v: WriterOutput, earlier: Pick<Variant, 
   if (!types.includes(v.type)) return `type must be one of ${types.join(", ")}`;
   if (avoidType && types.length > 1 && v.type === avoidType) return `type must differ from the last one (${avoidType})`;
   if (v.points.length < 2 || v.points.length > 4) return "give 2 to 4 key points";
+  if (blank([v.setting, v.question, v.answer, ...v.points.map((p) => p.text)])) return "the setting, question, answer and key points can't be blank";
   const n = originalPoints(c).length;
   const bad = v.points.find((p) => p.tests < 0 || p.tests >= n);
   if (bad) return `each point's "tests" must be an original point index from 0 to ${n - 1}`;
