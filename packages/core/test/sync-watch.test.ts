@@ -74,3 +74,9 @@ test("a name the system gives whole is read from the library's own path, or its 
   expect(worthSyncing("/Users/t/Ore", "/elsewhere/x.md")).toBe(false);
   expect(worthSyncing("/Users/t/Ore", null)).toBe(true);
 });
+
+test("F-new-watch-two-dots: a file or folder whose name begins with two dots is synced, named whole or not", () => {
+  for (const name of ["..plan.md", "..scratch/one.md"]) for (const path of [name, `/Users/t/Ore/${name}`, `/private/real/Ore/${name}`])
+    expect({ path, sync: worthSyncing("/Users/t/Ore", path, "/private/real/Ore") }).toEqual({ path, sync: true });
+  for (const path of ["/Users/t", "/Users/t/Ore-other/..plan.md"]) expect(worthSyncing("/Users/t/Ore", path)).toBe(false);
+});

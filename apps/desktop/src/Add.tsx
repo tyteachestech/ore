@@ -2,6 +2,7 @@ import { Rss, BookOpenText, FilePdf, FileText, FileX, Globe, GraduationCap, Head
 import { useEffect, useRef, useState } from "react";
 import { Grow } from "./Grow";
 import { feedProof, type FoundFeed } from "./Feed";
+import { FEED_REFUSAL } from "../../../packages/core/src/feed-link";
 import { Hint } from "./Hint";
 import { Trap, useEscCloses } from "./Trap";
 import { is } from "./keys";
@@ -225,9 +226,10 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     };
     if (!open.current) return late();
     // ↵ before the preview knew the link is a feed itself, which can't be added as a source: follow it (D107).
-    // Still busy while it looks, so nothing else starts meanwhile.
+    // Only what Ore refused as a feed is looked up: a page that failed says why at once. Still busy while it looks, so
+    // nothing else starts meanwhile.
     const link = what.length === 1 && what[0]!.kind === "link" ? what[0]!.url : null;
-    if (failure && !cancelled && link && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link, chosen) : late();
+    if (failure?.endsWith(FEED_REFUSAL) && !cancelled && link && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link, chosen) : late();
     if (!open.current) return late();
     setBusy(false);
     ref.current?.focus(); // the button he pressed was disabled while it ran, and took the keys with it

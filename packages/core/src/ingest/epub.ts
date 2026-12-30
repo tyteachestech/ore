@@ -144,23 +144,31 @@ function labelledNote(a: Element, target: Element): Element | undefined {
 }
 
 /** Joins again the words a book's floated quote splits, set mid-word in the paragraph it stands beside (F2309:
- *  "“BusinBusiness 101 is surprisingess 101”"). The quote goes when the chapter says it anyway, else after the paragraph. */
+ *  "“BusinBusiness 101 is surprisingess 101”"). The quote goes when the chapter says it anyway, else after the paragraph.
+ *  One the book marks as a pull quote needs no other sign. */
 function floatedQuotes(document: Document) {
   // In a script written with no spaces, a phrase in another one always stands against letters.
   const LETTER = /(?![\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}])\p{L}/u;
-  for (const e of Array.from(document.querySelectorAll("p > span"))) {
+  const last = new Map<Element, Element>(); // the quote last set after each paragraph
+  for (const e of Array.from(document.querySelectorAll("p > span, p > q"))) {
+    const marked = /(?:^|\s)(?:doc-)?pull[-_]?quote(?:\s|$)/i.test(`${kind(e)} ${e.className}`);
+    if (!marked && e.tagName === "Q") continue;
     const before = e.previousSibling, after = e.nextSibling;
     if (before?.nodeType !== 3 || after?.nodeType !== 3) continue;
-    if (!LETTER.test(before.textContent!.slice(-1)) || !LETTER.test(after.textContent!.slice(0, 1))) continue;
+    if (!LETTER.test(before.textContent!.replace(/\p{M}+$/u, "").slice(-1)) || !LETTER.test(after.textContent!.slice(0, 1))) continue;
     // A styled phrase that carries its own spaces ("it<i> the idea </i>in") is the sentence's.
     const text = e.textContent ?? "";
-    if (/^\s|\s$/.test(text) || text.split(/\s+/).length < 3) continue;
+    if (!marked && (/^\s|\s$/.test(text) || text.split(/\s+/).length < 3)) continue;
     const p = e.parentElement!;
     e.remove();
-    if (squash(document.body?.textContent).includes(squash(text))) continue;
+    const body = document.body?.textContent;
+    // A word or two is looked for whole ("Low." isn't said by "slowly"), and a picture is never the chapter's words.
+    const said = text.split(/\s+/).length < 3 ? spaced(body).includes(spaced(text)) : squash(body).includes(squash(text));
+    if (said && !e.querySelector("img, svg")) continue;
     const own = document.createElement("p");
     own.append(...e.childNodes);
-    p.after(own);
+    (last.get(p) ?? p).after(own);
+    last.set(p, own);
   }
 }
 
@@ -289,6 +297,8 @@ function classSizes(sheets: string[]): Map<string, { size: number; plain: boolea
 }
 
 const HEADS = "h1, h2, h3, h4, h5, h6";
+/** The same words, each still whole. */
+const spaced = (s: string | null | undefined) => ` ${(s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()} `;
 const squash = (s: string | null | undefined) => (s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** A chapter's number set as a heading of its own over its title ("1" or "CHAPTER 1", in its own box or not;

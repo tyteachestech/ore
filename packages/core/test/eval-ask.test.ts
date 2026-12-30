@@ -57,6 +57,23 @@ describe("ask-your-library eval", () => {
     expect(found).toBeGreaterThanOrEqual(27); // a short question out of context ("When was the colony destroyed?") can miss
   });
 
+  test("F-new-ask-eval-number: a citation's number, or a number the reply denies, is no answer", () => {
+    const all = loadAskCases();
+    const score = (id: string, answer: string) => {
+      const c = [...all.cases, ...all.hard, ...all.absent].find((x) => x.id === id)!;
+      const outside = !("answer" in c);
+      return scoreAnswer(c, { found: !outside, answer, web: [], outside, citations: [] }, new Map(), () => "").answer_ok;
+    };
+    expect(score("para-forgot-gap", "It goes to 3 days [1].")).toBe(false);
+    expect(score("para-forgot-gap", "It isn’t 1 day [2].")).toBe(false);
+    expect(score("absent-ebbinghaus-born", "Your sources don’t say. It was *not* in 1850; it wasn’t **1850**.")).toBe(false);
+    expect(score("para-week", "Not 25%.")).toBe(false);
+    // Said once and rightly, it counts, whatever else the reply rules out; and a list in brackets is no citation.
+    expect(score("para-forgot-gap", "It goes to 1 day, not 3 [1].")).toBe(true);
+    expect(score("absent-ebbinghaus-born", "Your sources don’t say. He was born in 1850, not 1885.")).toBe(true);
+    expect(score("notebook-arange", "It gives [0, 2, 4] [1].")).toBe(true);
+  });
+
   test("retrieval puts each question's evidence in front of the AI, for both chats, the harder set too: follow-ups, the open source, paraphrases (the eval then measures the AI, not the search)", async () => {
     const lib = await tempLibrary();
     const names = await addGolden(lib);

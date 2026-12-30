@@ -792,6 +792,15 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
       const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from sources where indexed = 1) or exists (select 1 from cards)").get();
       if (fresh) db.run(deferSearch ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
       const part = searchLater(db) ? "rows" : "both";
+      // A folder whose doc.md is now another source's lets the old source go before anything is indexed: that one may
+      // have moved into a folder the loop below reads first, and dropping it there took its new rows (F-new-moved-doc-reused-folder).
+      const replaced = new Map<string, ReturnType<typeof readItemDir>>();
+      if (!fresh) for (const f of changed) if (f.kind === "doc" && idOf(dirname(f.path)).length > 1) try {
+        const dir = dirname(f.path);
+        replaced.set(dir, readItemDir(dir));
+        dropFile(db, dropHits, f.path, "doc", idOf);
+      } catch { /* the loop below meets it again and reports it */ }
+      const nowOf = (dir: string) => replaced.has(dir) ? idOf(dir).slice(0, 1) : idOf(dir);
       for (const f of changed) {
         // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
         // app's launch), and one that read the files table before another committed would index a file twice.
@@ -799,8 +808,8 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
         try {
           // A Mac file can look present until the read itself (EDEADLK).
           // Read it before dropping its last known importance and search row.
-          const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
-          if (!fresh) dropFile(db, dropHits, f.path, f.kind, idOf);
+          const doc = f.kind === "doc" ? replaced.get(dirname(f.path)) ?? readItemDir(dirname(f.path)) : undefined;
+          if (!fresh) dropFile(db, dropHits, f.path, f.kind, nowOf);
           indexFile(db, lib, f, part, doc);
         } catch (e) {
           if (corruptIndex(e)) throw e;

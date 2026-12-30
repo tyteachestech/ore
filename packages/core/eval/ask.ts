@@ -126,6 +126,14 @@ export function retrieved(c: AskCase, ps: Passage[], names: Map<string, string>)
 
 export interface AskResult { id: string; group?: string; absent: boolean; retrieved?: boolean; found?: boolean; outside?: boolean; general?: boolean; searched?: boolean; answer?: string; cited?: string[]; answer_ok: boolean; citation_ok: boolean; ms: number; usage?: Usage | null; error?: string }
 
+/** Every pattern matches the reply somewhere it says so: not in a citation's number ("3 days [1]"), and not a number
+ *  it denies ("it isn't 1850", "not in 1850"). */
+const says = (reply: string, patterns: string[]) => {
+  const text = reply.replace(/\[\d+\]/g, " ");
+  const denied = (at: number) => /(?:\bnot|n['’]t)\s+(?:(?:in|on|at|about)\s+)?[*_`"“]*$/i.test(text.slice(0, at).replace(/[*_]+(?=\s)/g, ""));
+  return patterns.every((p) => [...text.matchAll(new RegExp(p, "gi"))].some((m) => !(/^\d/.test(m[0]) && denied(m.index))));
+};
+
 /** Answer: every pattern matches. Citations: every quote is really where it says, and one is from an
  *  expected source and holds the evidence. An absent question is right when the reply says the answer
  *  isn't from his sources (it may still cite what they do say nearby) and, where the fact is settled,
@@ -133,8 +141,8 @@ export interface AskResult { id: string; group?: string; absent: boolean; retrie
  *  its page is one the search returned, its quote words the search gave.) */
 export function scoreAnswer(c: AskCase | z.infer<typeof Absent>, r: Answer, names: Map<string, string>, body: (item: string) => string) {
   const real = r.citations.every((x) => body(x.item).slice(x.start, x.end) === x.quote);
-  if (!("answer" in c)) return { answer_ok: r.outside && (c.outside ?? []).every((p) => new RegExp(p, "i").test(r.answer)), citation_ok: real };
-  const answer_ok = r.found && c.answer.every((p) => new RegExp(p, "i").test(r.answer));
+  if (!("answer" in c)) return { answer_ok: r.outside && says(r.answer, c.outside ?? []), citation_ok: real };
+  const answer_ok = r.found && says(r.answer, c.answer);
   const hit = r.citations.some((x) => c.sources.includes(names.get(x.item) ?? "") && new RegExp(c.evidence, "i").test(x.quote));
   // A two-source answer cites each of them.
   const each = !c.all_sources || c.sources.every((s) => r.citations.some((x) => names.get(x.item) === s));

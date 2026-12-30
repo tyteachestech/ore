@@ -257,6 +257,29 @@ journey("add box: a feed's own link followed by ↵ at once follows it, without 
   }
 });
 
+journey("add box: a link that fails says why at once, though the look for a feed on its site hasn't answered", async (page) => {
+  const failed = "The site could not send the page. Paste its text instead.";
+  const looked = Promise.withResolvers<void>();
+  await page.route("**/ore", async (r) => {
+    const [cmd, action] = r.request().postDataJSON().args;
+    if (cmd === "feed" && action === "find") await looked.promise;
+    else if (cmd !== "add" && cmd !== "peek") return r.continue();
+    return r.fulfill({ status: 500, json: failed });
+  });
+  await page.getByRole("button", { name: "+ Add" }).click();
+  const field = page.getByLabel("Link, file path or text");
+  try {
+    await field.fill("https://reading.test/unfinished");
+    await field.press("Enter");
+    await until("the box says why", () => page.locator("#add-error").filter({ hasText: failed }).isVisible());
+    if (!await field.isEditable()) throw new Error("the link can't be fixed while the feed is looked for");
+  } finally {
+    looked.resolve();
+    await field.fill("");
+    await page.keyboard.press("Escape");
+  }
+});
+
 journey("add box: File waits while an add is going in, so nothing picked meanwhile is dropped", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill("# A slow add\n\nIt takes its time going in.");

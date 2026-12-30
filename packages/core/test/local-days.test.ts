@@ -6,6 +6,7 @@ import { openIndex, syncIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { appendReview, appendUndo, lineId, readReviews, reviewLogFiles, type FsrsState, type Review } from "../src/reviews.ts";
 import { emptyState, nextState, replay, retrievability, zoneOf } from "../src/scheduler.ts";
+import { retentionMetric } from "../src/stats.ts";
 import { dueQueue, recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -178,4 +179,20 @@ test("an exercise rated just after midnight on the 25-hour day the clocks go bac
   const due = (when: string) => dueQueue(lib, new Date(when)).map((e) => e.id);
   expect(due("2026-11-01T00:16:00")).toEqual([]);
   expect(due("2026-11-02T00:01:00")).toEqual([card]);
+});
+
+// He answers on the due day but before its hour, or the evening before; then he travels and looks at the number.
+test("F-new-retention-clock: whether an answer counts toward retention is settled on the clock it was given on, wherever it is read", () => {
+  const pair = (tz: string, first: string, minutesEarly: number, zone = true) => {
+    const start = at(tz, `2026-01-20T${first}:00`);
+    const second = new Date(Date.parse(rate([[start, 3]]).state.due) - minutesEarly * 60_000);
+    return rate([[start, 3], [second, 3]], zone).log;
+  };
+  const sameDay = pair("America/Los_Angeles", "17:05", 90); // 15:35 for 17:05, either side of UTC's midnight
+  const dayBefore = pair("Asia/Kolkata", "00:05", 15); // 23:50 for 00:05, one date in UTC
+  const old = pair("America/Los_Angeles", "17:05", 90, false); // saved before zones were: the reader's clock
+  for (const reader of ["UTC", "America/Los_Angeles", "Asia/Kolkata"]) {
+    process.env.TZ = reader;
+    expect({ reader, sameDay: retentionMetric(sameDay).n, dayBefore: retentionMetric(dayBefore).n, old: retentionMetric(old).n }).toEqual({ reader, sameDay: 1, dayBefore: 0, old: reader === "UTC" ? 0 : 1 });
+  }
 });
