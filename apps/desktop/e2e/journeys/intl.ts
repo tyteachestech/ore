@@ -45,7 +45,10 @@ journey("other languages: a review of every due exercise keeps each question and
     await layout(page, `mac-review-${i}-question`);
     await reveal(page);
     await layout(page, `mac-review-${i}-answer`);
-    await page.getByRole("button", { name: "Good", exact: true }).click();
+    const good = page.getByRole("button", { name: "Good", exact: true });
+    await good.click();
+    // Until the rating is saved this question stays, and it could read as the next one (CI on #1003).
+    await good.waitFor({ state: "detached" });
     const done = page.getByRole("button", { name: "Done", exact: true });
     await page.waitForTimeout(400);
     await page.locator(".review-q").or(done).first().waitFor();

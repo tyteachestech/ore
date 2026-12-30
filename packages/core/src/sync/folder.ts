@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
@@ -43,12 +43,41 @@ function onDisk<T>(path: string, operation: () => T): T {
   }
 }
 
+/** Which file or folder stands at a path, whatever it is called or holds; undefined when none does. */
+function identityIfHere(path: string) {
+  const s = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  return s && [s.dev, s.ino, s.birthtimeNs].join(":");
+}
+export function identity(path: string) {
+  const id = identityIfHere(path);
+  if (!id) throw new Error(`“${path}” isn’t there.`);
+  return id;
+}
+
+const SETTINGS = "skills.yaml"; // Every save makes it a new file.
+
 /** Settings, sources, exercises, reviews, session times and skill notes. Ore never removes these, and its deletes
  *  leave the folders standing, empty: one that is gone was moved or lost. */
-const OWN = ["skills.yaml", "items", "cards", "reviews", "sessions", "skills"];
+const OWN = [SETTINGS, "items", "cards", "reviews", "sessions", "skills"];
 
 export function folderFiles(lib: Library, known: string[] = []): Files {
   if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
+  // The main folders this sync began with, before the slow look for offloaded files. An empty one made in a lost one's
+  // place has the name only.
+  const began = new Map<string, string>();
+  const missing = new Set<string>();
+  for (const top of OWN) {
+    if (top === SETTINGS) continue;
+    const full = join(lib.root, top);
+    // A plain file by that name is no main folder, and each save makes it another.
+    const id = lstatSync(full, { throwIfNoEntry: false })?.isFile() ? undefined : identityIfHere(full);
+    if (id) began.set(top, id);
+    else if (!existsSync(standIn(join(lib.root, top)))) missing.add(top);
+  }
+  // Where the disk reads Cards/ and cards/ as one folder, as a Mac's does, a path under either is in the main one.
+  const folds = [...began].some(([top, id]) => existsSync(join(lib.root, top.toUpperCase())) && identity(join(lib.root, top.toUpperCase())) === id);
+  const spelled = (p: string) => (folds ? p.toUpperCase().toLowerCase() : p); // Upper first: it also turns ſ into s.
+  const topOf = (p: string) => (p.includes("/") ? spelled(p).split("/")[0]! : spelled(p) === SETTINGS ? SETTINGS : "");
   const offloaded = dataless(lib.root, "sync");
   if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
   const away = (path: string) => {
@@ -58,15 +87,31 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   };
   // Asked of a file's own folder and the settings before every read and write, so a pull never makes a lost folder again
   // and its files then pass for deleted, and of all of them before sync looks for deletes.
-  const had = new Set(known.map((p) => p.split("/")[0]!));
+  const had = new Set(known.map(topOf));
+  // One that should be here and wasn't: whatever is made in its place since is another.
+  for (const top of had) if (missing.has(top)) began.set(top, "");
   // A file read or written now is known from now on: a first pull that finds the same file here takes it without a write.
   const seen = new Set(known);
-  const see = (p: string) => (seen.add(p), had.add(p.split("/")[0]!));
+  // The folder a path is in, when this sync made it itself.
+  const made = (p: string) => {
+    const top = topOf(p);
+    if (OWN.includes(top) && top !== SETTINGS && !began.has(top)) began.set(top, identity(join(lib.root, top)));
+  };
+  const see = (p: string) => {
+    seen.add(p);
+    had.add(topOf(p));
+    made(p);
+  };
   const whole = (tops = OWN) => {
-    for (const top of tops) if (OWN.includes(top) && had.has(top) && !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top)))) throw new Error(LIBRARY_GONE);
+    for (const top of tops) {
+      if (!OWN.includes(top)) continue;
+      const full = join(lib.root, top);
+      const id = identityIfHere(full);
+      if (id ? began.has(top) && began.get(top) !== id : (had.has(top) || began.has(top)) && !away(top) && !existsSync(standIn(full))) throw new Error(LIBRARY_GONE);
+    }
   };
   const at = (p: string) => {
-    whole(["skills.yaml", p.split("/")[0]!]);
+    whole([SETTINGS, topOf(p)]);
     const full = join(lib.root, p);
     // Judged as the disk will read it (`a/../.git` is `.git`), not as it was spelled.
     const rel = relative(lib.root, full).split(sep).join("/");
@@ -93,6 +138,10 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     const full = at(p);
     if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
     return full;
+  };
+  // Finder can leave a stand-in beside a readable file. Which of them is his is not known: this file waits.
+  const alone = (p: string) => {
+    if (existsSync(standIn(join(lib.root, p)))) throw new BlockedPath(`Ore Sync is waiting for “${p}”. Download it in Finder, then try again.`);
   };
   const walk = (dir: string, out: string[]) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -128,11 +177,21 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   return {
     keep: async (p, bytes) => {
       at(p);
+      alone(p);
       onDisk(p, () => writeAtomic(join(aside, p), bytes));
     },
     async list() {
       const out: string[] = [];
+      // Before and after each look: a folder put back while the rest is being listed was listed without its files.
+      whole();
       walk(lib.root, out);
+      whole();
+      // One the walk missed that is there after all isn't gone: its folder went and came back meanwhile. A name he only
+      // respelled (Notes.md to notes.md) also still opens on a Mac, but it is a file already listed.
+      const listed = new Set(out);
+      const missed = [...seen].filter((p) => !listed.has(p) && !away(p) && existsSync(join(lib.root, p)) && lstatSync(join(lib.root, p)).isFile());
+      const ids = missed.length ? new Set(out.map((p) => join(lib.root, p)).filter((full) => existsSync(full)).map(identity)) : listed;
+      out.push(...missed.filter((p) => !ids.has(identity(join(lib.root, p)))));
       whole();
       // An offloaded directory hides its children. They did not disappear from the other device.
       return offloaded.size ? [...new Set([...out, ...[...seen].filter(away)])] : out;
@@ -147,7 +206,19 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
-        onDisk(p, () => writeAtomic(full, bytes));
+        // Written beside its place first, then its folder and the file are looked at again: a folder swapped meanwhile has
+        // no such file to rename, so nothing ever lands in another one. The name is short, so one of 255 characters fits.
+        const staged = join(dirname(full), `.ore.${process.pid}.${Date.now()}.tmp`);
+        try {
+          onDisk(p, () => mkdirSync(dirname(full), { recursive: true }));
+          made(p); // Known while it is still empty.
+          onDisk(p, () => writeFileSync(staged, bytes));
+          unchanged(p, before);
+          alone(p);
+          onDisk(p, () => renameSync(staged, full));
+        } finally {
+          if (existsSync(staged)) rmSync(staged); // A path too long for the disk can't be removed either.
+        }
         see(p);
       }),
     remove: (p, before) =>
@@ -155,7 +226,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
         const full = unchanged(p, before);
         if (existsSync(full)) onDisk(p, () => unlinkSync(full));
         // Folders the delete left empty go too, as on the device it came from.
-        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && !OWN.includes(relative(lib.root, d)) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
+        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && !OWN.includes(spelled(relative(lib.root, d))) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
       }),
   };
 }

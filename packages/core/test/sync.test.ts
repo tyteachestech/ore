@@ -398,6 +398,38 @@ describe("devices in step", () => {
     });
   }
 
+  test("a path that fits the disk but leaves no room for a name beside it holds back only that file", async () => {
+    const { remote } = standIn();
+    const lib = await tempLibrary();
+    let path = "deep/";
+    const room = (process.platform === "darwin" ? 1024 : 4096) - 6 - lib.root.length - 1;
+    while (path.length + 201 < room - 4) path += "d".repeat(200) + "/";
+    path += "d".repeat(room - 5 - path.length) + "/a.md";
+    const [sender] = await devices(1, remote, [{ [path]: "remote", "later.md": "later" }]);
+    await sync(sender!.d);
+    const files = folderFiles(lib);
+    const blocked = await sync({ keys: sender!.d.keys, remote, files, state: emptyState() });
+    expect(blocked.pending).toBe(true);
+    expect(dec.decode((await files.read("later.md"))!)).toBe("later");
+  });
+
+  test("a file named like a main folder syncs as any other, and is saved again and again", async () => {
+    const { rmSync } = await import("node:fs");
+    const { remote } = standIn();
+    const [sender] = await devices(1, remote, [{ skills: "one" }]);
+    const lib = await tempLibrary();
+    rmSync(join(lib.root, "skills"), { recursive: true, force: true });
+    const state = emptyState();
+    await Bun.write(join(lib.root, "skills"), "his own");
+    const mac = () => sync({ keys: sender!.d.keys, remote, files: folderFiles(lib, Object.values(state.files).map((f) => f.path)), state });
+    for (const text of ["one", "two", "three"]) {
+      sender!.map.set("skills", enc.encode(text));
+      await sync(sender!.d);
+      await mac();
+      expect(await Bun.file(join(lib.root, "skills")).text()).toBe(text);
+    }
+  });
+
   test("renaming a blocked file on the sender clears the wait without deleting the Mac folder", async () => {
     const { remote, head } = standIn();
     const [sender] = await devices(1, remote, [{ notes: "original" }]);
@@ -1085,9 +1117,11 @@ describe("a library that lost its files", () => {
 
   // The Mac's real folder. A pull that wrote into a lost one made it again, and the rest of it then passed for deleted.
   describe("on the Mac", async () => {
-    const { mkdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
+    const { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
     const start: Record<string, string> = { "skills.yaml": "skills: []\n", "reviews/2026.jsonl": "{}\n", "sessions/2026-12.jsonl": "{}\n" };
     for (const top of ["items", "cards"]) for (let i = 0; i < 3; i++) start[`${top}/s${i}/doc.md`] = `${top} ${i}\n`;
+    /** The disk reads Cards/ and cards/ as one folder, as a Mac's usually does. */
+    const FOLDS = existsSync(join((await tempLibrary()).root, "CARDS"));
     async function linkedFolder() {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
@@ -1126,6 +1160,44 @@ describe("a library that lost its files", () => {
       expect(await Bun.file(join(lib.root, "items/new/doc.md")).text()).toBe("new\n");
     });
 
+    test("exercises whose folder is swapped for an empty one while the Mac waits on the server are never sent as deletes, and come back in step once it is put back", async () => {
+      const server = standIn();
+      const only: Record<string, string> = { "skills.yaml": "skills: []\n" };
+      for (let i = 0; i < 12; i++) only[`cards/c${i}.md`] = `question: ${i}\n`;
+      const [phone] = await devices(1, server.remote, [only]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "skills.yaml"));
+      const state = emptyState();
+      const run = (remote = server.remote) =>
+        sync({ keys: phone!.d.keys, remote, files: folderFiles(lib, Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]))), state });
+      await run();
+      const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
+      const swapped = { ...server.remote, changes: async (since: number) => {
+        renameSync(cards, away);
+        mkdirSync(cards);
+        return server.remote.changes(since);
+      } };
+      const back = () => (rmSync(cards, { recursive: true }), renameSync(away, cards));
+      // Nothing to pull, then an edit and a new exercise that a pull would write into the empty folder.
+      await expect(run(swapped)).rejects.toThrow(LIBRARY_GONE);
+      await expect(run()).rejects.toThrow(LIBRARY_GONE);
+      back();
+      phone!.map.set("cards/c0.md", enc.encode("question: edited on the phone\n"));
+      phone!.map.set("cards/new.md", enc.encode("question: new\n"));
+      await sync(phone!.d);
+      await expect(run(swapped)).rejects.toThrow(LIBRARY_GONE);
+      await expect(run()).rejects.toThrow(LIBRARY_GONE);
+      expect(readdirSync(cards)).toEqual([]);
+      back();
+      await run();
+      await sync(phone!.d);
+      expect(deletes(server)).toBe(0);
+      const now = { ...only, "cards/c0.md": "question: edited on the phone\n", "cards/new.md": "question: new\n" };
+      expect(phone!.text()).toMatchObject(now);
+      for (const [path, text] of Object.entries(now)) expect(await Bun.file(join(lib.root, path)).text()).toBe(text);
+    });
+
     test("a folder that goes during the Mac's very first pull is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
@@ -1136,6 +1208,204 @@ describe("a library that lost its files", () => {
       };
       await expect(sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib), state: emptyState(), progress })).rejects.toThrow(LIBRARY_GONE);
       expect(deletes(server)).toBe(0);
+    });
+
+    test("a folder standing empty before the very first pull, then swapped for another, is not written into", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [start]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const remote = { ...server.remote, changes: async (since: number) => {
+        renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+        mkdirSync(join(lib.root, "items"));
+        return server.remote.changes(since);
+      } };
+      await expect(sync({ keys: phone!.d.keys, remote, files: folderFiles(lib), state: emptyState() })).rejects.toThrow(LIBRARY_GONE);
+      expect(readdirSync(join(lib.root, "items"))).toEqual([]);
+      expect(deletes(server)).toBe(0);
+    });
+
+    test("a folder standing empty that goes during the very first pull is not made again, so nothing in it passes for deleted once it is back", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "cards/c0.md": "question: 0\n" }]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
+      const remote = { ...server.remote, changes: async (since: number) => {
+        renameSync(cards, away);
+        return server.remote.changes(since);
+      } };
+      const progress = (done: number, of: number) => {
+        if (done === of) (rmSync(cards, { recursive: true, force: true }), renameSync(away, cards));
+      };
+      const first = await sync({ keys: phone!.d.keys, remote, files: folderFiles(lib), state: emptyState(), progress }).catch((e: Error) => e.message);
+      expect(deletes(server)).toBe(0);
+      expect(first).toBe(LIBRARY_GONE);
+    });
+
+    // Only a disk that reads Cards/ and cards/ as one folder, as a Mac's does.
+    test.skipIf(!FOLDS)("an exercise coming in under Cards/ is not written into another folder standing in for cards/", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "Cards/new.md": "question: new\n" }]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const cards = join(lib.root, "cards");
+      const remote = { ...server.remote, changes: async (since: number) => {
+        renameSync(cards, join(lib.root, ".ore/moved"));
+        mkdirSync(cards);
+        return server.remote.changes(since);
+      } };
+      await expect(sync({ keys: phone!.d.keys, remote, files: folderFiles(lib), state: emptyState() })).rejects.toThrow(LIBRARY_GONE);
+      expect(readdirSync(cards)).toEqual([]);
+      expect(deletes(server)).toBe(0);
+    });
+
+    test.skipIf(!FOLDS)("the last exercise of a folder spelled Cards/ goes, and the folder stays", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "Cards/c0.md": "question: 0\n" }]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "cards"), { recursive: true });
+      mkdirSync(join(lib.root, "Cards"));
+      const state = emptyState();
+      const run = () => sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib, Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]))), state });
+      await run();
+      phone!.map.delete("Cards/c0.md");
+      await sync(phone!.d);
+      await run();
+      expect(readdirSync(join(lib.root, "Cards"))).toEqual([]);
+    });
+
+    test.skipIf(FOLDS)("a folder in capitals beside the main one, on a disk that tells them apart, syncs as its own", async () => {
+      const lib = await tempLibrary();
+      mkdirSync(join(lib.root, "ITEMS"));
+      rmSync(join(lib.root, "cards"), { recursive: true });
+      await Bun.write(join(lib.root, "Cards/x.md"), "mine\n");
+      const files = folderFiles(lib);
+      expect(await files.read("Cards/x.md")).toEqual(enc.encode("mine\n"));
+      expect(await files.list()).toContain("Cards/x.md");
+    });
+
+    /** A library whose cards/ is swapped for an empty folder at one of Ore's looks at it and put back at a later one
+     *  (`from`, `to`), and how many looks there were. */
+    async function swapping() {
+      const lib = await tempLibrary();
+      for (const [path, text] of Object.entries(start)) await Bun.write(join(lib.root, path), text);
+      const [cards, away, other] = [join(lib.root, "cards"), join(lib.root, ".ore/moved"), join(lib.root, ".ore/other")];
+      const at = { step: 0, from: 0, to: 0 };
+      const back = () => existsSync(away) && (rmSync(other, { recursive: true, force: true }), renameSync(cards, other), renameSync(away, cards));
+      const look = () => {
+        at.step++;
+        if (at.step === at.from) (renameSync(cards, away), mkdirSync(cards));
+        if (at.step === at.to) back();
+      };
+      const root = lib.root;
+      return { cards, other, at, look, back, lib: { ...lib, get root() { return look(), root; } } };
+    }
+
+    test("exercises moved away and back at any two moments of the listing are never missing from it", async () => {
+      const { lib, at, back } = await swapping();
+      let listed = 0, last = 0;
+      const list = async (from: number, to: number) => {
+        Object.assign(at, { from: 0, to: 0 });
+        const files = folderFiles(lib, Object.keys(start));
+        Object.assign(at, { step: 0, from, to });
+        const out = await files.list().catch((e: Error) => e.message);
+        last = Math.max(last, at.step);
+        back();
+        // Stopped, so nothing is sent.
+        if (typeof out === "string") expect([LIBRARY_GONE, "ENOENT"].some((why) => out.includes(why))).toBe(true);
+        else (listed++, expect(out).toEqual(expect.arrayContaining(Object.keys(start))));
+      };
+      await list(0, 0);
+      for (let from = 1; from <= last; from++) for (let to = from + 1; to <= last + 1; to++) await list(from, to);
+      expect(listed).toBeGreaterThan(1);
+    });
+
+    test("an exercise written as its folder is swapped, and maybe put back, never lands in the other one", async () => {
+      const { lib, at, look, back, cards, other } = await swapping();
+      const path = join(cards, "s0/doc.md");
+      let wrote = 0, last = 0;
+      const write = async (from: number, to: number) => {
+        await Bun.write(path, "old\n");
+        Object.assign(at, { from: 0, to: 0 });
+        const files = folderFiles(lib, Object.keys(start));
+        // Looked at as Ore makes sure the file is still the one it knows, which no look at the folder tells.
+        const before = Object.defineProperty(enc.encode("old\n"), "byteLength", { get: () => (look(), 4) });
+        Object.assign(at, { step: 0, from, to });
+        const done = await files.write("cards/s0/doc.md", enc.encode("new\n"), before).then(() => true, () => false);
+        last = Math.max(last, at.step);
+        const swapped = back() || existsSync(other);
+        if (swapped) expect(readdirSync(other, { recursive: true }).filter((name) => String(name).endsWith(".md"))).toEqual([]);
+        rmSync(other, { recursive: true, force: true });
+        expect(await Bun.file(path).text()).toBe(done ? "new\n" : "old\n");
+        if (done) wrote++;
+      };
+      await write(0, 0);
+      for (let from = 1; from <= last; from++) for (let to = from + 1; to <= last + 1; to++) await write(from, to);
+      expect(wrote).toBeGreaterThan(0);
+    });
+
+    test("a file renamed only in its spelling is listed once, by the new one", async () => {
+      const lib = await tempLibrary();
+      await Bun.write(join(lib.root, "cards/straße.md"), "a\n");
+      const files = folderFiles(lib, ["cards/straße.md"]);
+      renameSync(join(lib.root, "cards/straße.md"), join(lib.root, "cards/STRAẞE.md"));
+      expect((await files.list()).filter((p) => p.startsWith("cards/")).map((p) => p.normalize("NFC"))).toEqual(["cards/STRAẞE.md"]);
+    });
+
+    test("a file with a name as long as the disk allows comes in", async () => {
+      const lib = await tempLibrary();
+      const path = `items/${"a".repeat(252)}.md`;
+      await folderFiles(lib).write(path, enc.encode("long\n"), null);
+      expect(await Bun.file(join(lib.root, path)).text()).toBe("long\n");
+    });
+
+    test("a folder already gone as a sync begins, with an empty one made in its place meanwhile, is not taken for it", async () => {
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "cards"), { recursive: true });
+      const files = folderFiles(lib, ["cards/c0.md"]);
+      mkdirSync(join(lib.root, "cards"));
+      await expect(files.list()).rejects.toThrow(LIBRARY_GONE);
+    });
+
+    test("a main folder this sync makes, swapped at any moment since, never loses what was written in it", async () => {
+      let step = 1;
+      for (let from = 1; from <= step; from++) {
+        const lib = await tempLibrary();
+        const cards = join(lib.root, "cards");
+        rmSync(cards, { recursive: true });
+        let swapped = false;
+        step = 0;
+        const files = folderFiles({ ...lib, get root() {
+          if (++step === from && existsSync(cards)) (renameSync(cards, join(lib.root, ".ore/moved")), mkdirSync(cards), (swapped = true));
+          return lib.root;
+        } });
+        await files.write("cards/c0.md", enc.encode("new\n"), null).catch(() => {});
+        const steps = step;
+        // Stopped, or the exercise went into the folder it knows: never known as written and missing from it.
+        const out = await files.list().catch((e: Error) => e.message);
+        if (swapped && out !== LIBRARY_GONE) expect(out).toContain("cards/c0.md");
+        step = steps;
+      }
+      expect(step).toBeGreaterThan(5);
+    });
+
+    test("a file beside its iCloud stand-in waits, says so and is never written over, while the rest syncs", async () => {
+      const { phone, lib, run } = await linkedFolder();
+      const text = "data:image/jpeg;base64,/9j/4AAQ";
+      await Bun.write(join(lib.root, "items/s0/cover.jpg"), text);
+      for (const stand of ["cards/s0/.doc.md.icloud", "items/s0/.cover.jpg.icloud"]) await Bun.write(join(lib.root, stand), "");
+      phone.map.set("cards/s0/doc.md", enc.encode("from the phone\n"));
+      phone.map.set("cards/s1/doc.md", enc.encode("from the phone\n"));
+      await sync(phone.d);
+      await Bun.write(join(lib.root, "items/s1/doc.md"), "from the Mac\n");
+      expect((await run()).refused).toContain("cards/s0/doc.md");
+      await sync(phone.d);
+      expect(await Bun.file(join(lib.root, "cards/s0/doc.md")).text()).toBe("cards 0\n");
+      expect(await Bun.file(join(lib.root, "items/s0/cover.jpg")).text()).toBe(text);
+      expect(await Bun.file(join(lib.root, "cards/s1/doc.md")).text()).toBe("from the phone\n");
+      expect(phone.text()["items/s1/doc.md"]).toBe("from the Mac\n");
     });
 
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
