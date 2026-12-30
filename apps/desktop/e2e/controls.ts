@@ -398,7 +398,7 @@ export function sweep(phone: boolean) {
   // A press that changes nothing he can see: no element added, removed or changed, no focus moved, nothing scrolled,
   // within a second of it. Not for a field (the caret is its answer) nor for a link out of the app.
   // A menu opens as its button goes down: on a busy machine it stands there finished before the click comes, so that
-  // press is answered already (F-new-sweep-menu-press).
+  // press is answered already (F3274).
   let down: [Element, string | null] | null = null;
   addEventListener("pointerdown", (e) => {
     const el = (e.target as Element | null)?.closest?.(CONTROLS);

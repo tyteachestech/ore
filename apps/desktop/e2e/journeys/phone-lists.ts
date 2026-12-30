@@ -1236,7 +1236,7 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
   await page.evaluate(() => addEventListener("click", (e) => (e.preventDefault(), e.stopPropagation()), { capture: true, once: true }));
   await tap(page, page.locator("#sw-lift"));
   await Bun.sleep(1300);
-  // A menu opens as the button goes down, so nothing is left to change once it comes up (F-new-sweep-menu-press).
+  // A menu opens as the button goes down, so nothing is left to change once it comes up (F3274).
   await tap(page, page.locator("#sw-menu"));
   await Bun.sleep(1300);
   const seen = await page.evaluate(async () => {
