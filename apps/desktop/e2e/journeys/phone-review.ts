@@ -981,6 +981,12 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
     if (cut) throw new Error(`the chip cuts off "${words ?? (await chip.innerText())}"`);
   }
   // A tap says how long it should stay strong, in place of the number (D479).
+  // The tap's area is the chip's own, with no animation to hold it there (Reduce Motion): it once covered the whole review.
+  const wider = await chip.evaluate((el) => {
+    el.style.animation = "none";
+    return el.querySelector(".moment-more")!.getBoundingClientRect().height - el.getBoundingClientRect().height;
+  });
+  if (wider > 1) throw new Error(`the chip's tap area is ${wider}px taller than the chip`);
   await tap(page, chip.locator(".moment-more"));
   await chip.locator(".moment-why").filter({ hasText: /^Strong for about / }).waitFor();
 }, "phone");

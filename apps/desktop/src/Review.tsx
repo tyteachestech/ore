@@ -164,6 +164,8 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   const guardAt = useRef(0);
   /** What the last rating showed (moment.ts). It sits in the head bar over the next card and never holds it back. */
   const [moment, setMoment] = useState<(Moment & { n: number; color?: string }) | null>(null);
+  // The end screen has no chip to time it out: one still up would come back when an Undo reopens the session.
+  useEffect(() => void (s.end && setMoment(null)), [s.end]);
   /** Why the exercise could not load; why the session could not start is the session's. */
   const [cardError, setError] = useState<string | null>(null);
   const error = cardError ?? s.error;
@@ -634,8 +636,8 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       noteSeen: !moment,
       saved: () => {
         tick.rate();
-        // A rating with nothing to say leaves the last one showing to run its time.
-        if (after) setMoment({ ...after, n: Date.now(), color });
+        // A rating with nothing to show takes the last one's down: it would read as this one's.
+        setMoment(after && { ...after, n: Date.now(), color });
         drafts.clear(card.id);
         checkedKept.delete(card.id);
       },
