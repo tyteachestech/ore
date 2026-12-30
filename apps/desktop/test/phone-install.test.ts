@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearProject, describe as say, inputsStamp, mode, pickIphone } from "../../phone/scripts/install";
+import { clearProject, describe as say, inputsStamp, mode, pickIphone, runsThere } from "../../phone/scripts/install";
 
 test("the Xcode project is rewritten when a Swift file is added or what ios:init reads changes", () => {
   const files: Record<string, string> = { "scripts/share-target.ts": "a", "src-tauri/Entitlements.ios.plist": "b", "src-tauri/tauri.conf.json": "c", "src-tauri/Cargo.toml": "d", "package.json": "e" };
@@ -40,8 +40,15 @@ test("an install is asked for by name, and the bare command still refuses", () =
   expect(mode(["--status"])).toBe("status");
   expect(mode(["--build-only"])).toBe("build");
   expect(mode(["--install"])).toBe("install");
+  expect(mode(["--install-if-closed"])).toBe("install-if-closed");
   expect(() => mode([])).toThrow("--install");
   expect(() => mode(["--install", "--status"])).toThrow();
+});
+
+test("Ore running on the iPhone is seen, and another app isn't taken for it", () => {
+  const on = (...apps: string[]) => runsThere({ result: { runningProcesses: [{}, { executable: "file:///sbin/launchd" }, ...apps.map((a) => ({ executable: `file:///private/var/containers/Bundle/Application/DBB3/${a}` }))] } });
+  expect(on("Ore.app/Ore")).toBe(true);
+  expect(on("Camera.app/Camera", "Core.app/Core")).toBe(false);
 });
 
 test("a rewritten Xcode project leaves no old copy behind, and takes the ones earlier installs left", () => {

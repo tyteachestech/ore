@@ -19,6 +19,26 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
+journey("phone: Today's buttons come with its question, so none moves under a finger", async (page) => {
+  // The question was read after the buttons were drawn: one of three lines pushed Start review to where Choose skills was.
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    const tops = ((window as unknown as { __TOPS: number[] }).__TOPS = []) as number[];
+    const look = () => {
+      const go = document.querySelector<HTMLElement>(".home-go");
+      if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) tops.push(go.getBoundingClientRect().top);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.reload();
+  await page.locator(".home-ask").waitFor();
+  await page.locator(".home-go").waitFor();
+  await atRest(page.locator(".home-go"));
+  const tops = await page.evaluate(() => [...new Set((window as unknown as { __TOPS: number[] }).__TOPS)]);
+  if (tops.length !== 1) throw new Error(`Start review was seen at ${tops.join(", then ")} pt from the top`);
+}, "phone");
+
 journey("phone: Today's Start review is as wide as its step, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
   await page.locator(".home-ask").waitFor();
   for (const [width, scale] of [[390, 1], [320, 1], [320, 1.647]] as const) {

@@ -7,7 +7,8 @@ on:
     paths: [apps/desktop/**, packages/**, package.json, bun.lock, tsconfig.json, .github/workflows/bench.yml, .github/actions/**]
   push:
     branches: [master]
-    paths: [apps/desktop/**, packages/**, package.json, bun.lock, tsconfig.json, .github/workflows/bench.yml, .github/actions/**]
+    # The phone's own folder too: the Mac puts a merge on Tyler's iPhone only once this has passed on it (D433).
+    paths: [apps/desktop/**, apps/phone/**, packages/**, package.json, bun.lock, tsconfig.json, .github/workflows/bench.yml, .github/actions/**]
   # Both jobs every night on master as well as after each merge that touches the app (the stress job's comment says
   # why), so the last finished run on master speaks for both. Run by hand (gh workflow run bench.yml --ref <branch>)
   # to try a PR's stress before merging, or to run master's again after a busy runner's red.

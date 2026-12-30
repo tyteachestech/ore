@@ -16,7 +16,7 @@ on Ore Cloud for someone signed in to it (D355, `packages/cloud/README.md`).
 
 ## Build locally on a Mac
 
-Use the [Simulator](../../docs/guides/nightly.md) for testing and a disposable library for development. A physical install happens only when Tyler asks for one (D433): `bun run phone:install --install` builds and puts the build on the paired iPhone. The [release workflow](../../docs/WORKFLOW.md#promote-roll-back-publish) says what it keeps and what it doesn't.
+Use the [Simulator](../../docs/guides/nightly.md) for testing and a disposable library for development. A job on Tyler's Mac puts each green master on the paired iPhone (D433). By hand, only when Tyler asks: `bun run phone:install --install`. The [release workflow](../../docs/WORKFLOW.md#promote-roll-back-publish) says what it keeps and what it doesn't.
 
 ```bash
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim

@@ -21,8 +21,10 @@
 .home-step[data-on] .home-title > span { -webkit-line-clamp: 4; padding-bottom: 2px; }
 .home-step[data-done] .home-title { font-size: 15px; font-weight: 500; line-height: 20px; letter-spacing: 0; color: var(--muted); }
 .home-step[data-done]:not([data-step="review"]) .home-title > span { -webkit-line-clamp: 1; }
-/* Its place is held while the question is read, so nothing under it moves. */
+/* Two lines are held while the question is read. It may take more, so the buttons come with it: they moved under a
+   finger on its way to one. Not `visibility`: ↵ and the focus still reach Start review meanwhile. */
 .home-title.waits { min-height: 80px; }
+.home-title.waits ~ .home-acts { opacity: 0; pointer-events: none; }
 .home-ask { animation: home-ask-in var(--t-3) var(--ease-out); }
 @keyframes home-ask-in { from { opacity: 0; } }
 .home-sub { max-width: 100%; margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
