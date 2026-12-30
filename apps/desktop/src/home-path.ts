@@ -133,7 +133,7 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
     ? finished ?? items.filter((i) => !i.archived_at && !i.preview && !over(i) && movedAt(i.id) > (kept.at ?? "")).sort((a, b) => movedAt(b.id).localeCompare(movedAt(a.id)))[0] : undefined;
   const begun = (i: Item) => i.status === "reading" || readTo(i.id) > 0;
   const item = instead ?? chosen
-    ?? (ready ? finished ?? open.find(may) ?? open.find((i) => i.status === "reading" && readTo(i.id) >= NEARLY) ?? open.find(begun) ?? open[0] ?? items.find((i) => waits(i) && may(i)) : undefined);
+    ?? (ready ? finished ?? open.find(may) ?? items.find((i) => waits(i) && may(i)) ?? open.find((i) => i.status === "reading" && readTo(i.id) >= NEARLY) ?? open.find(begun) ?? open[0] : undefined);
   if (item) {
     const same = item.id === kept.read;
     path.read = { item, done: read(item) };
