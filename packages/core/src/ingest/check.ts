@@ -157,7 +157,7 @@ const LOGIN = /\b(?:log ?in|sign ?in|sign up|create (?:an|your) account|subscrib
 /** Why a page can't be kept, as the message to show, or null when it reads as content. */
 export function refusal(title: string, markdown: string, host: string): string | null {
   const words = wordCount(markdown);
-  if (words < 300 && (BOT.test(title) || BOT.test(markdown.slice(0, 2000))))
+  if (words < 300 && (BOT.test(title) || /^human verification$/i.test(title) || BOT.test(markdown.slice(0, 2000))))
     return `${host} showed a bot check instead of the page, so Ore couldn’t read it. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
   if (words < MIN_WORDS && LOGIN.test(markdown))
     return signedInOnly(host);

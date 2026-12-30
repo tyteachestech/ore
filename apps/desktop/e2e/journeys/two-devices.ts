@@ -51,12 +51,20 @@ journey("two devices: a rename and an archive made on the Mac aren't undone by t
     await phone.locator(".home-read").first().waitFor();
     // After an idle second, Search should still be able to preview a listed source without a
     // folder scan. The next write must still see any changes the Mac has made.
-    const lastScan = () => phone.evaluate(async (fs) => (await import(fs)).syncState().scanned, "/src/phone/fs.ts");
-    await scanDue(phone);
-    const before = await lastScan();
-    const [opening] = await phoneOre(phone, "excerpt", path);
-    if (opening?.id !== id || !opening.text) throw new Error("missing phone preview for the listed source");
-    if ((await lastScan()) !== before) throw new Error("previewing one source scanned the whole folder");
+    // Home's own reads may scan in the same moment, so a scan counts against the preview only when every one brings it.
+    const preview = () => phone.evaluate(async ([core, fs, path]) => {
+      const [{ run }, { syncState }] = await Promise.all([import(core!), import(fs!)]);
+      const before = syncState().scanned;
+      const [opening] = await run(["excerpt", path], null);
+      return { opening, scanned: syncState().scanned !== before };
+    }, ["/src/phone/core.ts", "/src/phone/fs.ts", path] as const);
+    for (let n = 1; ; n++) {
+      await scanDue(phone);
+      const { opening, scanned } = await preview();
+      if (opening?.id !== id || !opening.text) throw new Error("missing phone preview for the listed source");
+      if (!scanned) break;
+      if (n === 3) throw new Error("previewing one source scanned the whole folder");
+    }
     // On the Mac: renamed, then archived, while the phone shows Today.
     await ore("edit", id, "--title", "Spine, renamed on the Mac");
     await ore("archive", id);
