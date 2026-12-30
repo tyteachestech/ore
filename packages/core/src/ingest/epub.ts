@@ -163,7 +163,7 @@ function floatedQuotes(document: Document) {
     e.remove();
     const body = document.body?.textContent;
     // A word or two is looked for whole ("Low." isn't said by "slowly"), and a picture is never the chapter's words.
-    const said = text.split(/\s+/).length < 3 ? spaced(body).includes(spaced(text)) : squash(body).includes(squash(text));
+    const said = text.trim().split(/\s+/).length < 3 ? spaced(body).includes(spaced(text)) : squash(body).includes(squash(text));
     if (said && !e.querySelector("img, svg")) continue;
     const own = document.createElement("p");
     own.append(...e.childNodes);

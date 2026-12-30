@@ -18,7 +18,7 @@ export function worthSyncing(root: string, name: string | null, real = root): bo
   if (!name) return true;
   let path = name.split("\\").join("/");
   if (isAbsolute(path)) {
-    const inside = [root, real].map((r) => relative(r, path)).find((r) => !/^\.\.(?:[\\/]|$)/.test(r));
+    const inside = [root, real].map((r) => relative(r, path)).find((r) => !r.startsWith(".."));
     if (inside === undefined) return false;
     path = inside.split("\\").join("/");
   }

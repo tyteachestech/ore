@@ -8,7 +8,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { addHighlight, annotationRevs, readAnnotations, reanchorAnnotations, reviseAnnotation, type Annotation, type Intent } from "../annotations.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
-import { FEED_REFUSAL, isFeedText, KEEP_FEED, YT_FEED } from "../feed-link.ts";
+import { FEED_REFUSAL, isFeedText, KEEP_FEED } from "../feed-link.ts";
 import { isUlid, localDay, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
 import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, wordCount as listedWords, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
@@ -533,7 +533,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   const rw = arxivId(url) && !arxivPdf ? null : (await import("./links.ts")).rewrite(url);
   if (rw?.kind === "readme") return readme(url, rw);
   // Known by its address, since its server often answers with an error: Follow asks it again.
-  if (YT_FEED.test(url) || KEEP_FEED.test(url)) throw new Error(FEED_REFUSAL);
+  if (/^https:\/\/www\.youtube\.com\/feeds\//.test(url) || KEEP_FEED.test(url)) throw new Error(FEED_REFUSAL);
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.
   const host = new URL(url).host;
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.

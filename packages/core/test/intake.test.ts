@@ -1688,7 +1688,7 @@ describe("import coverage: web pages", () => {
     }
     // Servers that answer a real feed with an error at random: Follow asks again, so their feeds are known by address.
     globalThis.fetch = (async () => new Response("no", { status: 404 })) as unknown as typeof fetch;
-    for (const url of ["https://www.youtube.com/feeds/videos.xml?channel_id=UC123", "https://keep.md/api/x-rss/someone"]) await expect(addSource(await tempLibrary(), url)).rejects.toThrow(FEED_REFUSAL);
+    for (const url of ["https://www.youtube.com/feeds/videos.xml?channel_id=UC123", "https://www.youtube.com/feeds/videos.xml?playlist_id=PL123", "https://keep.md/api/x-rss/someone"]) await expect(addSource(await tempLibrary(), url)).rejects.toThrow(FEED_REFUSAL);
   });
 
   test("F2308: a link that now redirects to a landing page is refused with where it leads, never saved as the page", async () => {
@@ -4858,7 +4858,7 @@ describe("import coverage: EPUB", () => {
       "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
       "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Pottery</dc:title></metadata>
 <manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`),
-      "OEBPS/ch1.xhtml": strToU8(xhtml(`<h1>One</h1><p>The potter checked the thick<span epub:type="pullquote">Go <em>slowly</em>.</span>ness of the foot and set the stone<span class="margin pull-quote">Keep a chart.</span>ware on a shelf.</p><p>Her notebook was labelled ce\u0301<q role="doc-pullquote">Test a tile first.</q>ramique.</p><p>The s<span class="calibre7">to</span>ne had a re<span class="pullquote-caption">d</span>dish edge. She called it <q>rust</q>.</p><p>A good fo<span class="pullquote">Low.</span>ot is le<span class="pullquote"><img src="i.png" alt="A level"/></span>vel.</p>`)),
+      "OEBPS/ch1.xhtml": strToU8(xhtml(`<h1>One</h1><p>The potter checked the thick<span epub:type="pullquote">Go <em>slowly</em>.</span>ness of the foot and set the stone<span class="margin pull-quote">Keep a chart.</span>ware on a shelf.</p><p>Her notebook was labelled ce\u0301<q role="doc-pullquote">Test a tile first.</q>ramique.</p><p>The s<span class="calibre7">to</span>ne had a re<span class="pullquote-caption">d</span>dish edge. She called it <q>rust</q>.</p><p>A good fo<span class="pullquote"> Low. </span>ot is le<span class="pullquote"><img src="i.png" alt="A level"/></span>vel.</p>`)),
       "OEBPS/i.png": new Uint8Array(200).fill(7),
     });
     const path = join(lib.root, "pottery.epub");

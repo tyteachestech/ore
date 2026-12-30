@@ -797,9 +797,12 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
       const replaced = new Map<string, ReturnType<typeof readItemDir>>();
       if (!fresh) for (const f of changed) if (f.kind === "doc" && idOf(dirname(f.path)).length > 1) try {
         const dir = dirname(f.path);
-        replaced.set(dir, readItemDir(dir));
+        const doc = readItemDir(dir);
         dropFile(db, dropHits, f.path, "doc", idOf);
-      } catch { /* the loop below meets it again and reports it */ }
+        replaced.set(dir, doc);
+      } catch (e) {
+        if (corruptIndex(e)) throw e; // anything else, the loop below meets again and reports
+      }
       const nowOf = (dir: string) => replaced.has(dir) ? idOf(dir).slice(0, 1) : idOf(dir);
       for (const f of changed) {
         // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
