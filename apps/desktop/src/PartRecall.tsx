@@ -5,6 +5,7 @@ import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
 import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type ReviewEntry, type Skill } from "./ore";
 import { SkillSaid } from "./Skills";
+import { letGo } from "./drag"; // Review comes in above Back, never under a press on it
 import { store } from "./store";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges } from "./util";
 import { passageText } from "./text";
@@ -384,7 +385,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   const changes = useLibraryChanges(); // a review done from here
   useEffect(() => {
     const read = reads.begin(["today"]);
-    ore<ReviewEntry[]>("due", "--review", opt("skill", skill.id)).then((q) => read.lands() && setDue(q.length), () => {});
+    ore<ReviewEntry[]>("due", "--review", opt("skill", skill.id)).finally(letGo).then((q) => read.lands() && setDue(q.length), () => {});
     return () => void reads.begin([]);
   }, [skill.id, changes]);
   // Review comes or goes above Back: the first choice takes the keys that Back had as the only one, or Review as it went.
