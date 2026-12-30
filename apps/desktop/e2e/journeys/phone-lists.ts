@@ -87,6 +87,20 @@ journey("phone: Today's list titles are 17 pt and the bar's buttons are 44 pt ro
   if (bar[0] !== 44 || bar[1] !== 44 || !String(bar[2]).startsWith("999")) throw new Error(`the bar's Settings button is ${bar[0]}×${bar[1]}, radius ${bar[2]}: want a 44 pt round`);
 }, "phone");
 
+journey("phone: Jump back in stands under Today's path, and a tap on a row opens it", async (page) => {
+  await readToday(page, AGENTS);
+  // Not the lecture: a cloud thread's WebKit crashes on a page with a recording.
+  const row = page.locator(".home-jump .home-source").filter({ hasNotText: "Lecture" }).first();
+  await row.waitFor();
+  const [y, path] = [(await row.boundingBox())!.y, (await page.locator(".home-path").boundingBox())!];
+  if (y < path.y + path.height) throw new Error("a source stands beside or over the path");
+  const title = (await row.locator(".home-open").innerText()).trim();
+  if (title === AGENTS) throw new Error("today's reading is in Jump back in too");
+  await row.scrollIntoViewIfNeeded();
+  await tap(page, row.locator(".thumb"));
+  await page.locator(".doc-head").filter({ hasText: title }).waitFor();
+}, "phone");
+
 journey("phone: renaming the reading on Today keeps the field above the keyboard (F71)", async (page) => {
   // Today's lower rows sat where the keyboard comes up, and only the reader and Skills lifted their fields.
   const rows = page.locator(".home-read");
@@ -570,7 +584,8 @@ journey("phone: a double tap on an open picture zooms it, and keeps it open (Pho
   await page.touchscreen.tap(195, 422);
   await page.waitForTimeout(80);
   await page.touchscreen.tap(195, 422);
-  await until("a second double tap zooms back out", async () => (await scale()) < 1.05);
+  // All the way out: a tap in the zoom's last frames only stops it, as a finger on a glide does (F3319).
+  await until("a second double tap zooms back out", async () => (await scale()) === 1);
   await page.touchscreen.tap(195, 422);
   await view.waitFor({ state: "detached" });
   // Quick taps meant for the paragraph beside it: the ones after the tap that opened it neither zoom nor close it.

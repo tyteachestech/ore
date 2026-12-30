@@ -59,6 +59,7 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
   const pressed: unknown[] = [];
   /** The button a message came with (Try again), newest last. */
   const offered: (() => void)[] = [];
+  const puts: string[] = [];
   let closed = 0, logged = 0;
   let shown: { id: string; shown: string; answered?: boolean } | null = null;
   const s = new ReviewSession<string>(!!o.quick, run);
@@ -75,12 +76,13 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
     onLogged: () => void logged++,
     shown: () => shown,
     unrated() {},
+    putOff: (id, on) => void puts.push(`${id} ${on}`),
     press: (k) => void pressed.push(k),
   };
   const stop = o.begin === false ? () => {} : s.begin();
   await tick();
   return {
-    s, calls, waiting, steps, said, pressed, stop, offered,
+    s, calls, puts, waiting, steps, said, pressed, stop, offered,
     /** From here on every command goes through `r`, which says when it lands and what it answers. */
     route: (r: Route) => void (route = r),
     get closed() { return closed; },
@@ -609,6 +611,8 @@ test("Later puts the exercise at the end and records nothing; ⌘Z brings it bac
   const t = await open();
   t.on("a", "half typed");
   expect(t.s.later()).toBe(true);
+  // The screen hears of it, so a session begun later that day does not open on this one.
+  expect(t.puts).toEqual(["a true"]);
   expect(t.ids()).toEqual(["b", "c", "a"]);
   expect(t.wrote("review")).toEqual([]);
   expect([t.s.done, t.s.reviewed, t.s.activeMs]).toEqual([0, 0, 0]);

@@ -13,7 +13,7 @@ function lineOf(el: Element) {
   const box = el.getBoundingClientRect(), css = getComputedStyle(el), size = parseFloat(css.fontSize);
   return { size, rtl: css.direction === "rtl", line: { left: box.left, right: box.right, mid: box.top + parseFloat(css.paddingTop || "0") + (parseFloat(css.lineHeight) || size * 1.3) / 2 } };
 }
-const rowTitle = (id: string) => document.querySelector(`#row-${CSS.escape(id)} .title, .home-read[data-id="${CSS.escape(id)}"] .home-title`);
+const rowTitle = (id: string) => document.querySelector(`#row-${CSS.escape(id)} .title, .home-source[data-id="${CSS.escape(id)}"] .home-open`);
 
 /** Before the page changes: the title is picked up where it stands (its row, or the page's head with `back`). */
 export function lift(id: string, back = false) {

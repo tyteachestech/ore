@@ -1,3 +1,4 @@
+import { isFeedText } from "./feed-link.ts";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -107,7 +108,6 @@ function readCache(lib: Library): Cache {
 // ---- Reading feeds
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
-const isFeedText = (text: string) => /^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*|<\?xml-stylesheet[^>]*>\s*)*<(?:[\w.-]+:)?(?:rss|feed|RDF)\b/.test(text.slice(0, 3000));
 const host = (url: string) => new URL(url).host.replace(/^www\./, "");
 
 /** YouTube's feed server answers 404 or 500 about half the time (2026-11): its feeds get a second try,

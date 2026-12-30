@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, inLibrary, journey, LIB, ore, oreCalls, readToday, reveal, startReview, TESTING, textFile, until } from "../harness";
+import { AGENTS, awayAndBack, hold, inLibrary, isHeld, journey, LIB, ore, oreCalls, readToday, reveal, startReview, TESTING, textFile, unhold, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
   // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
@@ -98,14 +98,46 @@ journey("Home: missing due skills leave focus on the first thing to read", async
   try {
     // Without the numbers saved last time (#918), which open Home on Start review: when that goes, focus lands on the
     // first row (F401). Cleared as the page loads: cleared before it, a read still on its way saved them again (CI on #928).
-    await page.addInitScript('localStorage.removeItem("ore.today")');
+    // Nor with this morning's path kept: his questions, plans or sources read late, the sources beside the path are there first, and don't take it.
+    await page.addInitScript('localStorage.removeItem("ore.today"); localStorage.removeItem("ore.path"); if (sessionStorage.late) window.__ORE_SLOW = { [sessionStorage.late]: 1500 }');
+    for (const late of ["", "questions", "tries", "ls"]) {
+      await page.evaluate((l) => (sessionStorage.late = l), late);
+      await page.reload();
+      await until("something on Home has focus", () => page.evaluate(() => !!document.activeElement?.closest(".home")));
+      const on = await page.evaluate(() => (document.activeElement!.matches(".home-read .home-open") ? "" : document.activeElement!.closest("section")?.className ?? "no section"));
+      if (on) throw new Error(`with ${late || "nothing"} read late, focus is not on today's reading but in ${on}`);
+    }
+    // One that can't be read at all: the focus goes to a source he can open, not nowhere.
+    await page.evaluate(() => (sessionStorage.late = ""));
+    await page.addInitScript('window.__ORE_FAIL = { "ls --all": "The library is busy." }');
     await page.reload();
-    const first = page.locator(".home-read .home-open").first();
-    await until("the first row has focus", () => first.evaluate((el) => el === document.activeElement));
+    await until("with the sources unread, a source from last time has focus", () => page.evaluate(() => !!document.activeElement?.closest(".home-source, .home-thing")));
   } finally {
     await page.unroute(path);
   }
 }, "webkit");
+
+journey("Home: a question read while he holds a button down waits for the press, which still does what he pressed", async (page) => {
+  await page.locator(".home-ask").waitFor();
+  const before = await page.locator(".home-ask").innerText();
+  const long = "What would you say to someone who has only ever read about this and wants to try it this week, with little time, no teacher, and a boss who doubts it?";
+  await page.evaluate((q) => {
+    const w = window as unknown as { __ORE_EDIT?: object };
+    w.__ORE_EDIT = { due: (a: { first?: { question: string } }) => (a.first ? { ...a, first: { ...a.first, question: q } } : a) };
+  }, long);
+  await hold(page, "due");
+  await awayAndBack(page);
+  await until("the question is being read again", () => isHeld(page, "due"));
+  const button = (await page.getByRole("button", { name: "Choose skills" }).boundingBox())!;
+  await page.mouse.move(button.x + button.width / 2, button.y + 6);
+  await page.mouse.down();
+  await unhold(page, "due");
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await page.getByRole("dialog", { name: "What to review" }).waitFor();
+  await page.keyboard.press("Escape");
+  await until("the question read meanwhile is there now", async () => (await page.locator(".home-ask").innerText()) !== before);
+});
 
 journey("Home: the path starts with the question his session opens with, and one button, and a press on it opens Review on that very question", async (page) => {
   const ask = page.locator(".home-ask");
@@ -114,7 +146,7 @@ journey("Home: the path starts with the question his session opens with, and one
     const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
     const path = rect(".home-path"), q = rect(".home-ask"), go = rect(".home-path .home-go"), time = rect(".home-path .home-time");
     return {
-      above: q.bottom <= go.top, order: q.right < time.left, one: document.querySelectorAll(".home .home-go").length === 1,
+      above: q.bottom <= go.top, order: time.bottom <= q.top, one: document.querySelectorAll(".home .home-go").length === 1,
       inside: [q, go, time].every((r) => r.left >= path.left && r.right <= path.right && r.bottom <= path.bottom),
     };
   });
@@ -142,14 +174,14 @@ journey("Home: the first question comes with its skill's name, also while the sk
   }
 });
 
-journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {
+journey("Home: its two columns stand in the middle of the window, clear of the mole (D445)", async (page) => {
   await page.locator(".home-read").first().waitFor();
   const look = await page.evaluate(() => {
     const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
-    const main = rect(".home"), column = rect(".home-path"), mole = document.querySelector(".tutor-bubble")?.getBoundingClientRect();
+    const main = rect(".home"), column = rect(".home-cols"), mole = document.querySelector(".tutor-bubble")?.getBoundingClientRect();
     return { left: column.left - main.left, right: main.right - column.right, width: column.width, mole: mole ? mole.left - column.right : null };
   });
-  if (Math.abs(look.left - look.right) > 2 || look.width > 720) throw new Error(`Home's column is not centred: ${JSON.stringify(look)}`);
+  if (Math.abs(look.left - look.right) > 2 || look.width > 1040) throw new Error(`Home's columns are not centred: ${JSON.stringify(look)}`);
   if (look.mole !== null && look.mole < 0) throw new Error(`the mole sits on Home's column: ${JSON.stringify(look)}`);
 });
 
@@ -365,11 +397,11 @@ journey("home: a reading row shows ⋯ on hover; it opens its menu without openi
   await until("still on Home", async () => (await page.locator(".home-read").count()) > 0 && (await page.locator(".doc-head").count()) === 0);
 });
 
-journey("home: arrows move down the path, from the focused name", async (page) => {
+journey("home: arrows move down today's path, and across to the sources beside it", async (page) => {
   await page.getByRole("button", { name: /^Home/ }).click();
   await page.locator(".home-thing").first().waitFor();
   const focused = () => page.evaluate(() => (document.activeElement?.classList.contains("home-open") ? document.activeElement.textContent : null));
-  const names = await page.locator(".home .home-open").allTextContents();
+  const names = await page.locator(".home-path .home-open").allTextContents();
   await page.locator(".home .home-open").first().focus();
   for (const name of names.slice(1)) {
     await page.keyboard.press("ArrowDown");
@@ -380,6 +412,14 @@ journey("home: arrows move down the path, from the focused name", async (page) =
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press("ArrowDown");
   await until("an arrow with nothing focused picks the first", async () => (await focused()) === names[0]);
+  const jump = await page.locator(".home-jump .home-open").allTextContents();
+  await page.keyboard.press("ArrowLeft");
+  await until("← crosses to the sources", async () => jump.includes((await focused())!));
+  const from = jump.indexOf((await focused())!);
+  await page.keyboard.press(from ? "ArrowUp" : "ArrowDown");
+  await until("↑ and ↓ stay among them", async () => (await focused()) === jump[from ? from - 1 : 1]);
+  await page.keyboard.press("ArrowRight");
+  await until("→ comes back to the path", async () => names.includes((await focused())!));
 });
 
 journey("Home: Done after meeting the goal keeps the path still from its first paint (F125)", async (page) => {
@@ -480,4 +520,35 @@ journey("Home: a review started there keeps its exercise through Open in source,
   await page.locator(".desk-bar").waitFor();
   await page.keyboard.press("Meta+BracketLeft");
   await until("Back puts the keys on the row he left from", () => row.locator(".home-open").evaluate((e) => e === document.activeElement));
+});
+
+journey("Home: Jump back in stands left of today's path without its reading; a row pinned from the keyboard goes first with focus on it, and Back lands on the row he opened", async (page) => {
+  await readToday(page, AGENTS);
+  const rows = page.locator(".home-jump .home-source"), names = page.locator(".home-jump .home-open");
+  await rows.nth(2).waitFor();
+  const [list, path] = [(await page.locator(".home-jump").boundingBox())!, (await page.locator(".home-path").boundingBox())!];
+  if (list.x + list.width > path.x) throw new Error(`the sources end at ${list.x + list.width}, today's path starts at ${path.x}`);
+  if ((await names.allInnerTexts()).includes(AGENTS)) throw new Error("today's reading is in Jump back in too");
+  const row = rows.filter({ hasNot: page.getByLabel("Pinned") }).last();
+  const title = (await row.locator(".home-open").innerText()).trim();
+  await row.locator(".home-open").focus();
+  await page.keyboard.press("Alt+Meta+KeyP");
+  const mine = rows.filter({ hasText: title });
+  await mine.getByLabel("Pinned").waitFor();
+  await until("focus stays on it", async () => (await focusedOn(page)) === title);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc-head").filter({ hasText: title }).waitFor();
+  await page.keyboard.press("Meta+BracketLeft");
+  // Read just now, it may be today's reading: Back finds it wherever it stands.
+  await until("Back puts focus on it", async () => (await focusedOn(page)) === title);
+  await page.keyboard.press("Meta+z");
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
+  await until("⌘Z unpins it", async () => !((await ore("show", id)) as { pinned_at?: string }).pinned_at);
+});
+
+journey("Home: in a narrow window today's path comes first and the sources go under it", async (page) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.locator(".home-jump .home-source").first().waitFor();
+  const [list, path] = [(await page.locator(".home-jump").boundingBox())!, (await page.locator(".home-path").boundingBox())!];
+  if (list.y < path.y + path.height || Math.abs(list.x - path.x) > 1) throw new Error(`path ${JSON.stringify(path)}, sources ${JSON.stringify(list)}`);
 });

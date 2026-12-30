@@ -72,7 +72,7 @@ export const DRAFT_MS = 24 * 3600_000;
  *  lasts for the store’s retention period from its last change (`at`). Written a moment after the last change, and at once (flushKept) as
  *  the page is hidden or goes, or the app quits (the shell's "quitting" event: ⌘Q sends the page neither). Each write
  *  puts only its own changes over what is stored, so another window (the quick quiz) keeps its own. */
-export type Kept<V> = { get(id: string): V | undefined; at(id: string): number | undefined; set(id: string, v: V, at?: number): void; delete(id: string): void };
+export type Kept<V> = { get(id: string): V | undefined; at(id: string): number | undefined; /** Its live rows, oldest first. */ rows(): [id: string, v: V, at: number][]; set(id: string, v: V, at?: number): void; delete(id: string): void };
 type Stamped<V> = { v: V; at: number };
 const beforeKeptFlush = new Set<() => void>();
 const flushers = new Set<() => unknown>();
@@ -186,6 +186,7 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
   return {
     get: (id) => live(id)?.v,
     at: (id) => live(id)?.at,
+    rows: () => [...m].filter(([, e]) => fresh(e)).map(([id, e]): [string, V, number] => [id, e.v, e.at]).sort((a, b) => a[2] - b[2]),
     set: (id, v, at = Date.now()) => change(id, { v, at }),
     delete: (id) => void (m.has(id) && change(id)),
   };
