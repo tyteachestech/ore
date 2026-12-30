@@ -1490,31 +1490,37 @@ function figureLinks(doc: Document) {
   }
 }
 
+/** Hidden by its own markup (a chart's dark or phone twin). */
+const hiddenBox = (e: Element) => e.hasAttribute("hidden") || /display\s*:\s*none/i.test(e.getAttribute("style") ?? "") || /(?:^|\s)(?:hidden|invisible)(?:\s|$)/.test(e.getAttribute("class") ?? "");
+
 /** What a figure says beside its picture and caption (a chart's own title, the table or list under it): the extractor keeps
  *  only the picture and the caption, so such a figure is a plain box of its parts (ProPublica's comparisons). */
 function figureWords(doc: Document) {
   const box = maker(doc);
-  const unseen = ".sr-only, .visually-hidden, .screen-reader-text, [class*='share' i], [class*='social' i], button";
+  const letters = (e: Element) => e.textContent!.trim().length;
+  const linked = (e: Element) => Array.from(e.querySelectorAll("a[href]")).reduce((n, a) => n + letters(a), 0) * 2 > letters(e);
   for (const figure of doc.querySelectorAll("figure:not([class*='ltx_']):not(:has(figure))")) {
+    if (hiddenBox(figure)) continue;
     // The extractor takes a caption's inner box for one of the page's own, and may leave it out as links to share (BBC).
     for (const d of figure.querySelectorAll("figcaption div")) {
+      if (hiddenBox(d)) continue;
       if (d.querySelector("p, div, ul, ol")) d.replaceWith(...d.childNodes);
       else d.replaceWith(Object.assign(box("p"), { innerHTML: d.innerHTML }));
     }
     // An opening picture boxed with its credit's link was a badge to it, and went. One the page hides (its dark twin) stays hidden.
     for (const d of figure.querySelectorAll("div:has(img):has(a[href])")) {
-      if (!d.hasAttribute("hidden") && !/display\s*:\s*none/i.test(d.getAttribute("style") ?? "") && !/(?:^|\s)(?:hidden|invisible)(?:\s|$)/.test(d.getAttribute("class") ?? "")) d.replaceWith(...d.childNodes);
+      if (!hiddenBox(d)) d.replaceWith(...d.childNodes);
     }
-    const own = (e: Element) => {
-      if (!e.textContent!.trim() || e.querySelector("img, picture") || e.closest(`figcaption, [class*='caption' i], [class*='credit' i], noscript, table:has(img), ${unseen}`)) return false;
-      const linked = Array.from(e.querySelectorAll("a[href]")).reduce((n, a) => n + a.textContent!.trim().length, 0);
-      return linked * 2 < e.textContent!.trim().length;
-    };
+    const not = [...figure.querySelectorAll("figcaption, [class*='caption' i], [class*='credit' i], noscript, table:has(img), button, .sr-only, .visually-hidden, .screen-reader-text")];
+    const own = (e: Element) => letters(e) > 0 && !e.querySelector("img, picture") && !linked(e) && !not.some((x) => x.contains(e) || (e.contains(x) && letters(x) === letters(e)));
     if (!figure.querySelector("img, picture") || !Array.from(figure.querySelectorAll("h2, h3, h4, h5, h6, p, ul, ol, dl, table, pre, blockquote")).some(own)) continue;
     const parts = box("div");
     if (figure.id) parts.id = figure.id;
     parts.append(...figure.childNodes);
-    for (const e of parts.querySelectorAll(unseen)) if (!e.querySelector("img, picture, table")) e.remove();
+    // Its links to share it, its buttons and what only a screen reader is told; a word that is all a table's cell has stays.
+    for (const e of parts.querySelectorAll("button, [class*='share' i], [class*='social' i], .sr-only, .visually-hidden, .screen-reader-text")) {
+      if (!e.closest("td, th") && !e.querySelector("img, picture, table") && (/\b(?:sr-only|visually-hidden|screen-reader-text)\b/.test(e.getAttribute("class") ?? "") || e.tagName === "BUTTON" || linked(e))) e.remove();
+    }
     // A picture only a page without scripts shows, when it is the one there is.
     if (!parts.querySelector("img:not(noscript img)")) for (const n of parts.querySelectorAll("noscript:has(img)")) n.replaceWith(...n.childNodes);
     for (const c of parts.querySelectorAll("figcaption")) {
@@ -1533,7 +1539,7 @@ function linkedHeads(doc: Document) {
     const head = a.querySelector("h1, h2, h3, h4, h5, h6");
     if (!head) continue;
     const place = doc.getElementById(a.getAttribute("href")!.slice(1));
-    if (place && !a.contains(place)) continue;
+    if (place ? !a.contains(place) : !/anchor|permalink/i.test(a.getAttribute("class") ?? "")) continue;
     if (a.id && !head.id) head.id = a.id;
     a.replaceWith(...a.childNodes);
   }
@@ -1542,7 +1548,10 @@ function linkedHeads(doc: Document) {
 /** What an editor shows on hovering a word of code (Twoslash: the docs of Svelte, Vue, Shiki, ArkType), sent inside the code
  *  itself: `let message` read "let messagelet message: string". */
 function codeHovers(doc: Document) {
-  for (const e of doc.querySelectorAll("pre :is(.twoslash-popover, .twoslash-popup-container, .twoslash-floating)")) e.remove();
+  for (const e of doc.querySelectorAll("pre :is(.twoslash-popover, .twoslash-popup-container, .twoslash-floating)")) {
+    // An answer the lesson keeps open under its line (`^?`) is part of it.
+    if (!/query/.test(e.getAttribute("class")!) && !e.closest('[class*="twoslash-query"]')) e.remove();
+  }
 }
 
 /** A picture hidden only on paper (`print-mode-invisible`, `print:hidden`) is on the page; the extractor reads the class as hidden. */
@@ -1550,19 +1559,19 @@ function printHidden(doc: Document) {
   for (const e of doc.querySelectorAll('picture[class*="print"], img[class*="print"], figure[class*="print"]')) e.setAttribute("class", e.getAttribute("class")!.split(/\s+/).filter((c) => !/^print[\w:-]*(?:invisible|hidden|none)$/i.test(c)).join(" "));
 }
 
-/** An article's last sections, when they are short: the extractor takes them for a sign-up box, and a guide that ends in lists
- *  lost its last chapter (sqlstyle.guide). Two or more with nothing to press in or under them are the article's, and code in
- *  their headings says so; one alone may be the site's (its tags, a line on the author). */
+/** An article's last section, when its parts are short: the extractor takes them for a sign-up box, and a guide that ends in
+ *  lists lost its last chapter (sqlstyle.guide). A section with sections of its own and nothing to press is the article's,
+ *  and code in its headings says so; the site's boxes (its tags, a line on the author, an address) stand side by side. */
 function lastSections(doc: Document) {
   const words = (e: Element) => (e.textContent!.match(/\S+/g) ?? []).length;
   const press = "a[href], button, input, form, iframe";
-  const sites = /^(?:tags?|topics?|categor|related|share|follow|subscri|sign up|newsletter|comments?|leave a|about (?:the )?(?:author|us|me)|(?:read|see|more) )/i;
   for (const parent of new Set(Array.from(doc.querySelectorAll("h2, h3, h4, h5, h6"), (h) => h.parentElement!))) {
     const heads: Element[] = [];
-    let e = parent.lastElementChild;
-    for (; e && words(e) <= 25 && !e.matches(`hr, ${press}`) && !e.querySelector(press); e = e.previousElementSibling) if (/^H[2-6]$/.test(e.tagName) && e.textContent!.trim()) heads.push(e);
-    if (heads.length < 2 || heads.some((h) => sites.test(h.textContent!.trim())) || words(parent) < 300) continue;
-    for (const h of heads) h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
+    for (let e = parent.lastElementChild; e && words(e) <= 25 && !e.matches(`hr, ${press}`) && !e.querySelector(press); e = e.previousElementSibling) if (/^H[2-6]$/.test(e.tagName) && e.textContent!.trim()) heads.unshift(e);
+    // From the first heading that has one under it.
+    const first = heads.findIndex((h, i) => heads[i + 1] && heads[i + 1]!.tagName > h.tagName);
+    if (first < 0 || words(parent) < 300) continue;
+    for (const h of heads.slice(first)) h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
   }
 }
 

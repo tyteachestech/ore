@@ -195,16 +195,29 @@ describe("import coverage: web pages", () => {
         "<h2>Stay by the river</h2><p>One letter a month.</p><div><form><input><button>Join</button></form></div>",
         "<h3>Tags</h3><ul><li>rivers</li><li>gauges</li></ul>",
         "<h3>About the author</h3><p>Ana Ruiz writes on rivers.</p>",
+        "<h3>Contact</h3><p>1 River Road</p><h3>Opening hours</h3><p>Nine to five</p>",
       ]) expect(await withPart(end, "end")).toEndWith("so a wave from a passing boat does not reach it.\n");
     });
     test("cards that lead to the page's own sections are not sections", async () => {
       expect(await withPart('<div class="cards"><a class="anchor-card" href="#recording"><h3>Recording gauges</h3><p>A pen and a float</p></a><a class="anchor-card" href="#flow"><h3>From height to flow</h3><p>How to draw the curve</p></a></div>')).not.toContain("### From height to flow");
+      expect(await withPart('<a href="#top"><h3>Back to the top</h3></a>')).toBe(await withPart('<a href="#top"><b></b></a>'));
     });
     test("a figure's hidden twin, share links and boxed credit stay as they were", async () => {
       expect(await withPart('<figure><div style="display:none"><img src="/phone.png" alt="Small"></div><div><img src="/desk.png" alt="Large"></div><figcaption>The flow</figcaption></figure>')).not.toContain("![Small]");
       const shared = await withPart('<figure><img src="/weir.png" alt="A weir"><ul class="share"><li><a href="https://x.com/share">Tweet</a></li></ul><p class="sr-only">Open image in viewer</p><figcaption><div>The bridge in flood</div><div>Photo by Ana Ruiz</div></figcaption></figure>');
       expect(shared).toMatch(/!\[A weir\]\([^)]+\)\n\nThe bridge in flood\n\nPhoto by Ana Ruiz\n/);
       expect(shared).not.toContain("Tweet");
+    });
+    test("a figure's own parts stay whatever their class or the page's says, and a hidden figure stays hidden", async () => {
+      const own = '<img src="/weir.png" alt="A weir"><h3 class="market-share-title">Share of the water</h3><table><tr><th>Upper</th><td><span class="sr-only">Yes</span></td></tr><tr><th>Lower</th><td>No</td></tr></table><figcaption><div>By weir</div><div style="display:none">By weir, in full</div></figcaption>';
+      const page = web("parts-in-odd-boxes.html").replace("<body>", '<body class="has-social-share">').replace('<a id="recording"', `<figure>${own}</figure><a id="recording"`);
+      const { markdown } = await htmlToDoc(page, "https://rivers.example/gauge/");
+      expect(markdown).toMatch(/### Share of the water\n\n\| Upper \| Yes \|[\s\S]*\n\nBy weir\n/);
+      expect(markdown).not.toContain("in full");
+      expect(await withPart(`<figure style="display:none">${own}</figure>`)).not.toContain("Share of the water");
+    });
+    test("a type the lesson keeps open under its code stays (Twoslash's ^?)", async () => {
+      expect(await withPart('<pre class="twoslash"><code>const q = read();\n<span class="twoslash-meta-line twoslash-query-line"><span class="twoslash-popup-container">const q: number</span></span>\n</code></pre>')).toContain("const q: number");
     });
     test("a word only a screen reader says stays where it is all a cell has", async () => {
       expect(await withPart('<table><tr><th>Lesson</th><th>Kind</th></tr><tr><td>One</td><td><svg></svg><span class="sr-only">Video</span></td></tr></table>')).toContain("| One | Video |");
@@ -229,6 +242,7 @@ describe("import coverage: web pages", () => {
     test("WordPress's link to an author's other posts is no second author", () => {
       expect(cleanAuthor("Ana Ruiz, View all posts by Ana Ruiz")).toBe("Ana Ruiz");
       expect(cleanAuthor("View all posts by Ana Ruiz, Ben Lee")).toBe("Ana Ruiz, Ben Lee");
+      expect(cleanAuthor("Ana Ruiz (View all posts by Ana Ruiz)")).toBe("Ana Ruiz");
     });
   });
 
