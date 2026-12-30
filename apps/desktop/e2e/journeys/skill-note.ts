@@ -506,8 +506,15 @@ journey("skill overview: a cover's keys act on that source alone; Reading and Qu
     await ore("recall-part", "learning", "--part", "Retrieval", "--text", "Pulling it out.", "--left-out", JSON.stringify({ lines: ["Pulling an answer out of memory changes the memory."], left_out: [] }));
     await page.keyboard.type("Pulling it out of memory is what makes it stick.");
     await page.keyboard.press("Meta+Enter");
+    // What is due comes in while he presses Back: Review never takes Back's place under the press (F3326).
+    await hold(page, "due", 9);
     await page.getByRole("button", { name: "End with a recap" }).click();
-    await page.getByRole("button", { name: "Back to the overview" }).click();
+    await page.getByRole("button", { name: "Back to the overview" }).hover();
+    await until("what is due is being read", () => isHeld(page, "due"));
+    await page.mouse.down();
+    await unhold(page, "due");
+    await page.waitForTimeout(400);
+    await page.mouse.up();
     await until("it is filled in", () => part.evaluate((e) => Number(getComputedStyle(e).getPropertyValue("--ink")) > 0.9));
     if (await page.locator(".sh-part[data-next]").count()) throw new Error("the part he just recalled is asked for again");
   } finally {
