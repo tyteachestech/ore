@@ -1068,7 +1068,14 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     }));
     await answer(1);
     await page.reload();
+    // It shows once his note stands above it: drawn first, the note pushed the × from under his press (F3254).
+    await page.evaluate(() => void ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD = { notes: ["manual"] }));
     await openSource(page, "A book in two chapters");
+    await until("the note is on its way", () => isHeld(page, "notes"));
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(500);
+    if (await page.getByText("Yesterday's reply.").isVisible()) throw new Error("the feedback shows before the note that will push it down");
+    await release(page, "notes");
     await page.getByText("Yesterday's reply.").waitFor();
     await page.getByRole("button", { name: "Dismiss the feedback" }).click();
     // The × is a small one, and what it took was gone for good (F2896).
@@ -1473,8 +1480,8 @@ journey("the app reopens in the source whose note he was writing, and on Home on
     });
     try {
       await page.reload();
-      await page.locator(".doc-head, .home-today").first().waitFor();
-      if (await page.locator(".home-today").isVisible()) throw new Error("a stale preview closed the source being written in");
+      await page.locator(".doc-head, .home-path").first().waitFor();
+      if (await page.locator(".home-path").isVisible()) throw new Error("a stale preview closed the source being written in");
       await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
     } finally {
       preview();
@@ -1485,11 +1492,11 @@ journey("the app reopens in the source whose note he was writing, and on Home on
     await page.keyboard.press("Escape");
     await page.locator(".doc-head").waitFor({ state: "detached" });
     await page.reload();
-    await page.locator(".home-today").waitFor();
+    await page.locator(".home-path").waitFor();
     if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he had left");
     await openSource(page, AGENTS);
     await page.reload();
-    await page.locator(".home-today").waitFor();
+    await page.locator(".home-path").waitFor();
     if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he was only reading");
   } finally {
     await ore("notes", id, `--set=${was}`);

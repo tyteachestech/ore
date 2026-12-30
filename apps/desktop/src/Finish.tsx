@@ -10,6 +10,7 @@ import { spoken } from "./math-md";
 import { Hint } from "./Hint";
 import { is } from "./keys";
 import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
+import { leftForMac } from "./home-path";
 import { stampBefore, VIDEO_END } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
 import { Spinner, OVER_MS, useLate, Working } from "./Working";
@@ -364,6 +365,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       return;
     }
     dropDraft(doc.id);
+    if (held && !partway) leftForMac(doc.id);
     onCancel({
       prequestions: qs,
       reached: partway ? reached : undefined,

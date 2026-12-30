@@ -48,7 +48,7 @@ journey("phone: text typed in Add and never sent is there after the app reopens"
 
 journey("phone: a half-typed Explain answer and a Finish recall survive a relaunch", async (page) => {
   // iOS kills a web view in the background; what he typed lived only in the page's memory.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const field = page.locator(".phone-full textarea:visible");
   /** Rates Fact exercises Good until an Explain one comes up. */
@@ -67,12 +67,11 @@ journey("phone: a half-typed Explain answer and a Finish recall survive a relaun
   await page.keyboard.type("Rereading feels fluent, so it seems learned");
   await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }));
   await page.reload();
-  // The session starts again with what is left, in its own order: the answer waits with its exercise.
-  await toExplain();
-  await until("the answer comes back after a relaunch", async () => (await field.inputValue().catch(() => "")) === "Rereading feels fluent, so it seems learned");
+  // The session opens again on the exercise he broke off, not on the one it would start a new day with.
+  await page.locator(".phone-full .review-q").waitFor();
+  await until("the answer comes back after a relaunch, on the first exercise", async () => (await field.inputValue().catch(() => "")) === "Rereading feels fluent, so it seems learned");
   await until("and how sure he said he was", async () => (await page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }).getAttribute("aria-checked").catch(() => null)) === "true");
   await tap(page, page.getByRole("button", { name: "Leave review" }));
-  await tap(page, page.locator(".review-end button").filter({ hasText: /^Done/ }));
   await page.locator(".phone-full").waitFor({ state: "detached" });
 
   await phoneSource(page, TESTING);
@@ -109,7 +108,7 @@ journey("phone: a kept draft goes when the Mac changes what it answered, and not
   // Review: an Explain answer typed for a question the Mac has since changed.
   await page.evaluate(() => localStorage.clear());
   await page.goto(page.url().split("#")[0]!);
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const field = page.locator(".phone-full textarea:visible");
   const toExplain = async () => {
@@ -209,7 +208,7 @@ journey("phone: a link typed into Add a link and left with a tap outside is ther
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await skillSheet(page, "Reading");
-  await tap(page, page.getByRole("button", { name: "Add a source to Learning" }));
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Add a source to Learning" }));
   const there = await page.locator(".add-link .field").inputValue();
   if (there) throw new Error(`a link typed on Today came back on a skill's page, to be filed there: "${there}"`);
   await page.keyboard.press("Escape");

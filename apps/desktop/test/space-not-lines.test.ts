@@ -12,7 +12,7 @@ const LINE = /border-(top|bottom):\s*1px|inset 0 -?1px 0 var\(--border\)/;
 
 test("labels and rows carry no line", () => {
   for (const sel of [
-    ".home-h", ".phone .home-h", ".phone .home-read", ".phone .home-skill", ".phone-sources h2", ".phone-sources li button",
+    ".home-step", ".phone .home-step", ".phone-sources h2", ".phone-sources li button",
     ".phone-waiting", ".phone .phone-note-row", ".settings-group h2", ".forge-band h2", ".preq", ".preq-row", ".linked-from", ".skill-col.side .question + .question",
   ]) expect([sel, LINE.test(rules(sel))]).toEqual([sel, false]);
 });

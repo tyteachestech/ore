@@ -24,7 +24,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 type Route = (args: string[], canned: () => unknown) => Promise<unknown>;
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
+async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; asked?: string; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
@@ -59,9 +59,11 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
   const pressed: unknown[] = [];
   /** The button a message came with (Try again), newest last. */
   const offered: (() => void)[] = [];
+  const puts: string[] = [];
   let closed = 0, logged = 0;
   let shown: { id: string; shown: string; answered?: boolean } | null = null;
   const s = new ReviewSession<string>(!!o.quick, run);
+  s.first = o.asked;
   s.screen = {
     notify: (name, kind, undo, redo, show) => {
       const step: (typeof steps)[number] = { name, undo, redo };
@@ -74,12 +76,13 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
     onLogged: () => void logged++,
     shown: () => shown,
     unrated() {},
+    putOff: (id, on) => void puts.push(`${id} ${on}`),
     press: (k) => void pressed.push(k),
   };
   const stop = o.begin === false ? () => {} : s.begin();
   await tick();
   return {
-    s, calls, waiting, steps, said, pressed, stop, offered,
+    s, calls, puts, waiting, steps, said, pressed, stop, offered,
     /** From here on every command goes through `r`, which says when it lands and what it answers. */
     route: (r: Route) => void (route = r),
     get closed() { return closed; },
@@ -100,6 +103,11 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+test("a session opens on the exercise Home asked, wherever it stood; one no longer due changes nothing", async () => {
+  expect((await open({ asked: "b" })).ids()).toEqual(["b", "a", "c"]);
+  expect((await open({ asked: "gone" })).ids()).toEqual(["a", "b", "c"]);
 });
 
 // The rating lands on its day for a moment (DayLine): the exercise after it waits for that, what he rated never does.
@@ -164,21 +172,6 @@ test("a rating with no confidence picked writes none, and one picked is written"
   expect(t.wrote("review a")[0]).not.toContain("--confidence");
   await t.s.rate({ card: card("b"), rating: 3, conf: 3, answer: "", grade: null, inHead: false, noteSeen: true });
   expect(t.wrote("review b")[0]).toContain("--confidence=3");
-});
-
-test("the longest gap recalled counts the ratings that stand: one taken back takes its own with it, given again or not taken back after all it counts", async () => {
-  const t = await open();
-  const gap = (id: string, days: number) => t.s.rate({ card: card(id), rating: 3, answer: "", grade: null, inHead: false, noteSeen: true, gap: days });
-  await gap("a", 40);
-  await gap("b", 53);
-  expect(t.s.longestGap).toBe(53);
-  await t.steps[1]!.undo!();
-  expect(t.s.longestGap).toBe(40);
-  await t.steps[1]!.redo!();
-  expect(t.s.longestGap).toBe(53);
-  t.route(async () => { throw new Error("the library is locked"); });
-  await expect(t.steps[1]!.undo!() as Promise<unknown>).rejects.toThrow(/locked/);
-  expect(t.s.longestGap).toBe(53);
 });
 
 // F2075
@@ -618,6 +611,8 @@ test("Later puts the exercise at the end and records nothing; ⌘Z brings it bac
   const t = await open();
   t.on("a", "half typed");
   expect(t.s.later()).toBe(true);
+  // The screen hears of it, so a session begun later that day does not open on this one.
+  expect(t.puts).toEqual(["a true"]);
   expect(t.ids()).toEqual(["b", "c", "a"]);
   expect(t.wrote("review")).toEqual([]);
   expect([t.s.done, t.s.reviewed, t.s.activeMs]).toEqual([0, 0, 0]);
@@ -1486,4 +1481,15 @@ test("an empty return selection never names the backlog in the other skills", as
   const { nothingDue } = await import("../src/review-session");
   expect(nothingDue(today({ returning: true, due: 900 }), ["one"])).toBe("Nothing is due in the skills you picked today. Exercises are ready in the others.");
   expect(nothingDue(today({ returning: false, due: 900 }), ["one"])).toContain("900 exercises wait");
+});
+
+// Month 7, all three learners: "Don't ask me these" was followed by another question about a plan in the same session.
+test("the end asks for no plan once he has turned those questions off", async () => {
+  for (const ask_plans of [true, false]) {
+    const t = await open({ queue: [due("a")] });
+    t.route((args, canned) => Promise.resolve(args[0] === "tries" ? [{ id: "t1" }] : args[0] === "settings" ? { review: { ask_plans } } : canned()));
+    await t.rate("a");
+    for (let i = 0; i < 9 && !t.s.end; i++) await tick();
+    expect(t.s.end?.tries).toEqual(ask_plans ? [{ id: "t1" }] as never : []);
+  }
 });

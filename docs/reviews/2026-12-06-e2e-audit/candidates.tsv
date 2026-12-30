@@ -167,7 +167,7 @@ review-edit	review: an exercise edit whose save failed is still in the editor af
 review-edit	review: while a card edit saves, the editor is read-only and Esc waits, so the saved words are the ones shown	7	0	save timing / failure	
 review-edit	review: ⌘Z then ⇧⌘Z while an exercise edit saves end on the edit	7	0	save timing / failure	review: an exercise edit whose save failed is still in the editor after Ore reopens
 review-edit	the end of a review closes the session: no try line even with a try open, and under the ring a line for the skill it fed	7	0		
-review-edit	Home: back after days away the mole offers two minutes; one tap starts a review with no questions asked (D365)	6	0	save timing / failure	
+review-edit	Home: back after days away it offers two minutes; one tap starts a review with no questions asked (D365)	6	0	save timing / failure	
 review-edit	Review left over a source still opening: focus is in the source at once, before its text, and stays there after (F873)	6	0	save timing / failure	
 review-edit	review: back from time away, the exercise on screen shows a question changed outside (F173)	5	0		
 review-edit	review: under a long answer in a short window the four ratings stay in view in the bottom bar, clear of the radio (D254)	5	0		

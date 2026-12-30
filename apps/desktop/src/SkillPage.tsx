@@ -1,5 +1,5 @@
 import { SkillThenNow } from "./SkillThenNow";
-import { ArrowLeft, TryIcon, Archive, BookOpen, ListBullets, Pickaxe, Plus, Question as QuestionIcon, Target, X } from "./icons";
+import { ArrowLeft, Archive, ListBullets, Pickaxe, Plus, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { HeadSearch } from "./HeadSearch";
@@ -15,12 +15,12 @@ import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
 import { MoreButton, useTapCloses, type MenuAction } from "./Menu";
 import { wordsFit } from "./fit-words";
-import { ProgressRing } from "./Ring";
-import { ShownCounts, ShownLine, shownShare } from "./Shown";
+import { questionOpened, wantedQuestion } from "./skill/open-question";
+import { ShownCounts, ShownLine } from "./Shown";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
 import { questionText, useQuestionEdits, useQuestions } from "./Questions";
-import { SkillChip, SkillName } from "./Skills";
+import { SkillChip, SkillName, SkillSaid } from "./Skills";
 import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
 import { useTries, type Sub } from "./Forge";
@@ -29,12 +29,13 @@ import { noteParts, type NotePart } from "../../../packages/core/src/note-parts"
 import { store } from "./store";
 import { SkillDesk } from "./skill/SkillDesk";
 import { citesOf, plain } from "./skill/Margin";
-import { QuestionsView } from "./skill/QuestionsView";
+import { questionActions, QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
 import { toFirstRow } from "./skill/rows";
-import { Strip } from "./skill/Strip";
-import { TriesView } from "./skill/TriesView";
+import type { SkillDrop } from "./SkillDrops";
+import { SkillHome, useSkillOpening } from "./skill/SkillHome";
+import { TriesView, tryActions } from "./skill/TriesView";
 
 import { useDrawingFocus } from "./skill/useDrawingFocus";
 
@@ -42,6 +43,11 @@ export type Props = {
   skill: Skill;
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
   sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
+  /** A source's menu, as its row in the lists has it, and Rename… typed on its cover. */
+  sourceMenu?: (i: Item) => MenuAction[];
+  onRename?: (i: Item, title: string) => Promise<boolean>;
+  /** The Mac's: a cover dragged onto a sidebar skill. */
+  drop?: SkillDrop;
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
@@ -76,48 +82,56 @@ export type Props = {
   shelf?: { toread: Item[]; finished: number; archived: number };
   /** The sources could not be read: the row of three says so. */
   unread?: boolean;
-  /** Review only this skill's exercises (after a recall; the skill's menu has it too). */
-  onReviewSkill?: () => void;
-  /** Where the page is (D322): itself, its Tries, or one try's page. */
+  /** Review only this skill's exercises. `short`: two minutes; `first`: opening on the one its overview asks; `straight`:
+   *  he pressed that question itself. */
+  onReviewSkill?: (short?: boolean, first?: string, straight?: boolean) => void;
+  /** Where the page is (D322): itself, its Tries or one try's page, and on the iPhone its note. */
   sub: Sub;
   onSub: (s: Sub) => void;
-  /** The iPhone (D438): the note is the page, under the title and his try; Sources,
-   *  Questions and the note's parts open as sheets from a floating toolbar and the bar's Contents. `bar` is
+  /** The iPhone: the overview is the page; the note opens over it, Sources and Questions as sheets, and the note's
+   *  parts from the bar's Contents. `bar` is
    *  the slot in the screen's top bar where Contents goes; `covered`, another screen or sheet is over the page
    *  (a source opened from Sources, Add): its sheet goes while it is, and is back with Back. */
   phone?: { bar: HTMLElement | null; covered?: boolean };
 };
 
 
-/** A skill's page (D46). On the Mac the note is the page (D437): one tab row, Note beside the
- *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
- *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
+/** A skill's page (D46): one overview of what waits in it, Mac and iPhone (skill/SkillHome.tsx), from which its note, reading,
+ *  questions (D47) and tries each open in full. */
 export function SkillPage(p: Props) {
-  // The Mac's page is its own (skill/SkillDesk.tsx): the note as spreads, its drawings at the page's width.
   return p.phone ? <PhoneSkillPage {...p} phone={p.phone} /> : <SkillDesk {...p} />;
 }
 
-function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, phone, sub, onSub }: Props & { phone: NonNullable<Props["phone"]> }) {
-  const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
+function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, phone, sub, onSub, sourceMenu, onRename }: Props & { phone: NonNullable<Props["phone"]> }) {
+  const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined, skill.color);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
+  /** The note is open over the overview. */
+  const onNote = sub === "note";
+  /** On his way to a part of the note. */
+  const going = useRef(false);
   // The note column keeps where it was scrolled, like the reader (back from a source, or a relaunch).
   const noteCol = useRef<HTMLDivElement>(null);
   const noteScroll = `ore.skillnote.scroll.${skill.id}`;
   const loaded = notes.text !== null;
   /** True while the saved place is being put back: those scrolls aren't his. */
   const restoring = useRef(false);
+  /** The note is on screen at its own place: until then, where it is scrolled isn't his to save. */
+  const placed = useRef(false);
   useEffect(() => {
-    // On the iPhone the page is the note, and the screen scrolls it (D438).
+    if (!onNote) placed.current = false;
+    if (!onNote || !loaded) return;
+    placed.current = true;
+    // The screen scrolls the note (D438).
     const el = pageRef.current?.closest<HTMLElement>(".phone-page");
     const want = Number(load(noteScroll) ?? 0);
-    // A ⌘K match decides where the note is instead.
-    if (!loaded || !el || !(want > 0) || findInNote) return;
+    // A ⌘K match, or a part he pressed, decides where the note is instead.
+    if (!el || !(want > 0) || findInNote || going.current) return;
     return holdScroll(el, want, restoring, "touchstart");
-  }, [loaded, noteScroll]);
+  }, [onNote, loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
   // The iPhone's sheets: one open at a time, at its medium height first.
-  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
+  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(() => (wantedQuestion(skill.id) ? "questions" : null));
   const [large, setLarge] = useState(false);
   const setSheet = (s: typeof sheet) => (setLarge(false), setSheetState(s));
   /** The sheet on screen: none while a screen it led to is over the page; back with Back, as he left it. */
@@ -127,7 +141,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
       if (blocked || recall.busy) return;
       if (isNotes(e)) {
         e.preventDefault();
-        editor.current?.focus();
+        openNote(() => editor.current?.focus());
       } else if (is(e, "filter")) {
         // Find on the page, as in a source (D81): the note, the sources and the questions.
         e.preventDefault();
@@ -144,7 +158,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   // Tries, or a try, he reopens the app on takes the keys. The same wrapper
   // stays mounted when another device removes the plan under the caret.
   const subRef = useRef<HTMLDivElement>(null);
-  const onSubPage = !!sub && (sub === "forge" || !!tries.ts);
+  const onSubPage = !!sub && !onNote && (sub === "forge" || !!tries.ts);
   useEffect(() => {
     if (onSubPage && document.activeElement === document.body) subRef.current?.focus({ preventScroll: true });
   }, [onSubPage, tries.open?.id]);
@@ -152,20 +166,23 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {
     if (!loaded || !findInNote) return;
+    if (!onNote) return onSub("note");
     const query = findInNote;
     return onceFound(() => noteCol.current?.querySelector<HTMLElement>(".skill-note"), query, () => {
       setFind((f) => ({ open: true, query, focus: f.focus + 1, note: true }));
       onFound();
     });
-  }, [loaded, findInNote]);
+  }, [loaded, findInNote, onNote]);
   // His questions, one open over the note at a time (skill/QuestionsView.tsx).
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
-  const [question, setQuestion] = useState<string | null>(null);
+  const [question, setQuestion] = useState<string | null>(() => wantedQuestion(skill.id));
+  useEffect(questionOpened, []);
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState({ query: "", open: false });
   const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
   const recalls = useRecalls(skill.id);
+  const [since] = useState(() => Date.now());
   useLayoutEffect(() => {
     if (!onMatches) return;
     const m = new Map<string, string[]>();
@@ -189,36 +206,63 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     const el = pageRef.current?.closest<HTMLElement>(".phone-page");
     if (!el) return;
     const on = () => {
+      if (!onNote) return void (sub || restoring.current || (homeAt.current = el.scrollTop));
       spy(el);
-      if (!restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
+      if (placed.current && !restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
     };
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
-  }, [noteScroll]);
+  }, [noteScroll, sub]);
+  /** Where the overview was scrolled, for Back from the note or a try; each of those opens at its top. */
+  const homeAt = useRef(0);
+  useLayoutEffect(() => {
+    const el = (pageRef.current ?? subRef.current)?.closest<HTMLElement>(".phone-page");
+    if (!el) return;
+    // The overview is drawn over some frames, so it may not be tall enough yet.
+    if (!sub && homeAt.current > 0) return holdScroll(el, homeAt.current, restoring, "touchstart");
+    el.scrollTop = 0;
+  }, [sub]);
   // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
   const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
   const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
-  const toPart = (i: number) => {
+  const headings = () => pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)");
+  /** Opens the note, then does this once its words are drawn (its editor is made over some frames). */
+  const openNote = (then: () => void) => {
+    if (onNote) return then();
+    going.current = true;
+    onSub("note");
+    const end = performance.now() + 3000;
+    const wait = () => {
+      const drawn = editor.current && (noteParts_.length ? headings()?.length : true);
+      if (!drawn && performance.now() < end) return void requestAnimationFrame(wait);
+      then();
+      going.current = false;
+    };
+    requestAnimationFrame(wait);
+  };
+  const toPart = (i: number) => openNote(() => {
     pinned.current = Date.now();
     setPart(i);
-    pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
-  };
+    headings()?.[i]?.scrollIntoView({ block: "start" });
+  });
   const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
   const tenBtn = useRef<HTMLButtonElement>(null);
   const recall = useSkillRecall({
-    skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol,
+    skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol, home: onNote ? undefined : pageRef,
     toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill,
   });
   const drawing = useDrawingFocus(noteCol, skill, noteParts_, notes.text ?? "", notify);
   /** To these words in a part of the note, shown for a moment: where an answer went. */
-  const toLine = (i: number, words?: string) => {
+  const toLine = (i: number, words?: string) => openNote(() => {
     const want = words && plain(words).slice(0, 40);
     const at = want ? [...(noteCol.current?.querySelectorAll<HTMLElement>(".ProseMirror :is(li, p)") ?? [])].findLast((e) => plain(e.textContent ?? "").includes(want)) : undefined;
     if (!at) return toPart(i);
     at.scrollIntoView({ block: "center" });
     at.animate?.([{ background: "color-mix(in srgb, var(--question-solid) 34%, transparent)" }, { background: "transparent" }], { duration: 1800, easing: "ease-out" });
-  };
+  });
   const shown = tries.open;
+  const first = useSkillOpening(skill, blocked || !!phone.covered);
+  const fromQuestion = (id: string, at?: string) => (at?.startsWith("q:") ? (onOpenAt ?? onOpenSource)(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id));
   // A try's page, or Tries: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
     return (
@@ -226,9 +270,16 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
         <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} />
       </div>
     );
+  const canMenu = !skill.archived && canRecall(skill, noteParts_, [], recall.onTen, !!notes.text?.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0);
+  const recallMenu = (trigger: ReactNode) => (
+    <RecallMenu
+      skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
+      onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen} trigger={trigger}
+    />
+  );
   return (
     <div
-      className="skill-page pocket"
+      className="skill-page pocket" data-note={onNote || undefined}
       data-color={skill.color}
       ref={pageRef}
     >
@@ -251,12 +302,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
           }}
         />
       )}
-      <header className="skill-hero">
-        <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
-        {/* The Mac lays the title and measures over the note's column; the iPhone keeps them children of the header. */}
-        <div className="skill-head-phone">
-        <div className="skill-title">
-          <div className="skill-name-row" ref={wordsFit}>
+      {!onNote && <header className="skill-hero">
+        <BadgePicker skill={skill} onChanged={onSkillChanged} notify={notify} />
+        <div className="skill-name-row" ref={wordsFit}>
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
             {/* How much it matters (D173), Linear's priority bars; archived, the one thing to do is bring it back. */}
             {skill.archived ? (
@@ -267,33 +315,35 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             ) : (
               <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
             )}
-
-          </div>
-          <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         </div>
-        <div className="pocket-lines">
-          {stats && <StrengthLine s={stats} />}
-        </div>
-        </div>
-      </header>
+        {/* What the skill is for, straight under its name, then what he has shown. */}
+        <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
+        {stats && <StrengthLine s={stats} />}
+      </header>}
       <>
-          <Strip
-            toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
-            onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
-            onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
-          />
-          {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
-          <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
+          {!onNote ? (
+            <SkillHome
+              skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? noteParts_ : null} written={!!notes.text?.trim()} since={since} recalls={recalls} blocked={blocked}
+              failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
+              onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource}
+              onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
+              onNote={() => onSub("note")} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? () => onSub("note") : () => recall.whole("warm")} onRename={onRename}
+              recallMenu={canMenu && loaded && recallMenu(<button ref={tenBtn} className="icon-btn" aria-label="Recall"><Pickaxe size={18} aria-hidden="true" /></button>)}
+              menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
+            />
+          ) : <>
+          {/* Read and written in place, as in Apple Notes. */}
+          <section className="skill-note phone-skill-note" data-tone="note" aria-label="Note" ref={noteCol}>
             <SkillThenNow pair={stats?.then_now} />
             {recall.warmUp && (
               <div className="warm-up">
-                <b>What do you already know about {skill.name}?</b>
+                <b>What do you already know about <SkillSaid skill={skill} />?</b>
                 <button className="warm-start" onClick={() => recall.whole("warm")}>Start</button>
               </div>
             )}
             <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
             <LinkedFrom target={ref} onOpen={onOpen} />
-            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(recalls.get(noteParts_[i]?.heading ?? ""))} />}
+            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(recalls?.get(noteParts_[i]?.heading ?? ""))} />}
           </section>
           {drawing}
           {phone.bar && parts.length > 1 && createPortal(
@@ -302,19 +352,11 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             </button>,
             phone.bar,
           )}
-          {/* Liquid Glass's floating toolbar: what sits beside the note, one tap away. */}
-          <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>
-            <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Reading</button>
-            <button onClick={() => askSheet(null)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
-            <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>
-            {!skill.archived && canRecall(skill, noteParts_, [], recall.onTen) && (
-              <RecallMenu
-                skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
-                onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen}
-                trigger={<button ref={tenBtn}><Pickaxe size={20} aria-hidden="true" />Recall</button>}
-              />
-            )}
-          </nav>
+          {canMenu && (
+            // Under his thumb, over the note.
+            <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>{recallMenu(<button ref={tenBtn}><Pickaxe size={20} aria-hidden="true" />Recall</button>)}</nav>
+          )}
+          </>}
           {/* A recall, its recap or Ten minutes: a full sheet over the note, which stays out of sight until he compares (D441). */}
           {recall.view && !phone.covered && (
             <PhoneSheet className="phone-skill-sheet phone-recall-sheet" color={skill.color} label={recall.ten ? `Ten minutes on ${skill.name}` : `Recall in ${skill.name}`} title={recall.ten ? "Ten minutes" : skill.name} large onLarge={(l) => !l && recall.close()} onClose={recall.close}>
@@ -339,9 +381,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
               <button className="phone-icon" aria-label="Ask a question" onClick={() => setAsking(true)}><Plus size={18} aria-hidden="true" /></button>
             </>}>
               <QuestionsView
-                one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text ?? ""} append={notes.append} strike={notes.strike} notify={notify}
+                one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={asking} onAsking={setAsking}
-                onSource={(id, at) => (at?.startsWith("q:") ? (onOpenAt ?? onOpenSource)(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))}
+                onSource={fromQuestion}
                 onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}
               />
             </PhoneSheet>
@@ -394,7 +436,7 @@ export function holdScroll(el: HTMLElement, want: number, restoring: { current: 
 }
 
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
-export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["shown"]; onChanged: () => void; notify: Notify }) {
+export function BadgePicker({ skill, onChanged, notify }: { skill: Skill; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
   useTapCloses(open, () => setOpen(false));
   const badge = useRef<HTMLButtonElement>(null);
@@ -419,7 +461,6 @@ export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?:
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
           <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            <ProgressRing size={72} share={shownShare(k)} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>
         </Popover.Trigger>
@@ -551,7 +592,6 @@ export function Goal({ skill, onChanged, notify }: { skill: Skill; onChanged: ()
       <Hint text={goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
         {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text. */}
         <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${goal ? "" : " empty"}`} onClick={() => setDraft(goal)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(goal))}>
-          <Target size={15} weight="bold" aria-hidden="true" />
           <span>{goal || "What could you show you can do?"}</span>
         </span>
       </Hint>

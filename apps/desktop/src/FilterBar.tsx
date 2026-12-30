@@ -6,7 +6,8 @@ import { Hint } from "./Hint";
 import { more } from "./more";
 import type { Item, Skill } from "./ore";
 import { SkillIcon } from "./IconPicker";
-import { FIELDS, kindLabel, options, settled, summary, toggle, type Field, type Filter } from "./filters";
+import { SkillSaid } from "./Skills";
+import { FIELDS, kindLabel, oneSkill, options, settled, summary, toggle, type Field, type Filter } from "./filters";
 
 type Props = { items: Item[]; skills: Skill[]; filters: Filter[]; onChange: (f: Filter[]) => void; /** Where focus goes when a list closes: the search, so typing carries on. */ back?: () => void };
 
@@ -112,11 +113,12 @@ export function FilterTags(p: Props) {
   const label = (field: Field) => (v: string) => (field === "skill" ? (v ? p.skills.find((k) => k.id === v)?.name ?? v : "No skill") : field === "kind" ? kindLabel(v) : v);
   return p.filters.map((f) => {
     const name = FIELDS.find((x) => x.id === f.field)!.label;
+    const one = oneSkill(f, p.skills);
     return (
       <span key={f.field} className="filter-tag">
         <FilterPicker {...p} start={f.field}>
           <button className="filter-tag-open" aria-label={`${name}: ${summary(f, label(f.field))}`}>
-            {summary(f, label(f.field))}
+            {one ? <SkillSaid skill={one}>{one.name}</SkillSaid> : summary(f, label(f.field))}
           </button>
         </FilterPicker>
         <Hint text={`Remove the ${name.toLowerCase()} filter`}>

@@ -10,6 +10,7 @@ import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
+import { listItems } from "../../../packages/core/src/index";
 import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
 
 // It is about midday wherever a run starts, so no run lives through a midnight (midday.ts). This process, the
@@ -472,6 +473,19 @@ type Engine = "chromium" | "webkit" | "phone";
 
 let safari: Browser | undefined;
 
+/** Sidebar or Floating, from the chat's own menu (Notion AI's "Switch chat mode"). */
+export async function chatMode(page: Page, mode: "Sidebar" | "Floating") {
+  await page.getByRole("complementary", { name: "Tutor" }).getByRole("button", { name: "Switch chat mode" }).click();
+  await page.getByRole("menuitemcheckbox", { name: mode }).click();
+  await until(`the tutor is ${mode}`, async () => (await page.locator(mode === "Sidebar" ? "aside.tutor:not(.float)" : "aside.tutor.float").count()) === 1);
+}
+
+/** What the message box's + holds: attach, mention, quiz. */
+export async function addToMessage(page: Page, what: string | RegExp) {
+  await page.getByRole("complementary", { name: "Tutor" }).getByRole("button", { name: "Add to your message" }).click();
+  await page.getByRole("menuitem", { name: what }).click();
+}
+
 // A chip's × shows only under the pointer or keyboard focus (D328), so it is pressed as he would: over the chip first.
 export async function unchip(tutor: Locator, name: string) {
   const x = tutor.getByRole("button", { name });
@@ -492,6 +506,23 @@ export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 export const AGENTS = "Building Effective Agents";
 
 /** Opens a source from All sources, by its title. */
+/** Home, with the source called `title` as today's reading (home-path.ts chooses one a day). */
+export async function readToday(page: Page, title: string) {
+  const phone = await page.evaluate(() => document.documentElement.classList.contains("phone"));
+  const list = listItems({ root: phone ? PHONE_LIB : LIB });
+  const id = list.find((i) => i.meta.title === title)?.meta.id;
+  if (!id) throw new Error(`no source “${title}” to read today`);
+  await page.keyboard.press("Meta+0");
+  await page.locator(".home").waitFor();
+  // As the page goes, so nothing Home still has to draw writes its own choice over it.
+  await Promise.all([page.waitForEvent("load"), page.evaluate((id) => {
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    addEventListener("pagehide", () => localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: { [id]: Number(localStorage.getItem(`ore.pos.${id}`)) || 0 }, at: d.toISOString() })));
+    location.reload();
+  }, id)]);
+  await page.locator(".home-read .home-title").filter({ hasText: title }).waitFor();
+}
+
 export async function openSource(page: Page, title: string, tab?: "Done") {
   await page.getByRole("button", { name: /^All sources/ }).click();
   if (tab) await page.getByRole("tab", { name: tab }).click();
@@ -582,7 +613,9 @@ async function calm(page: Page) {
 /** Waits for every `ore` call the page has made to answer, however long a slow machine takes (past the library
  *  lock's 15 s, so a write stuck there answers with its error first); a call that never answers is named. */
 export async function settled(page: Page, ms = 20_000) {
-  await until("its ore calls have answered", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING), ms).catch(async () => {
+  // Quiet at two looks running: an Undo that writes in steps is quiet between them too (F3261).
+  let quiet = 0;
+  await until("its ore calls have answered", async () => (quiet = (await page.evaluate(() => (window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING)) ? 0 : quiet + 1) > 1, ms).catch(async () => {
     throw new Error(`ore calls still in flight: ${JSON.stringify(await page.evaluate(() => (window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT))}`);
   });
 }
@@ -595,17 +628,22 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
-/** A Mac skill page opens on its note (D440): this opens its Reading tab on To read (⌘1). */
+/** A Mac skill page opens on its overview: this opens its Reading on To read (⌘1). */
 export async function toRead(page: Page) {
   await page.locator(".skill-page").waitFor();
   await page.keyboard.press("Meta+1");
   await page.locator(".desk-reading-head").getByRole("tab", { name: "To read", selected: true }).waitFor();
 }
 
-/** One of a Mac skill page's tabs, as a click opens it. */
+/** One of a Mac skill page's own pages, as a click on its name on the overview opens it; from another, back there first. */
 export async function skillTab(page: Page, name: "Note" | "Reading" | "Questions" | "Tries") {
-  await page.locator(".desk-tabs").getByRole("tab", { name, exact: true }).click();
+  await page.locator(".skill-page").waitFor();
+  if (await page.locator(".desk-home").count()) await page.locator(".desk-home").click();
+  await overviewUp(page);
+  await page.locator(`.sh-name[data-to="${name}"]`).click();
 }
+/** The skill page is on this one of its pages: "home" is its overview. */
+export const onSkill = (page: Page, view: "home" | "note" | "read" | "questions" | "tries") => page.locator(`.skill-page[data-view="${view}"]`).waitFor();
 /** A try on a skill's Tries tab, in its list; and the one open beside the list. */
 export const tryRow = (page: Page, text: string) => page.locator(".desk-row[data-kind=try]").filter({ hasText: text });
 export const tryPage = (page: Page) => page.locator(".desk-one[data-kind=try]");
@@ -760,9 +798,11 @@ export async function withReviewExercise(page: Page, edit: (exercise: CardFull) 
 /** Starts a review of the skills whose row in "What to review" matches `only` (null: every skill). */
 export async function startReview(page: Page, only: RegExp | null, keys = false, first: "question" | "check-in" = "question") {
   const pick = page.getByRole("dialog", { name: "What to review" });
-  // Home has the button; `keys` starts it with ⌘R from any other screen.
-  if (keys) await page.keyboard.press("Meta+KeyR");
-  else await page.getByRole("button", { name: "Start review" }).click();
+  // Home's Choose skills opens it; `keys` does with ⌘R from any other screen, as after days away, when Home offers two minutes there.
+  const choose = page.getByRole("button", { name: "Choose skills" });
+  if (!keys) await page.getByRole("button", { name: "Start review" }).waitFor();
+  if (keys || !(await choose.isVisible())) await page.keyboard.press("Meta+KeyR");
+  else await choose.click();
   await pick.waitFor();
   await pick.getByRole("checkbox").first().waitFor(); // the rows can land after the sheet
   for (const row of await pick.getByRole("checkbox").all()) {
@@ -984,6 +1024,8 @@ export async function pictureOpen(page: Page) {
 export async function tap(page: Page, target: Locator) {
   const el = target.first();
   await el.scrollIntoViewIfNeeded();
+  // Home's buttons are in their place, unseen, until its question is read.
+  await until(`${target} takes a touch`, () => el.evaluate((e) => getComputedStyle(e).pointerEvents !== "none"));
   let b = await el.boundingBox();
   for (let i = 0; i < 20; i++) {
     await Bun.sleep(50);
@@ -1024,28 +1066,46 @@ export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | 
   if (await button.getAttribute("aria-current") !== "page") await tap(page, button);
 }
 
-/** On a skill's page, opens one of its sheets from the floating toolbar (D438): its
- *  sources or its questions. Answers the sheet, once it has slid up. */
+/** A skill's overview with its large item in place: it stands over the rest, so what is under it has stopped moving. A
+ *  journey that holds a read back never gets one. */
+const overviewUp = (page: Page) => page.locator(".sh-ask").waitFor({ timeout: 5000 }).catch(() => {});
+
+/** On a skill's overview, opens one of its sheets by its name there: its sources or its questions. Answers the sheet,
+ *  once it has slid up. */
 export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await slid(page);
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
+  await overviewUp(page);
+  await tap(page, page.locator(`.sh-name[data-to="${name}"]`));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
-  await page.waitForTimeout(350);
+  await atRest(sheet); // a fixed wait can end before a slow machine has begun the rise
   return sheet;
 }
 
-/** Opens a skill's Tries from its toolbar. */
+/** Opens a skill's Tries from its overview. */
 export async function phoneTries(page: Page) {
   await slid(page);
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Tries" }));
+  await overviewUp(page);
+  await tap(page, page.locator('.sh-name[data-to="Tries"]'));
   await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
+}
+
+/** Opens a skill's note from its overview, its words drawn. */
+export async function phoneNote(page: Page) {
+  await slid(page);
+  await overviewUp(page);
+  await tap(page, page.locator('.sh-name[data-to="Note"]'));
+  await page.locator(".phone-skill-note .ProseMirror").waitFor();
 }
 
 /** Opens a source from the Sources tab, by its title. */
 export async function phoneSource(page: Page, title: string) {
   await phoneTab(page, "Sources");
-  await tap(page, page.locator(".phone-sources button").filter({ hasText: title }));
+  const row = page.locator(".phone-sources li button").filter({ hasText: title }).first();
+  await page.locator(".phone-sources li button").first().waitFor();
+  // To read and Done are two lists.
+  if (!(await row.count())) await tap(page, page.locator(".phone-which button[aria-pressed=false]"));
+  await tap(page, row);
   await phoneReaderReady(page);
 }
 

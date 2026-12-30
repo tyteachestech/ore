@@ -29,11 +29,10 @@ import { SkillChip } from "./Skills";
 import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { LAND_MS, RATINGS, RateLine } from "./DayLine";
-import { MemoryLine, Timeline } from "./Timeline";
+import { MomentChip, Timeline } from "./Timeline";
 import { ExerciseText, Formulas } from "./ExerciseText";
 import { spoken } from "./math-md";
-import { stepsOf } from "./memory";
-import { daysSince, momentFor, type Moment } from "./moment";
+import { momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { stampBefore } from "./transcript";
 import { codeIn, passagesIn } from "./text";
@@ -76,11 +75,15 @@ export const sameText = (a: EditText, b: EditText) => a.question === b.question 
  *  rating is logged at once, so leaving with Esc loses nothing. `quick` is the quick quiz window (D76):
  *  today's ring instead of the session bar, and leaving closes it with no end screen unless the goal
  *  just closed or nothing is left. */
-function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
+function Session({ pick, source, short = false, first, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
   /** Skills to review, or null for all. */
   pick: string[] | null;
   /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
   short?: boolean;
+  /** The exercise it opens with, the one Home asked. */
+  first?: string;
+  /** He pressed that question itself: no check-in comes before it. */
+  straight?: boolean;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
   /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
@@ -105,7 +108,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   giveBack?: () => HTMLElement | null | undefined;
 }) {
   /** The session: what is next, the time and the goal, every step he can take back. This screen draws it. */
-  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0 }));
+  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0, first: first ?? (quick ? undefined : drafts.newest()) }));
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => s.watch(draw), [s]);
   const { queue, done, busy, end, start } = s;
@@ -161,11 +164,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const guardAt = useRef(0);
   /** What the last rating showed (moment.ts). It sits in the head bar over the next card and never holds it back. */
   const [moment, setMoment] = useState<(Moment & { n: number; color?: string }) | null>(null);
-  useEffect(() => {
-    if (!moment) return;
-    const t = setTimeout(() => setMoment(null), moment.kind === "miss" ? 5000 : 3500);
-    return () => clearTimeout(t);
-  }, [moment]);
+  // The end screen has no chip to time it out: one still up would come back when an Undo reopens the session.
+  useEffect(() => void (s.end && setMoment(null)), [s.end]);
   /** Why the exercise could not load; why the session could not start is the session's. */
   const [cardError, setError] = useState<string | null>(null);
   const error = cardError ?? s.error;
@@ -238,6 +238,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       // The clock moving does not renew the draft's day.
       if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
     },
+    putOff: drafts.putOff,
     unrated: () => setMoment(null),
     press: (key) => document.body.dispatchEvent(typeof key === "string" ? keydownFor(keymap[key]) : new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true })),
   };
@@ -582,16 +583,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   );
   // Plain Return checks a typed Fact even after a rebind. On a blank line it reveals the answer.
   const answerBar = !PHONE && !quick;
-  const shortcut = (id: KeyId) => {
-    if (!answerBar) return null;
-    const key = id === "finish" && card?.kind === "card" && answer.trim() ? "↵" : label(keymap[id]);
-    return key ? <kbd aria-hidden="true">{key}</kbd> : null;
-  };
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
       <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
-        {cued ? "More" : "Hint"}{shortcut("hint")}
+        {cued ? "More" : "Hint"}
       </button>
     </Hint>
   );
@@ -634,16 +630,15 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       // Consume the second click of the same press, even when it reached us late.
       if ((click?.detail ?? 0) > 1 || Date.now() - guardAt.current < GUARD_MS) return click?.preventDefault();
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant, longest: s.longestGap });
+    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
-      gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
       saved: () => {
         tick.rate();
-        // A rating with nothing to say leaves the last one showing to run its time.
-        if (after) setMoment({ ...after, n: Date.now(), color });
+        // A rating with nothing to show takes the last one's down: it would read as this one's.
+        setMoment(after && { ...after, n: Date.now(), color });
         drafts.clear(card.id);
         checkedKept.delete(card.id);
       },
@@ -968,26 +963,27 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         {card.kind === "prompt" && card.in_head_ok && (
           <Hint text="Answered in my head" keys="in-head" side="top">
             <button id="review-head" className="quiz-ghost" disabled={!!answer.trim()} onClick={answerInHead}>
-              In my head{shortcut("in-head")}
+              In my head
             </button>
           </Hint>
         )}
         {hintButton}
         <Hint text={tried ? "Show the answer" : "No idea"} keys="no-idea" side="top">
           <button className="quiz-ghost" onClick={() => void check(!tried, tried)}>
-            {tried ? "Show answer" : "No idea"}{shortcut("no-idea")}
+            {tried ? "Show answer" : "No idea"}
           </button>
         </Hint>
         {answerBar && (
           <Hint text="Later: at the end of this session" keys="later" side="top">
             <button className="quiz-ghost" onClick={later}>
-              Later{shortcut("later")}
+              Later
             </button>
           </Hint>
         )}
-        <Hint text="Check your answer" keys="finish" side="top">
+        {/* Plain Return checks a typed Fact; on a blank line it reveals the answer. */}
+        <Hint {...(card.kind === "card" && answer.trim() ? { text: <>Check your answer <kbd>↵</kbd></> } : { text: "Check your answer", keys: "finish" as const })} side="top">
           <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
-            Check{shortcut("finish")}
+            Check
           </button>
         </Hint>
       </div>
@@ -1003,11 +999,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
-          <div className="review-moment" key={moment.n} data-kind={moment.kind} data-color={moment.color} role="status">
-            {/* The iPhone's head bar and the quick quiz have room for the newest rise and its words. */}
-            {moment.reviews.length > 0 && <MemoryLine steps={stepsOf(moment.reviews).slice(PHONE || quick ? -2 : -4)} high={28} past={moment.past} fresh />}
-            <span className="moment-why">{moment.line}</span>
-          </div>
+          <MomentChip key={moment.n} moment={moment} short={PHONE || !!quick} onGone={() => setMoment(null)} />
         )}
         {quick ? (
           // The quick quiz has no fixed length; what matters is that it counts toward today's goal (D60).
@@ -1050,7 +1042,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         )}
         <Hint text={<>Leave review <kbd>Esc</kbd></>}>
           <button className="quiz-close" aria-label="Leave review" onClick={() => (end ? onClose() : void s.finish(!quick))}>
-            {answerBar && controls && <>Leave <kbd aria-hidden="true">Esc</kbd></>}
             <X size={16} weight="bold" aria-hidden="true" />
           </button>
         </Hint>
@@ -1300,6 +1291,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   </figure>
                 )}
 
+                <div className="review-after">
                 {/* How it has gone so far (D149); one never reviewed has nothing to show. */}
                 {card.history && card.history.reviews.length > 0 && (
                   <div className="review-memory" data-color={skillOf(entry.skills[0] ?? "").color}>
@@ -1345,6 +1337,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     </Hint>
                   )}
                 </div>}
+                </div>
                 {quick && askPanel}
               </>
             )}
@@ -1450,10 +1443,10 @@ const GOAL_SAID = [{ text: "Goal met. The rest is extra." }];
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;
-  // Quick quizzes, a single source and the two-minute return go straight to an exercise.
-  if (props.quick || props.source || props.short) return session;
+  // Quick quizzes, a single source, the two-minute return and a press on the question Home asks go straight to an exercise.
+  if (props.quick || props.source || props.short || props.straight) return session;
   return (
-    <ReviewCheckIn pick={props.pick} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
+    <ReviewCheckIn pick={props.pick} skills={props.skills} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
       {session}
     </ReviewCheckIn>
   );

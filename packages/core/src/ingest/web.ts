@@ -43,7 +43,7 @@ function videoPage(src: string): string | null {
   return loom ? `https://www.loom.com/share/${loom}` : null;
 }
 
-/** Embedded videos become links where they stood, with any poster and surrounding caption. */
+/** Embedded videos and sounds become links where they stood, a video with any poster and surrounding caption. */
 function videoLinks(document: Document, url: string) {
   for (const f of Array.from(document.querySelectorAll("iframe"))) {
     const src = f.getAttribute("src") ?? f.getAttribute("data-src") ?? "";
@@ -101,6 +101,24 @@ function videoLinks(document: Document, url: string) {
       block.append("Video unavailable. Open the original page to watch.");
     }
     video.replaceWith(block);
+  }
+  // A sound beside the words (a score's, on Wikipedia) is a link to it. Only its line for browsers that can't play one was
+  // left, saying that this one can't.
+  for (const audio of [...document.querySelectorAll("audio")].reverse()) { // each figure's links go in after it, so the last first
+    const src = [audio, ...audio.querySelectorAll("source")].map((node) => mediaUrl(node, "src")).find(Boolean);
+    const link = document.createElement("a");
+    link.href = src ?? "";
+    link.textContent = "Listen";
+    const figure = audio.closest("figure, .thumb");
+    if (!src || !audio.hasAttribute("controls")) audio.remove();
+    else if (!figure) audio.replaceWith(link);
+    else {
+      // A figure is kept as its picture and caption alone, and Wikipedia's first one, with a link in it, not at all.
+      const line = document.createElement("p");
+      line.append(link);
+      figure.after(line);
+      audio.remove();
+    }
   }
   // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes; a Claude Academy exercise) can't come in: a line stands
   // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
@@ -2368,7 +2386,7 @@ export function shownDate(document: Document): string | undefined {
   const table = start.closest("table");
   for (const el of all.slice(all.indexOf(start) + (h1 ? 1 : 0))) {
     // A title figure's caption (Distill's) is not yet the text.
-    if (away(el) || el.closest("figure") || (el.closest("table") && el.closest("table") !== table)) continue;
+    if (away(el) || el.closest("figure, .thumb") || (el.closest("table") && el.closest("table") !== table)) continue;
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
     if (el !== start && el.matches("p") && isProse(text)) break;
     const own = ownText(el);

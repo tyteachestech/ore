@@ -262,7 +262,7 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     await page.locator(".side-item").first().click();
     await measure(page, async () => {});
     return waits(page, [
-      [() => page.getByRole("button", { name: "Start review" }).click(), ".review-pick .pick-row"],
+      [() => page.getByRole("button", { name: "Choose skills" }).click(), ".review-pick .pick-row"],
       [() => page.keyboard.press("Enter"), ".review-q"],
     ]);
   }],
@@ -381,19 +381,23 @@ const phoneSteps: typeof steps = [
     await openPhoneHome(page, phoneUrl);
     await measure(page, async () => {});
     return waits(page, [
-      [() => page.getByRole("button", { name: "Start review" }).first().tap(), ".review-pick .pick-row", "animated"],
+      [() => page.getByRole("button", { name: "Choose skills" }).first().tap(), ".review-pick .pick-row", "animated"],
       [() => page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap(), ".review-q"],
     ]);
   }],
-  ["iPhone: rate 5 exercises", async (page) => measure(page, async () => {
-    for (let i = 0; i < 5 && (await page.locator(".review-q").isVisible()); i++) {
-      const noIdea = page.getByRole("button", { name: "No idea" });
-      const none = await noIdea.isVisible();
-      await (none ? noIdea : page.getByRole("radio", { name: "Think so" }).first()).tap();
-      await page.getByRole("button", { name: none ? "Hard" : "Good", exact: true }).tap();
-      await page.getByRole("button", { name: "Good", exact: true }).waitFor({ state: "detached" });
+  // From each tap to the first frame that answers it (F3276). Timed as a whole, a third of it was the
+  // driver waiting for the next exercise to finish sliding in: a tap counts before that (phone-review.ts).
+  ["iPhone: rate 5 exercises", async (page) => {
+    const rated: Result[] = [];
+    for (let i = 0; i < 5; i++) {
+      const id = await page.locator(".review-card").getAttribute("data-id");
+      rated.push(await waits(page, [
+        [() => page.getByRole("button", { name: "No idea" }).tap(), ".review-rate", "animated"],
+        [() => page.getByRole("button", { name: "Hard", exact: true }).tap(), `.review-card:not([data-id="${id}"])`, "animated"],
+      ]));
     }
-  })],
+    return { ...rated[0]!, ms: rated.reduce((n, r) => n + r.ms, 0), log: rated.flatMap((r) => r.log!) };
+  }],
 ];
 
 // Two and a half times his biggest book (638 KB): where a long book is on his phone today.

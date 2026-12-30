@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
 import { Locked, withLock } from "../lock.ts";
-import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
+import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, wasHere, type Answer, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
@@ -76,7 +76,7 @@ function requireLocal(root: string) {
   if (path.startsWith(join(homedir(), "Library/Mobile Documents") + "/")) throw new Error("This library is in iCloud Drive. Use the ~/Ore link to copy and verify it before turning on Ore Sync.");
 }
 
-const knownFiles = (state: State) => Object.values(state.files).filter((f) => f.hash !== null).map((f) => f.path);
+const knownFiles = (state: State) => Object.values(state.files).filter(wasHere).map((f) => f.path);
 
 /** A stale Show button must never make a key or turn sync back on. */
 export function showCode(root = libraryRoot()): string {
@@ -201,8 +201,8 @@ function savedState(root: string): State {
   return checkedState(saved.state);
 }
 
-export const syncNow = (lib: Library, go: typeof fetch = fetch) => exclusive(() => transfer(lib, go));
-async function transfer(lib: Library, go: typeof fetch): Promise<Result> {
+export const syncNow = (lib: Library, go: typeof fetch = fetch, emptied?: Answer) => exclusive(() => transfer(lib, go, emptied));
+async function transfer(lib: Library, go: typeof fetch, emptied?: Answer): Promise<Result> {
   const { code, session, state } = context(lib);
   // A stale process must never follow a replacement link into someone else's library (F1644).
   // Pin all file work to the physical folder and check our authority again at each round trip and checkpoint.
@@ -229,7 +229,7 @@ async function transfer(lib: Library, go: typeof fetch): Promise<Result> {
       return response;
     }) as typeof fetch;
     const files = folderFiles({ root }, knownFiles(state));
-    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, reach), files, state, checkpoint: save });
+    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, reach), files, state, emptied, checkpoint: save });
   } finally {
     save();
   }

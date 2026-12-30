@@ -179,6 +179,14 @@ test("the sheet lists the Go to keys in the order of their digits: Home ⌘0, To
   expect(BINDINGS.filter((b) => /^Meta\+Digit\d$/.test(b.combo) && b.group === "General").map((b) => b.id)).toEqual(["home", "go-toread", "go-done", "go-feed"]);
 });
 
+test("the highlight popup's three buttons are 1, 2 and 3, left to right, and 0 clears them (Tyler, 2026-12-30)", async () => {
+  const { BINDINGS } = await import("../src/keys");
+  const { INTENTS } = await import("../src/ore");
+  const key = (id: string) => BINDINGS.find((b) => b.id === id)!.combo;
+  expect(INTENTS.filter((i) => i !== "keep").map(key)).toEqual(["Digit1", "Digit2", "Digit3"]);
+  expect(key("keep")).toBe("Digit0");
+});
+
 test("New exercises a day offers the value in the library when it is off the list, so one is always shown picked", async () => {
   const { newOptions } = await import("../src/Settings");
   expect(newOptions(10)).toEqual([0, 5, 10, 20]);

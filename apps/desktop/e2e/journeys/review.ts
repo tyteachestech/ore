@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, ratingLanded, reveal, startReview, TESTING, until } from "../harness";
+import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, ratingLanded, reveal, startReview, TESTING, until, skillTab } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -19,7 +19,7 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
   // One Esc closes the sheet, even with the hint Tab opened on a control showing.
   await page.keyboard.press("Escape");
   await page.locator(".settings-sheet").waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
   await pick.getByRole("checkbox").first().focus();
@@ -34,7 +34,7 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
 // D359: a Fact exercise asked only how sure he was, then showed the answer, so recognising it could
 // pass for recalling it (the Learning Science guidebook, ch. 5: "Every review prompt should require generation").
 journey("review: a Fact exercise is typed: keys go in the box, ↵ checks with no confidence picked, and ↵ suggests Good only when it is the answer", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -84,7 +84,7 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ checks with n
 
 journey("review: Tab and ⇧Tab stay on the card, never in the sidebar or sources hidden behind it", async (page) => {
   const inside = () => page.evaluate(() => !!document.activeElement?.closest(".review"));
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   await page.getByRole("dialog", { name: "What to review" }).waitFor();
   await page.keyboard.press("Enter");
   await page.locator(".review-q").waitFor();
@@ -97,7 +97,7 @@ journey("review: Tab and ⇧Tab stay on the card, never in the sidebar or source
 });
 
 journey("What to review by keyboard: it opens on its first row, Space unticks it, ↵ starts with the rest", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).focus();
+  await page.getByRole("button", { name: "Choose skills" }).focus();
   await page.keyboard.press("Enter");
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
@@ -109,7 +109,7 @@ journey("What to review by keyboard: it opens on its first row, Space unticks it
 });
 
 journey("What to review: Deselect all and Select all flip every row in one click, ⌥-click solos one", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
   const ticks = () => pick.locator(".pick-row").evaluateAll((rows) => rows.map((r) => r.getAttribute("aria-checked")));
@@ -203,6 +203,7 @@ journey("review: a key pressed in Review never types into the skill note selecte
   // Codex UX sweep 13: with the skill note's text selected, ⌘R and then E (Edit, not yet offered) replaced the whole
   // note with "e" and saved it. Review had the focus; WebKit typed into the selection the page behind still held.
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   const pm = page.locator(".skill-note .ProseMirror");
   await pm.waitFor();
   await pm.click();
@@ -404,15 +405,17 @@ journey("Review: ⌘K and ⌘/ open over it, Esc goes back to the card, and a pa
   await page.keyboard.type("Go to Feed");
   await page.keyboard.press("Enter");
   await page.locator(".review").waitFor({ state: "detached" });
-  await page.locator(".home-goal").waitFor({ state: "detached" });
+  await page.locator(".home-path").waitFor({ state: "detached" });
 });
 
 journey("review: Esc keeps a half-typed answer and how sure he was, for when the card comes back", async (page) => {
   const pick = page.getByRole("dialog", { name: "What to review" });
   /** Starts a review of only the skills `only` names (null: every skill). */
   const start = async (only: RegExp | null) => {
-    await page.getByRole("button", { name: "Start review" }).click();
+    await page.getByRole("button", { name: "Choose skills" }).click();
     await pick.waitFor();
+    // Just after Undo its row can still be missing. It then came in, unticked, among the clicks below.
+    if (only) await pick.getByRole("checkbox", { name: only }).waitFor();
     for (const row of await pick.getByRole("checkbox").all()) {
       const want = !only || only.test(await row.innerText());
       if ((await row.getAttribute("aria-checked") === "true") !== want) await row.click();
@@ -432,8 +435,11 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
   // Retired, which leaves Review with nothing else to ask, and brought back, it is kept as before.
   await page.keyboard.press("Shift+Meta+Backspace");
   await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
+  // The toast doesn't wait for the save: a review started before it lands finds nothing to ask.
+  const back = page.waitForResponse((r) => r.request().postData()?.includes('"card","restore"') === true);
   await page.keyboard.press("Meta+z");
   await page.locator(".toast", { hasText: "Undone: Exercise retired" }).waitFor();
+  await back;
   await start(/Teaching/);
   await until("the answer is there after Undo and leaving", async () => (await field.inputValue()) === "half an answer");
   await field.fill("");
@@ -618,11 +624,12 @@ journey("review: the screen reader's summary counts the key points as he has mar
 // F2084. An exercise he once held four weeks, last seen 38 days ago.
 async function heldMemory(page: Page) {
   await withReviewExercise(page, ({ history }) => {
-    history.reviews = [80, 66, 38].map((ago) => ({ ts: new Date(Date.now() - ago * 86_400_000).toISOString(), rating: 3 }));
+    history.reviews = [80, 66, 38].map((ago) => ({ ts: new Date(Date.now() - ago * 86_400_000).toISOString(), rating: 3, strong: ago / 2 }));
+    history.strong = { 1: 3, 2: 40, 3: 121, 4: 200 };
   });
 }
 
-journey("review: Good over a miss takes a second press, and a miss names the gap he once held; ⌘Z takes both back (D237, D479)", async (page) => {
+journey("review: Good over a miss takes a second press, and a miss drops its line with no number; ⌘Z takes both back (D237, D479)", async (page) => {
   await heldMemory(page);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [false, false] } }));
   await startReview(page, /Teaching/);
@@ -631,7 +638,7 @@ journey("review: Good over a miss takes a second press, and a miss names the gap
   await page.getByRole("radio", { name: "Sure", exact: true }).click();
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  await page.getByRole("img", { name: "3 reviews. Longest held: 4 weeks" }).waitFor();
+  await page.getByRole("img", { name: "3 reviews. Longest gap recalled: 4 weeks" }).waitFor();
   const was = await q.innerText();
   await page.waitForTimeout(400); // a rating key right after the answer shows is ignored
   // Good, two steps over the marks: it waits, says why, and nothing is recorded.
@@ -659,11 +666,11 @@ journey("review: Good over a miss takes a second press, and a miss names the gap
   await guard.waitFor({ state: "detached" });
   while (await missed.count()) await missed.first().click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  // Again, what the marks say, goes in at one press: it says what he held, never that it is lost.
+  // Again, what the marks say, goes in at one press: its line drops, with no number.
   await page.keyboard.press("1");
   const moment = page.locator('.review-moment[data-kind="miss"]');
   await moment.waitFor();
-  if ((await moment.innerText()).trim() !== "Held 4 weeks before") throw new Error(`the moment says: ${await moment.innerText()}`);
+  if ((await moment.locator(".moment-why").count()) || !(await moment.locator(".memory-dot[data-now][data-missed]").count())) throw new Error(`the moment after a miss: ${await moment.innerHTML()}`);
   // ⌘Z: the rating and its moment are both taken back.
   await page.keyboard.press("Meta+z");
   await moment.waitFor({ state: "detached" });
@@ -686,7 +693,10 @@ journey("what a rating won shows as a chip in the head bar (F140)", async (page)
     await page.keyboard.press("3");
     const moment = page.locator(".review-moment");
     await moment.waitFor();
-    if ((await moment.innerText()).trim() !== "Longest gap yet · 5 weeks") throw new Error(`the chip says: ${await moment.innerText()}`);
+    // One number, and how long it should stay strong is drawn ahead of the line; moment-chip.test.tsx has
+    // the hover (D479).
+    const why = moment.locator(".moment-why");
+    if ((await why.innerText()) !== "+3 months" || !(await moment.locator(".memory-ahead").count())) throw new Error(`the chip says: ${await moment.innerHTML()}`);
     // The chip sits in the head bar: over no part of the exercise, on one line.
     const m = await moment.evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -694,13 +704,11 @@ journey("what a rating won shows as a chip in the head bar (F140)", async (page)
     });
     if (m.over > 0 || m.height > 44) throw new Error(`the chip is not in the head bar: ${JSON.stringify(m)}`);
     await page.keyboard.press("Meta+z");
-    await moment.waitFor({ state: "detached" });
-    // Rated again after ⌘Z it is still his longest gap: the rating he took back doesn't count against it.
     await page.locator(".review-rate").waitFor();
     await page.waitForTimeout(400);
     await page.keyboard.press("3");
     await moment.waitFor();
-    if (!(await moment.innerText()).includes("Longest gap yet")) throw new Error(`rated again, the chip says: ${await moment.innerText()}`);
+    if ((await why.innerText()) !== "+3 months") throw new Error(`rated again, the chip says: ${await why.innerText()}`);
     // Taken back again: the journeys after this one review the same exercise.
     await page.keyboard.press("Meta+z");
     await moment.waitFor({ state: "detached" });
@@ -729,7 +737,7 @@ journey("review: Start review clicked before the skills have loaded still asks w
   // Home's numbers can land before the skill list (CI, 2026-11-07): the click must not start every skill unasked.
   await page.addInitScript("window.__ORE_SLOW = { skills: 1500 }");
   await page.reload();
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.or(page.locator(".review")).first().waitFor();
   if (!(await pick.isVisible())) throw new Error("a review started without asking what to review");
@@ -744,7 +752,7 @@ journey("review: Start review clicked before the skills have loaded still asks w
 });
 
 journey("review: Open in source pauses on the card; Back to Review picks it up where he was", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -795,7 +803,7 @@ journey("review: Enter activates the focused button (Again, Edit exercise, Open 
     const m = /"--rating=(\d)"/.exec(r.postData() ?? "");
     if (r.url().endsWith("/ore") && m) ratings.push(m[1]!);
   });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -895,7 +903,7 @@ journey("review: after an answer the mole is in his corner, waves at the session
 });
 
 journey("review: rate a card, the session moves on, and Undo brings the card back", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   // The "What to review" sheet comes first once Home knows his skills; Enter takes them all.
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
@@ -981,7 +989,7 @@ journey("review: Again pressed right after No idea rates it; only the key that s
 });
 
 journey("review: a toast still up when the session ends stands above the ending's foot, so a press on Done lands (real-use round 17)", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();

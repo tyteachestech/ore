@@ -5,16 +5,12 @@ import { openLibrary, paths, retiredMark } from "../library.ts";
 import { missingDocument } from "../items.ts";
 import { withLock } from "../lock.ts";
 import { writeAtomic } from "../fsutil.ts";
-import { dataless } from "./folder.ts";
+import { dataless, identity } from "./folder.ts";
 
 // Keep the public path for agents, the Mac shell, the watch and the sync cursor. The only switch is a rename
 // over D222's symlink. Never rename, replace, merge into, or delete either library directory.
 const original = () => join(homedir(), "Library/Mobile Documents/iCloud~com~tylerpoelking~ore/Documents");
 const copies = () => join(homedir(), "Ore Libraries");
-function identity(path: string) {
-  const s = lstatSync(path, { bigint: true });
-  return [s.dev, s.ino, s.birthtimeNs].join(":");
-}
 const past = (id: string) => id.slice(id.indexOf(":"));
 /** Whether this is the folder or link a receipt recorded. The disk's number is left out: macOS hands it out as disks
  *  mount, so a restart can change it, and the receipt then refused the library it had named for good. */

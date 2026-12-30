@@ -152,6 +152,7 @@ journey("phone: Move to To read from a done source's ⋯ moves it, and it stays 
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Move to To read" }));
   await tap(page, page.getByRole("button", { name: "Back" }));
+  await tap(page, page.locator(".phone-which button", { hasText: "To read" }));
   const toRead = page.locator(".phone-sources section").filter({ has: page.locator("h2", { hasText: "To read" }) });
   await toRead.getByText("The Story Spine").waitFor();
   await page.reload();
@@ -195,8 +196,8 @@ journey("phone: Aa sets the text size, line spacing, margins, font and page, eac
   if (!want(after)) throw new Error(`after a relaunch the source read at ${JSON.stringify(after)}`);
 }, "phone");
 
-journey("phone: a long title on Today and in Sources shows on two lines, with the reading line on the picture's foot, at every text size (F87)", async (page) => {
-  // The picture and the reading dots left a Continue reading title about 25 letters, and the lists cut theirs at one line.
+journey("phone: a long title in Sources shows on two lines (F87)", async (page) => {
+  // The picture and the reading dots left a title about 25 letters, and the lists cut theirs at one line.
   const check = async (where: string, rows: string, title: string) => {
     const bad = await page.locator(rows).evaluateAll((els, title) => els.flatMap((row) => {
       const t = row.querySelector<HTMLElement>(title);
@@ -212,26 +213,6 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     }), title);
     if (bad.length) throw new Error(`${where}: a title is cut short: ${bad.join("; ")}`);
   };
-  await page.locator(".home-read .title").first().waitFor();
-  for (const t of [1, 28 / 17]) {
-    await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
-    // The text itself: the cut is on the button's span, since WebKit draws a clamped <button> whole.
-    await check(`Today at ${t.toFixed(2)}`, ".home-read", ".title > span");
-    // A skill's name was cut at one line beside room for its count (month rehearsal, science M3).
-    const cut = await page.locator(".home-skill-name").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-    if (cut.length) throw new Error(`Today at ${t.toFixed(2)}: a skill's name is cut on one line: ${cut.join("; ")}`);
-  }
-  const meter = await page.locator(".home-read:has(.thumb-line)").first().evaluate((row) => {
-    const pic = row.querySelector(".thumb")!.getBoundingClientRect();
-    const line = row.querySelector(".thumb-line")!;
-    const at = line.getBoundingClientRect();
-    // The line takes no room of its own under a picture or its compact format icon.
-    // The line is shown and the dots are not (D326).
-    const shown = getComputedStyle(line).display !== "none" && !(row.querySelector(".progress-bar") && getComputedStyle(row.querySelector(".progress-bar")!).display !== "none");
-    return shown && pic.width === (row.querySelector("img.thumb") ? 112 : 44) && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
-  });
-  if (!meter) throw new Error("Today: the reading line is not on the foot of the picture or format icon");
-  await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button").first().waitFor();
   await check("Sources", ".phone-sources li button", ".phone-lined > span");
@@ -453,10 +434,10 @@ journey("phone: a file picked with + is read on the phone; a picture waits for t
   await pick("outline.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Remembering on purpose”").waitFor();
-  const cover = page.locator(".home-read", { hasText: "Remembering on purpose" }).locator("img.thumb");
-  await cover.waitFor();
-  await until("Today keeps the PDF's first page at its full size", () => cover.evaluate((i: HTMLImageElement) =>
-    i.naturalWidth > 0 && i.width === 112 && i.height === 63));
+  await phoneTab(page, "Sources");
+  const cover = page.locator(".phone-sources li button", { hasText: "Remembering on purpose" }).locator("img");
+  await cover.first().waitFor();
+  await until("Sources shows the PDF's first page", () => cover.first().evaluate((i: HTMLImageElement) => i.naturalWidth > 0 && i.width === 72 && i.height === 44));
   // Codex sweep 4: a Korean PDF whose font names its encoding read as only its punctuation without the CMaps.
   await pick("korean.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });
@@ -694,7 +675,7 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await page.locator(".sections-sheet").waitFor({ state: "detached" });
   await tap(page, page.getByRole("button", { name: "Back" }));
   await phoneTab(page, "Today");
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await page.locator(".review-pick").waitFor();
   await check("What to review");
 }, "phone");
@@ -913,7 +894,7 @@ journey("phone: a correction to a saved answer shows when its question is left a
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await skillSheet(page, "Questions");
-  await tap(page, page.getByRole("button", { name: "Ask a question" }));
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Ask a question" }));
   await page.getByRole("textbox", { name: "New question" }).fill(q);
   await page.keyboard.press("Enter");
   const head = page.locator(".phone-sheet .desk-row").filter({ hasText: q });
@@ -1195,7 +1176,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   // The queue already read the names. Keep the separate Skills request
   // pending and check that the picker can offer the complete choice.
   await phoneTab(page, "Today");
-  const start = page.locator(".home .home-go");
+  const start = page.getByRole("button", { name: "Choose skills" });
   await start.waitFor({ timeout: 5000 });
   await tap(page, start);
   const choices = page.locator(".review-pick .pick-row");
@@ -1244,7 +1225,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await tap(page, retry);
   await skill.getByText("What will you do differently next time?").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
-  await skill.locator(".phone-skill-note").waitFor();
+  await skill.locator(".sh-ask").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });
   await phoneTab(page, "Sources");

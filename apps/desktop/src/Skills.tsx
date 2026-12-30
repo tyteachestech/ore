@@ -31,9 +31,18 @@ if (typeof document !== "undefined") document.documentElement.dataset.chips = ch
 /** In a picker's button its hint speaks for the chips on it: one of their own opened a second over it. */
 const OnButton = createContext(false);
 
-export function SkillChip({ skill }: { skill: Pick<Skill, "id" | "name" | "icon" | "color"> }) {
+/** A skill named in words, a line or a title: its icon in its colour, then its name in the words' own type. Every
+ *  skill the app names is drawn by this or SkillChip, never as bare text (Tyler, 2026-12-29). Unlike a chip it keeps
+ *  its name when Settings shows skill tags as icons only: the line would lose its subject. */
+export function SkillSaid({ skill, children }: { skill: Pick<Skill, "name" | "icon" | "color">; children?: ReactNode }) {
+  return <span className="skill-said"><SkillIcon icon={skill.icon} color={skill.color} dot className="icon" /><span>{children ?? skill.name}</span></span>;
+}
+
+/** `pill`: on a tint of its colour, where it stands among a source's other facts (author, date, kind). A list's rows
+ *  keep it bare: a pill on every row is a column of boxes. */
+export function SkillChip({ skill, pill }: { skill: Pick<Skill, "id" | "name" | "icon" | "color">; pill?: boolean }) {
   const chip = (
-    <span className="chip" data-color={skill.color}>
+    <span className={pill ? "chip pill" : "chip"} data-color={skill.color}>
       <SkillIcon icon={skill.icon} color={skill.color} dot className="icon" />
       <span className="chip-name">{skill.name}</span>
     </span>
@@ -46,7 +55,7 @@ export function SkillChip({ skill }: { skill: Pick<Skill, "id" | "name" | "icon"
  *  rest named on hover, so a source under six skills never squeezes them to "L." and "Story…". Icon
  *  only shows them all, an icon being narrower than the count: the stylesheet swaps the count for the
  *  rest (`data-chips`), so a row that doesn't re-render follows the setting too. */
-export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) {
+export function SkillChips({ ids, skills, pill }: { ids: string[]; skills: Skill[]; pill?: boolean }) {
   const all = ids.map((id) => skills.find((s) => s.id === id) ?? { id, name: id });
   const rest = all.slice(2);
   const names = rest.map((s) => s.name).join(", ");
@@ -54,10 +63,10 @@ export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) 
   const tag = <span className="chip chip-more" aria-label={names}>+{rest.length}</span>;
   return (
     <span className="chips">
-      {all.slice(0, 2).map((s) => <SkillChip key={s.id} skill={s} />)}
+      {all.slice(0, 2).map((s) => <SkillChip key={s.id} skill={s} pill={pill} />)}
       {rest.length > 0 && (
         <>
-          <span className="chips-rest">{rest.map((s) => <SkillChip key={s.id} skill={s} />)}</span>
+          <span className="chips-rest">{rest.map((s) => <SkillChip key={s.id} skill={s} pill={pill} />)}</span>
           {onButton ? tag : <Hint text={names}>{tag}</Hint>}
         </>
       )}
@@ -595,7 +604,7 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
           }
         }}
       >
-        <h2>Delete {skill.name}?</h2>
+        <h2>Delete <SkillSaid skill={skill} />?</h2>
         <fieldset className="delete-choice">
           <legend>Its {n(sources.all)}{alsoArchived}</legend>
           <label>

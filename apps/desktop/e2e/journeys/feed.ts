@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, toRead, until, oreCalls, settled } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, readToday, release, type Rigged, select, startReview, toRead, until, oreCalls, settled } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -104,8 +104,7 @@ journey("Feed: ⇧↓ grows the pick, ⇧⌘U marks the whole pick read, a click
 journey("Home and Feed: ⌘C on the focused row copies it as Markdown with its link, as a list's selected row does", async (page) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const clip = () => page.evaluate(() => navigator.clipboard.readText());
-  await openSource(page, AGENTS);
-  await page.getByRole("button", { name: /^Home/ }).click();
+  await readToday(page, AGENTS);
   const row = page.locator(".home-read .home-open").filter({ hasText: AGENTS }).first();
   // A row focused quietly (after a click, no ring) copies nothing: ⌘C acts on a row he can see is focused.
   await page.evaluate(() => navigator.clipboard.writeText("before"));
@@ -638,7 +637,7 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     await page.keyboard.press("Enter");
     // The Feed unmounts on Home. Return before the publication answers and try Enter again.
     await page.getByRole("button", { name: /^Home/ }).click();
-    await page.locator(".home-goal").waitFor();
+    await page.locator(".home-path").waitFor();
     // Said once Home is up, 150 ms after it is drawn (F2453).
     await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).waitFor();
     await page.keyboard.press("Meta+3");

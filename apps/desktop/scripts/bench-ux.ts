@@ -109,10 +109,10 @@ const shown = (selector, text) => {
   return hit && el.contains(hit) ? el : undefined;
 };
 `;
-/** A Mac skill page he can use, as the speed check waits for it (in the page, with `visibility`): it opens on its note
- *  (D437), under the source, try and question he is on. `e2e/journeys/app.ts` runs it on the real page, so
+/** A Mac skill page he can use, as the speed check waits for it (in the page, with `visibility`): it opens on its
+ *  overview, the next thing to do large and what it holds under it. `e2e/journeys/app.ts` runs it on the real page, so
  *  a redesign that leaves it waiting for what is gone fails its PR, not the next promote (F2180). */
-export const skillReady = `shown(".skill-note .ProseMirror") && seen(".desk-cell .t")`;
+export const skillReady = `shown(".sh-ask") && seen(".sh-cover, .sh-open")`;
 export const homeProbe = stepBody(`${visibility}
   return shown(".home .home-go") ? String(performance.timeOrigin) : "";
 `);
@@ -156,7 +156,7 @@ const time = async (button, what, ready) => {
   }).finally(() => document.removeEventListener("visibilitychange", onHide));
 };
 const skill = await time(await until("Learning", () => shown(".sidebar .side-main", /^Learning/)),
-  "the skill's note and questions", () => ${skillReady});
+  "the skill's overview", () => ${skillReady});
 const feed = await time(await until("Feed", () => shown(".sidebar .side-main", /^Feed/)),
   "the cached post", () => shown(".row.post", /${post}/));
 await click(".sidebar .side-main", /^All sources/);
@@ -167,7 +167,7 @@ row.scrollIntoView({ block: "center", behavior: "instant" });
 const target = await until("article row", () => shown("main .row", /${title}/));
 const article = await time(target, "article text", () => shown(".doc p")?.textContent.includes("In lesson 1,"));
 await click(".sidebar .side-main", /^Home/);
-const home = await until("Start review", () => shown(".home .home-go"));
+const home = await until("Choose skills", () => shown(".home-path button", /^Choose skills/));
 const feedback = await time(home, "What to review", () => shown(".review-pick .pick-row"));
 // A previous Nightly run can have left today's picker with some skills off.
 if (seen('.review-pick [aria-checked="false"]')) {

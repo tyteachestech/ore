@@ -2,7 +2,7 @@
 // change in place; under it, what happened the last time, and the line he takes from it into the next.
 import { useEffect, useRef, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
-import { AddTry, bare, drafts, keepField, MoleLine, planSettled, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
+import { AddTry, bare, drafts, keepField, MoleLine, nextPlan, planSettled, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, whenSaid, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { ArrowRight, Check, Plus } from "../icons";
@@ -12,7 +12,7 @@ import { opt, ore, PHONE, type CardFull, type Skill, type Try } from "../ore";
 import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
 import { day } from "./drawn";
-import { TryMark } from "./Marks";
+import { NewRow, TryMark } from "./Marks";
 import { moveRow } from "./rows";
 import { SourceLine, useSources } from "./sources";
 
@@ -21,6 +21,13 @@ const STEPS = ["Idea", "Planned", "Used", "Used again", "Part of how I work"] as
 const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3 : usesOf(t) === 1 ? 2 : t.when ? 1 : 0);
 /** `bare`'s way back: the line with its word again, as it is saved. */
 export const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${bare(s, word)}` : s);
+
+/** What he can do to a try from its row; the rest is on its page. */
+export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item" | "id">) => void): MenuAction[] => [
+  ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
+  ...(x.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(x) }]),
+  { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) },
+];
 
 export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const [adding, setAdding] = useState(false);
@@ -38,16 +45,11 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
     ["Ideas", all.filter((x) => x.status === "open" && !x.active && stepOf(x) === 0)],
     ["Part of how I work", all.filter((x) => x.status === "done")],
   ];
-  const rowActions = (x: Try): MenuAction[] => [
-    ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
-    ...(x.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(x) }]),
-    { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) },
-  ];
   return (
     <div className="desk-split" data-one={one}>
       {one !== true && <nav className="desk-list" aria-label="Tries" ref={list} tabIndex={-1}>
-        <div className="desk-list-head forge-head"><h2>Tries</h2>
-          <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
+        <div className="desk-list-head forge-head">{PHONE ? <h2>Tries</h2> : <NewRow label="Add something to try" onClick={() => setAdding(true)} />}
+          {PHONE && <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
         </div>
         <TechniqueStatus tries={tries} />
         {adding && <AddTry skill={skill.id} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} />}
@@ -55,10 +57,10 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
           <section key={name} aria-label={name}>
             <h3>{name}</h3>
             {list.map((x) => (
-              <WithMenu key={x.id} actions={rowActions(x)} hold>
+              <WithMenu key={x.id} actions={tryActions(x, tries, onPassage)} hold>
               <button className="desk-row" data-kind="try" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
                 <TryMark t={x} size={22} />
-                <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{x.when}</span>}</span>
+                <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{whenSaid(x.when)}</span>}</span>
               </button>
               </WithMenu>
             ))}
@@ -114,15 +116,16 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
     saving.current = true;
     setBusy(true);
     const at = rounds.length;
-    const sent = said, plan = other?.trim();
+    const sent = said, typed = other?.trim();
     const now = await planSettled(t);
     if (!now) {
       saving.current = false;
       return setBusy(false);
     }
+    const plan = typed && nextPlan(now, typed);
     // What he takes from it is the plan from here on; the one he used stays with that use.
     const ok = await tries.did(now, sent.trim(), isMine, !isMine && plan && plan !== (now.note ?? "") ? plan : undefined);
-    if (ok && !isMine && nexts.get(t.id)?.trim() === plan) setNext(undefined);
+    if (ok && !isMine && nexts.get(t.id)?.trim() === typed) setNext(undefined);
     saving.current = false;
     setBusy(false);
     // A save that failed leaves every word, and so does one that lands while he is already writing the next.
@@ -166,7 +169,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
         <div className="desk-acts">
           {!t.active && <button className="pill-btn small" onClick={() => void tries.pick(t)}>Try this now</button>}
           <button ref={again} className={t.active ? "pill-btn small" : "settings-btn"} onClick={() => (setWriting(true), requestAnimationFrame(() => field.current?.focus()))}>{fresh !== null ? "I did it again" : "I did it"}</button>
-          <button className="btn ghost try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
+          <button className="settings-btn try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
         </div>
       )}
       {!mine && writing && (
@@ -174,7 +177,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
           <label><span>What happened</span><Grow ref={field} className="field" rows={2} value={said} placeholder="What you did, and what they did" onChange={(e) => setSaid(e.target.value)} onKeyDown={enter} /></label>
           <label><span>Next time I’ll</span><Grow className="field" value={next} onChange={(e) => setNext(e.target.value)} onKeyDown={enter} /></label>
           <div className="desk-acts" onMouseDown={keepField}>
-            {!PHONE && <button className="btn ghost try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
+            {!PHONE && <button className="settings-btn try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
             <span className="fold-fill" />
             {!said.trim() && <button className="settings-btn" onClick={() => (void planSettled(t), onNotYet())}>Not yet</button>}
             {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>Part of how I work</button></Hint>}

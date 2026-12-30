@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab } from "../harness";
+import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, readToday, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab, chatMode } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 import { skillReady, visibility } from "../../scripts/bench-ux";
 
@@ -22,12 +22,12 @@ journey("a sheet opened in the same moment as All sources keeps the keys: the li
   await page.locator(".settings-sheet").waitFor({ state: "detached" });
 });
 
-journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)", async (page) => {
+journey("Tab shows a focus ring on a control whose hover is a fill (Home's Choose skills)", async (page) => {
   await page.keyboard.press("Tab");
-  const gear = page.locator(".home-gear").first();
-  await gear.focus();
-  const ring = await gear.evaluate((b) => b.matches(":focus-visible") && getComputedStyle(b).outlineStyle);
-  if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
+  const button = page.locator(".home-quiet").first();
+  await button.focus();
+  const ring = await button.evaluate((b) => b.matches(":focus-visible") && getComputedStyle(b).boxShadow);
+  if (!ring || ring === "none") throw new Error(`the focused button shows ring ${ring}`);
 });
 
 journey("the window takes the open skill's colour, and its source's; Home gives it back (D460)", async (page) => {
@@ -141,6 +141,7 @@ journey("menus: a letter typed to pick a right-click menu item never types into 
   // Codex UX sweep 15: Review was guarded (sweep 14), but a right-click menu was not: E, to reach Edit skill…, replaced
   // the selected skill note with "e" and saved it. Typing goes only where the focus is, app-wide.
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   const pm = page.locator(".skill-note .ProseMirror");
   await pm.waitFor();
   await pm.click();
@@ -423,16 +424,17 @@ journey("⌘K: a match in a skill note opens the skill's note scrolled to the wo
   await until("Esc gives focus back to the note it searched", () => page.evaluate(() => !!document.activeElement?.closest(".skill-note")));
 });
 
-journey("focus comes back to what opened it: the tutor's ✦ after Esc, and a Continue reading row after Esc from its source", async (page) => {
+journey("focus comes back to what opened it: the tutor's ✦ after Esc, and today's reading after Esc from its source", async (page) => {
   const on = (sel: string) => page.evaluate((sel) => !!document.activeElement?.matches(sel), sel);
   await page.locator(".tutor-bubble").focus();
   await page.keyboard.press("Enter");
   await page.locator(".tutor textarea, .tutor [contenteditable=true]").first().waitFor();
   await page.keyboard.press("Escape");
   await until("focus is back on the ✦", () => on(".tutor-bubble"));
+  await readToday(page, TESTING);
   const row = page.locator(".home-read").first();
   await row.locator(".home-open").focus();
-  const title = (await row.innerText()).split("\n")[0]!;
+  const title = (await row.locator(".home-title").innerText()).trim();
   await page.keyboard.press("Enter");
   await page.locator(".doc").waitFor();
   await page.keyboard.press("Escape");
@@ -471,7 +473,8 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await page.locator("textarea.skill-goal").waitFor();
   await page.keyboard.press("Escape");
   await until("focus is back on the goal", () => on(was));
-  await page.getByRole("textbox", { name: "Skill note" }).waitFor({ state: "attached" });
+  await skillTab(page, "Note");
+  await page.getByRole("textbox", { name: "Skill note" }).waitFor();
   await skillTab(page, "Questions");
   const add = page.getByRole("button", { name: "Ask a question" }).first();
   await add.focus();
@@ -487,7 +490,7 @@ journey("ore down at launch: Home's Try again brings back the skills and the sou
   const skills = await skillRows.count();
   await page.addInitScript(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { ls: "The `ore` command isn’t installed.", skills: "The `ore` command isn’t installed.", today: "The `ore` command isn’t installed." }));
   await page.reload();
-  const retry = page.locator(".home-today").getByRole("button", { name: "Try again" });
+  const retry = page.locator(".home-error").getByRole("button", { name: "Try again" });
   await retry.waitFor();
   // Still down: each Try again says so again in the same toast, not one more each press.
   for (let n = 0; n < 3; n++) await retry.click();
@@ -498,9 +501,9 @@ journey("ore down at launch: Home's Try again brings back the skills and the sou
   // A slow answer: the press shows at once that it is trying (real-use round 5: five seconds of the old error).
   await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = { today: 1500 }));
   await retry.click();
-  await page.locator(".home-today").getByRole("button", { name: "Trying again…" }).waitFor({ timeout: 1000 });
+  await page.locator(".home-error").getByRole("button", { name: "Trying again…" }).waitFor({ timeout: 1000 });
   await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: unknown }).__ORE_SLOW);
-  await page.locator(".home-goal").waitFor();
+  await page.locator(".home-path").waitFor();
   await until("the sidebar lists the skills again", async () => (await skillRows.count()) === skills);
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".row").filter({ hasText: TESTING }).first().waitFor();
@@ -779,6 +782,14 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
   await fail(null);
   await page.keyboard.press("Meta+z");
   await until("⌘Z again takes it back", async () => (await title()) === AGENTS);
+  // ⌘1 from the field he is typing in saves the name, as a click away does.
+  await page.locator(".doc-head h1").click();
+  await page.getByLabel("Title").fill("Agents, left by a key");
+  await page.keyboard.press("Meta+1");
+  await page.locator(".doc-head").waitFor({ state: "detached" });
+  await until("the name he left by a key is saved", async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === "Agents, left by a key"));
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z takes that back too", async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === AGENTS));
 });
 
 journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D461)", async (page) => {
@@ -842,7 +853,7 @@ journey("the sidebar slides from where it stood however long the page takes to l
   await until("a key ends it", async () => (await page.locator("[data-leaving], [data-morph]").count()) === 0);
 });
 
-journey("skill page: proof counts fill the icon without levels or optional-use gaps", async (page) => {
+journey("skill page: proof counts show without levels, a ring or optional-use gaps", async (page) => {
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
     const response = await route.fetch();
@@ -855,12 +866,14 @@ journey("skill page: proof counts fill the icon without levels or optional-use g
   if (!(await counts.innerText()).includes("Applied 4")) throw new Error("Applied is missing");
   if (/Used|Part of how I work/.test(await counts.innerText())) throw new Error("optional use looks unfinished");
   if (await page.locator(".skill-level, .skill-badge .gem").count()) throw new Error("memory still earns a level or gem");
-  const arc = Number(await page.locator(".skill-badge .progress-ring .on").getAttribute("stroke-dashoffset"));
-  if (Math.abs(arc - 0.5) > 0.01) throw new Error(`wrong proof share: ${arc}`);
-  await counts.locator(".shown-line").waitFor();
+  if (await page.locator(".skill-badge .progress-ring").count()) throw new Error("the icon wears a ring again (D485)");
+  // The line of it over time shows where the window has room.
+  await page.setViewportSize({ width: 1500, height: 800 });
+  try { await counts.locator(".shown-line").waitFor(); } finally { await page.setViewportSize({ width: 1280, height: 800 }); }
 });
 
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
+  await readToday(page, TESTING);
   // axe-core (MPL-2.0) runs in the page on the rules a row's shape can break: a button inside a button or an
   // option, and a grid's rows and cells. The whole app under every rule is another pass (keyboard-a11y memo).
   const rules = ["nested-interactive", "aria-required-children", "aria-required-parent", "aria-allowed-attr", "aria-allowed-role"];
@@ -872,10 +885,8 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
     }, rules);
     if (bad.length) throw new Error(`${where}: ${bad.length} axe findings: ${bad.slice(0, 4).join("; ")}`);
   };
-  await openSource(page, TESTING);
-  await page.getByRole("button", { name: /^Home/ }).click();
   await page.locator(".home-read").first().waitFor();
-  await page.locator(".home-skill").first().waitFor();
+  await page.locator(".home-thing").first().waitFor();
   await check("Home");
   // The whole row still opens on a click: on its picture, not only its title.
   const read = page.locator(".home-read").first();
@@ -901,19 +912,6 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   if ((await focused()).inSide) throw new Error(`Tab inside the sidebar stopped on another of its items: ${(await focused()).label}`);
   await page.keyboard.press("Shift+Tab");
   await until("⇧Tab comes back to the item he left", async () => (await focused()).label === "Home");
-  const search = page.locator(".sidebar").getByRole("button", { name: "Search", exact: true });
-  if (!await search.count() || await search.locator("kbd").textContent() !== "⌘K") throw new Error("No Search with its shortcut above Home");
-  await page.keyboard.press("ArrowUp");
-  await until("↑ from Home reaches Search", () => search.evaluate((b) => document.activeElement === b));
-  for (const open of [() => page.keyboard.press("Enter"), () => search.click()]) {
-    await open();
-    const input = page.getByRole("dialog", { name: "Command palette" }).locator("input");
-    await until("Search opens the command field with the caret", () => input.evaluate((i) => document.activeElement === i));
-    await page.keyboard.press("Escape");
-    await until("Esc gives the keys back to Search", () => search.evaluate((b) => document.activeElement === b));
-  }
-  await page.keyboard.press("ArrowDown");
-  await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
   // The places are a row of tiles (D460): → and ← move along it, ↓ leaves it for the skills.
   await page.keyboard.press("ArrowRight");
   await until("→ moves to the next tile", async () => (await focused()).label === "Feed");
@@ -976,11 +974,7 @@ journey("a11y: revealing a Fact announces its answer and rating phase (F113)", a
   await page.keyboard.press("Escape");
 });
 
-journey("a11y: Home's ring and the skill page's counts say what they mean on keyboard focus", async (page) => {
-  const count = page.locator('.home-skill[data-id="learning"] .home-shown').first();
-  await page.keyboard.press("Tab");
-  await count.focus();
-  await page.getByRole("tooltip").filter({ hasText: /Explained \d/ }).waitFor();
+journey("a11y: the skill page's counts say what they mean on keyboard focus", async (page) => {
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
   await page.keyboard.press("Tab");
   const counts = page.locator(".skill-shown .shown-counts > span");
@@ -999,24 +993,18 @@ journey("skill page: proof counts stay in a short window", async (page) => {
   if (b.y < 0 || b.y + b.height > 460) throw new Error("proof counts are outside the window");
 });
 
-// F2319 (master's CI, run 50974849158): Tab onto Home's gem count when it sat a few pixels past the
-// window's edge scrolled Home 3 px to show it, and that scroll closed the hint Tab had just opened (a hint closes when
-// its page scrolls), so the count's meaning never showed for him on the keyboard.
+// F2319 (master's CI, run 50974849158): Tab onto a control a few pixels past the window's edge scrolled Home to show it,
+// and that scroll closed the hint Tab had just opened (a hint closes when its page scrolls).
 journey("a11y: a hint opened by Tab stays when that Tab scrolls its control into view", async (page) => {
-  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.locator("button.home-ask").waitFor();
+  const go = page.locator(".home-path .home-go");
+  // The button's top 6 px in view at the bottom of Home, so Tab has to scroll it in.
+  await page.setViewportSize({ width: 1280, height: Math.round((await go.boundingBox())!.y + 6 + 8) });
   try {
-    const level = page.locator('.home-skill[data-id="learning"] .home-shown');
-    await level.waitFor();
-    // The count's top 6 px into view at the bottom of Home, so Tab has to scroll it in.
-    await page.locator(".home").evaluate((home, sel) => {
-      const l = document.querySelector(sel)!.getBoundingClientRect();
-      home.scrollTop += l.top + 6 - home.getBoundingClientRect().bottom;
-    }, '.home-skill[data-id="learning"] .home-shown');
-    const name = page.locator('.home-skill[data-id="learning"] .home-open');
-    await name.evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
-    for (let i = 0; i < 4 && !(await level.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
-    if (!(await level.evaluate((e) => e === document.activeElement))) throw new Error("Tab never reached the count");
-    const hint = page.getByRole("tooltip").filter({ hasText: /Explained \d/ });
+    await page.locator("button.home-ask").evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
+    await page.keyboard.press("Tab");
+    if (!(await go.evaluate((e) => e === document.activeElement))) throw new Error("Tab never reached Start review");
+    const hint = page.getByRole("tooltip").filter({ hasText: "Start review" });
     await hint.waitFor({ timeout: 2000 });
     // The scroll that Tab's focus starts can land after the hint is up, a frame later or more: the same few pixels.
     await page.locator(".home").evaluate((home) => (home.scrollTop += 3));
@@ -1074,7 +1062,7 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
   const row = page.locator(".row").filter({ hasText: TESTING }).first();
   await row.hover();
   await measure(row.locator(".kind-line"));
-  await skillTab(page, "Note");
+  await page.locator(".desk-home").click();
   const strength = page.locator(".skill-shown");
   await strength.hover();
   await measure(strength.locator(".shown-counts > span").first());
@@ -1132,12 +1120,14 @@ journey("⌘K: Tab on a source steps into what can be done with it, typing narro
   // Both titles contain “Testing Effect”. Use the article's first words so it leads even on a
   // fresh library where the lecture was touched more recently. ↓ previews it without a second query.
   const preview = page.getByRole("complementary", { name: "Source preview" });
-  await preview.getByText("Text · Learning, Teaching").waitFor();
+  // The kind, each skill's pill, and a recording's time.
+  const facts = async () => (await preview.locator(".preview-meta > span:not(.chips), .preview-meta .chip-name").allTextContents()).join();
+  await until("the kind and both skills", async () => (await facts()) === "Text,Learning,Teaching");
   await preview.getByText(/^Retrieval practice is the act/).waitFor();
   await page.keyboard.press("ArrowDown");
   await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: "Lecture 4" }).waitFor();
   await preview.getByText(/Today we look at why testing yourself/).waitFor();
-  if (!await preview.getByText("Audio · Learning · 00:00", { exact: true }).count()) throw new Error("The transcript needs its recording time beside the skill");
+  if ((await facts()) !== "Audio,Learning,00:00") throw new Error("The transcript needs its recording time beside the skill");
   if (await input.inputValue() !== "The Testing") throw new Error("Previewing the lecture lost the query");
   await page.keyboard.press("ArrowUp");
   await preview.getByText(/^Retrieval practice is the act/).waitFor();
@@ -1177,16 +1167,13 @@ journey("⌘K: a source is found by its author, as the list's search finds it (F
   await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
 });
 
-journey("narrow window: Home's plan line is whole below Start review, and a source's prequestion head keeps its words together (F383, F382)", async (page) => {
+journey("narrow window: a source's prequestion head keeps its words together (F383, F382)", async (page) => {
   const made = (await ore("add", await textFile("narrow-head.md", "# Narrow head\n\nA source added with no enrich has no prequestions yet."), "--no-enrich")) as { id: string };
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 720, height: 480 });
   try {
     await page.reload();
     await page.getByRole("button", { name: "Home", exact: true }).click();
-    const plan = page.locator(".home-plan").first();
-    await plan.waitFor();
-    if (await plan.evaluate((p) => p.scrollWidth > p.clientWidth + 1)) throw new Error(`Home's plan line is cut off: "${await plan.innerText()}"`);
     await openSource(page, "Narrow head");
     const head = page.locator(".preq-head");
     await head.waitFor();
@@ -1229,16 +1216,16 @@ journey("a toast stands left of the open tutor, never over its field (F447)", as
   const clear = async (how: string) => {
     const [t, u] = [await toast.boundingBox(), await tutor.boundingBox()];
     if (!t || !u) throw new Error(`no toast or no tutor to measure (${how})`);
-    if (t.x + t.width > u.x) throw new Error(`the toast (to x ${Math.round(t.x + t.width)}) is over the ${how} tutor (from x ${Math.round(u.x)})`);
+    if (t.x + t.width > u.x && t.x < u.x + u.width) throw new Error(`the toast (x ${Math.round(t.x)} to ${Math.round(t.x + t.width)}) is over the ${how} tutor (x ${Math.round(u.x)} to ${Math.round(u.x + u.width)})`);
   };
   try {
     await clear("floating");
-    await tutor.getByRole("button", { name: "Dock to the side" }).click();
-    await tutor.getByRole("button", { name: "Float over the page" }).waitFor();
+    await chatMode(page, "Sidebar");
+    await page.locator("aside.tutor:not(.float)").waitFor();
     await clear("docked");
   } finally {
     // The tutor floating again, as every other journey finds it, and the source back in To read.
-    await tutor.getByRole("button", { name: "Float over the page" }).click().catch(() => {});
+    await chatMode(page, "Floating").catch(() => {});
     await page.keyboard.press("Escape");
     await page.keyboard.press("Meta+z");
     await inLibrary(page, [TESTING]);
@@ -1317,7 +1304,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
     (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: Array(12).fill("manual"), search: Array(60).fill("manual") }; // every list asked for until the journey lets them in (two at launch, more on a slow machine: F1029); a search a keystroke at the slowest
   });
   await page.reload();
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.keyboard.press("Meta+k");
   await page.keyboard.type(TESTING);
   await page.keyboard.press("Enter");
@@ -1337,7 +1324,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
 
 journey("⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F1007)", async (page) => {
   type W = { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await loaded(page); // the sources are in: this one is about the text search alone
   await page.evaluate(() => ((window as unknown as W).__ORE_HOLD = { search: Array(60).fill("manual") }));
   await page.keyboard.press("Meta+k");

@@ -4,7 +4,7 @@ What `bun run app:promote` and `bun run app:rollback` check, step by step. The s
 
 ## Promote the everyday Mac build
 
-Only promote a chosen, integrated revision. Run from a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked. Use the pinned Bun, Xcode command line tools, Rust, GitHub CLI with read access to this repo, and Playwright WebKit. Quit Ore and keep the Nightly window visible while it measures the session. The command prints the full commit ID and the rollback command on success.
+The automatic installs (`docs/WORKFLOW.md`) run this same command. By hand, run it from a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked. Use the pinned Bun, Xcode command line tools, Rust, GitHub CLI with read access to this repo, and Playwright WebKit. Quit Ore and keep the Nightly window visible while it measures the session. The command prints the full commit ID and the rollback command on success.
 
 ```bash
 cd ~/Developer/ore
@@ -27,4 +27,4 @@ Quit Ore. From the repo root, give the ID of the build being **removed**. Reuse 
 bun run app:rollback "$candidate"
 ```
 
-Rollback works offline. It checks both signatures and both pairs of hashes against the receipt before exchanging the directories. A missing, changed or unrelated backup is refused. It verifies both directories exchanged places before removing the rejected candidate. The library, its history and the Git checkout stay as they are. If a process was interrupted, keep the release folder intact. A completed exchange can be rolled back. An attempt interrupted before the exchange can be promoted again with fresh checks.
+Rollback pauses automatic installs, or the next pass would put the removed build back. `bun run auto-update install` starts them again. Rollback works offline. It checks both signatures and both pairs of hashes against the receipt before exchanging the directories. A missing, changed or unrelated backup is refused. It verifies both directories exchanged places before removing the rejected candidate. The library, its history and the Git checkout stay as they are. If a process was interrupted, keep the release folder intact. A completed exchange can be rolled back. An attempt interrupted before the exchange can be promoted again with fresh checks.

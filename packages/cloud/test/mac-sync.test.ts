@@ -171,6 +171,34 @@ test("ore sync: on makes a code, join takes it on the other device, and the libr
   expect(existsSync(join(a.root, ".ore", "sync-state.json"))).toBe(false);
 }, 60_000);
 
+test("ore sync stops at a folder found empty and says how to go on; --put-back brings its files back, --emptied deletes its files on the other device (F2162)", async () => {
+  const [a, b] = [await mac("mac-a"), await mac("mac-b")];
+  mkdirSync(a.file("items/2026/s"), { recursive: true });
+  writeFileSync(a.file("items/2026/s/doc.md"), "# A source\n");
+  for (let i = 0; i < 12; i++) writeFileSync(a.file(`cards/c${i}.md`), `question: ${i}\n`);
+  const { code } = await a.ore("sync", "on");
+  await a.ore("sync");
+  await b.ore("sync", "join", code);
+  await b.ore("sync");
+  renameSync(a.file("cards"), a.file(".ore/cards"));
+  mkdirSync(a.file("cards"));
+  expect((await a.ore("sync")).emptied).toEqual([{ folder: "cards", count: 12 }]);
+  await b.ore("sync");
+  expect(existsSync(b.file("cards/c0.md"))).toBe(true);
+  for (const wrong of [["--put-back", "Cards"], ["--put-back", ""], ["--put-back", "cards", "--emptied", "cards"]]) await expect(a.ore("sync", ...wrong)).rejects.toThrow("Give --put-back or --emptied");
+  renameSync(a.file("items/2026"), a.file(".ore/2026"));
+  await expect(a.ore("sync", "--put-back", "cards")).rejects.toThrow("Give all of them at once: items,cards");
+  renameSync(a.file(".ore/2026"), a.file("items/2026"));
+  expect((await a.ore("sync", "--put-back", "cards")).changed).toBe(12);
+  expect(await Bun.file(a.file("cards/c3.md")).text()).toBe("question: 3\n");
+  rmSync(a.file("cards"), { recursive: true });
+  mkdirSync(a.file("cards"));
+  expect((await a.ore("sync", "--emptied", "cards")).emptied).toBeUndefined();
+  await b.ore("sync");
+  expect(existsSync(b.file("cards/c0.md"))).toBe(false);
+  expect((await a.ore("sync", "restore", "--deleted")).restored).toHaveLength(12);
+}, 60_000);
+
 test("ore sync says what's wrong in words: off, or not signed in", async () => {
   const a = await mac();
   await expect(a.ore("sync")).rejects.toThrow(/off on this Mac/);
@@ -225,8 +253,8 @@ test("a linked folder cannot redirect a pulled write or hide a synced child as d
   const a = await mac();
   const b = await mac();
   const name = "skills/linked/note.md";
-  const files = folderFiles(openLibrary(a.root), [name]);
   mkdirSync(a.file("skills"));
+  const files = folderFiles(openLibrary(a.root), [name]);
   symlinkSync(b.root, a.file("skills/linked"));
   await expect(files.write(name, new TextEncoder().encode("secret"), null)).rejects.toThrow();
   expect(existsSync(b.file("note.md"))).toBe(false);
@@ -445,7 +473,7 @@ test("two offline libraries keep every rating, highlight, exercise and both edit
     await device.ore("reindex");
     const exercise = await device.ore("card", "show", card);
     expect(exercise.question).toBe("What comes first?");
-    expect(exercise.history.reviews).toEqual([{ ts: first.ts, rating: 2 }, { ts: next.ts, rating: 3 }]);
+    expect(exercise.history.reviews.map(({ ts, rating }: { ts: string; rating: number }) => ({ ts, rating }))).toEqual([{ ts: first.ts, rating: 2 }, { ts: next.ts, rating: 3 }]);
     const lib = openLibrary(device.root);
     const index = openIndex(lib);
     try {

@@ -156,8 +156,11 @@ export function sweep(phone: boolean) {
   // still cut once any slide (300 ms, `--t-4`) has had time to end. Timed by an animation, which runs on real time: a
   // journey's faked clock fires the page's timers early (fastForward) or never (pause). On a dot of its own, unseen,
   // outside <body>: WebKit never ends an animation with nothing to draw.
+  const dots = new WeakSet<Node>();
   const later = (ms: number) => {
-    const dot = document.documentElement.appendChild(document.createElement("i"));
+    const dot = document.createElement("i");
+    dots.add(dot);
+    document.documentElement.append(dot);
     dot.style.cssText = "position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none";
     return dot.animate([{ opacity: 0 }, { opacity: 0 }], ms).finished.then(() => dot.remove());
   };
@@ -168,6 +171,15 @@ export function sweep(phone: boolean) {
         cut.delete(el);
         const b = el.isConnected && offScreen(el);
         if (b) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+      }));
+  };
+  // Unseen for a moment is a menu's first frame, or its last: a finding only once any fade has had time to end.
+  const unseen = new Map<Element, Promise<void>>();
+  const stillUnseen = (el: Element) => {
+    if (!unseen.has(el))
+      unseen.set(el, later(400).then(() => {
+        unseen.delete(el);
+        if (el.isConnected && live(el) && !moving(el) && seen(el).whole && opacity(el) < 0.05) add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)");
       }));
   };
 
@@ -326,6 +338,8 @@ export function sweep(phone: boolean) {
   };
 
   const look = () => {
+    // Narrowed, with the old, wider layout still standing (F1349, below): every size here is of a page on its way out.
+    if (phone && document.documentElement.clientWidth > innerWidth) return;
     contrast();
     hardCut();
     // A journey that narrows the window (setViewportSize) can be looked at in the moment WebKit has the new
@@ -350,7 +364,7 @@ export function sweep(phone: boolean) {
       if (offScreen(el)) stillCut(el);
       if (!whole) continue;
       cutText(el);
-      if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
+      if (opacity(el) < 0.05) { stillUnseen(el); continue; }
       const t = touch(el);
       if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
       const top = over(el);
@@ -395,8 +409,18 @@ export function sweep(phone: boolean) {
 
   // A press that changes nothing he can see: no element added, removed or changed, no focus moved, nothing scrolled,
   // within a second of it. Not for a field (the caret is its answer) nor for a link out of the app.
+  // A menu opens as its button goes down: on a busy machine it stands there finished before the click comes, so that
+  // press is answered already (F3274).
+  let down: [Element, string | null] | null = null;
+  addEventListener("pointerdown", (e) => {
+    const el = (e.target as Element | null)?.closest?.(CONTROLS);
+    down = el ? [el, el.getAttribute("aria-expanded")] : null;
+  }, true);
   addEventListener("click", (e) => {
     const el = (e.target as Element | null)?.closest?.(CONTROLS);
+    const [pressed, expanded] = down ?? [];
+    down = null;
+    if (el && el === pressed && el.getAttribute("aria-expanded") !== expanded) return;
     if (!el || !live(el) || el.matches("input, textarea, select, [contenteditable='true'], a[href^='http'], a[target]") || el.closest(TEXT)) return;
     // Already what a press would make it (the tab he is on, the choice that is picked): nothing to change.
     if (el.matches('[aria-selected="true"], [aria-checked="true"][role="radio"], [aria-current]:not([aria-current="false"]), [data-state="active"]')) return;
@@ -405,7 +429,10 @@ export function sweep(phone: boolean) {
     const seenChange = () => (changed = true);
     // Its own pressed look fading back is not an answer: a move counts only on something else.
     const seenMove = (m: Event) => { if (!(m.target instanceof Node && el.contains(m.target))) changed = true; };
-    const mo = new MutationObserver(seenChange);
+    // The sweep's own waiting (`later`) is no answer either.
+    const mo = new MutationObserver((all) => {
+      if (all.some((m) => !dots.has(m.target) && !(m.type === "childList" && [...m.addedNodes, ...m.removedNodes].every((n) => dots.has(n))))) changed = true;
+    });
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     for (const t of ["scroll", "focusin", "focusout", "pagehide", "play", "pause"]) addEventListener(t, seenChange, { capture: true, once: true });
     for (const t of ["animationstart", "transitionrun"]) addEventListener(t, seenMove, true);
@@ -420,7 +447,7 @@ export function sweep(phone: boolean) {
   // A press whose call is still out two seconds on (the rule is a second; two keeps a slow CI machine's ordinary
   // calls out of it), with nothing in view that says so: a toast, a working line, a bar, a busy or a switched-off control.
   // A toast counts only while it is a long step's (its Spinner): a done one's words are no wait.
-  const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .waiting';
+  const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .waiting, [aria-label="Stop the reply"]'; // the last: a reply's words come in place of its dots
   // The commands that can take long (the AI, the network, work on the Mac): apps/desktop/test/waits.test.ts's SLOW and
   // feed, less the waits that list marks background (`models`) and `dig`, whose read and slow ask can't be told apart
   // from here (its ask's status is checked there). A write that is quick in use but held by a journey is not a wait.
@@ -472,7 +499,7 @@ export function sweep(phone: boolean) {
     look();
     ring();
     keyRing();
-    await Promise.all([...cut.values(), ...dim.values()]);
+    await Promise.all([...cut.values(), ...dim.values(), ...unseen.values()]);
     return [...found.values()];
   };
 }

@@ -2,6 +2,7 @@
 // runs inside the app. The screens call `ore(...args)` exactly as on the Mac (D30); only this
 // module differs. node:fs, node:path, node:os, node:util and bun:sqlite are swapped for the phone
 // versions in vite.config.ts.
+import type { Answer } from "../../../../packages/core/src/sync/client";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { parseArgs } from "@pkgjs/parseargs";
@@ -300,10 +301,10 @@ export const pull = () =>
 
 /** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
-const sync = (manual = false) => syncNow(ROOT, exclusive, manual).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
+const sync = (manual = false, emptied?: Answer) => syncNow(ROOT, exclusive, manual, emptied).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
 function keepSyncing() {
   const run = () => void sync();
-  addEventListener("ore:sync-request", () => void sync(true)
+  addEventListener("ore:sync-request", (e) => void sync(true, (e as CustomEvent<Answer | null>).detail ?? undefined)
     .catch((e) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text: e instanceof Error ? e.message : String(e), kind: "error" } })))
     .finally(() => dispatchEvent(new Event("ore:sync-checked"))));
   addEventListener("visibilitychange", () => document.hidden && run());

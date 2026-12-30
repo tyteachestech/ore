@@ -41,6 +41,26 @@ export class RowSensor extends PointerSensor {
  *  title sat above the hand (real-use round 5). */
 export let pointer: { x: number; y: number } | undefined;
 if (typeof window !== "undefined") for (const t of ["pointermove", "pointerup"] as const) window.addEventListener(t, (e) => void (pointer = { x: e.clientX, y: e.clientY }), true);
+/** While a button or finger is down: settles once it is up and its click has been handled. */
+let press: Promise<void> | undefined;
+if (typeof window !== "undefined") window.addEventListener("pointerdown", () => {
+  press ??= new Promise((ok) => {
+    const ends = ["pointerup", "pointercancel", "pointermove", "blur"] as const;
+    const up = (e: Event) => {
+      // The window's own blur (he left the app mid-press), not that of the control he was on before.
+      if (e.type === "blur" && e.target !== window) return;
+      // A move with nothing down: macOS kept the pointer-up to itself (the window was dragged by its top).
+      if (e.type === "pointermove" && (e as MouseEvent).buttons) return;
+      for (const t of ends) window.removeEventListener(t, up, true);
+      // The click comes just after; on the iPhone a moment later.
+      setTimeout(() => (press = undefined, ok()), 50);
+    };
+    for (const t of ends) window.addEventListener(t, up, true);
+  });
+}, true);
+/** Waits out a press under way, for an answer that would move what he is pressing: let go over what came in its place,
+ *  the press did that instead. */
+export const letGo = (): Promise<void> | undefined => press;
 /** The sidebar skill under the pointer (`data-drop-skill`): where a dragged source would be filed. */
 export const skillUnder = (): string | null => (pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>("[data-drop-skill]")?.dataset.dropSkill) || null;
 

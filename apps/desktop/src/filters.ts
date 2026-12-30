@@ -1,4 +1,4 @@
-import type { Item } from "./ore";
+import type { Item, Skill } from "./ore";
 
 // Filters on All sources (D286), Linear's: each field narrows by any of its values
 // picked, and fields narrow together.
@@ -63,6 +63,9 @@ export function toggle(filters: Filter[], field: Field, value: string, keep = fa
 
 /** Filters with the fields left empty while a list was open taken out. */
 export const settled = (filters: Filter[]) => (filters.some((f) => !f.values.length) ? filters.filter((f) => f.values.length) : filters);
+
+/** The skill a filter holds when it holds just one: its tag draws the icon too. */
+export const oneSkill = (f: Filter, skills: Skill[]) => (f.field === "skill" && f.values.length === 1 ? skills.find((s) => s.id === f.values[0]) : undefined);
 
 /** What a chip says it holds: the one value, or how many. */
 export function summary(f: Filter, label: (v: string) => string): string {

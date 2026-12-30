@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
 import { failNext, answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, skillTab, startReview, TESTING, tryPage, tryRow, type TryRec, until, whatHappened } from "../harness";
 
-journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
+journey("try it: 3 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
   await select(page, "Each successful retrieval changes the memory itself");
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   const sw = page.getByRole("dialog", { name: "Highlight" }).getByRole("button", { name: "Try it" });
   await until("Try it is on", async () => (await sw.getAttribute("aria-pressed")) === "true");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
@@ -55,10 +55,11 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.reload();
   await openTry();
   await round.waitFor();
-  // Over the note it is the one he is on, with what happened the last time (D472).
-  await skillTab(page, "Note");
-  const now = page.locator(".desk-cell[data-kind=try]").filter({ hasText: PLAN });
-  await now.filter({ hasText: "Last time: Caught two gaps before recording" }).click();
+  // On the overview it is the one he is on, with how far it has come and what happened the last time.
+  await page.locator(".desk-home").click();
+  const now = page.locator(".sh-plan").filter({ hasText: PLAN });
+  await now.filter({ hasText: "Caught two gaps before recording" }).locator(".sh-steps [aria-current]", { hasText: "Used" }).waitFor();
+  await page.locator(".sh-try").getByRole("button", { name: "I used it" }).click();
   await whatHappened(page).fill("Faster this time");
   await page.getByRole("button", { name: "Save", exact: false }).last().click();
   await until("the second use is kept", async () => ((await ore("tries")) as { note?: string; uses?: unknown[] }[]).find((t) => t.note === PLAN)?.uses?.length === 2);
@@ -70,7 +71,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   const tool = page.getByRole("region", { name: "Part of how I work" }).locator(".desk-row").filter({ hasText: PLAN });
   await tool.waitFor();
   // Real use has its own line on the page, beside the gems and never in them.
-  await skillTab(page, "Note");
+  await page.locator(".desk-home").click();
   await page.locator(".skill-shown").getByText("Part of how I work 1", { exact: true }).waitFor();
   if (await now.count()) throw new Error("a try that is his is still the one in the works");
   // ⌘Z takes it back: it is the one he is trying again, with its two uses.
@@ -163,10 +164,10 @@ journey("forge: a try typed with no passage waits, Try this now swaps it in, and
   await until("the row is gone", async () => (await row.count()) === 0);
   await page.locator(".toast").filter({ hasText: "Removed" }).getByRole("button", { name: "Undo" }).click();
   await row.waitFor();
-  // Back steps through the pages like any view: the tries he had open, then the note.
+  // Back steps through the pages like any view: the tries he had open, then the overview.
   const back = page.getByRole("button", { name: "Back", exact: true }).first();
-  for (let n = 0; n < 6 && !(await page.locator(".desk-strip").isVisible()); n++) (await back.click(), await Bun.sleep(150));
-  await page.locator(".desk-strip").waitFor();
+  for (let n = 0; n < 6 && !(await page.locator(".sh-try").isVisible()); n++) (await back.click(), await Bun.sleep(150));
+  await page.locator(".sh-try").waitFor();
 });
 
 /** The Dig at the goal, from the page's Recall. */
@@ -258,7 +259,7 @@ journey("try it: a plan written just before the skill page opens shows there onc
   await openSource(page, TESTING);
   await select(page, "explaining an idea aloud all count"); // a passage no other journey highlights
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Explain it aloud on the walk home");
   // Try it has saved, in the library, not only no read left in flight: on a slow runner its write was still to come, the
@@ -285,7 +286,7 @@ journey("try it: a plan written while its highlight is still being made shows on
   await hold(page, "highlight"); // the highlight itself is still being made when he goes
   await select(page, "FSRS models stability and difficulty");
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Check stability before each exam");
   await page.keyboard.press("Enter");
@@ -325,7 +326,7 @@ journey("try it: a plan typed and left unsent (he clicks away) shows on the skil
   await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
   await select(page, "what separates a story from a list of events"); // the preceding phrase has a saved try already
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Outline the next talk as a spine");
   // Try it has saved, in the library: on a slow runner its write was still to come and the hold below took it (F2294, as F2284).
@@ -343,13 +344,13 @@ journey("try it: a plan typed and left unsent (he clicks away) shows on the skil
   await until("the try shows its plan once it saves", async () => (await tryRow(page, "Outline the next talk as a spine").count()) === 1);
 });
 
-journey("try it: 4 on the reading focus makes a try that shows on a skill page opened while it saves", async (page) => {
+journey("try it: 3 on the reading focus makes a try that shows on a skill page opened while it saves", async (page) => {
   await openSource(page, "A very long title about the neuroscience of habit formation");
   await page.locator(".doc").getByText("Habits form when a cue").waitFor();
   await loaded(page);
   await hold(page, "highlight");
   await page.keyboard.press("ArrowDown"); // the reading focus, on the source's first line
-  await page.keyboard.press("4"); // a try of it, in one `ore highlight --intent apply`
+  await page.keyboard.press("3"); // a try of it, in one `ore highlight --intent apply`
   await until("the try is being made", () => isHeld(page, "highlight"));
   await page.keyboard.press("Escape");
   const read = answered(page, "tries");
@@ -571,7 +572,7 @@ journey("skill page: the app reopens in the Forge or on the try he was on, as th
   if (!(await tryPage(page).locator("h1").innerText()).includes("Draw the idea")) throw new Error("it reopened on another try");
   // Another skill still opens on its own page.
   await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-  await page.locator(".desk-strip").waitFor();
+  await page.locator(".sh-try").waitFor();
 });
 
 journey("try: a plan line whose save failed is still in its field after the app is opened again (real-use round 5)", async (page) => {

@@ -179,6 +179,7 @@ describe("card remixing (D66)", () => {
     expect(said("By Dan Gilbert's argument, what will they feel?", "What, by Dan Gilbert's argument, what fades?")).toBeNull();
     expect(said("In Czyż and colleagues' meta-analysis, who gained?", "What did tests in Czyż and colleagues' meta-analysis show?")).toBeNull();
     expect(said("You try something new. How would you check?", "You learn something new. How would you begin?")).toBeNull();
+    expect(said("Going by the NHS advice, what would you change first?", "Going by the NHS advice, when is a nap too long?")).toBeNull();
     // A day after "by" is no one's name.
     expect(said("By Friday the team must deliver.", "By Friday the team must deliver what?")).toBe("by friday the team must");
     // The same question in pieces too short to share a run is still the same question.
@@ -188,12 +189,33 @@ describe("card remixing (D66)", () => {
     expect(sharedRun(war.question, war)).toBe("in world war two the");
     const ok = goodWriter("planning a YouTube explainer");
     expect(variantProblem(c, ok, [])).toBeNull();
+    for (const blank of ["", " \n\t", "　"]) for (const v of [{ question: blank }, { answer: blank }, { setting: blank }, { points: [ok.points[0]!, { text: blank, tests: 1 }] }])
+      expect(variantProblem(c, { ...ok, ...v }, [])).toContain("blank");
     expect(variantProblem(c, { ...ok, points: [{ text: "x", tests: 0 }, { text: "y", tests: 7 }] }, [])).toContain("index");
     expect(variantProblem(c, { ...ok, points: [{ text: "x", tests: 0 }] }, [])).toContain("2 to 4");
     expect(variantProblem(c, { ...ok, type: "name-it" }, [])).toContain("type");
     expect(variantProblem(c, ok, [{ type: "predict", setting: "Planning a YouTube explainer" }])).toContain("setting");
     expect(variantProblem(c, ok, [], "new-case")).toContain("differ");
     expect(variantProblem(c, { ...ok, question: `${CONCEPT.question} Think of a video.` }, [])).toContain("repeats");
+  });
+
+  test("F3311: a version written with a blank question is written again, and one saved blank never comes to Review", async () => {
+    const lib = await tempLibrary();
+    const c = await concept(lib);
+    const id = c.meta.id;
+    await review(lib, id, 3);
+    await review(lib, id, 3);
+    const good = goodWriter("a podcast");
+    fakeClaude([{ ...good, question: " \t\n " }, good, pass, goodWriter("a newsletter", "predict"), pass]);
+    expect((await remixCard(lib, id)).written).toHaveLength(2);
+    const [first, second] = readVariants(lib, id);
+    expect(first!.question).toBe(good.question);
+    // Blank newer copies on disk: the original comes back, not the older wording, and two more are due.
+    appendJsonl(paths.variants(lib, id), { ...first!, rev: 2, question: "" });
+    appendJsonl(paths.variants(lib, id), { ...second!, rev: 2, rubric: ["A real point", " \t"] });
+    expect(reviewVersion(lib, c)).toBeNull();
+    expect(cardsToRemix(lib, [c])).toEqual([id]);
+    expect(readVariants(lib, id).map((v) => v.rev)).toEqual([2, 2]);
   });
 
   test("remixCard writes two ahead: a failed code check is retried, a checker no is kept with its reason", async () => {

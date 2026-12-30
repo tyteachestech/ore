@@ -18,7 +18,7 @@ export const unreachable = (host: string) => (e: unknown): never => {
  *  a page that answered with a refusal. */
 export const unanswered = (host: string) => (e: unknown): never => {
   const said = e instanceof Error ? `${(e as { code?: string }).code ?? ""} ${e.name} ${e.message}` : "";
-  const hungUp = /ECONNRESET|socket connection was closed|stream error/i.test(said);
+  const hungUp = /ECONNRESET|socket connection was closed|stream error|HTTP\/?2/i.test(said);
   if (!hungUp && !/TimeoutError|timed? ?out/i.test(said)) return unreachable(host)(e);
   throw Object.assign(new Error(`${host} ${hungUp ? "hung up on Ore" : "didn’t answer Ore"}: some sites only answer a web browser. Open the page in your browser and ${FROM_TAB}, or paste its text here instead.`), { name: "Unanswered" });
 };
@@ -140,6 +140,9 @@ const SET = "0123456789+−–-=():abcdefghijklmnopqrstuvwxyz";
 const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾˸ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
 /** A short power or index in the letters that are set raised or lowered; none when one of its characters has none. */
 export function raised(kind: "sup" | "sub", text: string): string | undefined {
+  // A chord's kind (△⁷, °⁷, ⌀⁷) has no raised letter of its own, and "G^(△7)" is not how one is written.
+  const chord = kind === "sup" && /^([°º△▵∆Δø⌀∅⦰])(\d{1,2})$/u.exec(text);
+  if (chord) return chord[1]! + raised("sup", chord[2]!);
   // The numbers of several notes ("12,13") stay apart.
   const letters = [...text].map((c) => (/[,\s]/.test(c) ? c : RAISED[kind][SET.indexOf(c)]?.trim()));
   return text && text.length <= 12 && letters.every(Boolean) ? letters.join("") : undefined;

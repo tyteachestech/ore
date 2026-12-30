@@ -14,65 +14,6 @@ const width = async (page: Page, w: number, h = 800) => {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(300); // the panes measure themselves
 };
-const AUTHOR = "بودكاست التعلّم";
-
-journey("worst case: Home's skill groups are level and evenly spaced, two minutes stands beside Start review, and a ring's hint opens alone", async (page) => {
-  const wrong: string[] = [];
-  const letter = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Q")!;
-  await ore("edit", letter.id, "--author", AUTHOR);
-  // Groups of two, two and four: WebKit breaks the columns between them where it kept the last one's margin.
-  await ore("skills", "set", "machine-learning", "--collection", "Life");
-  // No exercise here has been explained on two days: give each skill its ring.
-  await page.route(/\/ore$/, async (route) => {
-    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
-    const response = await route.fetch(), json = (await response.json()) as { skills: object[] };
-    await route.fulfill({ response, json: { ...json, skills: json.skills.map((s) => ({ ...s, shown: { explained: 1868, applied: 2400, used: 32, habit: 12, history: [] } })) } });
-  });
-  await page.reload();
-  await page.locator(".home-short").waitFor();
-  const by = page.locator(".home-by", { hasText: AUTHOR });
-  await by.waitFor();
-
-  // An author written right to left: the dot stands before the name, as before any other.
-  const gap = await by.evaluate((el) => {
-    const words = document.createRange();
-    words.selectNodeContents(el);
-    return words.getBoundingClientRect().left - el.previousElementSibling!.getBoundingClientRect().right;
-  });
-  if (gap < 9) wrong.push(`${gap}px stand between an Arabic author and what is before it`);
-
-  const groups = () => page.locator(".home-skill-col > div").evaluateAll((all) => all.map((g) => {
-    const r = g.getBoundingClientRect();
-    return { name: g.querySelector("h2")!.textContent!, left: Math.round(r.left), top: Math.round(r.top), head: Math.round(g.querySelector("h2")!.getBoundingClientRect().top), over: Math.round(g.querySelector("h2")!.getBoundingClientRect().top - r.top) };
-  }));
-  for (const w of [1280, 720]) {
-    await width(page, w);
-    const [go, short] = [await box(page.locator(".home-go")), await box(page.locator(".home-short"))];
-    if (Math.abs(go.y - short.y) > 1 || short.x < go.right) wrong.push(`at ${w} "2 minutes" is not beside Start review`);
-    const all = await groups();
-    const columns = [...new Set(all.map((g) => g.left))].map((left) => Math.min(...all.filter((g) => g.left === left).map((g) => g.head)));
-    if (columns.length !== (w > 760 ? 2 : 1)) wrong.push(`at ${w} the skills stand in ${columns.length} columns`);
-    if (Math.max(...columns) - Math.min(...columns) > 1) wrong.push(`at ${w} the columns start at ${columns}`);
-    if (new Set(all.map((g) => g.over)).size > 1) wrong.push(`at ${w} the room over each heading differs: ${all.map((g) => `${g.name} ${g.over}`)}`);
-  }
-
-  await width(page, 1280);
-  const tile = page.locator(".home-skill", { has: page.locator(".home-shown") }).first();
-  await tile.scrollIntoViewIfNeeded();
-  await tile.locator(".home-open").hover();
-  await page.locator(".skill-fan").waitFor();
-  await tile.locator(".home-shown").hover();
-  await page.locator(".hint").waitFor();
-  await page.waitForTimeout(400); // past the fan's own delay
-  if (await page.locator(".skill-fan").count()) wrong.push("the due questions stay open under the ring's hint");
-  await page.mouse.move(2, 2);
-  await page.locator(".skill-fan, .hint").first().waitFor({ state: "detached" });
-  await tile.locator(".home-open").focus();
-  for (let i = 0; i < 3 && !(await tile.locator(".home-shown").evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
-  await page.waitForTimeout(800); // both hints' delays
-  if (await page.locator(".skill-fan").count()) wrong.push("the due questions open on the focused ring");
-  none(wrong);
-});
 
 journey("worst case: a long collection's name ends before its arrow, ⋯ and + when the keyboard is on it", async (page) => {
   const head = page.locator(".side-head", { hasText: "Continuing professional" });
@@ -164,11 +105,11 @@ journey("worst case: a skill's proof counts fit beside its goal", async (page) =
     if (await page.locator(".desk-head-row").evaluate((e) => e.scrollWidth > e.clientWidth)) wrong.push(`at ${w} the header's first line runs out of the window`);
     // What is in the bar above it stands side by side, whole or gone (F3232).
     const over = await page.locator(".desk-bar").evaluate((bar) => {
-      const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .desk-tabs")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
-      return shown.some((r, i) => i > 0 && r.left < shown[i - 1]!.right - 1);
+      const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .skill-goal, .skill-shown")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+      return shown.some((r, i) => shown.slice(0, i).some((o) => r.left < o.right - 1 && o.left < r.right - 1 && r.top < o.bottom - 1 && o.top < r.bottom - 1));
     });
     if (w >= 1280 && (await page.locator(".desk-bar .skill-name button").evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.clientWidth - 11; }))) wrong.push(`at ${w} the name is cut with room to spare`);
-    if (over) wrong.push(`at ${w} the bar's name, importance and tabs lie over each other`);
+    if (over) wrong.push(`at ${w} the bar's name, importance, goal and progress lie over each other`);
     const lines = await level.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(e.getBoundingClientRect().height / Math.max(...[...r.getClientRects()].map((x) => x.height))); });
     if (lines > 1) wrong.push(`at ${w} the level takes ${lines} lines`);
   }

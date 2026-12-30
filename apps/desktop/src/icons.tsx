@@ -73,6 +73,8 @@ export const CaretDown = line("CaretDown");
 export const CaretLeft = line("CaretLeft");
 
 export const CaretRight = line("CaretRight");
+export const CaretsRight = line("CaretsRight");
+export const At = line("At");
 
 export const CaretUp = line("CaretUp");
 
@@ -255,3 +257,6 @@ export const Sigma = line("Sigma");
 export const CalendarBlank = line("CalendarBlank");
 
 export const Volume = line("Volume");
+
+/** The ambience radio: a set with its aerial up, a speaker and a dial. Ours, drawn on the same 24 grid. */
+export const RadioIcon = draw(<path d="M18.9 2.1a1 1 0 0 1-.55 1.3L12.2 6H18a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9c0-1.4.95-2.57 2.25-2.9L17.6 1.55a1 1 0 0 1 1.3.55M9 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8m0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4m7-1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m-1 5a1 1 0 1 0 0 2h2a1 1 0 1 0 0-2z" fillRule="evenodd" />);

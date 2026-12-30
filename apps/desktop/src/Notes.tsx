@@ -33,9 +33,9 @@ type MyNotes = {
   /** Writes a pending edit now; false when the save failed (already reported). Every other write
    *  to notes.md waits for it. */
   flush: () => Promise<boolean>;
-  /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D441); resolves
+  /** `ore notes --append` under `heading`, or before the first one with none given (`at`: the note's part of that place, from 0, D441); resolves
    *  false when it failed (already reported). */
-  append: (text: string, heading: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`). */ stepless?: boolean) => Promise<boolean>;
+  append: (text: string, heading?: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`): resolves true only when this put it there, so a line he already had stays. */ stepless?: boolean) => Promise<boolean>;
   /** Takes one whole line back out, if it still stands as it was written; nothing if he has changed it since. */
   strike: (line: string) => Promise<void>;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
@@ -212,32 +212,33 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   );
 
   const append = useCallback(
-    async (t: string, heading: string, at?: number, stepless = false) => {
+    async (t: string, heading?: string, at?: number, stepless = false) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
       const mine = saved.current;
       try {
-        // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
-        const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         const add = async () => {
-          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
+          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), ...(heading === undefined ? [] : [opt("heading", heading)]), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
           if (r.kept_from_feed) kept.current?.();
           // Typed in while it was on its way (a Dig closed over the note): his words stay, and their save merges it in.
           if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(r.text);
           else opened.current.set(key, r.text);
-          return r.text;
+          return r;
         };
+        if (stepless) return !!(await add()).added;
+        // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
+        const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
-        if (before === undefined || stepless) return (await add(), true);
+        if (before === undefined) return (await add(), true);
         // His typing before it is a step of its own, under this one: so it goes on first, and stays (it is saved)
         // if the append then fails.
         checkpoint(key, before);
         // The step writes the file itself (--base keeps what he has typed since).
         let after: string | undefined;
         return await change(notify, {
-          message: `Added “${heading}” to the note`,
+          message: heading ? `Added “${heading}” to the note` : "Added to the note",
           kind: "quiet",
-          write: async (on) => (after === undefined ? void (after = await add()) : put(key, on ? after : before, on ? before : after)()),
+          write: async (on) => (after === undefined ? void (after = (await add()).text) : put(key, on ? after : before, on ? before : after)()),
         });
       } catch (e) {
         notify(errorText(e), "error");
@@ -575,6 +576,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   const loaded = notes.text !== null;
   /** True until the saved place is put back: scrolls before then (the panel changing what it holds) aren't his. */
   const restoring = useRef(true);
+  const mark = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -583,15 +585,29 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     return () => el.removeEventListener("scroll", keep);
   }, [key, scroller]);
   // Text from outside the editor (a saved recall, ⌘Z) draws it anew, empty for a few frames: his place is put back.
-  useLayoutEffect(() => void (restoring.current = true), [notes.version]);
+  // Feedback standing under the note waits out of sight till then: the note came in above it and pushed its × from
+  // under his press (F3254).
+  useLayoutEffect(() => {
+    restoring.current = true;
+    mark.current!.dataset.settling = "";
+  }, [notes.version, key]);
   useEffect(() => {
     const el = scroller.current;
     if (!loaded || !el) return;
     const want = Number(load(key) ?? 0) || 0;
-    // The editor lays out over a few frames: set it until the panel is tall enough to hold it.
+    // The editor lays out over a few frames: set it until the panel is tall enough to hold it. The frames count from
+    // when it is drawn: on a busy machine that alone took over a second, and the note opened at its top.
     let n = 0;
+    const since = performance.now();
     let raf = 0;
-    const stop = () => void (restoring.current = false);
+    let stood = -1;
+    const stop = () => {
+      restoring.current = false;
+      // A scroll in the last frame before this was his, and `keep` let it pass as ours.
+      if (stood >= 0 && Math.abs(el.scrollTop - stood) > 1) save(key, String(Math.round(el.scrollTop)));
+      delete mark.current?.dataset.settling;
+    };
+    const drawn = () => !notes.text?.trim() || !!el.querySelector(".ProseMirror")?.textContent;
     const put = () => {
       // A chapter's prompts opened with the note: their place wins (NoteEditor's `scaffold`).
       if (el.querySelector(".ghost")) return stop();
@@ -602,7 +618,8 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
         return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
       }
       el.scrollTop = want;
-      if (Math.abs(el.scrollTop - want) > 1 && ++n < 60) raf = requestAnimationFrame(put);
+      stood = el.scrollTop;
+      if (drawn() ? Math.abs(el.scrollTop - want) > 1 && ++n < 60 : performance.now() - since < 15_000) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };
     // He scrolls first: his place wins.
@@ -613,6 +630,8 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   }, [loaded, key, scroller, notes.version]);
   return (
     <>
+      {/* First, not round the feedback: the highlight popup measures the panel's last child to stay off his words. */}
+      <i ref={mark} hidden />
       <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />
       {tail}
       <LinkedFrom target={target} onOpen={onOpen} />

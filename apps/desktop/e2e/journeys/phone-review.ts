@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab, phoneTries } from "../harness";
+import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab, phoneTries, phoneNote } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -7,7 +7,7 @@ journey("phone: a slow check-in does not block starting the exercises", async (p
   await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
   await settled(page);
   await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: { tries: 60000 } }); });
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   await page.locator(".review").getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor();
   const skip = page.getByRole("button", { name: "Skip check-in" });
@@ -44,7 +44,7 @@ journey("phone: the check-in before a session asks about what he is trying, its 
       throw new Error(`Test audio reaches the speakers: Web Audio output is ${output.constructor.name}, media muted=${clip.muted}`);
     }
   });
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const ask = page.locator(".checkin");
   await ask.waitFor();
@@ -65,7 +65,7 @@ journey("phone: the check-in before a session asks about what he is trying, its 
 
 journey("phone: in Review the buttons he taps on every exercise sit at the foot of the screen, and what the last answer won stands above them (F137)", async (page) => {
   // How sure he is, then the ratings, sat mid-screen with the bottom 40% empty: a reach for one thumb.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const foot = (sel: string) => page.locator(sel).evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom));
   let seen = 0;
@@ -118,7 +118,7 @@ journey("phone: Review's confidence labels stay in their buttons at the largest 
   // At iOS's largest text "Think so" wrapped and its "so" hung below the button, which kept the Mac's 40px height;
   // Open in source stayed the Mac's 24px link, and a tap just off it did nothing.
   await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const reach = (e: HTMLElement): [number, number] => {
     const r = e.getBoundingClientRect();
@@ -196,14 +196,12 @@ journey("phone: every screen's text follows the iPhone's text size, and Start re
   if (Math.abs(body - 20) > 0.1 || Math.abs(larger - 20 * (1 + 0.353 * 0.75)) > 0.2) throw new Error(`the reader's text went from ${body}px to ${larger}px at 1.353`);
 }, "phone");
 
-journey("phone: a long press on a skill, on Today or in Skills, opens the skill's menu, and Review this skill reviews it", async (page) => {
+journey("phone: a long press on a skill opens the skill's menu, and Review this skill reviews it", async (page) => {
   // Tyler 2026-11-12: skills had no menu on the phone at all. The Mac's right-click, less Delete.
-  await press(page, page.locator(".home-skill").first());
-  for (const name of ["Open", "Review this skill", "Edit skill…", "Importance", "Archive skill"]) await page.getByRole("menuitem", { name }).waitFor();
-  if (await page.getByRole("menuitem", { name: /Delete/ }).count()) throw new Error("Delete skill is on the phone's menu");
-  await page.keyboard.press("Escape");
   await phoneTab(page, "Skills");
   await press(page, page.locator(".phone-skills section button").first());
+  for (const name of ["Open", "Review this skill", "Edit skill…", "Importance", "Archive skill"]) await page.getByRole("menuitem", { name }).waitFor();
+  if (await page.getByRole("menuitem", { name: /Delete/ }).count()) throw new Error("Delete skill is on the phone's menu");
   await tap(page, page.getByRole("menuitem", { name: "Review this skill" }));
   await page.locator(".phone-full .review, .phone-full .empty-state, .phone-full .loading").first().waitFor();
 }, "phone");
@@ -268,7 +266,7 @@ journey("phone: Settings on Today changes the daily goal and the reminder, and t
 }, "phone");
 
 journey("phone: a goal changed in Settings shows on Today on the way back, without a relaunch (Codex sweep 4)", async (page) => {
-  const of = page.locator(".home-today .goal-of");
+  const of = page.locator(".home-path h1.home-time");
   await of.waitFor();
   const was = await of.innerText();
   const want = was.includes("of 5 min") ? "15" : "5";
@@ -284,10 +282,10 @@ journey("phone: a goal changed in Settings shows on Today on the way back, witho
 }, "phone");
 
 journey("phone: ⌘Z on a rating after leaving Review puts Today's minutes back (F159)", async (page) => {
-  const ring = page.locator(".home-goal [aria-label$='minutes today']").first();
+  const ring = page.locator(".home-path [aria-label$='minutes today']").first();
   await ring.waitFor();
   const before = await ring.getAttribute("aria-label");
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
   await sure.waitFor();
@@ -320,7 +318,7 @@ journey("phone: the mole's note that the goal is met never covers the buttons he
   await tap(page, page.getByRole("radiogroup", { name: "Minutes a day" }).getByRole("radio", { name: "5", exact: true }));
   await tap(page, page.locator(".phone-back"));
   await page.locator(".phone-settings").waitFor({ state: "detached" });
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const note = page.locator(".phone-full .review-goal");
   const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
@@ -362,7 +360,6 @@ journey("phone: a rating still saves after the clock is set back (F183)", async 
   await page.reload();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
-  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const rate = async () => {
     const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
     await sure.waitFor();
@@ -390,7 +387,7 @@ journey("phone: a rating still saves after the clock is set back (F183)", async 
 journey("phone: a review goes on, and ends on its end screen, while today can't be read", async (page) => {
   const fail = (on: boolean) => page.evaluate((on) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = on ? { today: "The library is busy." } : {}), on);
   const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   await sure.waitFor();
   await fail(true);
@@ -404,16 +401,22 @@ journey("phone: a review goes on, and ends on its end screen, while today can't 
   await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   await sure.waitFor();
   await fail(false);
+  // Home's next question is held: its unseen button takes the focus from Done all the same (VoiceOver's place).
+  await page.evaluate("window.__ORE_SLOW = { due: new Promise((ok) => (window.__DUE = ok)) }");
   await tap(page, page.getByRole("button", { name: "Leave review" }));
   await page.locator(".review-end").waitFor();
   await tap(page, page.locator(".review-foot").getByRole("button", { name: "Done" }));
   await until("Review is closed", async () => !(await page.locator(".phone-full .review").count()));
+  await page.locator(".home-title.waits").waitFor({ state: "attached" });
+  await until("Start review has the focus", () => page.locator(".home-go").evaluate((e) => e === document.activeElement));
+  await page.evaluate("window.__DUE()");
+  await page.locator(".home-ask").waitFor();
 }, "phone");
 
 journey("phone: the last rating of a review shows the end screen, not Wrapping up", async (page) => {
   // The phone's `ore` runs in the page, so a rating saves inside the tap's own event: the queue emptied while
   // Review was still busy, and the end screen waited for a tap on Close.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last()); // the picker's, every skill ticked
   const rates = ["Again", "Hard"];
   for (let i = 0; ; i++) {
@@ -444,7 +447,7 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
 
 // D373 on the phone: the count is a 44 pt tap above Done, and the list has its own Back.
 journey("phone: the end screen's count of misses is a 44 pt tap that lists each missed question with its answer, and Back returns", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const full = page.locator(".phone-full");
   const noIdea = full.locator("button:visible").filter({ hasText: /^No idea/ });
@@ -491,7 +494,7 @@ journey("phone: finishing a source says its exercises are drafted on the Mac, no
 
 journey("phone: Review's ⋯ on an Explain being typed opens over the keyboard's place, and the draft stays (F53)", async (page) => {
   // Its sheet opened behind the keyboard: the field kept focus, so the keyboard stayed up over it (Mail and Notes put it away).
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await page.locator(".review-pick").waitFor();
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   await page.locator(".review-q").waitFor();
@@ -530,7 +533,7 @@ journey("phone: Review's ⋯ on an Explain being typed opens over the keyboard's
 
 journey("phone: Review's ⋯ puts an exercise off with Later before its answer, and edits it after (D235)", async (page) => {
   // The phone's Review had no Later (D192 kept it on the Mac) and Edit only in a toolbar beside Ask, which needs the Mac.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await page.locator(".review-pick").waitFor();
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const q = page.locator(".review-q");
@@ -551,7 +554,7 @@ journey("phone: Review's ⋯ puts an exercise off with Later before its answer, 
 
 journey("phone: Review's ⋯ is as strong as ×, and Edit exercise's question stays under the head with the keyboard up", async (page) => {
   // the ⋯ beside × was three specks; its ink now weighs what ×'s does.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await page.locator(".review-pick").waitFor();
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   await page.locator(".review-q").waitFor();
@@ -715,7 +718,7 @@ journey("phone: the phone ticks under his finger on four moments and no others: 
   await page.getByRole("menu").waitFor({ state: "detached" });
   // A rating: one selection tick when it is recorded.
   await phoneTab(page, "Today");
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const sure = page.getByRole("radio", { name: "Think so" });
   await sure.waitFor();
@@ -763,7 +766,7 @@ journey("phone: a try typed and left with Back is there when Tries' + opens agai
   await plan.fill("Explain one idea before opening my notes");
   await page.getByLabel("When…").fill("On the bus home");
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill-tools").waitFor();
+  await page.locator(".phone-skill .sh-ask").waitFor();
   await phoneTries(page);
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   if ((await page.getByLabel("I’ll…").inputValue()) !== "Explain one idea before opening my notes") throw new Error("the try he typed is gone");
@@ -778,6 +781,7 @@ journey("phone: with the keyboard up, one tap on Save keeps how a try went", asy
   await page.getByLabel("I’ll…").fill("Explain one idea before opening my notes");
   // The press itself must leave the field its focus: the keyboard goes with it, and the button moves from under the finger.
   const press = async (button: ReturnType<typeof page.locator>) => {
+    await atRest(button); // the page still scrolls to the field he just filled
     const b = (await button.boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await page.mouse.down();
@@ -810,7 +814,8 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   await phoneTab(page, "Skills");
   const learning = page.locator(".phone-skills button").filter({ hasText: "Learning" });
   await tap(page, learning);
-  // The skill's page is its note (D438): the page's place is the note's.
+  await phoneNote(page);
+  // The note is a page of its own: the page's place is the note's.
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText(Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long note about spacing and recall.`).join("\n"));
@@ -819,24 +824,27 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await note.evaluate((e) => { e.scrollTop = 600; e.dispatchEvent(new Event("scroll")); });
   await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.locator(".phone-skill .sh-ask").waitFor();
+  await tap(page, page.locator(".phone-full .phone-back").first());
   await note.waitFor({ state: "detached" });
   await tap(page, learning);
+  await phoneNote(page);
   await until("it opens where he was", () => note.evaluate((e) => e.scrollTop > 500));
-  await note.evaluate((e) => (e.scrollTop = 0));
+  await tap(page, page.locator(".phone-full .phone-back").first());
   // The Dig, from the skill's goal (the seed sets none: he writes one first).
   await tap(page, page.getByRole("button", { name: /What could you show you can do\?/ }).first());
   await page.keyboard.insertText("Explain retrieval practice to a beginner");
   await page.keyboard.press("Enter");
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Recall" }));
+  await tap(page, page.locator(".sh-note .sh-head").getByRole("button", { name: "Recall", exact: true }));
   await tap(page, page.getByRole("button", { name: /^Dig/ }));
   await page.getByLabel("What you remember").fill("Testing beats rereading.");
   const small = await page.locator(".skill-recall").evaluate((root) => [...root.querySelectorAll<HTMLElement>(".skill-recall-close, .skill-recall-foot button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.height < 44).length);
   if (small) throw new Error(`${small} of the Dig's buttons are under 44 pt`);
 }, "phone");
 
-journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, not the step before it (real-use round 9)", async (page) => {
-  // The note's step went on the history when its screen was taken away, after the slide: a ⌘Z during the slide
-  // (a keyboard on the iPhone) reached the history first and took back the rename before it.
+journey("phone: ⌘Z pressed as he leaves a skill's note undoes the note, not the step before it (real-use round 9)", async (page) => {
+  // The note's step once went on the history only when its screen was taken away: a ⌘Z just after Back (a keyboard on
+  // the iPhone) reached the history first and took back the rename before it.
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   const h1 = page.locator(".phone-skill h1").first();
@@ -845,7 +853,7 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
   await page.keyboard.press("Enter");
   await until("the rename shows", async () => (await h1.innerText()).trim() === "Learning two");
   await settled(page);
-  // The note is the skill's page (D438): it slides away with the page.
+  await phoneNote(page);
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText("Typed just before Back.");
@@ -853,11 +861,11 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
   await page.keyboard.press("Meta+z");
   await page.waitForTimeout(800);
   await settled(page);
-  const row = page.locator(".phone-skills button").filter({ hasText: /^Learning/ });
-  if (!(await row.filter({ hasText: "Learning two" }).count())) throw new Error("⌘Z during the slide took back the rename");
-  await tap(page, row.filter({ hasText: "Learning two" }));
+  if ((await h1.innerText()).trim() !== "Learning two") throw new Error("⌘Z after Back took back the rename");
+  await phoneNote(page);
   await until("the note's words are taken back out", async () => !(await editor.innerText()).includes("Typed just before Back."));
   // The rename is the next step back, which leaves the skill as the journeys below expect it.
+  await tap(page, page.locator(".phone-full .phone-back").first());
   await page.waitForTimeout(600);
   await page.keyboard.press("Meta+z");
   await until("the rename is undone", async () => (await h1.innerText()).trim() === "Learning");
@@ -866,6 +874,7 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
 journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not only on its glyph (real-use round 9)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await phoneNote(page);
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.press("Meta+a");
@@ -943,12 +952,12 @@ journey("phone: the app reopens in Tries or on the try he was on, not back on th
   await tap(page, page.locator(".phone-full .phone-back").first());
   await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill-tools").waitFor();
+  await page.locator(".phone-skill .sh-ask").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
 }, "phone");
 
 journey("phone: a tap on an exercise's history line lists each review's rating and date (Codex UX sweep 9)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const sure = page.getByRole("radio", { name: "Sure" });
   await sure.or(page.locator(".phone-full .review-end")).first().waitFor();
@@ -971,10 +980,10 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
   await tap(page, line);
   await page.locator(".timeline-list").filter({ hasText: /(Again|Hard|Good|Easy) · / }).waitFor();
   // What the rating showed fits the head bar whole, its longest words too: they were cut off beside a long line.
-  await tap(page, page.getByRole("button", { name: "Again", exact: true }));
+  await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   const chip = page.locator(".review-moment");
   await chip.waitFor();
-  for (const words of [null, "Past 4 weeks again, in 2 reviews", "Longest gap yet · 23 months"]) {
+  for (const words of [null, "Solved a new case", "Strong for about 11 months"]) {
     const cut = await chip.evaluate((el, words) => {
       const why = el.querySelector<HTMLElement>(".moment-why")!;
       if (words) why.textContent = words;
@@ -982,13 +991,22 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
     }, words);
     if (cut) throw new Error(`the chip cuts off "${words ?? (await chip.innerText())}"`);
   }
+  // A tap says how long it should stay strong, in place of the number (D479).
+  // The tap's area is the chip's own, with no animation to hold it there (Reduce Motion): it once covered the whole review.
+  const wider = await chip.evaluate((el) => {
+    el.style.animation = "none";
+    return el.querySelector(".moment-more")!.getBoundingClientRect().height - el.getBoundingClientRect().height;
+  });
+  if (wider > 1) throw new Error(`the chip's tap area is ${wider}px taller than the chip`);
+  await tap(page, chip.locator(".moment-more"));
+  await chip.locator(".moment-why").filter({ hasText: /^Strong for about / }).waitFor();
 }, "phone");
 
 journey("phone: after a rating scrolled down a long answer, the next exercise opens at the top of its question (F740)", async (page) => {
   // A long answer scrolls (the largest text); the scroller kept its place for the next exercise, which opened
   // mid-question. Every exercise here is made tall enough to scroll, so a kept place can't hide in a short one.
   await page.addStyleTag({ content: ".phone-full .review-body::after { content: ''; display: block; height: 2000px; }" });
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const body = page.locator(".phone-full .review-body");
   const question = () => page.locator(".phone-full .review-q").first().textContent();
@@ -1025,7 +1043,7 @@ journey("phone: after a rating scrolled down a long answer, the next exercise op
   }
 }, "phone");
 
-journey("phone: back after days away the mole offers two minutes on Today, a 44 pt tap that starts a review with no pick (D365)", async (page) => {
+journey("phone: back after days away it offers two minutes on Today, a 44 pt tap that starts a review with no pick (D365)", async (page) => {
   const short = page.getByRole("button", { name: "2 minutes", exact: true });
   // With something he is trying, which a full session asks about first (D324).
   await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
@@ -1035,7 +1053,6 @@ journey("phone: back after days away the mole offers two minutes on Today, a 44 
   await page.locator(".phone-app").waitFor();
   await short.waitFor();
   if (process.env.ORE_SHOT) await page.screenshot({ path: process.env.ORE_SHOT });
-  if ((await page.locator(".home-away").innerText()).trim() !== "Two minutes is plenty today.") throw new Error(`the mole says: ${await page.locator(".home-away").innerText()}`);
   const box = (await short.boundingBox())!;
   if (box.height < 44) throw new Error(`the 2 minutes button is ${box.height} pt tall`);
   const start = (await page.getByRole("button", { name: "Start review" }).first().boundingBox())!;
@@ -1050,7 +1067,7 @@ journey("phone: under an answer longer than the screen the four ratings stay at 
   // The ratings sat in the page after the answer and passage: a long one put them a scroll away, and anything
   // landing above them (the passage, a picture) moved them under his thumb. Every exercise here is made tall.
   await page.addStyleTag({ content: ".phone-full .review-card::before { content: ''; display: block; flex: none; height: 1400px; order: 1; }" });
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const sure = page.getByRole("radio", { name: "Think so" });
   await sure.waitFor();
@@ -1078,6 +1095,10 @@ journey("phone: a window turned on its side is not read as a keyboard, so Review
   try {
     await page.setViewportSize({ width: 844, height: 390 });
     await until("no keyboard is counted after the turn", async () => ["", "0px"].includes(await keyboard()));
+    // Home's question may fit on one line here, 34 pt tall.
+    await page.locator(".home-ask").waitFor();
+    await atRest(page.locator(".home-ask"));
+    await fits44(page, ".home-ask", "Home's question");
     await page.waitForTimeout(300);
     if (!["", "0px"].includes(await keyboard())) throw new Error(`turned on its side, the keyboard reads ${await keyboard()}`);
   } finally {
@@ -1088,7 +1109,7 @@ journey("phone: a window turned on its side is not read as a keyboard, so Review
 journey("phone: a toast never covers No idea or Check on the next exercise (real-use round 13)", async (page) => {
   // After Redo the next exercise is unanswered and the "Rating / Undo" toast stood on its No idea: a tap there
   // took the rating back instead of showing the answer.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await page.locator(".review-pick").waitFor();
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const q = page.locator(".review-q");
@@ -1239,7 +1260,7 @@ journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt fiel
 }, "phone");
 
 journey("phone: a double tap in Review acts once: the second tap never presses what the next exercise or the answer puts there", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const full = page.locator(".phone-full");
   const button = (name: string) => full.locator("button:visible").filter({ hasText: new RegExp(`^${name}`) });
@@ -1295,4 +1316,43 @@ journey("phone: a double tap in Review acts once: the second tap never presses w
   }
   await page.waitForTimeout(400);
   if (!(await end.count())) throw new Error("a double tap on the last rating closed the end screen");
+}, "phone");
+
+journey("phone: a tap on the next exercise counts while it is still sliding in", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
+  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  const full = page.locator(".phone-full");
+  const button = (name: string) => full.locator("button:visible").filter({ hasText: new RegExp(`^${name}`) });
+  const card = full.locator(".review-card");
+  const rateIt = async () => {
+    const was = await card.getAttribute("data-id");
+    await tap(page, button("Hard"));
+    await full.locator(`.review-card:not([data-id="${was}"])`).waitFor();
+  };
+  await tap(page, button("No idea"));
+  // Each exercise from here is held just into its slide, so a tap meets it moving on any machine. By a style, not a
+  // pause from a frame: where frames are slow, the slide was over before the next one came.
+  await page.evaluate(() => {
+    const held = document.createElement("style");
+    held.textContent = ".review-card { animation-play-state: paused !important; animation-delay: -20ms !important; }";
+    document.head.append(held);
+    (window as any).__letGo = () => held.remove();
+  });
+  const sliding = () => card.evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === "card-in" && a.playState === "paused"));
+  // A real touch where the button is now. `counted`: what it asked for shows by the second frame after it.
+  const early = async (what: string, target: ReturnType<typeof button>, counted: string) => {
+    await until(`${what}: the exercise is held as it slides in`, sliding);
+    const b = (await target.boundingBox())!;
+    await page.evaluate((selector) => {
+      (window as any).__early = new Promise<boolean>((done) => addEventListener("click", () => requestAnimationFrame(() => requestAnimationFrame(() => done(!!document.querySelector(selector)))), { once: true, capture: true }));
+    }, counted);
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    if (!(await page.evaluate(() => (window as any).__early as Promise<boolean>))) throw new Error(`${what} did nothing as the exercise slid in`);
+  };
+  await rateIt();
+  await early("Guess", page.getByRole("radio", { name: "Guess", exact: true }), '.phone-full [role="radio"][aria-checked="true"]');
+  // Within 44 pt of the rating he tapped, a tap in its first 350 ms is a double tap and does nothing (the journey above).
+  await page.waitForTimeout(400);
+  await early("No idea", button("No idea"), ".phone-full .review-rate");
+  await page.evaluate(() => (window as any).__letGo());
 }, "phone");

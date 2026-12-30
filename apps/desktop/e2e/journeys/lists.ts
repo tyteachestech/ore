@@ -474,7 +474,7 @@ journey("peeked sidebar: it stays while its own menu is open, and slides away on
   await until("it slides away under a menu of the page", async () => !(await shown()));
   await page.keyboard.press("Escape");
   await peek();
-  await page.locator(".sidebar").getByRole("button", { name: "Search" }).click();
+  await page.keyboard.press("Meta+k");
   await page.getByRole("dialog", { name: "Command palette" }).waitFor();
   await page.mouse.move(900, 400, { steps: 5 });
   await until("it slides away while Search is open", async () => !(await shown()));
@@ -693,7 +693,7 @@ journey("list drag to select: a drag from beside the rows boxes the ones it cros
   await boxDrag(page, x, (await at(0)).y + 10, x + 240, await mid(1), false);
   await until("two picked", async () => (await pickedRows(page)).length === 2);
   await page.keyboard.press("Meta+0");
-  await page.locator(".home-goal").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.mouse.move(x + 260, 400, { steps: 4 });
   if (await page.locator(".marquee").count()) throw new Error("the box followed the pointer over Home");
   await page.mouse.up();
@@ -907,37 +907,6 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   await until("⇧⌘S in a source puts focus on the text", () => page.evaluate(() => document.activeElement?.classList.contains("reader-scroll") === true));
   await page.keyboard.press("Shift+Meta+KeyS");
   await page.locator(".sidebar .side-item").first().waitFor();
-  // Every hover-only ⋯ does the same, not only the sidebar's: Home's skill tiles.
-  await page.getByRole("button", { name: /^Home/ }).click();
-  const tile = page.locator(".home-skill[data-id=ai]");
-  // F2150. Restored focus and a returning pointer should share one slow preview read.
-  const { calls } = oreCalls(page);
-  await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
-  // F2978. The press lands as the questions open, before they listen for one outside them.
-  await page.evaluate(() => {
-    const press = new MutationObserver(() => {
-      if (!document.querySelector(".skill-fan")) return;
-      press.disconnect();
-      document.querySelector(".home-skill[data-id=ai] .more")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
-    });
-    press.observe(document.body, { childList: true, subtree: true });
-  });
-  await tile.hover();
-  await page.getByRole("menu").waitFor();
-  await until("the questions give way to the menu", async () => (await page.locator(".skill-fan").count()) === 0);
-  // F2149. Move back across the skill while its menu is open.
-  // A preview that opens after the menu takes Escape and strands focus in the menu.
-  await page.mouse.move(0, 0);
-  await tile.locator(".home-open").hover();
-  await page.waitForTimeout(400); // deliberately hold the pointer past the 300 ms preview delay
-  if (await page.locator(".skill-fan").isVisible()) throw new Error("The upcoming exercises opened over the skill menu");
-  await page.mouse.move(0, 0);
-  await page.keyboard.press("Escape");
-  await until("Home's tile ⋯ gives focus to its tile's name", () => tile.locator(".home-open").evaluate((el) => el === document.activeElement));
-  await tile.hover();
-  await page.locator('.skill-fan[aria-label="Next due in AI"] .skill-fan-q').first().waitFor();
-  const reads = calls.filter((args) => args[0] === "due" && args.includes("--skill=ai")).length;
-  if (reads !== 1) throw new Error(`One visit read the upcoming exercises ${reads} times`);
 });
 
 journey("sidebar: a header's New skill and toggle are enabled buttons, not dimmed by the drag handle", async (page) => {
@@ -1160,7 +1129,8 @@ journey("course: a rename from its menu goes on the history; ⌘Z puts the old n
     await ore("archive", made[2]!.id);
     await ore("ls", "--all");
     await setLessonTitles("Spacing course");
-    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual") }');
+    // Home's own reads would list the files again and bring the new name to the saved list first.
+    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual"), today: Array(8).fill("manual"), questions: Array(8).fill("manual"), tries: Array(8).fill("manual"), skills: Array(8).fill("manual") }');
     await page.reload();
     await until("checking the course lessons", () => isHeld(page, "ls --all"));
     await page.getByRole("button", { name: /^All sources/ }).click();
@@ -1177,7 +1147,7 @@ journey("course: a rename from its menu goes on the history; ⌘Z puts the old n
     await page.getByText(/This source changed/).first().waitFor();
     if (calls.calls.some((a) => a[0] === "course")) throw new Error("Rename used a stale course title");
     await page.keyboard.press("Escape");
-    await unhold(page, "ls --all");
+    for (const read of ["ls --all", "today", "questions", "tries", "skills"]) await unhold(page, read);
     await row.filter({ hasText: "Spacing course" }).waitFor();
     await row.filter({ hasText: "Spacing course" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename…" }).click();
@@ -1300,6 +1270,8 @@ journey("sidebar: its edge drags to resize between a min and a max, Esc puts it 
   await settle("widened again, it comes back to the width he chose", 360);
   // The strip leaves the title bar (the window drags there) and the sidebar's scrollbar to them.
   const hit = (x: number, y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest(".side-divider, .titlebar, .sidebar")?.className ?? "", [x, y]);
+  // `settle` takes the last 2 px of the glide as there; the strip is under 358 until the last of it is drawn.
+  await until("the glide is drawn to its end", async () => !(await hit(358, 300)).includes("side-divider")).catch(() => {});
   if (!(await hit(360, 10)).includes("titlebar")) throw new Error(`the title bar over the sidebar's edge is covered by: ${await hit(360, 10)}`);
   if (!(await hit(358, 300)).includes("sidebar")) throw new Error(`the sidebar's scrollbar is covered by: ${await hit(358, 300)}`);
   // Dragged past its max, the pointer keeps the resize cursor over the content, and no text gets selected.
@@ -1362,6 +1334,7 @@ journey("all sources: a filter tag's × fits its button, a highlighted filter ro
   await page.getByRole("option", { name: "Kind" }).click();
   const row = page.locator(".filter-menu [cmdk-item][data-selected=true]").first();
   await row.locator(".filter-n").waitFor();
+  await atRest(row); // the highlight fades in: read on its first frame it was no colour at all, 3.22:1
   const ratio = await row.locator(".filter-n").evaluate((n) => {
     const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
     const lum = (c: number[]) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i]!, 0);

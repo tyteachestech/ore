@@ -54,15 +54,18 @@ describe("shortcut hints", () => {
 // on hover through <Hint> (ChatGPT's and Claude's Send, Linear's toolbar): an icon alone is a guess. One
 // that can't is listed here, by file and aria-label, with the reason.
 const ICON_ONLY_OK: Record<string, string> = {
+  "Timeline.tsx total": "the iPhone's tap on a recall's chip (PHONE): a touch screen has no hover; the Mac's chip has the hint",
   "Palette.tsx Clear": "phone only (PHONE): a touch screen has no hover",
   "IconPicker.tsx label(icon)": "one of hundreds of cells in the icon grid; the filter field names them, and a tooltip each would cost the grid its speed",
   "phone/AddLink.tsx Close add": "the phone app: a touch screen has no hover",
+  "phone/PhoneApp.tsx Archive": "the phone app: a touch screen has no hover",
   "phone/PhoneApp.tsx Settings": "the phone app: a touch screen has no hover",
   "phone/PhoneApp.tsx Search": "the phone app: a touch screen has no hover",
   "phone/Settings.tsx Clear search": "the phone app: a touch screen has no hover",
   "phone/PhoneApp.tsx Add a source": "the phone app: a touch screen has no hover",
   "phone/PhoneSheet.tsx Close": "the phone app's sheets: a touch screen has no hover",
   "SkillPage.tsx Contents": "phone only (in the iPhone's bar): a touch screen has no hover",
+  "SkillPage.tsx Recall": "phone only (beside Note on the iPhone's overview): a touch screen has no hover",
   "SkillPage.tsx Ask a question": "phone only (the iPhone's Questions sheet): a touch screen has no hover",
   "SkillPage.tsx Add a source to ${skill.name}": "phone only (the iPhone's Sources sheet): a touch screen has no hover",
   "Menu.tsx label": "the phone's action sheet trigger (ActionSheet, PHONE): a touch screen has no hover",

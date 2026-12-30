@@ -1,10 +1,10 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadSkills, ore, opt, PHONE, type Doc, type Notes, type Skill } from "./ore";
-import { SkillChip } from "./Skills";
+import { SkillChip, SkillSaid } from "./Skills";
 
 type Target = { kind: "item" | "skill"; id: string };
-type Preview = { title: string; skills: Skill[]; lines: string };
+type Preview = { /** Whose note it is. */ skill?: Skill; title: string; skills: Skill[]; lines: string };
 
 const OPEN_MS = 500;
 const GRACE_MS = 250;
@@ -27,7 +27,7 @@ async function preview(t: Target): Promise<Preview> {
   if (t.kind === "skill") {
     const [skills, notes] = await Promise.all([loadSkills(), ore<Notes>("notes", opt("skill", t.id))]);
     const skill = skills.find((s) => s.id === t.id);
-    return { title: skill ? `${skill.name} notes` : "Skill notes", skills: [], lines: firstLines(notes.text) };
+    return { skill, title: skill ? `${skill.name} notes` : "Skill notes", skills: [], lines: firstLines(notes.text) };
   }
   const [skills, doc] = await Promise.all([loadSkills(), ore<Doc>("show", t.id)]);
   return { title: doc.title, skills: skills.filter((s) => doc.skills.includes(s.id)), lines: firstLines(doc.body, undefined, doc.title) };
@@ -98,7 +98,7 @@ export function usePeek(onOpen: (t: Target) => void) {
                 onOpen(shown.target);
               }}
             >
-              <span className="peek-title">{shown.data?.title ?? anchor.current?.textContent ?? ""}</span>
+              <span className="peek-title">{shown.data?.skill ? <SkillSaid skill={shown.data.skill}>{shown.data.title}</SkillSaid> : shown.data?.title ?? anchor.current?.textContent ?? ""}</span>
               {!!shown.data?.skills.length && (
                 <span className="chips">
                   {shown.data.skills.map((s) => (

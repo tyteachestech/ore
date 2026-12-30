@@ -3,7 +3,7 @@
 Ore is a Mac-first, AI-first, local-files personal learning app. The loop: capture anything → read → highlight → AI-drafted exercises → FSRS review → skill stats. Owner: Tyler, the one user.
 
 ## Read first
-- [What Ore optimizes for](docs/design/what-ore-optimizes-for.md): the requirements for anything the learner sees, does or is rewarded for (learning science, motivation, practice and reflection, feel), the guidebook behind each, and the questions that judge a design. Read it before designing, mocking, pitching or reviewing a screen, an exercise, a reward or an AI prompt, and give it to every design agent you brief. [North Star](docs/design/north-star.md): the goal behind it, for weighing what to build next.
+- [What Ore optimizes for](docs/design/what-ore-optimizes-for.md): the requirements for anything the learner sees, does or is rewarded for (learning science, motivation, practice and reflection, feel), the guidebook behind each, and the must-haves every design is checked against. Read it before designing, mocking, pitching or reviewing a screen, an exercise, a reward or an AI prompt, and give it to every design agent you brief. [North Star](docs/design/north-star.md): the goal behind it, for weighing what to build next.
 - `docs/DECISIONS.md`: settled decisions by D-number; grep the ones your change touches. `docs/SPEC.md`: data model, CLI, scheduling, AI adapter.
 - `docs/design/daily-session.md`: the daily 10 min to 1 hour habit over a backlog that never empties. Check queue rules, Home and rewards against it.
 - `docs/WORKFLOW.md`: merging, promotion, rollback, parallel threads, the Mac.
@@ -54,8 +54,8 @@ What someone learns from imports as fully as possible: web articles, video, podc
 - **Review pictures stay out of git (they made the repo 1.1 GB).** Put them in the project's shared files and link them. A picture a test reads lives beside its test.
 - **Ship by `docs/WORKFLOW.md`.**
   - Once `/code-review` is clean, `bun run ship --reviewed` merges on green, on the Mac and in the cloud.
-  - Everyday builds change only through `app:promote`. `app:build` and Nightly are for testing.
-  - A physical iPhone install happens only when Tyler asks (D433). His yes in the project chat counts as asking.
+  - The everyday Mac app changes only through `app:promote`, which a job runs by itself on a green master (D433). `app:build` and Nightly are for testing.
+  - The same job puts green masters on his iPhone (D433). An iPhone install by hand happens only when he asks; his yes in the project chat counts.
   - `~/Developer/ore` stays on `master`, and branches live in worktrees. Git housekeeping is yours, never Tyler's.
 
 ## Agent skills (Tyler, 2026-11-26, D355)

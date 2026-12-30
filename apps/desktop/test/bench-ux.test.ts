@@ -160,7 +160,7 @@ async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
   }
   show('<div class="sidebar"><button class="side-main">All sources</button><button class="side-main">Home</button><button class="side-main">Learning</button><button class="side-main">Feed</button></div>' +
     '<div class="head-tabs"><button role="tab" aria-selected="true">To read</button></div>' +
-    '<main><button class="row"><span>Retrieval versus restudy</span></button></main><div class="home"><button class="home-go">Start review</button></div>');
+    '<main><button class="row"><span>Retrieval versus restudy</span></button></main><div class="home home-path"><button class="home-go">Start review</button><button class="home-quiet">Choose skills</button></div>');
   const home = new Function("document", "performance", "innerWidth", "innerHeight", homeProbe);
   const launch = () => home(doc, { timeOrigin: 123 }, 1000, 800);
   show('<div role="dialog" class="cover"></div>');
@@ -178,8 +178,8 @@ async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
   doc.addEventListener("click", (event) => {
     const label = (event.target as { textContent?: string }).textContent;
     if (label === "Learning") {
-      show('<section class="skill-note"><div class="ProseMirror">My note</div></section>');
-      ready.set(now + 40, () => show('<button class="desk-cell"><span class="t">Why?</span></button>'));
+      show('<div class="sh"></div>');
+      ready.set(now + 40, () => show('<button class="sh-ask">Why?</button><button class="sh-open">What for?</button>'));
     }
     if (label === "Feed") {
       show('<div class="feed-list">Opening your feeds…</div>');
@@ -190,7 +190,7 @@ async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
       ready.set(now + 30, () => show('<article class="doc" inert><p>In lesson 1, …</p></article>'));
       ready.set(now + 50, () => doc.querySelector(".doc")!.removeAttribute("inert"));
     }
-    if (label === "Start review") {
+    if (label === "Choose skills") {
       show('<div class="review-pick"><button class="pick-row">AI</button><button class="home-go">Confirm</button></div><div class="cover"></div>');
       ready.set(now + 30, () => doc.querySelector(".cover")!.remove());
     }

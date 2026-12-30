@@ -39,9 +39,9 @@ function fitTutor(el: HTMLElement, before: DOMRect, timing: KeyframeAnimationOpt
   moves.push(surface.animate([bounds(before, !floating), bounds(after, floating)], timing));
   const left = before.left - after.left, right = before.right - after.right;
   const top = before.top - after.top, bottom = before.bottom - after.bottom;
-  for (const part of el.querySelectorAll(".tutor-title, .tutor-head, .tutor-turns, .tutor-foot")) {
-    const header = part.matches(".tutor-title, .tutor-head");
-    const x = part.matches(".tutor-title") ? left : header ? right : (left + right) / 2;
+  for (const part of el.querySelectorAll(".tutor-name, .tutor-head, .tutor-turns, .tutor-foot")) {
+    const header = part.matches(".tutor-name, .tutor-head");
+    const x = part.matches(".tutor-name") ? left : header ? right : (left + right) / 2;
     const from: Keyframe = { translate: x + "px " + (header ? top : bottom) + "px" };
     const to: Keyframe = { translate: "0px 0px" };
     // The @ picker extends above the field, and must still take a click during the move.

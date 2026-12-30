@@ -73,6 +73,17 @@ describe("prequestion attempts and free recall (D18)", () => {
     expect(appendNoteText("FIRST.\n\n## Recall\n\nOther.", "FIRST. More.", "Recall", "FIRST.")).toBe("FIRST.\n\n## Recall\n\nOther.\n\nFIRST. More.");
   });
 
+  test("a line for a note with no heading goes after what he has there, and before the first heading or a dig", () => {
+    const add = (note: string) => appendNoteText(note, "- Mine.");
+    expect(add("")).toBe("- Mine.");
+    expect(add("In the moment: wait.\n\nBefore: sleep.\n")).toBe("In the moment: wait.\n\nBefore: sleep.\n\n- Mine.");
+    expect(add("Lines.\n\n## Dig, 2029-10-17\n\nAll of it.")).toBe("Lines.\n\n- Mine.\n\n## Dig, 2029-10-17\n\nAll of it.");
+    expect(add("```\n# code\n```")).toBe("```\n# code\n```\n\n- Mine.");
+    // It is there already only as a line of its own, not as the start of a longer one.
+    expect(add("- Mine. And more.")).toBe("- Mine. And more.\n\n- Mine.");
+    expect(add("Lines.\n  - Mine.\nMore.")).toBe("Lines.\n  - Mine.\nMore.");
+  });
+
   test("his wording of a recalled part goes at the end of that part, found by its place, whatever its level (D441)", () => {
     const note = "# Learning\n\nIntro.\n\n## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples ##\n\nMix.\n";
     // The second "Examples" (part 4), its closing #s and all: never the first, never a new section.
@@ -83,4 +94,16 @@ describe("prequestion attempts and free recall (D18)", () => {
     // Every other append keeps its own `## ` section: a ### of that name is not it.
     expect(appendNoteText("## Ideas\n\nA.\n\n### Recall\n\nold", "New.", "Recall")).toBe("## Ideas\n\nA.\n\n### Recall\n\nold\n\n## Recall\n\nNew.");
   });
+});
+
+test("ore notes --append refuses a place with no heading to put it under, rather than writing somewhere else", async () => {
+  const { lib, id } = await setup();
+  const { itemCommands } = await import("../../cli/src/cmd-items.ts");
+  const was = process.env.ORE_LIBRARY;
+  process.env.ORE_LIBRARY = lib.root;
+  try {
+    await expect((async () => itemCommands.notes!.run([id], { append: "More", at: "1:Why" }))()).rejects.toThrow("--at goes with --heading");
+  } finally {
+    if (was === undefined) delete process.env.ORE_LIBRARY; else process.env.ORE_LIBRARY = was;
+  }
 });

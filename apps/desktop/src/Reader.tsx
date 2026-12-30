@@ -2439,7 +2439,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const half = Math.min(230, box.width / 2);
     // The phone page starts at x=0 and carries the popup as it slides back from the note.
     // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
-    return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
+    if (PHONE) return innerWidth / 2;
+    // The floating tutor stands over the page's right: the popup ends before it, over the page's own margin if it must.
+    const chat = p.floatingTutor ? document.querySelector(".tutor.float")?.getBoundingClientRect().left : undefined;
+    const pane = scrollRef.current?.getBoundingClientRect();
+    if (chat === undefined || !pane) return Math.min(Math.max(x - box.left, half), box.width - half);
+    return Math.max(Math.min(x - box.left, box.width - half, chat - 8 - box.left - half), pane.left - box.left + half);
   }
 
   /** Beside the passage when there is room, either in the page's gutter or below all the
@@ -2799,7 +2804,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     el.scrollTop += head.getBoundingClientRect().top - (view.top + view.height / 3);
   }
 
-  /** H or 1–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
+  /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
   function highlightFocus(intent: Intent) {
     if (!focus) return;
     const [first, last] = focusSpan(focus);
@@ -2825,7 +2830,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A digit that just set the type from an empty note (D133), and how to take that change back. */
   const typeKey = useRef<{ id: string; field: string; key: string; at: number; undo?: () => void } | null>(null);
   /** "1." in an empty note starts a numbered list, not a type change then a stray "." (D133 sets the type on
-   *  1–4 while the note is empty): the "." or ")" right after the digit takes the change back and writes both. */
+   *  0–3 while the note is empty): the "." or ")" right after the digit takes the change back and writes both. */
   function numbered(e: KeyboardEvent) {
     const key = typeKey.current;
     typeKey.current = null;
@@ -3359,7 +3364,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         moveFocus(e.key === "ArrowDown" ? 1 : -1, e.shiftKey);
         return;
       }
-      // 2 with nothing selected: Card here, a line of his own from this spot.
+      // 1 with nothing selected: Card here, a line of his own from this spot.
       if (!focus && !popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString()) {
         e.preventDefault();
         cardHere();
@@ -3389,7 +3394,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         }
         if (onMark && (e.key === "Enter" || e.key === " ")) return; // native button activation
         if (inNote) {
-          // While the note is empty its type keys still switch type (Card focuses it, then 3 makes it a Question);
+          // While the note is empty its type keys still switch type (Card focuses it, then 2 makes it a Question);
           // once he has typed, digits are text.
           const typed = INTENTS.find((i) => is(e, i));
           if (typed && !t.value) {
@@ -3750,6 +3755,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!way.current.going) origin.current = placeHeld(el, docEl.current);
     way.current.jump(el.scrollTop, performance.now(), look);
   };
+  /** To the questions he reads for: a look, so his reading place stays where it is. */
+  const askPreq = () => (markPlace(hasPlace()), setPreqAsk((n) => n + 1));
   /** The page was put back in place after a reflow: no move of his. */
   const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current?.top());
   const goBack = () => {
@@ -4458,7 +4465,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         { id: "notes", label: notesShown ? "Close source note" : "Open source note", hint: label(keys.notes), paletteOnly: true, run: () => p.onShowSide("note") },
         // On the phone the PDF's own page is a page of its own, beside the source as the note is (Back returns).
         ...(pdf || deck ? [{ id: "original-page", label: PHONE ? (deck ? "Original slide" : "Original page") : originalShown ? (deck ? "Close original slide" : "Close original page") : deck ? "Original slide beside the text" : "Original page beside the text", paletteOnly: !PHONE, run: () => p.onShowSide("original") }] : []),
-        ...(readingFor ? [{ id: "reading-for", label: "Show prequestions", paletteOnly: true, run: () => setPreqAsk((n) => n + 1) }] : []),
+        ...(readingFor ? [{ id: "reading-for", label: "Show prequestions", paletteOnly: true, run: askPreq }] : []),
         { id: "archive", label: doc.archived_at ? "Restore" : "Archive", hint: label(keys.archive), danger: !doc.archived_at, divider: true, run: () => p.onArchive(doc) },
       ];
   p.actionsRef.current = closedBook ? [] : actions;
@@ -4674,7 +4681,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}
-          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions} onOpen={askPreq} />}
           {!PHONE && collected}
           {/* Not on the phone: its note is a page of its own, the source already out of sight. */}
           {!PHONE && (
@@ -4808,12 +4815,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   {published && <span className="when">{published}</span>}
                   </span>}
                   {PHONE ? (
-                    doc.skills.map((s) => <SkillChip key={s} skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)
+                    doc.skills.map((s) => <SkillChip key={s} pill skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)
                   ) : suggested && !doc.skills.length ? null : (
                     // In no skill, a suggested one stands in the skill's place by itself: the faint "Skill" beside it read as empty and filled at once. Dismissed, the blank is back.
                     <SkillPicker skills={p.skills} value={doc.skills} title={doc.title} onChange={(next, _, k) => void fileUnder(next, k)} onCreate={createSkill} blank="Skill">
                       {doc.skills.length > 0 &&
-                        doc.skills.map((s) => <SkillChip key={s} skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)}
+                        doc.skills.map((s) => <SkillChip key={s} pill skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)}
                     </SkillPicker>
                   )}
                   {suggested && (
@@ -5107,7 +5114,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
           </button>
-          {readingFor && <PhoneReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && <PhoneReadingFor qs={doc.prequestions} onOpen={askPreq} />}
           <button aria-label="Find in source" onClick={openFind}>
             <MagnifyingGlass size={16} aria-hidden="true" />Find
           </button>
@@ -5244,7 +5251,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 filter={sideFilter}
                 questions={{
                   item: doc.id,
-                  skills: doc.skills.map((s) => ({ id: s, name: p.skills.find((k) => k.id === s)?.name ?? s })),
+                  skills: doc.skills.map((s) => p.skills.find((k) => k.id === s) ?? { id: s, name: s }),
                   quote: sideQuote,
                   onClearQuote: () => setSideQuote(null),
                   onJumpQuote: (m) => onSource(() => jumpToQuote(m)),

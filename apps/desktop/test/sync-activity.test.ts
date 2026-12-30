@@ -8,6 +8,7 @@ for (const [mode, name] of [
   ["never", "a device that has never synced whole says so"],
   ["history", "Note history lists each version, previews one read-only, copies it, and says when one is gone"],
   ["signed-in", "Sync status drops the old sign-in request after signing in again (F1304)"],
+  ["emptied", "a folder whose files all went offers Put back, and Delete everywhere behind one more step, until sync goes through (F2162)"],
   ["unreadable", "Sync status explains unreadable sync history and recovers on refresh (F1304)"],
   ["signed-out", "signed out, Sync status says to sign in, not to check the connection (F1302)"],
 ] as const) test(name, async () => {

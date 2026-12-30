@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AheadLine } from "./DayLine";
 import { endMood, endSays, endVoice, sessionLine, recallLine, weeksAgo } from "./end-says";
 import { ExerciseText } from "./ExerciseText";
-import { bare, planOf, Stone, usesOf } from "./Forge";
+import { cueOf, Stone, usesOf } from "./Forge";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
 import { waiting } from "./Home";
@@ -12,6 +12,7 @@ import { Mole } from "./Mole";
 import { MoleSays } from "./MoleSays";
 import { keepKeysIn } from "./keys";
 import { PHONE, type ReviewProgress, type Skill, type Try } from "./ore";
+import { SkillSaid } from "./Skills";
 import type { End } from "./review-session";
 import { minutes, minutesText, Ring } from "./Ring";
 import { sfx } from "./sfx";
@@ -42,9 +43,9 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
   );
 }
 
-/** The plan he is on, said from memory, then beside the real one (D476). He compares them himself:
+/** The plan he is on, said from memory from its When (the cue that says which plan, and that must bring it back), then beside the real one (D476). He compares them himself:
  *  nothing is graded or kept. An empty ↵ is Done, so skipping it is the press that ends any session. */
-function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone: () => void; onShown: () => void }) {
+function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone: () => void; onShown: () => void }) {
   const [v, setV] = useState("");
   const [shown, setShown] = useState(false);
   const real = useRef<HTMLDListElement>(null);
@@ -57,13 +58,14 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone
     seen.observe(ask.current!);
     return () => seen.disconnect();
   }, [t.id]);
+  const cue = cueOf(t);
   const show = () => (setShown(true), onShown());
   return (
     <section className="end-plan" aria-label="Your plan, from memory">
-      <p ref={ask} className="end-plan-ask"><Stone uses={usesOf(t)} size={16} /> <span>What’s your plan{skill ? ` for ${skill}` : ""}? Say it from memory.</span></p>
+      <p ref={ask} className="end-plan-ask" data-color={skill?.color}><Stone uses={usesOf(t)} size={16} /> <span>{cue.when ? <>{cue.when}, what’s your plan?</> : <>What’s your plan{skill && <> for <SkillSaid skill={skill} /></>}?</>} Say it from memory.</span></p>
       {!shown ? (
         <>
-          <Grow className="field" aria-label="Your plan, from memory" placeholder={t.when ? "When…, I’ll…" : "I’ll…"} value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}
+          <Grow className="field" aria-label="Your plan, from memory" placeholder="I’ll…" value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}
             onKeyDown={(e) => {
               keepKeysIn(e);
               if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -75,8 +77,7 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone
       ) : (
         <dl ref={real}>
           {v.trim() && <><dt>You said</dt><dd>{v.trim()}</dd></>}
-          {t.when && <><dt>When</dt><dd data-plan>{bare(t.when, "When")}</dd></>}
-          <dt>I’ll</dt><dd data-plan>{planOf(t)}</dd>
+          <dt>I’ll</dt><dd data-plan>{cue.does}</dd>
         </dl>
       )}
     </section>
@@ -244,7 +245,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           ))}
         </div>
       )}
-      {plan && <SayPlan t={plan} skill={skill(plan.activeSkill ?? "")?.name} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
+      {plan && <SayPlan t={plan} skill={skill(plan.activeSkill ?? "")} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
       {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. One thing
           asked at a time: a plan to say comes first, and the dig is offered after another session, unless a short window hides the plan. */}
       {end.dig && onDig && (!plan || below) && (
@@ -253,7 +254,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             <Stone size={16} uses={2} />
             <span>
               <span className="review-try-plan">{end.dig.goal}</span>
-              <span className="review-try-from">Dig · {skill(end.dig.skill)?.name}</span>
+              <span className="review-try-from">Dig · <SkillSaid skill={skill(end.dig.skill) ?? { name: end.dig.skill }} /></span>
             </span>
           </button>
         </Hint>
@@ -272,7 +273,18 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           </ul>
         </section>
       )}
-      <div className="review-foot center">
+      {/* Done first, under the line everything here starts at; the rest beside it. */}
+      <div className="review-foot">
+        <Hint text={<>Done <kbd>↵</kbd></>}>
+          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
+            Done
+          </button>
+        </Hint>
+        {!missedOpen && t.due > 0 && (
+          <button className="quiz-ghost" onClick={onAgain}>
+            Keep going
+          </button>
+        )}
         {missedOpen ? (
           <Hint text={<>Back <kbd>Esc</kbd></>}>
             <button className="quiz-ghost" onClick={() => setMissedOpen(false)}>
@@ -286,16 +298,6 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             </button>
           </Hint>
         )}
-        {!missedOpen && t.due > 0 && (
-          <button className="quiz-ghost" onClick={onAgain}>
-            Keep going
-          </button>
-        )}
-        <Hint text={<>Done <kbd>↵</kbd></>}>
-          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
-            Done
-          </button>
-        </Hint>
       </div>
     </div>
   );

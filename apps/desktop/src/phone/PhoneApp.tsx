@@ -34,9 +34,9 @@ import { BAR_OPEN } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { PickBar } from "../PickBar";
 import { linesOf, type Line } from "../lines";
-import { FIELDS, kindLabel, options, passes, summary, toggle, type Filter } from "../filters";
+import { FIELDS, kindLabel, oneSkill, options, passes, summary, toggle, type Filter } from "../filters";
 import { Palette } from "../Palette";
-import { SkillEditor, sidebarGroups, skillMade } from "../Skills";
+import { SkillEditor, SkillSaid, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
@@ -383,7 +383,7 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
 }
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
-function SourceList({ title, items, onOpen, row, place, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
+function SourceList({ title, items, onOpen, row, place, head, tools, flat, only, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; /** The one part shown, picked above the list. */ only?: "toread" | "done"; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
   return (
     <div className="phone-sources">
       <div className="phone-list-head">
@@ -399,15 +399,15 @@ function SourceList({ title, items, onOpen, row, place, head, tools, flat, filte
          <Rows lines={items.map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} place={place} />
       ) : (
         ([
-          ["To read", linesOf(items, "toread", filters)],
-          ["Done", linesOf(items, "done", filters)],
-        ] as const).map(([label, lines]) =>
+          ["toread", "To read", linesOf(items, "toread", filters)],
+          ["done", "Done", linesOf(items, "done", filters)],
+        ] as const).filter(([id]) => !only || id === only).map(([id, label, lines]) =>
           lines.length ? (
-            <section key={label}>
-              <h2>{label}</h2>
-              <Rows lines={lines} row={row} onOpen={onOpen} place={place} />
+            <section key={id}>
+              <h2 className={only && "sr-only"}>{label}</h2>
+              <Rows lines={lines} row={row} onOpen={onOpen} place={place && `${place}:${id}`} />
             </section>
-          ) : null,
+          ) : only ? <p key={id} className="phone-empty">{filters.length ? empty : id === "done" ? "Nothing finished yet." : "Nothing left to read. Add one with +."}</p> : null,
         )
       )}
     </div>
@@ -484,7 +484,7 @@ function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
 
 /** Back slides its screen away, then closes it. `stay`: this Back is a step inside the screen (the note back to its source).
  *  `title`: the screen's name, shown small in the bar once its big title has scrolled up under it (iOS's large title). */
-function Back({ label, onClick, stay, title, children, disabled }: { children?: ReactNode; disabled?: boolean; label: string; onClick: () => void; stay?: boolean; title?: string }) {
+function Back({ label, onClick, stay, title, mark, children, disabled }: { mark?: ReactNode; children?: ReactNode; disabled?: boolean; label: string; onClick: () => void; stay?: boolean; title?: string }) {
   const pop = useContext(Pop);
   const bar = useRef<HTMLElement>(null);
   const [small, setSmall] = useState(false);
@@ -503,7 +503,7 @@ function Back({ label, onClick, stay, title, children, disabled }: { children?: 
       </button>
       {title && (
         <span className="phone-bar-title" data-shown={small || undefined} aria-hidden={!small}>
-          {title}
+          {mark}{title}
         </span>
       )}
       {children}
@@ -593,7 +593,7 @@ function LibraryApp() {
   const [recorded, setRecorded] = useState(false);
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
   /** `source`: Review this source, only its exercises. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
   const [reviewOver, setReviewOver] = useState(false);
   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
@@ -615,7 +615,7 @@ function LibraryApp() {
   }, [skill]);
   const viaForge = !!skillSub && skillSub !== directPlan;
   const skillBack = () => {
-    if (viaForge) return setSkillSub(skillSub === "forge" ? null : "forge");
+    if (viaForge) return setSkillSub(skillSub === "forge" || skillSub === "note" ? null : "forge");
     const from = backToSourceNote.current;
     backToSourceNote.current = null;
     if (from && from.skill === skill) {
@@ -1005,7 +1005,7 @@ function LibraryApp() {
     ],
     [skills, items],
   );
-  // What a link names opens over the note it was tapped in. A skill's note is its page, so Back from the source
+  // What a link names opens over the note it was tapped in. A skill's page stays under it, so Back from the source
   // is back on it (F1001); from a source's note, Back comes back to that note; a Linked from row (`note`) opens the note it quotes.
   const openLink = (t: Omit<LinkTarget, "title">, note = false) => {
     const from = noting && openId && openId !== t.id ? openId : null;
@@ -1021,7 +1021,10 @@ function LibraryApp() {
       backToSourceNote.current = from ? { source: from, skill: t.id } : null;
       setOpenId(null);
       setSkill(t.id);
-      // A Linked from row quoting a skill's note opens that skill: its page is the note (Codex UX sweep 9).
+      // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9); from a source's note, Back is that note.
+      subOf.current = t.id;
+      setDirectPlan(note && from ? "note" : null);
+      setSkillSub(note ? "note" : null);
     }
   };
   /** Back from a source: to the note a link left (on its note, nothing of this source's left over), else out. Back
@@ -1206,6 +1209,8 @@ function LibraryApp() {
             pick={reviewing.pick}
             source={reviewing.source}
             short={reviewing.short}
+            first={reviewing.first}
+            straight={reviewing.straight}
             skills={skills}
             onOpenSource={(item, at) => {
               endReview();
@@ -1275,6 +1280,7 @@ function LibraryApp() {
     ) : null;
 
   /** Sources as its filters leave it. */
+  const [part, setPart] = useState<"toread" | "done">("toread");
   const shownItems = useMemo(() => (items && filters.length ? items.filter((i) => passes(i, filters)) : items), [items, filters]);
   const skillOf = skills.find((s) => s.id === skill);
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
@@ -1380,8 +1386,9 @@ function LibraryApp() {
                 empty={items?.length === 0 && !waiting.length}
                 skills={skills}
                 skillsLoading={!skillsKnown}
+                itemsReady={!!items}
                 reload={tick}
-                onReview={(pick, short) => setReviewing({ pick, short, run: 0 })}
+                onReview={(pick, short, first, straight) => setReviewing({ pick, short, first, straight, run: 0 })}
                 onOpenSource={(id) => open(id)}
                 blocked={!!(skill || openId || reviewing)}
                 onOpenSkill={(id, sub = null) => {
@@ -1392,8 +1399,6 @@ function LibraryApp() {
                 }}
                 sourceMenu={row.menu}
                 onRename={row.retitle}
-                skillMenu={menuOf}
-                notify={notify}
               />
             ) : rootTab === "skills" ? (
               <div className="phone-skills">
@@ -1482,10 +1487,19 @@ function LibraryApp() {
                 row={row}
                 place="phone:sources"
                 filters={filters}
+                only={part}
                 tools={
                   <>
-                    <button className="phone-head-tool phone-list-link" onClick={() => go("archive")}>
-                      <Archive size={16} aria-hidden="true" />Archive
+                    {!!items?.length && (
+                      <div className="seg phone-which" role="group" aria-label="Sources shown">
+                        {([["toread", "To read"], ["done", "Done"]] as const).map(([id, label]) => (
+                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => (setPart(id), setPicking((p) => p && []))}>{label}</button>
+                        ))}
+                      </div>
+                    )}
+                    <span className="fold-fill" />
+                    <button className="phone-head-tool phone-list-link" aria-label="Archive" onClick={() => go("archive")}>
+                      <Archive size={20} aria-hidden="true" />
                     </button>
                     {!picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className="phone-head-tool" icon="Filter" actions={filterActions} />}
                     {select(shownItems)}
@@ -1495,12 +1509,12 @@ function LibraryApp() {
                   <>
                     {filters.length > 0 && (
                       <div className="phone-filters">
-                        {filters.map((f) => (
+                        {filters.map((f) => { const one = oneSkill(f, skills); return (
                           <button key={f.field} className="phone-filter-tag" aria-label={`Remove the ${f.field} filter: ${summary(f, valueLabel(f))}`} onClick={() => setFilters((all) => all.filter((x) => x.field !== f.field))}>
-                            <span>{summary(f, valueLabel(f))}</span>
+                            <span>{one ? <SkillSaid skill={one} /> : summary(f, valueLabel(f))}</span>
                             <XSmall aria-hidden="true" />
                           </button>
-                        ))}
+                        ); })}
                       </div>
                     )}
                     <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
@@ -1508,7 +1522,7 @@ function LibraryApp() {
                 }
                 onAdd={items?.length === 0 && !waiting.length ? () => (setNaming(false), setAdding({})) : undefined}
                 empty={
-                  filters.length && items?.length ? <>No sources match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
+                  filters.length && items?.length ? <>No sources here match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
                   : waiting.length ? "" : undefined
                 }
               />
@@ -1552,7 +1566,7 @@ function LibraryApp() {
       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
-          <Back label={skillSub === "forge" ? skillOf.name : viaForge ? "Tries" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} stay={viaForge} onClick={skillBack}>
+          <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
             <span className="phone-bar-tools" ref={setSkillBar} />
           </Back>
@@ -1568,9 +1582,11 @@ function LibraryApp() {
               onQuestion={(q) => open(q.item, q.id)}
               onOpenSource={(id) => open(id)}
               onOpenAt={(id, at) => open(id, at)}
-              onReviewSkill={() => setReviewing({ pick: [skill], run: 0 })}
+              onReviewSkill={(short, first, straight) => setReviewing({ pick: [skill], short, first, straight, run: 0 })}
+              sourceMenu={row.menu}
+              onRename={row.retitle}
               // What a recap offers to read next: the first of Up next, as the Sources sheet orders it.
-              shelf={items ? { toread: inListOrder(items.filter((i) => i.skills.includes(skill) && i.status !== "done")), finished: 0, archived: 0 } : undefined}
+              shelf={items ? { toread: inListOrder(items.filter((i) => i.skills.includes(skill) && i.status !== "done")), finished: items.filter((i) => i.skills.includes(skill) && i.status === "done").length, archived: 0 } : undefined}
               unread={!!sourceError}
               onAdded={() => void refresh()}
               onAddSource={() => setAdding({ skill })}
@@ -1581,7 +1597,7 @@ function LibraryApp() {
               onFound={() => {}}
               sub={skillSub}
               onSub={(sub) => { setDirectPlan(null); setSkillSub(sub); }}
-              phone={{ bar: skillBar, covered: !!(openId || adding || course || reviewing || settings || skillSub) }}
+              phone={{ bar: skillBar, covered: !!(openId || adding || course || reviewing || settings || (skillSub && skillSub !== "note")) }}
             >
               {(() => {
                 const mine = (items ?? []).filter((i) => i.skills.includes(skill));

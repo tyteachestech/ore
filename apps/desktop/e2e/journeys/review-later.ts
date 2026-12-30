@@ -104,14 +104,15 @@ journey("review: Later on the only exercise left ends the session and leaves it 
   const calls = oreCalls(page);
   const log = reviewLog();
   const before = (await ore("today")) as TodayNow;
-  const minutes = page.locator(".home-goal h1 .roll");
+  const minutes = page.locator(".home-path h1 .roll");
   const shown = await minutes.innerText();
   // Teaching's one exercise is a question he answers in his own words; ⌘L works from inside the answer, as ⌘⌫ does.
   await startReview(page, /Teaching/);
   const actions = page.locator(".answer-bar");
   for (const [name, key] of [["Hint", "⌘'"], ["No idea", "⌘⌫"], ["Later", "⌘L"], ["Check", "⌘↵"]] as const) {
-    const button = actions.getByRole("button", { name, exact: true });
-    if (!(await button.locator("kbd").isVisible()) || (await button.locator("kbd").innerText()) !== key) throw new Error(`${name} is missing its ${key} key`);
+    // Its key is in its hint.
+    await actions.getByRole("button", { name, exact: true }).hover();
+    await page.getByRole("tooltip").filter({ hasText: key }).waitFor({ timeout: 3000 });
   }
   if (await page.locator(".review-keys").count()) throw new Error("Two rows give the same actions");
   const field = page.getByRole("textbox", { name: "Your answer" });
@@ -268,6 +269,8 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
     await page.clock.fastForward("03:00"); // on the end screen
     await page.keyboard.press("Meta+z");
     await until("back on it", async () => !(await doneButton.isVisible()) && (await good.isVisible()));
+    // What an earlier rating showed ended with the session: it once came back over this exercise.
+    if (await page.locator(".review-moment").count()) throw new Error("an earlier rating's chip came back with the session");
     // The toast that says what ⌘Z took back stands above the ratings bar, not over it: a press on Good right away lands.
     await page.locator(".toast").waitFor();
     await atRest(page.locator(".toast")); // it slides up 12 px as it comes

@@ -7,7 +7,8 @@ import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
 import { Working } from "./Working";
-import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, type CardFull, type Question, type QuestionList } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, type CardFull, type Question, type QuestionList, type Skill } from "./ore";
+import { SkillSaid } from "./Skills";
 import { rankScore } from "./match";
 import { errorText, focusQuietly, kept, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 import { spokenPassage } from "./math-md";
@@ -29,7 +30,7 @@ export const typedQuestion = (q: Pick<Question, "typed">): boolean => q.typed;
 type Saved = { question: Annotation & { answers?: Question["answers"] }; added?: string; again?: string[] };
 
 /** Unsent answers, per question, kept when the box closes and when the app is opened again. */
-const drafts = kept<string>("ore.answer-drafts", 30 * 24 * 3600_000);
+export const drafts = kept<string>("ore.answer-drafts", 30 * 24 * 3600_000);
 /** A piece's correction whose save failed as its box closed (its question folded), by question and piece. */
 const pieceDrafts = new Map<string, string>();
 
@@ -492,7 +493,7 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
       setTimeout(() => {
         if (document.activeElement && document.activeElement !== document.body) return;
         // Ask one disappears while editing. Afterward the filter may leave only Clear.
-        const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question'], .qp-empty button, .cp-tools button:only-of-type");
+        const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question'], .desk-new, .qp-empty button, .cp-tools button:only-of-type");
         const to = opener && opener !== document.body && usable(opener) ? opener : plus;
         if (usable(to)) focusQuietly(to);
       });
@@ -564,7 +565,7 @@ export type QuestionsProps = {
   context?: { show: boolean; empty: boolean; rows: (rows: Map<string, ReactNode>) => ReactNode };
   item: string;
   /** The source's skills: their names head the list, and a question typed here is filed under them. */
-  skills: { id: string; name: string }[];
+  skills: Pick<Skill, "id" | "name" | "icon" | "color">[];
   quote: string | null;
   onClearQuote: () => void;
   onJumpQuote: (m: { quote: string; start?: number }) => void;
@@ -746,7 +747,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       <section>
         {!grouped && (
           <h3 className="qp-group">
-            {skills.map((s) => s.name).join(" · ") || "Your questions"}
+            {skills.length ? skills.map((s) => <SkillSaid key={s.id} skill={s} />) : "Your questions"}
             <Hint text="Ask a question">
               <button className="icon-btn" aria-label="Ask a question" onClick={editor.begin}>
                 <Plus size={12} weight="bold" aria-hidden="true" />
@@ -773,7 +774,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
         )}
         {show && !failed && (!context || context.empty) && qs && !order.length && !asking && !find && (
           <p className="quiet qp-empty">
-            {grouped ? "No open questions from this source." : `No open questions${skills.length ? ` for ${skills.map((s) => s.name).join(" or ")}` : ""}.`}{" "}
+            {grouped ? "No open questions from this source." : "No open questions."}{" "}
             <button className="qp-link" onClick={(e) => {
               // As on + Question, give WebKit the actual opener instead of its scroller.
               focusQuietly(e.currentTarget);

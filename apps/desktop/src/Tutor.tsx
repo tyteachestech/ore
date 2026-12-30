@@ -2,10 +2,10 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { morph } from "./morph";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
-import { ArrowClockwise, CaretLeft, CaretRight, ArrowDown, ArrowUp, BookOpen, CaretDown, Check, Circle, Copy, FilePdf, FileText, Image, Paperclip, PencilSimple, Plus, Quotes, SidebarRight, Square, Stack, Stop, TextAlignLeft, Trash, X, type Icon } from "./icons";
+import { ArrowClockwise, CaretLeft, CaretRight, CaretsRight, At, ArrowDown, ArrowUp, BookOpen, CaretDown, Check, Circle, Copy, FilePdf, FileText, Image, NotePencil, Paperclip, PencilSimple, Plus, Quotes, SidebarRight, Square, Stack, Stop, TextAlignLeft, Trash, X, type Icon } from "./icons";
 import { chatGroups } from "./chat-groups";
 import { askAgain, flip, versionCount, versionShown, type Version } from "./chat-versions";
-import { WithMenu } from "./Menu";
+import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { more } from "./more";
 import { citeJump, citeRuns, siteName } from "./cite-pills";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -32,7 +32,7 @@ import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
-import { Mole, type Mood } from "./Mole";
+import { Mole, type Mood, Greeting } from "./Mole";
 
 /** How lately the reply being written gained words: the mole's lamp follows it (the lamp, D263). */
 const writing = () => glow("tutor", 900);
@@ -588,7 +588,7 @@ const STARTERS: [string, Icon][] = [["What have I been learning?", Stack], ["Exp
  *  opened from the bubble at the bottom right or ⌘J. It sees the source he is reading (the chip over
  *  the field, removable) and what he @-mentions, answers from his sources with numbered citations that open the passage
  *  (the panel stays), says when an answer is from general knowledge, and gives hints, not answers, on
- *  practice. It floats over the bottom right corner (Notion AI's default) or docks at the right in the
+ *  practice. It floats over the bottom right corner (floating is Notion AI's default) or docks at the right in the
  *  side panel's place; the header switches, and the choice is remembered. The thread lives in App, so
  *  it survives navigation; + starts a new one. */
 export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, skillPage, sources, skills, onOpen, onClose, onQuiz, onWrite }: {
@@ -827,7 +827,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   const chips = (context || scope || !!carry.length || !!files.length) && (
     <div className="tutor-chips">
       {context && (
-        <span className="tutor-chip tutor-source">
+        <span className="tutor-chip">
+          <FileText size={12} aria-hidden="true" />
           <span className="tutor-chip-title">{context.title}</span>
           <Hint text="Leave this source out">
             <button aria-label={`Leave “${context.title}” out`} onClick={() => { drop(); field.current?.focus(); }}>
@@ -837,8 +838,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         </span>
       )}
       {selected && (
-        <span className="tutor-chip tutor-quote">
-          <Quotes size={14} aria-hidden="true" />
+        <span className="tutor-chip">
+          <Quotes size={12} aria-hidden="true" />
           <Hint text={selected.length > 200 ? `${selected.slice(0, 200).trimEnd()}…` : selected} side="top" through>
             <span className="tutor-chip-title">{selected}</span>
           </Hint>
@@ -883,6 +884,25 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       ))}
     </div>
   );
+  /** The one mole: in the greeting while the chat is empty, then beside its name (Notion AI's face). He
+   *  wonders while a reply is written and hops when one lands. */
+  const mole = (size: number) => <span className="tutor-mole"><Mole bare playful size={size} mood={busy ? "thinking" : landed ? (landed.error ? "surprised" : "happy") : "idle"} cue={turnId} signal={writing} /></span>;
+  const fit = (name: string, dock: boolean): MenuAction => ({
+    id: dock ? "sidebar" : "floating", label: name, icon: dock ? <SidebarRight /> : <Square />, checked: docked === dock,
+    run: () => { if (docked !== dock) morph(onFit); field.current?.focus(); },
+  });
+  /** Notion's + in the message box: what can go with a message, and Quiz me. */
+  const add: MenuAction[] = [
+    { id: "attach", label: "Attach images, PDFs or text", icon: <Paperclip />, run: () => void pickFiles() },
+    { id: "mention", label: "Mention a source or skill", icon: <At />, run: () => {
+      const text = `${input}${input && !/\s$/.test(input) ? " " : ""}@`;
+      setInput(text);
+      track(text, text.length);
+      caretAt.current = text.length;
+      field.current?.focus();
+    } },
+    { id: "review", label: "Quiz me", divider: true, run: () => onQuiz(quizSkills) },
+  ];
   return (
     <aside
       className={`tutor${docked ? "" : " float"}${dragging ? " dragging" : ""}`}
@@ -907,24 +927,20 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
           <div className="divider" role="separator" aria-orientation="vertical" aria-label="Resize the tutor" {...divider} />
         </Hint>
       )}
-      <ChatList chat={chat} onPicked={() => field.current?.focus()} />
+      <div className="tutor-name">
+        {!!turns.length && mole(22)}
+        <ChatList chat={chat} onPicked={() => field.current?.focus()} />
+      </div>
       <div className="tutor-head">
-        <Hint text={quizSkills.length ? `Review your due exercises in ${quizSkills.map((s) => skills.find((k) => k.id === s)?.name ?? s).join(", ")}` : "Review your due exercises"}>
-          <button className="tutor-quiz" onClick={() => onQuiz(quizSkills)}>Quiz me</button>
-        </Hint>
         <Hint text="New chat">
           <button className="icon-btn" aria-label="New chat" disabled={!turns.length} onClick={() => { void chat.fresh(); field.current?.focus(); }}>
-            <Plus size={14} aria-hidden="true" />
+            <NotePencil size={14} aria-hidden="true" />
           </button>
         </Hint>
-        <Hint text={docked ? "Float over the page" : "Dock to the side"}>
-          <button className="icon-btn" aria-label={docked ? "Float over the page" : "Dock to the side"} onClick={() => { morph(onFit); field.current?.focus(); }}>
-            {docked ? <Square size={14} aria-hidden="true" /> : <SidebarRight size={14} aria-hidden="true" />}
-          </button>
-        </Hint>
+        <MoreButton className="icon-btn" label="Switch chat mode" hint="Switch chat mode" icon={docked ? <SidebarRight size={14} /> : <Square size={14} />} actions={[fit("Sidebar", true), fit("Floating", false)]} />
         <Hint text="Close" keys="tutor">
           <button className="icon-btn" aria-label="Close the tutor" onClick={() => morph(onClose)}>
-            <X size={14} aria-hidden="true" />
+            {docked ? <CaretsRight size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
           </button>
         </Hint>
       </div>
@@ -939,6 +955,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       >
         {turns.length === 0 && (
           <div className="tutor-starters">
+            <Greeting>{mole(36)}</Greeting>
             {(context ? STARTERS_READING : STARTERS).map(([s, Glyph]) => (
               <button key={s} className="menu-item" onClick={() => send(s)}><Glyph size={14} aria-hidden="true" />{s}</button>
             ))}
@@ -1002,19 +1019,6 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                   <Working label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} long="You can keep reading, or stop it and ask again." />
                 ) : (
                   <>
-                    {/* Copy (ChatGPT, Claude, Notion AI): beside the bubble, shown for the newest reply and on hover. */}
-                    <Hint text={copied === t.id ? "Copied" : "Copy"} side="top">
-                      <button className="icon-btn tutor-copy" aria-label="Copy the reply" onClick={() => copy(t)}>
-                        {copied === t.id ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                      </button>
-                    </Hint>
-                    {last && (
-                      <Hint text="Try another reply" side="top">
-                        <button className="icon-btn tutor-copy tutor-again" aria-label="Try another reply" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>
-                          <ArrowClockwise size={14} aria-hidden="true" />
-                        </button>
-                      </Hint>
-                    )}
                     <div data-reply={t.id}>
                       <Answer text={t.reply} citations={t.citations ?? []} onOpen={onOpen} onLink={chat.openLink} general={t.general} worked={t.steps?.length ? {
                         steps: t.steps,
@@ -1074,6 +1078,21 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                     )}
                     {/* Which question will come back: until it is added, the button's hint says it. */}
                     {t.card && t.kept && <p className="tutor-added"><ExerciseText text={t.card.question} inline /></p>}
+                    {/* Copy and Try another reply in a row under the reply (Notion AI, ChatGPT, Claude): kept for the newest, on hover for the rest. */}
+                    <div className="tutor-tools">
+                      <Hint text={copied === t.id ? "Copied" : "Copy"} side="top">
+                        <button className="icon-btn" aria-label="Copy the reply" onClick={() => copy(t)}>
+                          {copied === t.id ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                        </button>
+                      </Hint>
+                      {last && (
+                        <Hint text="Try another reply" side="top">
+                          <button className="icon-btn" aria-label="Try another reply" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>
+                            <ArrowClockwise size={14} aria-hidden="true" />
+                          </button>
+                        </Hint>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
@@ -1126,10 +1145,11 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         {/* The log's foot: keeps the last turn (or the starters) a gap above the @ list. */}
         <div />
         {below && (
-          <button className="tutor-down" onClick={toEnd}>
-            <ArrowDown size={12} aria-hidden="true" />
-            New reply
-          </button>
+          <Hint text="New reply" side="top">
+            <button className="tutor-down" aria-label="New reply" onClick={toEnd}>
+              <ArrowDown size={14} aria-hidden="true" />
+            </button>
+          </Hint>
         )}
       </div>
       <div className="tutor-foot">
@@ -1157,18 +1177,13 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
             )}
           </div>
         )}
-        {/* The one mole (D186): it peeks over the field's edge, wonders while a reply is written and hops when one lands;
-            the newest bubble's tail points down at it. */}
-        <div className="tutor-perch">
-          <span className="tutor-mole"><Mole bare playful size={36} mood={busy ? "thinking" : landed ? (landed.error ? "surprised" : "happy") : "idle"} cue={turnId} signal={writing} /></span>
-        </div>
         {/* What he pointed the chat at is a row of chips inside the field, over his words (Notion, Fabric; D328).
             A press on the row's bare edge goes to the words, as a field's padding does. */}
         <div
           className="ask-input"
           onMouseDown={(e) => {
             const at = e.target as HTMLElement;
-            if (at === e.currentTarget || at.classList.contains("tutor-chips")) { e.preventDefault(); field.current?.focus(); }
+            if (at === e.currentTarget || at.matches(".tutor-chips, .ask-tools")) { e.preventDefault(); field.current?.focus(); }
           }}
         >
           {chips}
@@ -1180,7 +1195,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
               className="field"
               aria-label="Message the tutor"
               onPaste={pasteFiles}
-              placeholder={files.length ? "Ask about it…" : turns.length ? "Reply…" : context || scope ? "Ask about this, or @ a source or skill…" : "Ask anything, or @ a source or skill…"}
+              placeholder={"Ask anything…"}
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
@@ -1224,11 +1239,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
               }}
             />
           </div>
-          <Hint text="Attach an image, PDF or text file" side="top">
-            <button className="icon-btn ask-attach" aria-label="Attach a file" onClick={() => void pickFiles()}>
-              <Paperclip size={14} aria-hidden="true" />
-            </button>
-          </Hint>
+          <div className="ask-tools">
+          <MoreButton className="icon-btn" label="Add to your message" hint="Attach, mention or quiz" icon={<Plus size={16} />} align="start" actions={add} />
           {busy ? (
             // While a reply is written the send button is Stop (ChatGPT, Claude, Notion AI).
             <Hint text="Stop" keys="tutor-stop" side="top">
@@ -1243,6 +1255,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
               </button>
             </Hint>
           )}
+          </div>
         </div>
       </div>
     </aside>
@@ -1615,7 +1628,7 @@ function Cases({ cases, open, said, onSaid, onSend }: { cases: string[]; open: b
 
 const FileIcon = ({ kind }: { kind: ChatFile["kind"] }) => (kind === "image" ? <Image size={12} aria-hidden="true" /> : kind === "pdf" ? <FilePdf size={12} aria-hidden="true" /> : <FileText size={12} aria-hidden="true" />);
 
-/** The tutor's button (D160, after Notion AI's bubble at the bottom right): the mole, where the floating tutor
+/** The tutor's button (D494, after Notion AI's at the bottom right): the mole, where the floating tutor
  *  opens. A reply that landed while it was closed comes out of it as a speech bubble (D159, after Cult UI's
  *  speech bubble): a click opens the tutor at it. */
 /** The mole comes out of its hole once a launch, not each time the tutor closes (⌘J is a 100-times-a-day key). */
@@ -1645,7 +1658,7 @@ export function TutorBubble({ onOpen, said = null, failed = false, thinking = fa
           </Hint>
           {/* The tail points at the mole: it says who is speaking. A smooth wedge, no stepped pixels (Tyler 2026-11-14). */}
           <svg className="mole-says-tail" width="9" height="15" viewBox="0 0 9 15" aria-hidden="true">
-            <path d="M0 0L8 6.5Q9 7.5 8 8.5L0 15z" />
+            <path d="M9 0L1 6.5Q0 7.5 1 8.5L9 15z" />
           </svg>
         </div>
       )}

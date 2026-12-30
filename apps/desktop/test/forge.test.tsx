@@ -432,3 +432,72 @@ test("a use written up on the iPhone gets the mole's line when its try is opened
     await said.close();
   }
 });
+
+test("the moment of a use takes its skill's colour", async () => {
+  const { showTryMoment, clearTryMoment, TryMoment } = await import("../src/TryMoment");
+  const slot = document.createElement("div");
+  const root = createRoot(slot);
+  await act(async () => (showTryMoment({ id: "t", note: "Ask first", item: "book" } as never, "first", "blue"), root.render(<TryMoment />)));
+  expect(slot.querySelector(".try-moment")?.getAttribute("data-color")).toBe("blue");
+  await act(async () => (clearTryMoment("t"), root.unmount()));
+});
+
+test("a plan's moment says When away from its label, unless it opens with a time of its own", async () => {
+  const { whenSaid } = await import("../src/Forge");
+  expect(["he starts whining", "When I pitch", "on Tuesdays", "Ifeoma calls", " ", undefined].map(whenSaid)).toEqual(["When he starts whining", "When I pitch", "On Tuesdays", "When Ifeoma calls", undefined, undefined]);
+});
+
+test("Next time I'll keeps the When of a plan written in one line", async () => {
+  const { cueOf, nextPlan } = await import("../src/Forge");
+  const t = { note: "When he whines at the door, I'll ask for the lorry" } as never;
+  expect(nextPlan(t, "crouch down first")).toBe("When he whines at the door, I'll crouch down first");
+  expect(nextPlan(t, "I’ll crouch down first")).toBe("When he whines at the door, I'll crouch down first");
+  expect(nextPlan(t, "When he is hungry, I'll feed him")).toBe("When he is hungry, I'll feed him");
+  expect(nextPlan(t, "After dinner, I will call Sam")).toBe("After dinner, I will call Sam");
+  expect(nextPlan({ note: "After dinner, I will call Sam" } as never, "text Sam")).toBe("After dinner, I will text Sam");
+  expect(nextPlan(t, "crouch, and then I'll feed him")).toBe("When he whines at the door, I'll crouch, and then I'll feed him");
+  expect(nextPlan(t, " ")).toBe("");
+  // The end of a session asks by the same When.
+  expect(cueOf(t)).toEqual({ when: "When he whines at the door", does: "ask for the lorry" });
+  expect(cueOf({ note: "ask for the lorry", when: "he whines" } as never)).toEqual({ when: "When he whines", does: "ask for the lorry" });
+  expect(cueOf({ note: "Ask for the lorry" } as never)).toEqual({ when: undefined, does: "Ask for the lorry" });
+  // His moment can hold an I'll of its own.
+  expect(nextPlan({ note: "When I think I'll be late, I'll text her" } as never, "ring her")).toBe("When I think I'll be late, I'll ring her");
+  expect(nextPlan({ note: "When he whines I will ask for the lorry" } as never, "crouch")).toBe("When he whines I will crouch");
+  expect(nextPlan({ note: "ask for the lorry", when: "he whines" } as never, "crouch")).toBe("crouch");
+});
+
+test("a next plan taken back and given again waits as a draft no longer, also where its When was filled in", async () => {
+  const { amendUse, nextPlan, nexts } = await import("../src/Forge");
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => ({}) } });
+  const t = { id: "again", status: "open", note: "When he whines, I'll ask", uses: [{ ts: "2026-12-30T10:00:00Z" }] } as never;
+  const use = amendUse(t, "", false, nextPlan(t, "crouch"));
+  await use.run();
+  await use.undo();
+  nexts.set("again", "crouch"); // what the open form puts back
+  await use.run();
+  expect(nexts.get("again")).toBeUndefined();
+});
+
+test("in Review, going on saves what he wrote about the use, once, and a save that fails keeps him and his words there", async () => {
+  const { Did, drafts } = await import("../src/Forge");
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const saved: unknown[][] = [];
+  let closed = 0, ok = false;
+  await act(async () => root.render(<TooltipProvider><Did keeps t={{ id: "go-on", status: "open", note: "Ask" } as never} skip="Start review" onward="Start review" onSave={async (...a) => (saved.push(a), ok)} onClose={() => void closed++} /></TooltipProvider>));
+  const go = () => act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Start review")!.click());
+  const box = at.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(box, "He stopped at once");
+    box.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  await go();
+  expect([saved, closed, drafts.get("go-on")]).toEqual([[["He stopped at once", false, undefined]], 0, "He stopped at once"]);
+  ok = true;
+  await go();
+  expect([saved.length, closed, drafts.get("go-on")]).toEqual([2, 1, undefined]);
+  await act(async () => root.unmount());
+  at.remove();
+});

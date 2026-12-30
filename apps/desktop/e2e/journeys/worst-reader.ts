@@ -33,7 +33,7 @@ journey("worst case: the Reader's head, highlight popup, Rename and Find hold at
     if (popup.x < pane.x || popup.right > pane.right) throw new Error(`at ${width} the highlight popup runs ${Math.round(popup.x)} to ${Math.round(popup.right)}, the text's pane ${Math.round(pane.x)} to ${Math.round(pane.right)} (F2808)`);
     for (const b of await page.locator(".popup .intents .intent").all()) {
       const r = (await b.boundingBox())!, wide = await b.evaluate((e) => e.scrollWidth - e.clientWidth);
-      if (r.x < popup.x || r.x + r.width > popup.right || wide > 1) throw new Error(`at ${width} “${await b.innerText()}” does not fit the highlight popup`);
+      if (r.x < popup.x || r.x + r.width > popup.right || wide > 1) throw new Error(`at ${width} “${await b.innerText()}” does not fit the highlight popup: it runs ${Math.round(r.x)} to ${Math.round(r.x + r.width)} (${wide}px cut), the popup ${Math.round(popup.x)} to ${Math.round(popup.right)}`);
     }
     await page.keyboard.press("Escape");
     await page.locator(".popup").waitFor({ state: "detached" });
@@ -83,7 +83,7 @@ journey("worst case: in a wide table a sentence keeps a width it can be read at,
 
 journey("worst case: What to review shows a skill's name, a long question opens with its box in view, and his whole answer shows after it", async (page) => {
   await page.setViewportSize({ width: 720, height: 700 });
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.keyboard.press("Meta+r");
   const rows = page.locator(".review-pick .pick-row");
   await rows.first().waitFor();

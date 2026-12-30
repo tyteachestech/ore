@@ -1,13 +1,16 @@
 import { type Page } from "playwright";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { failNext, hold, isHeld, journey, loaded, ore, skillTab, textFile, unhold, until } from "../harness";
+import { failNext, hold, isHeld, journey, loaded, onSkill, ore, skillTab, textFile, unhold, until } from "../harness";
 
-// The Mac's skill page with the note as the page (D437, D440): the three things he came for over it, and Reading, Questions and Tries a tab away.
+// The Mac's skill page: its overview, and the note, reading, questions and tries each opened from it.
 
 const PARTS = ["Spacing", "Retrieval", "Interleaving", "Desirable difficulty", "What I still mix up"];
 // The first part holds a code block with a `# comment`: code, not a heading (F2183).
 const LONG = PARTS.map((h, i) => `## ${h}\n\n${i === 0 ? "```sh\n# not a heading\n```\n\n" : ""}${Array.from({ length: 9 }, (_, n) => `Paragraph ${n + 1} of part ${i + 1}: what I know about ${h.toLowerCase()}, in my own words, long enough to wrap onto a second line of the column.`).join("\n\n")}`).join("\n\n");
+
+// The canned AI's answer (e2e/ai/recall-part.json) marks the last of these four lines as left out.
+const RECALL_NOTE = "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n\n## Spacing\n\nThe same minutes work harder when they are spread out.\n";
 
 /** Learning with a note of five parts, put back as it was afterwards. */
 async function withLongNote(page: Page, body: () => Promise<void>) {
@@ -16,6 +19,7 @@ async function withLongNote(page: Page, body: () => Promise<void>) {
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await skillTab(page, "Note");
     await page.locator(".skill-note .ProseMirror h2").first().waitFor();
     await body();
   } finally {
@@ -24,68 +28,127 @@ async function withLongNote(page: Page, body: () => Promise<void>) {
   }
 }
 
-const view = (page: Page) => page.locator(".desk-tabs [aria-selected='true']").innerText();
+const view = (page: Page) => page.locator(".skill-page").getAttribute("data-view");
+const LEARNING = (page: Page) => page.locator(".sidebar .side-item", { hasText: "Learning" }).first();
+const lead = (page: Page) => page.locator(".sh-ask");
 const shelf = (page: Page) => page.locator(".desk-reading-head [aria-selected='true']").innerText();
 const note = (page: Page) => page.locator(".desk-note");
 const top = (page: Page) => note(page).evaluate((e) => e.scrollTop);
 const scrollTo = (page: Page, y: number) => note(page).evaluate((e, y) => void (e.scrollTop = y), y);
 const inNote = (page: Page) => page.evaluate(() => !!document.activeElement?.closest(".note-editor"));
 
-journey("skill page: it opens on the note under the source, the try and the question he is on; each opens in one click; Esc and N go back to the note, and a skill always reopens on it", async (page) => {
-  const learning = () => page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+journey("skill page: it opens on one page that says what waits in it; each thing and each name opens in one click, Esc is back on it at that name, and a skill always reopens on it", async (page) => {
+  const learning = () => LEARNING(page).click();
   const t = (await ore("try", "--skill", "learning", "--plan", "Quiz myself before the lecture", "--when", "When I sit down")) as { id: string };
   try {
     await ore("try", t.id, "--pick");
     await page.reload();
     await learning();
-    await page.locator(".skill-note").waitFor();
-    if ((await view(page)) !== "Note") throw new Error(`the skill opened on ${await view(page)}`);
-    const cells = page.locator(".desk-strip .desk-cell");
-    await until("the strip has his try and a question", async () => /Quiz myself before the lecture/.test((await cells.allInnerTexts())[1] ?? "") && !/^Ask a question/.test((await cells.allInnerTexts())[2] ?? "Ask a question"));
-    const title = (await cells.first().locator(".t").innerText()).trim();
-    if (!(await cells.first().locator(".s").innerText()).trim()) throw new Error("the source to read on doesn't say where he is in it");
-    await cells.first().click();
+    await lead(page).waitFor();
+    if ((await view(page)) !== "home") throw new Error(`the skill opened on ${await view(page)}`);
+    // Every name opens its own page, and Esc is back beside that name with the keys on it.
+    for (const [name, at] of [["Reading", "read"], ["Questions", "questions"], ["Tries", "tries"], ["Note", "note"]] as const) {
+      await skillTab(page, name);
+      await onSkill(page, at);
+      // In the note Esc takes the line, then lets go of the text, before it leaves.
+      for (let i = 0; i < 3 && (await view(page)) !== "home"; i++) await page.keyboard.press("Escape");
+      await until(`Esc on ${name} is back on the overview, at its name`, async () => (await view(page)) === "home" && (await page.evaluate(() => (document.activeElement as HTMLElement).dataset.to)) === name);
+    }
+    const cover = page.locator("button.sh-cover").first();
+    const title = (await cover.locator(".t").innerText()).trim();
+    if (!(await cover.locator(".s").innerText()).trim()) throw new Error("a cover doesn't say how far he is in it");
+    await cover.click();
     await page.locator(".doc-head").filter({ hasText: title.slice(0, 20) }).waitFor();
     await page.keyboard.press("Meta+BracketLeft");
-    await page.locator(".skill-note").waitFor();
-    await cells.nth(1).click();
+    await onSkill(page, "home");
+    await page.locator(".sh-does", { hasText: "Quiz myself before the lecture" }).click();
     await page.locator(".desk-one[data-kind=try] h1", { hasText: "Quiz myself before the lecture" }).waitFor();
-    await page.keyboard.press("Escape");
-    await until("Esc is back on the note", async () => (await view(page)) === "Note");
-    const asked = (await cells.nth(2).locator(".t").innerText()).trim();
-    await cells.nth(2).click();
+    await page.locator(".desk-home").click();
+    const q = page.locator(".sh-open").first();
+    const asked = (await q.locator(".t").innerText()).trim();
+    await q.click();
     await until("the question opens on its own page", async () => (await page.locator(".desk-one[data-kind=question] h1").innerText()).trim() === asked);
 
     await page.keyboard.press("Meta+2");
-    await until("⌘2 opens Done", async () => (await view(page)) === "Reading" && (await shelf(page)) === "Done");
+    await until("⌘2 opens Done", async () => (await view(page)) === "read" && (await shelf(page)) === "Done");
     await page.keyboard.press("Meta+1");
     await until("⌘1 opens To read, its list with the keys", async () => (await shelf(page)) === "To read" && (await page.evaluate(() => !!document.activeElement?.closest(".list"))));
     await page.keyboard.press("n");
     await until("N opens the note with the caret in it", () => inNote(page));
-    // Left on a list, a skill still opens on its note.
+    // Left on a list, a skill still opens on its overview.
     await page.keyboard.press("Meta+2");
     await until("Done is open", async () => (await shelf(page)) === "Done");
     await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
     await until("another skill is open", async () => (await page.locator("h1.skill-name").innerText()).includes("Teaching"));
     await learning();
-    await until("the skill reopened on its note", async () => (await page.locator("h1.skill-name").innerText()).includes("Learning") && (await view(page)) === "Note");
+    await until("the skill reopened on its overview", async () => (await page.locator("h1.skill-name").innerText()).includes("Learning") && (await view(page)) === "home");
   } finally {
     await ore("annotate", t.id, "--status=deleted");
   }
 });
 
-journey("skill page: the note keeps its place under the other tabs, through a search in them and through being read again", async (page) => {
+journey("skill overview: a part recalled from it comes back to it, filled, and is not asked for again; the review it starts opens on the question it showed; a cover renames in place", async (page) => {
+  const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+  await ore("notes", "--skill", "learning", "--set", RECALL_NOTE);
+  try {
+    await page.reload();
+    await LEARNING(page).click();
+    const parts = page.locator(".sh-part");
+    await parts.first().waitFor();
+    const names = async () => (await parts.locator("b").allInnerTexts()).join("|");
+    if ((await names()) !== "Retrieval|Spacing") throw new Error(`the note's parts: ${await names()}`);
+    // The words stay hidden: seeing them would be the answer.
+    if ((await page.locator(".sh-note").innerText()).includes("Pulling")) throw new Error("the overview shows the note's words");
+    const next = page.locator(".sh-part[data-next]");
+    const inked = (i: number) => parts.nth(i).evaluate((e) => Number(getComputedStyle(e).getPropertyValue("--ink")));
+    if ((await next.innerText()).split("\n")[0] !== "Retrieval" || (await inked(0)) !== 0) throw new Error("the first part never recalled is not the one asked for");
+    await parts.first().click();
+    const field = page.getByRole("textbox", { name: "Retrieval" });
+    await until("the field takes the keys", () => field.evaluate((e) => e === document.activeElement));
+    await page.keyboard.type("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Escape");
+    await until("Esc is back on the overview, on that part", () => parts.first().evaluate((e) => e === document.activeElement));
+    await page.keyboard.press("Enter");
+    // The journeys' AI is canned and keeps nothing, so the recall it would keep is kept here; the page reads it again.
+    const lines = RECALL_NOTE.split("## ")[1]!.split("\n").slice(1).filter((l) => l.trim()).map((l) => l.replace(/^- /, ""));
+    await ore("recall-part", "learning", "--part", "Retrieval", "--text", "Pulling it out of memory is what makes it stick.", "--left-out", JSON.stringify({ lines, left_out: [] }));
+    await page.keyboard.press("Meta+Enter");
+    await page.locator(".part-compare li.left-out").waitFor();
+    await page.getByRole("button", { name: "End with a recap" }).click();
+    await page.getByRole("button", { name: "Back to the overview" }).click();
+    await until("it is filled in, and the other is the one asked for", async () => (await inked(0)) > 0.9 && (await next.innerText()).split("\n")[0] === "Spacing");
+    if ((await view(page)) !== "home") throw new Error(`the recap went back to ${await view(page)}`);
+
+    // Rename… is typed on the cover itself, and Esc gives the cover the keys back.
+    const cover = page.locator("button.sh-cover").first();
+    await cover.click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Rename/ }).click();
+    await until("the title is a field with the keys", () => page.evaluate(() => document.activeElement?.matches(".sh-cover input") ?? false));
+    await page.keyboard.press("Escape");
+    await until("Esc is back on the cover", () => cover.evaluate((e) => e === document.activeElement));
+
+    if (!(await page.locator(".sh-lead").getByRole("button", { name: "Start review" }).count())) throw new Error("nothing due in Learning: this journey needs a review to start");
+    const asked = (await lead(page).innerText()).trim();
+    await page.getByRole("button", { name: "2 minutes" }).click();
+    await until("the review asks the question he pressed under", async () => (await page.locator(".review").innerText().catch(() => "")).includes(asked.slice(0, 40)));
+  } finally {
+    await page.keyboard.press("Escape");
+    await ore("notes", "--skill", "learning", "--set", was);
+  }
+});
+
+journey("skill page: the note keeps its place under the other pages, through a search in them and through being read again", async (page) => {
   await withLongNote(page, async () => {
     await scrollTo(page, 900);
     await page.keyboard.press("Meta+1");
-    await until("To read is open", async () => (await view(page)) === "Reading");
+    await until("To read is open", async () => (await view(page)) === "read");
     await page.getByRole("button", { name: "Search sources" }).click();
     await page.keyboard.type("retrieval");
     // Esc clears the search, then closes it: the list stays.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await until("the search is closed", async () => (await page.getByRole("textbox", { name: "Search sources" }).count()) === 0);
-    if ((await view(page)) !== "Reading") throw new Error("Esc in the search left the list");
+    if ((await view(page)) !== "read") throw new Error("Esc in the search left the list");
     await page.keyboard.press("n");
     await until("N puts the caret in the note", () => inNote(page));
     await page.waitForTimeout(300);
@@ -110,10 +173,12 @@ journey("skill page: the note keeps its place under the other tabs, through a se
   });
 });
 
-journey("skill page: F6 goes between the bar and the note, or the list under another tab, and the note doesn't move", async (page) => {
+journey("skill page: F6 goes between the bar and the note, or the list on another page, and the note doesn't move", async (page) => {
   await withLongNote(page, async () => {
     await scrollTo(page, 900);
     const inBar = () => page.evaluate(() => !!document.activeElement?.closest(".desk-bar"));
+    // Opened to read: a letter typed now must not land in his words (it did on a slow start, and took the page up).
+    if (await inNote(page) || !(await page.evaluate(() => document.activeElement?.matches(".desk-note")))) throw new Error("opening the note put the keys elsewhere than the page");
     await page.keyboard.press("n");
     await until("the caret is in the note", () => inNote(page));
     await page.keyboard.press("F6");
@@ -164,15 +229,13 @@ journey("skill note Contents (D440): it lists the headings with a dot on the one
   });
 });
 
-// The canned AI's answer (e2e/ai/recall-part.json) marks the last of these four lines as left out.
-const RECALL_NOTE = "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n\n## Spacing\n\nThe same minutes work harder when they are spread out.\n";
-
 journey("skill note Recall (D441): note and list hidden while he writes a part, the AI marks what he left out, his sources show where it is said, his wording goes in with ⌘Z, Next and a recap end the run", async (page) => {
   const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
   await ore("notes", "--skill", "learning", "--set", RECALL_NOTE);
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await skillTab(page, "Note");
     await page.locator(".skill-note .ProseMirror h2").first().waitFor();
     const marks = page.locator(".part-recall-mark");
     await until("Recall sits beside each part with lines, none beside an empty one", async () => (await marks.allInnerTexts()).length === 2);
@@ -186,7 +249,7 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     await marks.first().click();
     const field = page.getByRole("textbox", { name: "Retrieval" });
     await until("the field takes the keys", () => field.evaluate((e) => e === document.activeElement));
-    if (await page.locator(".skill-note, .desk-strip").first().isVisible()) throw new Error("the note or the strip over it shows while he recalls");
+    if (await page.locator(".skill-note").isVisible()) throw new Error("the note shows while he recalls");
     const compare = page.getByRole("button", { name: /Compare with my note/ });
     if (await compare.isEnabled()) throw new Error("Compare works on an empty recall");
     await page.keyboard.type("Pulling it out of memory is what makes it stick.");
@@ -293,8 +356,9 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
   await ore("notes", "--skill", "learning", "--set", "## Only a heading\n");
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await page.getByRole("button", { name: "Plan something to try" }).waitFor(); // his tries are read
+  await skillTab(page, "Note");
   await page.locator(".skill-note .ProseMirror h2").first().waitFor();
-  await until("his tries are read", async () => (await page.locator(".desk-cell[data-kind=try]").innerText()).includes("Plan something to try"));
   await page.getByRole("button", { name: "Write what you know" }).waitFor(); // no menu, so no Ten minutes in it
   await ore("notes", "--skill", "learning", "--set", "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n");
   const t = (await ore("try", "--skill", "learning", "--plan", "Open my next video with a question", "--when", "When I outline a video")) as { id: string };
@@ -303,6 +367,7 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await skillTab(page, "Note");
     await page.locator(".skill-note .ProseMirror h2").first().waitFor();
     const button = page.locator(".desk-recall");
     const ten = { click: async () => (await button.click(), await page.getByRole("button", { name: "Ten minutes, guided" }).click()) };
@@ -378,16 +443,94 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
   }
 });
 
-journey("skill page at its worst: an empty skill says what each part is for; words that never break stay in their boxes, in the strip, the lists and the recall", async (page) => {
+journey("skill overview: a cover's keys act on that source alone; Reading and Questions opened by the keys take them; a note of one part just recalled isn't asked for again, one with no heading still opens, and a Linked from row opens the note it quotes", async (page) => {
+  const read = async (skill: string) => ((await ore("notes", "--skill", skill)) as { text: string }).text;
+  const was = await read("learning"), habits = await read("habits");
+  const copied = () => page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+  try {
+    await ore("notes", "--skill", "learning", "--set", "Said with no heading over it.");
+    await ore("notes", "--skill", "habits", "--set", `${habits}\n\nThe quoted line, from [Learning](ore:skill/learning).`);
+    await page.reload();
+    await LEARNING(page).click();
+    // ⌥⌘C on a cover: that source's path, once. The hidden list's first row took the same press.
+    const cover = page.locator("button.sh-cover").nth(1);
+    await cover.focus();
+    await page.evaluate(() => {
+      const w = window as unknown as { copied: string[] };
+      w.copied = [];
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void w.copied.push(t) } });
+    });
+    const id = await cover.getAttribute("data-id");
+    await page.keyboard.press("Alt+Meta+KeyC");
+    await until("the cover's path is copied", async () => (await copied()).length > 0);
+    await page.waitForTimeout(200);
+    const paths = await copied();
+    if (paths.length !== 1 || !paths[0]!.includes(id!)) throw new Error(`copied ${JSON.stringify(paths)}, not only ${id}`);
+
+    // Dragged onto a sidebar skill it isn't under, a cover is filed there, as a row in the lists is; the drop never opens it.
+    const from = (await cover.boundingBox())!, onto = page.locator(".sidebar .side-item[data-drop-skill='habits']"), box = (await onto.boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 20, from.y + 30, { steps: 4 });
+    await page.locator(".row-ghost").waitFor();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
+    await until("the skill under the pointer is lit", async () => (await onto.getAttribute("class"))?.includes("drop-on") ?? false);
+    await page.mouse.up();
+    const filed = async () => ((await ore("ls")) as { id: string; skills: string[] }[]).find((i) => i.id === id)!.skills.includes("habits");
+    await until("the cover is filed under Habits", filed);
+    if ((await view(page)) !== "home") throw new Error("the drop opened the source");
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z takes it back", async () => !(await filed()));
+
+    for (const [name, to] of [["Reading", ".list"], ["Questions", ".desk-pane"]] as const) {
+      await page.locator(`.sh-name[data-to="${name}"]`).focus();
+      await page.keyboard.press("Enter");
+      await until(`${name} has the keys`, () => page.evaluate((to) => !!document.activeElement?.closest(to), to));
+      await page.keyboard.press("Escape");
+      await until("Esc is back on the overview", async () => (await view(page)) === "home");
+    }
+
+    await page.locator(".sh-note").getByRole("button", { name: "Open your note" }).click();
+    await until("the note opens", async () => (await view(page)) === "note");
+    await page.locator(".linked-from .backlink", { hasText: "The quoted line" }).click();
+    await until("the row opens the note it quotes", async () => (await page.locator("h1.skill-name").innerText()).includes("Habits") && (await view(page)) === "note");
+
+    // One part, recalled on this visit through the recall view, which takes the overview's place.
+    await ore("notes", "--skill", "learning", "--set", "## Retrieval\n\nPulling an answer out of memory changes the memory.\n");
+    await page.reload();
+    await LEARNING(page).click();
+    const part = page.locator(".sh-part");
+    await page.locator(".sh-part[data-next]").waitFor();
+    await part.click();
+    await page.getByRole("textbox", { name: "Retrieval" }).waitFor();
+    await ore("recall-part", "learning", "--part", "Retrieval", "--text", "Pulling it out.", "--left-out", JSON.stringify({ lines: ["Pulling an answer out of memory changes the memory."], left_out: [] }));
+    await page.keyboard.type("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    // What is due comes in while he presses Back: Review never takes Back's place under the press (F3326).
+    await hold(page, "due", 9);
+    await page.getByRole("button", { name: "End with a recap" }).click();
+    await page.getByRole("button", { name: "Back to the overview" }).hover();
+    await until("what is due is being read", () => isHeld(page, "due"));
+    await page.mouse.down();
+    await unhold(page, "due");
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+    await until("it is filled in", () => part.evaluate((e) => Number(getComputedStyle(e).getPropertyValue("--ink")) > 0.9));
+    if (await page.locator(".sh-part[data-next]").count()) throw new Error("the part he just recalled is asked for again");
+  } finally {
+    await ore("notes", "--skill", "learning", "--set", was);
+    await ore("notes", "--skill", "habits", "--set", habits);
+  }
+});
+
+journey("skill page at its worst: an empty skill says what each part is for; words that never break stay in their boxes, on the overview, in the lists and the recall", async (page) => {
   const empty = (await ore("skills", "add", "Worst Case Skill")) as { id: string };
   const long = "Retrieval" + "practice".repeat(30);
   const file = await textFile("worst-case.md", `# ${long}\n\nConfident mistakes get corrected hardest once you see the answer, the hypercorrection effect.\n`);
   const open = async () => (await page.reload(), await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click());
   await open();
-  const cells = page.locator(".desk-strip .desk-cell");
-  await until("an empty skill's three ways to start", async () => (await cells.allInnerTexts()).map((t) => t.trim()).join("|") === "Add something to read|Plan something to try|Ask a question");
+  await until("an empty skill's ways to start", async () => (await page.locator(".sh-lead .home-go, .sh-first").allInnerTexts()).map((t) => t.trim()).join("|") === "Add a source|Plan something to try|Ask a question|Write what you know");
   if (await page.locator(".skill-shown .shown-line").count()) throw new Error("a history line before two proofs");
-  await page.getByRole("button", { name: "Write what you know" }).waitFor();
 
   const made = (await ore("add", file, "--no-enrich", `--skill=${empty.id}`)) as { id: string };
   await ore("notes", "--skill", empty.id, "--set", `## ${long}\n\n- Confident mistakes get corrected hardest once you see the answer.\n`);
@@ -395,16 +538,19 @@ journey("skill page at its worst: an empty skill says what each part is for; wor
   await ore("try", t.id, "--pick");
   await ore("snippet", "--text", long, "--intent=question", `--skill=${empty.id}`, "--no-enrich");
   await open();
-  await cells.first().locator(".t", { hasText: "Retrieval" }).waitFor();
-  if (!/Not started/.test(await cells.first().locator(".s").innerText())) throw new Error(`where he is in it: ${await cells.first().locator(".s").innerText()}`);
-  /** Anything whose words run past its own box and are cut there with no "…" to say so. */
+  const cover = page.locator("button.sh-cover");
+  await cover.locator(".t", { hasText: "Retrieval" }).waitFor();
+  if (!/Not started/.test(await cover.locator(".s").innerText())) throw new Error(`where he is in it: ${await cover.locator(".s").innerText()}`);
+  /** Anything whose words run past its own box and are cut there with no "…" to say so (a row of Questions is drawn 10 px
+   *  wider than its section on purpose). */
   const out = (sel: string) => page.locator(sel).first().evaluate((box) =>
     [box, ...box.querySelectorAll<HTMLElement>("*")]
-      .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== "ellipsis" && !(e instanceof SVGElement))
+      .filter((e) => e.clientWidth > 0 && !e.matches(".sh-asks") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== "ellipsis" && !(e instanceof SVGElement))
       .map((e) => `${e.tagName}.${e.getAttribute("class")}`).slice(0, 3));
   const fits = async (sel: string) => { const o = await out(sel); if (o.length) throw new Error(`${sel} runs out of its box: ${o.join(", ")}`); };
-  await until("his try and question are in", async () => (await cells.allInnerTexts()).every((x) => x.includes("practice")));
-  for (const i of [1, 2, 3]) await fits(`.desk-strip .desk-cell:nth-child(${i})`);
+  for (const s of [".sh-does", ".sh-open", ".sh-part"]) await page.locator(s, { hasText: "practice" }).waitFor();
+  await fits(".sh");
+  await skillTab(page, "Note");
   // Recall sits after the heading's words, not on them, even when they fill every line.
   const over = await page.locator(".part-recall-mark").first().evaluate((m) => {
     const b = m.getBoundingClientRect();
@@ -424,10 +570,10 @@ journey("skill page at its worst: an empty skill says what each part is for; wor
     await fits(".desk-list");
     await fits(".desk-one");
   }
-  // Everything read: the strip offers to add, and Reading says there is nothing left.
+  // Everything read: Reading keeps its name, for what he has read, and offers to add.
   await ore("status", made.id, "done");
   await open();
-  await until("nothing left to read on", async () => (await cells.first().innerText()).trim() === "Add something to read");
+  await until("nothing left to read on", async () => (await page.locator(".sh-read .sh-first").innerText()).trim() === "Add something to read");
   await ore("edit", made.id, "--skills", "");
 });
 
@@ -435,6 +581,7 @@ journey("skill note, empty: a click on its one empty line always gives the caret
   await ore("skills", "add", "Empty Note Skill");
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Empty Note Skill" }).first().click();
+  await skillTab(page, "Note");
   const line = page.locator(".skill-note .ProseMirror > p").first();
   // A press under the line that moves a few pixels, as a trackpad click does: it boxed the line.
   const at = (await line.boundingBox())!;
@@ -496,6 +643,7 @@ journey("skill page, a drawing: it goes beside its text in a wide window and bac
       await ore("notes", "--skill", "learning", "--set", long);
       await page.reload();
       await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+      await skillTab(page, "Note");
       const drawing = page.locator(".skill-note .note-diagram");
       await drawing.locator("svg").first().waitFor();
       const beside = () => drawing.evaluate((e) => e.hasAttribute("data-beside"));
@@ -571,16 +719,17 @@ journey("skill page, a drawing: it goes beside its text in a wide window and bac
 journey("skill page: an answer goes in a part, never in a kept Dig; Reading's keys work while a recall waits; Contents marks a short last part; nothing is asked for over what has not loaded", async (page) => {
   await withLongNote(page, async () => {
     await ore("notes", "--skill", "learning", "--set", `${LONG}\n\n## Last\n\nShort.\n\n## Dig, 2026-12-20\n\n- What I wrote.\n`);
-    // Nothing is said over the note until it is read.
+    // Nothing is said of what is not read yet.
     await page.reload();
     await page.getByRole("button", { name: /^All sources/ }).click();
     await hold(page, "questions", 9);
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    const ask = page.locator(".desk-cell[data-kind=question]");
-    await page.locator(".skill-note .ProseMirror h2").first().waitFor();
-    if (/Ask a question/.test(await ask.innerText())) throw new Error("it asks for a question over the ones he has, still loading");
+    await lead(page).waitFor();
+    if (await page.locator(".sh-asks .sh-first").count()) throw new Error("it asks for a question over the ones he has, still loading");
     await unhold(page, "questions");
-    await until("his question is there", async () => !!(await ask.innerText()).trim());
+    await page.locator(".sh-open").first().waitFor();
+    await skillTab(page, "Note");
+    await page.locator(".skill-note .ProseMirror h2").first().waitFor();
     // The last parts can't reach the top.
     await scrollTo(page, 99_999);
     await page.getByRole("button", { name: "Contents" }).click();
@@ -591,7 +740,7 @@ journey("skill page: an answer goes in a part, never in a kept Dig; Reading's ke
     await page.locator(".desk-recall").click();
     await page.getByRole("button", { name: /^Spacing/ }).first().click();
     await page.getByRole("textbox", { name: "Spacing" }).waitFor();
-    await skillTab(page, "Reading");
+    await skillTab(page, "Reading"); // by the overview, which the note's recall doesn't cover
     await page.keyboard.press("Meta+2");
     await until("⌘2 opens Done", async () => (await shelf(page)) === "Done");
     await skillTab(page, "Questions");

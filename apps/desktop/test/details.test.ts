@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { byline, detailsOf, siteOf, withDetails } from "../src/details";
 
-test("each list keeps its own details; an unset list starts with Type plus the old Mac-wide columns", () => {
-  const store = withDetails(withDetails(null, "all/toread", ["type", "author"]), "math/done", []);
-  expect(detailsOf(store, null, "all/toread")).toEqual(["type", "author"]);
+test("each list keeps its own details; an unset list starts with Author plus the old Mac-wide columns", () => {
+  const store = withDetails(withDetails(null, "all/toread", ["author", "site"]), "math/done", []);
+  expect(detailsOf(store, null, "all/toread")).toEqual(["author", "site"]);
   expect(detailsOf(store, null, "math/done")).toEqual([]);
   expect(detailsOf(store, null, "math/toread")).toEqual(["author"]);
   expect(detailsOf(store, '["added","author"]', "math/toread")).toEqual(["author", "added"]);

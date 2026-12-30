@@ -21,7 +21,7 @@ import { plainDigits } from "./small-digits.ts";
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
 // each file's stamp, including each log in a group, so same-size edits are picked up.
-const SCHEMA_VERSION = "15"; // 15: fts.chars holds B₁₂ as B12 too; 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+const SCHEMA_VERSION = "16"; // 16: no addresses of pictures in fts.body; 15: fts.chars holds B₁₂ as B12 too; 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
@@ -518,9 +518,13 @@ const spacedRuns = (s: string) => runsOf(s).map(spacedOut).join(BETWEEN);
 /** Its words with small digits, spelled with plain ones ("B₁₂" as "B12"): the index reads the two as different words. */
 const plainWords = (s: string) => (s === plainDigits(s) ? [] : (s.match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*/gu) ?? []).filter((w) => w !== plainDigits(w)).map(plainDigits));
 
+/** The address of a picture: no words of the text ("hug" found "…&size=huge_jpg"). A link's stays: without it "Ask your
+ *  library" no longer found the evidence for one of its test questions (`eval-ask.test.ts`). */
+const PICTURE_ADDRESS = /(!\[(?:\\.|[^\]\\\n])*\]\()(?:[^()\s]|\([^()\s]*\))+(?=\s*(?:"[^"\n]*")?\))/g;
+
 /** A search row, in one Unicode form (an accent typed as its own mark finds the same text, Codex sweep 4). */
 function addFts(db: Database, [kind, ref, item, title, body]: [string, string, string | null, string, string]): void {
-  const [t, b] = [title.normalize("NFC"), body.normalize("NFC")];
+  const [t, b] = [title.normalize("NFC"), body.normalize("NFC").replace(PICTURE_ADDRESS, "$1")];
   // A highlight's and a note's title is its source's, whose B₁₂ is no match of theirs.
   const words = plainWords(kind === "annotation" || kind === "notes" ? b : `${t}\n${b}`);
   db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, [spacedRuns(`${t}\n${b}`), ...words].join(BETWEEN)]);
@@ -788,6 +792,18 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
       const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from sources where indexed = 1) or exists (select 1 from cards)").get();
       if (fresh) db.run(deferSearch ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
       const part = searchLater(db) ? "rows" : "both";
+      // A folder whose doc.md is now another source's lets the old source go before anything is indexed: that one may
+      // have moved into a folder the loop below reads first, and dropping it there took its new rows (F3310).
+      const replaced = new Map<string, ReturnType<typeof readItemDir>>();
+      if (!fresh) for (const f of changed) if (f.kind === "doc" && idOf(dirname(f.path)).length > 1) try {
+        const dir = dirname(f.path);
+        const doc = readItemDir(dir);
+        dropFile(db, dropHits, f.path, "doc", idOf);
+        replaced.set(dir, doc);
+      } catch (e) {
+        if (corruptIndex(e)) throw e; // anything else, the loop below meets again and reports
+      }
+      const nowOf = (dir: string) => replaced.has(dir) ? idOf(dir).slice(0, 1) : idOf(dir);
       for (const f of changed) {
         // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
         // app's launch), and one that read the files table before another committed would index a file twice.
@@ -795,8 +811,8 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
         try {
           // A Mac file can look present until the read itself (EDEADLK).
           // Read it before dropping its last known importance and search row.
-          const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
-          if (!fresh) dropFile(db, dropHits, f.path, f.kind, idOf);
+          const doc = f.kind === "doc" ? replaced.get(dirname(f.path)) ?? readItemDir(dirname(f.path)) : undefined;
+          if (!fresh) dropFile(db, dropHits, f.path, f.kind, nowOf);
           indexFile(db, lib, f, part, doc);
         } catch (e) {
           if (corruptIndex(e)) throw e;

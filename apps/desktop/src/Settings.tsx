@@ -1,6 +1,6 @@
-import { UNREADABLE_HISTORY } from "../../../packages/core/src/sync/client";
+import { emptiedNames, UNREADABLE_HISTORY, type Answer } from "../../../packages/core/src/sync/client";
 import { useLate, Working } from "./Working";
-import { signedInToSync, syncProblem, SYNC_UPDATED } from "./sync-said";
+import { signedInToSync, syncAnswered, syncEmptied, syncProblem, SYNC_UPDATED } from "./sync-said";
 import { popUpShift } from "./pop-up";
 import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -243,7 +243,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
     return ok;
   };
   /** What each goal setting is called in an Undone toast. */
-  const NAMES: Record<string, string> = { "ask-plans": "Ask if a plan came up", minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
+  const NAMES: Record<string, string> = { "ask-plans": "Ask about your plans", minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
   const setGoal = async <K extends keyof Review>(key: K, flag: string, value: Review[K]): Promise<boolean> => {
     const d = dataRef.current;
     if (!d) return false;
@@ -532,7 +532,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
             <Tabs.Content value="review" tabIndex={-1}>
               {data && (
                 <Group title="Daily goal">
-                  <Row title="Minutes a day" text="Review time that fills the ring on Home.">
+                  <Row title="Minutes a day" text="Review time that closes Home’s first step.">
                     <Seg
                       label="Minutes a day"
                       value={String(data.review.goal_minutes)}
@@ -540,7 +540,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                       onChange={(v) => void setGoal("goal_minutes", "minutes", Number(v))}
                     />
                   </Row>
-                  <Row title="Ask if a plan came up" htmlFor="ask-plans"><Switch.Root id="ask-plans" className="switch" checked={data.review.ask_plans} onCheckedChange={(v) => void setGoal("ask_plans", "ask-plans", v)}><Switch.Thumb className="switch-thumb" /></Switch.Root></Row>
+                  <Row title="Ask about your plans" htmlFor="ask-plans"><Switch.Root id="ask-plans" className="switch" checked={data.review.ask_plans} onCheckedChange={(v) => void setGoal("ask_plans", "ask-plans", v)}><Switch.Thumb className="switch-thumb" /></Switch.Root></Row>
                   <Row title="Weekdays only" text="Weekends never count against your week." htmlFor="weekdays">
                     <Switch.Root
                       id="weekdays"
@@ -764,7 +764,7 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
     if (!was && now) signedInToSync();
     // A failed delete gives the keys back only if they are still where it left them.
     const waiting = document.activeElement === document.body || !!document.activeElement?.matches(".cloud-account [aria-disabled]");
-    moved.current = now !== was ? "button" : what === "delete" && waiting ? ".danger" : null;
+    moved.current = now !== was ? "button" : what === "delete" && waiting ? `[aria-label="Delete account"]` : null;
     setSignedIn(now);
     setBusy(null);
   };
@@ -1086,10 +1086,33 @@ export function SyncActivity({ read = historyOfNotes }: { read?: typeof historyO
     }
   };
   const last = index?.lastComplete;
+  const gone = syncEmptied();
+  const check = (answer?: Answer) => {
+    setChecking(true);
+    window.dispatchEvent(new window.CustomEvent("ore:sync-request", { detail: answer }));
+  };
+  const say = (back?: boolean) => (syncAnswered(), check({ folders: gone!.map((g) => g.folder), back }));
+  const sure = gone && `Delete ${emptiedNames(gone)}`;
   const status = last ? "Last completed sync " + new Date(last).toLocaleString() + "." : "No completed sync recorded yet.";
   return <>
     <Row title="Sync status" text={checking ? "Checking…" : problem || (index ? status : "Reading sync history…")}>
-      <button className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new window.Event("ore:sync-request")); }}>Sync now</button>
+      {!gone ? (
+        <button className="settings-btn" disabled={checking} onClick={() => check()}>Sync now</button>
+      ) : <>
+        {PHONE ? (
+          <MoreButton label="Delete everywhere" className="settings-btn danger" icon="Delete everywhere…" actions={[{ id: "delete", label: sure!, danger: true, run: () => say() }]} />
+        ) : (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger className="settings-btn danger">Delete everywhere…</DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="popover menu-list" align="end" sideOffset={4} collisionPadding={8}>
+                <DropdownMenu.Item className="menu-item danger" onSelect={() => say()}>{sure}</DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
+        <button className="settings-btn" onClick={() => say(true)}>Put back</button>
+      </>}
     </Row>
     {!!index?.notes.length && <>
       <Row title="Note history" text="Recent versions seen on this device. Copy text back into a note before the version expires.">

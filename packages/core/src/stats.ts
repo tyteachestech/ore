@@ -1,4 +1,4 @@
-import { localDay } from "./ids.ts";
+import { dayNumber } from "./ids.ts";
 import type { Review } from "./reviews.ts";
 
 export const MIN_RETENTION_N = 10;
@@ -11,7 +11,7 @@ export interface RetentionResult {
 // Retention adapted from Anki's "true retention":
 // - skip each card's first rating (learning, not retention)
 // - skip relearn re-asks (a review that follows a miss of that card in the same session)
-// - skip early reviews (done on a day before the card was due)
+// - skip early reviews (done on a day before the card was due, on the clock the answer was given on: D419)
 // - pass = rating 3 or 4; partial (2) counts as a fail
 export function retentionMetric(reviews: Review[]): RetentionResult {
   const seen = new Map<string, Review>();
@@ -22,7 +22,7 @@ export function retentionMetric(reviews: Review[]): RetentionResult {
     seen.set(r.card, r);
     if (!prev) continue;
     if (prev.rating === 1 && r.session && prev.session === r.session) continue;
-    if (localDay(r.ts) < localDay(r.state_before.due)) continue;
+    if (dayNumber(r.ts, r.tz) < dayNumber(r.state_before.due, r.tz)) continue;
     n++;
     if (r.rating >= 3) passed++;
   }

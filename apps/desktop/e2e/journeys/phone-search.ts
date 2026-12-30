@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "playwright";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { atRest, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { atRest, journey, keyboardUp, PHONE_LIB, phoneNote, phoneSource, phoneWith, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 journey("phone: in Settings each picked choice sits inside its frame, in the Mac's order (F377)", async (page) => {
   await phoneTab(page, "Today");
@@ -12,7 +12,7 @@ journey("phone: in Settings each picked choice sits inside its frame, in the Mac
   }).map((seg) => seg.getAttribute("aria-label")));
   if (out.length) throw new Error(`choices stand out of their frame in: ${out.join(", ")}`);
   const rows = await page.locator(".phone-settings .settings-group").first().locator(".settings-row-text > :first-child").allInnerTexts();
-  if (rows.join(", ") !== "Minutes a day, Ask if a plan came up, Weekdays only, New exercises a day") throw new Error(`Daily goal reads ${rows.join(", ")}`);
+  if (rows.join(", ") !== "Minutes a day, Ask about your plans, Weekdays only, New exercises a day") throw new Error(`Daily goal reads ${rows.join(", ")}`);
   await tap(page, page.locator(".phone-back"));
 }, "phone");
 
@@ -149,7 +149,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await page.locator(".phone-full").waitFor({ state: "detached" });
   await phoneTab(page, "Today");
   // Review: Edit exercise, then an Explain answer.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   await page.locator(".review-q").waitFor();
   await tapFact(page);
@@ -181,7 +181,8 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await tap(page, page.locator(".review-end button").filter({ hasText: /^Done/ }));
   await page.locator(".phone-full").waitFor({ state: "detached" });
   // A skill: its page is its note (D438).
-  await tap(page, page.locator(".home-skill").first());
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").first());
   await Bun.sleep(600);
   note(...(await coveredFields(page, "skill and its note")));
   if (bad.length) throw new Error(`fields out of sight with the keyboard up:\n${bad.join("\n")}`);
@@ -279,10 +280,10 @@ journey("phone: Search shows the right recording passage and time for its link a
     await sheet.locator("input").fill(url);
     await row.waitFor();
     await row.getByText("The harbour reopened.").waitFor();
-    if (!(await row.getByText("Learning · 0:02").count())) throw new Error("the saved URL lost its skill or its opening time");
+    if ((await row.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:02") throw new Error("the saved URL lost its skill or its opening time");
     await sheet.locator("input").fill("2025");
     await row.locator("mark", { hasText: "2025" }).waitFor();
-    if (!(await row.getByText("Learning · 0:42").count())) throw new Error(`a year took the wrong time: ${await row.innerText()}`);
+    if ((await row.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:42") throw new Error(`a year took the wrong time: ${await row.innerText()}`);
   });
 }, "phone");
 
@@ -307,8 +308,8 @@ journey("phone: Search starts with Recent alone, marks what matched, and lists a
     const lecture = sheet.getByRole("option").filter({ hasText: "Lecture 4" });
     const article = sheet.getByRole("option").filter({ hasText: TESTING });
     await until("both titles have a passage", async () => (await lecture.innerText()).includes("why testing yourself") && (await article.innerText()).includes("a practice test produces"));
-    if (!await lecture.getByText("Learning · 0:00", { exact: true }).count()) throw new Error("The lecture needs its skill and time");
-    if (!await article.getByText("Learning · Teaching", { exact: true }).count()) throw new Error("The article needs both its skills");
+    if ((await lecture.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:00") throw new Error("The lecture needs its skill and time");
+    if ((await article.locator(".palette-detail > *").allTextContents()).join() !== "Learning,Teaching") throw new Error("The article needs both its skills");
     if (await article.locator("mark").count() !== 2) throw new Error("The matching word needs a mark in the title and in the passage");
     if (!await lecture.locator('.thumb.none[data-kind="audio"]').count()) throw new Error("The recording has a generic article icon");
     await sheet.locator("input").fill("why testing yourself");
@@ -316,7 +317,7 @@ journey("phone: Search starts with Recent alone, marks what matched, and lists a
     if (/…[\d:]+\]/.test(await lecture.innerText())) throw new Error("Search left part of a cut timestamp in the passage");
     await sheet.locator("input").fill("the gap only");
     await lecture.filter({ hasText: "The gap only shows" }).waitFor();
-    if (!await lecture.getByText("Learning · 0:30", { exact: true }).count()) throw new Error("The matched passage needs its own timestamp");
+    if ((await lecture.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:30") throw new Error("The matched passage needs its own timestamp");
     await sheet.locator("input").fill("tidal");
     const mark = sheet.locator("[cmdk-item] .palette-title mark").first();
     await mark.waitFor();
@@ -374,10 +375,10 @@ journey("phone search: words pasted in and found in a source's text select the f
 }, "phone");
 
 journey("phone: a skill note's line comes up above the keyboard when the note's bar opens after it (F3233)", async (page) => {
-  await phoneTab(page, "Today");
-  await tap(page, page.locator(".home-skill").filter({ hasText: "AI" }).first());
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "AI" }).first());
+  await phoneNote(page);
   const note = page.locator(".phone-skill .ProseMirror");
-  await note.waitFor();
   // A busy phone: the bar, and the room it gives the page, come after the keyboard's own resize.
   await page.evaluate(() => {
     const real = window.setTimeout;

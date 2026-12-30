@@ -94,6 +94,13 @@ journey("prequestion: a visible No idea and Save & next advance once, like ? and
   await hint.filter({ hasText: "?" }).waitFor({ state: "hidden", timeout: 1600 });
   await field.press("Shift+Enter");
   await page.keyboard.type("feel easy?");
+  // Typing scrolls the page to its line, and that scroll can land after the pointer does, 40 ms later in one run. It
+  // closes the hint, which then waits for the pointer to leave: faster than any hand, so the scroll goes first. The
+  // page hears of a scroll as it draws its next frame, which a busy machine can put off for longer than any fixed wait.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    let quiet = setTimeout(done, 150);
+    addEventListener("scroll", () => { clearTimeout(quiet); quiet = setTimeout(done, 150); }, true);
+  }))));
   await save.hover();
   await hint.filter({ hasText: "↵" }).waitFor({ timeout: 2400 });
   await save.click();
@@ -124,7 +131,12 @@ journey("prequestions stay in reach: once he has started a source, Reading for l
     const chip = page.getByRole("button", { name: /^Reading for \d+ questions?$/ });
     await chip.waitFor();
     if (await page.locator(".preq-head").getAttribute("aria-expanded") === "true") await page.locator(".preq-head").click();
-    await page.locator(".reader-scroll, .reader").first().evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await page.locator(".reader-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    // Opened again there, it is his place.
+    const text = page.locator(".reader-scroll");
+    await openSource(page, TESTING);
+    await openSource(page, AGENTS);
+    await until("it opens where he left it", () => text.evaluate((el) => el.scrollTop > 200));
     await chip.focus();
     await page.getByLabel("What you’re reading for").getByText(q).waitFor();
     await page.keyboard.press("Enter");
@@ -132,6 +144,10 @@ journey("prequestions stay in reach: once he has started a source, Reading for l
       (await page.locator(".preq-head").getAttribute("aria-expanded")) === "true" &&
       (await page.locator(".preq-q").filter({ hasText: q }).isVisible()) &&
       (await page.evaluate(() => document.activeElement?.classList.contains("preq-head") ?? false)));
+    // He only looked: the source opens again where he was reading, not at its first page (month 7).
+    await openSource(page, TESTING);
+    await openSource(page, AGENTS);
+    await until("the source opens where he was reading", () => text.evaluate((el) => el.scrollTop > 200));
   } finally {
     await ore("status", item.id, was);
   }

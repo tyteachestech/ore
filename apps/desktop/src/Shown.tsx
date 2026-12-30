@@ -2,14 +2,6 @@ import * as Popover from "@radix-ui/react-popover";
 import { PHONE } from "./ore";
 import type { Shown } from "../../../packages/cli/src/answers";
 import { Hint } from "./Hint";
-import { ProgressRing } from "./Ring";
-import type { ComponentProps } from "react";
-
-/** A steady fill, never a quota: ten proofs fill half, and new exercises cannot lower it. */
-export const shownShare = (s?: Pick<Shown, "explained" | "applied">) => {
-  const n = (s?.explained ?? 0) + (s?.applied ?? 0);
-  return n / (n + 10);
-};
 
 /** Only what he has: a 0 would read as something missing, and real use is his to tell Ore or not. */
 const rowsOf = (s: Shown) => ([
@@ -27,23 +19,20 @@ export function ShownCounts({ value: s }: { value: Shown }) {
     : <Hint key={label} text={hint}><span tabIndex={0}>{label} {n}</span></Hint>)}</span>;
 }
 
-/** Home's row: the skill's ring, and what fills it in words on hover. Nothing before he has shown something. */
-export function ShownRing({ value: s, ...on }: { value: Shown } & ComponentProps<"span">) {
-  const words = rowsOf(s).map(([label, n]) => `${label} ${n}`).join(" · ");
-  if (!words) return null;
-  return <Hint text={words}><span className="home-shown" role="img" aria-label={words} tabIndex={0} {...on}><ProgressRing size={22} share={shownShare(s)} /></span></Hint>;
-}
-
 /** Cumulative proof, with the same ink, fill and review dots as MemoryLine. */
 export function ShownLine({ history }: { history: Shown["history"] }) {
   if (history.length < 2) return null;
   const start = Date.parse(history[0]!.date), span = Date.parse(history.at(-1)!.date) - start || 1;
   const max = history.at(-1)!.total;
-  const points = history.map((p) => ({ x: 4 + 172 * (Date.parse(p.date) - start) / span, y: 32 - 28 * p.total / max }));
+  const points = history.map((p) => ({ x: 3 + 174 * (Date.parse(p.date) - start) / span, y: 32 - 28 * p.total / max }));
+  // Dots nearer than their own width read as a smudge: the first and last stand, and the ones with room between them.
+  const dots: { x: number; y: number; i: number }[] = [];
+  const end = points.length - 1;
+  points.forEach((p, i) => (!i || i === end || (p.x - dots.at(-1)!.x >= 12 && points[end]!.x - p.x >= 12)) && dots.push({ ...p, i }));
   const path = points.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("");
   return <svg className="memory-line shown-line" width={180} height={36} viewBox="0 0 180 36" role="img" aria-label={`Explained and applied: ${history[0]!.total} to ${max}`}>
-    <path className="memory-fill" d={`${path}V36H4Z`} />
+    <path className="memory-fill" d={`${path}V36H3Z`} />
     <path className="memory-path" d={path} />
-    {points.map((p, i) => <circle className="memory-dot" key={history[i]!.date} cx={p.x} cy={p.y} r={2.5}><title>{`${history[i]!.date}: ${history[i]!.total}`}</title></circle>)}
+    {dots.map(({ i, x, y }) => <circle className="memory-dot" key={history[i]!.date} cx={x} cy={y} r={2.5}><title>{`${history[i]!.date}: ${history[i]!.total}`}</title></circle>)}
   </svg>;
 }

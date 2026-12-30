@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { continueReading, timeLeft } from "../src/Home";
+import { continueReading, jumpBack, timeLeft } from "../src/Home";
 import { fitOf } from "../src/Thumb";
-import type { Item } from "../src/ore";
+import type { Item, Skill } from "../src/ore";
 
 const item = (id: string, title: string, opened_at?: string): Item =>
   ({ id, title, type: "article", dir: `/lib/${id}`, captured_at: "2026-10-01T00:00:00.000Z", status: "reading", skills: [], opened_at }) as unknown as Item;
@@ -36,22 +36,12 @@ test("a source just added and not opened yet joins the list by when it was added
   expect(continueReading(items, now).map((i) => i.id)).toEqual(["new", "read", "older", "long"]);
 });
 
-test("iPhone Today puts unfinished sources ahead of recent arrivals before the five-row limit", () => {
-  const now = Date.parse("2026-12-14T12:00:00Z");
-  const fresh = (day: number): Item => ({ ...item(String(day), "New"), status: "inbox", captured_at: `2026-12-${day}T08:00:00Z` });
-  const older = item("reading", "Return here", "2026-11-01T09:00:00Z");
-  const newer = item("started", "Most recent", "2026-12-12T09:00:00Z");
-  const items = [fresh(14), older, fresh(10), fresh(13), fresh(12), newer, fresh(11)];
-  expect(continueReading(items, now, "unfinished-first").slice(0, 5).map((i) => i.id)).toEqual(["started", "reading", "14", "13", "12"]);
-  expect(continueReading(items, now).slice(0, 3).map((i) => i.id)).toEqual(["14", "13", "started"]);
-});
-
 test("a course just added shows once, as its first lesson, until he opens one (month rehearsal)", () => {
   // Six talks waited and Home had nothing to read: only a single source counted as new.
   const now = Date.parse("2026-12-25T12:00:00Z");
   const lesson = (part: number, more: object = {}) => ({ ...item(`l${part}`, `Lesson ${part}`), status: "inbox", captured_at: `2026-12-25T08:0${part}:00Z`, course: { id: "c", title: "Stories", part }, ...more }) as Item;
   const course = [lesson(3), lesson(1), lesson(2)];
-  for (const order of ["recent", "unfinished-first"] as const) expect(continueReading(course, now, order).map((i) => i.id)).toEqual(["l1"]);
+  expect(continueReading(course, now).map((i) => i.id)).toEqual(["l1"]);
   // One opened, on this Mac or another: the course is being read, and shows once.
   expect(continueReading(course, now).map((i) => i.id)).toEqual(["l1"]);
   expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2, { status: "reading", opened_at: "2026-12-25T10:00:00Z" }), lesson(3)], now).map((i) => i.id)).toEqual(["l2"]);
@@ -61,7 +51,7 @@ test("a course just added shows once, as its first lesson, until he opens one (m
   expect(continueReading([fresh, ...old], now).map((i) => i.id)).toEqual(["l2", "new"]);
   // The last lesson he opened is done, and this device never opened it (the iPhone, after a talk read on the Mac): the
   // next one still shows (month rehearsal, course M38).
-  for (const order of ["recent", "unfinished-first"] as const) expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2), lesson(3)], now, order).map((i) => i.id)).toEqual(["l2"]);
+  expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2), lesson(3)], now).map((i) => i.id)).toEqual(["l2"]);
   // Added long ago and never opened, it stays in To read, as a single source does.
   expect(continueReading(course.map((l) => ({ ...l, captured_at: "2026-11-01T00:00:00Z" })), now)).toEqual([]);
 });
@@ -89,4 +79,20 @@ test("a picture sits in the wide box by its own shape: wide fills, a page shows 
   expect(fitOf("article", 600, 1700)).toBe("top"); // a tall capture
   expect(fitOf("epub", 400, 600)).toBe("whole");
   expect(fitOf("article", 600, 600)).toBe("whole"); // a show's art
+});
+
+test("Jump back in: his pins in his order, then what he last opened, without today's reading or what is put away", () => {
+  const at = (id: string, day: number, more: object = {}) => ({ ...item(id, id, `2026-11-${10 + day}T09:00:00.000Z`), ...more }) as Item;
+  const items = [
+    at("a", 9), at("b", 8), at("c", 7), at("today", 6), at("parked", 5, { skills: ["old"] }),
+    at("pin2", 1, { pinned_at: "2026-11-02T00:00:00.000Z", status: "done" }), at("pin1", 2, { pinned_at: "2026-11-01T00:00:00.000Z" }),
+    at("gone", 4, { pinned_at: "2026-11-01T00:00:00.000Z", archived_at: "2026-11-03T00:00:00.000Z" }),
+  ];
+  const skills = [{ id: "old", name: "Old", archived: true }] as unknown as Skill[];
+  const list = (all: Item[], most = 6) => jumpBack(all, continueReading(all), skills, "today", most).map((i) => i.id);
+  expect(list(items)).toEqual(["pin1", "pin2", "a", "b", "c"]);
+  // Many pins never hide what he just opened; with nothing else to show they take every row.
+  const pins = [1, 2, 3, 4, 5, 6, 7].map((n) => at(`p${n}`, 0, { pinned_at: `2026-10-0${n}T00:00:00.000Z` }));
+  expect(list([...pins, at("a", 9), at("b", 8), at("c", 7)])).toEqual(["p1", "p2", "p3", "p4", "a", "b"]);
+  expect(list(pins)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
 });

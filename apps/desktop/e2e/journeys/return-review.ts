@@ -1,4 +1,4 @@
-import { journey, reveal, oreCalls, until, tap, phoneTab, phoneWith, PHONE_LIB } from "../harness";
+import { journey, reveal, oreCalls, skillTab, until, tap, phoneNote, phoneTab, phoneWith, PHONE_LIB } from "../harness";
 
 journey("return: Home and What to review hide the backlog until the session ends", async (page) => {
   const log = oreCalls(page);
@@ -14,7 +14,7 @@ journey("return: Home and What to review hide the backlog until the session ends
     const start = page.getByRole("button", { name: "Start review", exact: true }).first();
     await start.hover();
     if (/\d+ due|\d+ min in all/.test(await page.locator("body").innerText())) throw new Error("Home exposed the backlog");
-    await start.click();
+    await page.keyboard.press("Meta+KeyR");
     const picker = page.getByRole("dialog", { name: "What to review" });
     await picker.waitFor();
     if (/\d+ exercises? ready/.test(await picker.textContent() ?? "")) throw new Error("VoiceOver exposed the backlog");
@@ -30,14 +30,12 @@ journey("return: Home and What to review hide the backlog until the session ends
   }
 });
 
-journey("phone: a fortnight return hides the picker count and ends with remembered answers", async (page) => {
+journey("phone: a fortnight return ends with remembered answers", async (page) => {
   await page.clock.setFixedTime(new Date(Date.now() + 20 * 864e5));
   await page.reload();
+  // After days away Today offers 2 minutes in Choose skills' place, and Start review starts.
+  await page.getByRole("button", { name: "2 minutes" }).waitFor();
   await tap(page, page.getByRole("button", { name: "Start review", exact: true }).first());
-  const picker = page.getByRole("dialog", { name: "What to review" });
-  await picker.waitFor();
-  if (/\d+ exercises? ready/.test(await picker.textContent() ?? "")) throw new Error("VoiceOver exposed the backlog");
-  await tap(page, picker.getByRole("button", { name: "Start review" }));
   await tap(page, page.getByRole("button", { name: "No idea", exact: true }));
   await tap(page, page.getByRole("button", { name: "Again", exact: true }));
   await page.getByRole("button", { name: "No idea", exact: true }).waitFor();
@@ -59,6 +57,7 @@ journey("phone: a skill compares his first and latest explanations after six mon
   }, async () => {
     await phoneTab(page, "Skills");
     await tap(page, page.locator(".phone-skills button").filter({ hasText: /^Learning/ }));
+    await phoneNote(page);
     await tap(page, page.getByRole("button", { name: "Then and now", exact: true }));
     await page.getByText("My first explanation", { exact: true }).waitFor();
     await page.getByText("My latest explanation", { exact: true }).waitFor();
@@ -76,6 +75,7 @@ journey("skill: Then and now unfolds both own explanations beside the note", asy
   });
   try {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await skillTab(page, "Note");
     const compare = page.getByRole("button", { name: "Then and now", exact: true });
     await compare.focus();
     await page.keyboard.press("Enter");
