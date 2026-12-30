@@ -484,8 +484,8 @@ async function push(d: Device, result: Result, saveSoon: () => void): Promise<bo
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id)).map(([id]) => id);
   let again = false;
-  // One whose last send failed goes last: failing again (a big file on a slow line), it holds back nothing else.
-  const late = (id: string) => Number(!!d.state.files[id]?.unsure);
+  // The more often a send failed, the later it goes: failing again (a big file on a slow line), it holds back nothing else.
+  const late = (id: string) => d.state.files[id]?.unsure?.length ?? 0;
   for (const id of [...gone, ...[...here.keys()].sort((a, b) => late(a) - late(b))]) {
     if (heldBack(result).ids.has(id)) continue;
     const path = here.get(id);

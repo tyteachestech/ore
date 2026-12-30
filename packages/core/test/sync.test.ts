@@ -764,6 +764,23 @@ describe("devices in step", () => {
     expect(phone!.text()).toEqual(mac!.text());
   });
 
+  test("a file that keeps failing doesn't hold back another whose send failed once", async () => {
+    const server = standIn();
+    const [mac] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n" }]);
+    await sync(mac!.d);
+    const big = "items/a/original.pdf", note = "items/b/notes.md";
+    const line = (fails: string[]): Remote => ({ ...server.remote, put: async (...a) => {
+      for (const path of fails) if (a[0] === await fileId(mac!.d.keys, path)) throw new Error("the line dropped");
+      return server.remote.put(...a);
+    } });
+    mac!.map.set(big, enc.encode("pdf"));
+    await expect(sync({ ...mac!.d, remote: line([big]) })).rejects.toThrow();
+    mac!.map.set(note, enc.encode("a note\n"));
+    await expect(sync({ ...mac!.d, remote: line([big, note]) })).rejects.toThrow();
+    for (let i = 0; i < 2; i++) await expect(sync({ ...mac!.d, remote: line([big]) })).rejects.toThrow();
+    expect(server.head.get(await fileId(mac!.d.keys, note))?.blob).toBeTruthy();
+  });
+
   test("a delete the server refused, then undone, isn't mistaken for the same delete made on another device since", async () => {
     const server = standIn();
     const path = "items/2026/a/notes.md";
