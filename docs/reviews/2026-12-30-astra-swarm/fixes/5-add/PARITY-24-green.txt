@@ -1,0 +1,69 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/original-label.test.ts:
+(pass) the original link names a site by its address [0.12ms]
+(pass) a file kept on a storage host is named by the file, not the host's random letters (F509) [0.04ms]
+(pass) a source with no address is named by its kept file [0.03ms]
+(pass) a pasted text has no original to open, so nothing stands where a page has its address (month rehearsal, maker M26)
+(pass) the player's Open on YouTube goes to the video, not the page that plays it
+
+apps/desktop/test/video-stall.test.ts:
+(pass) F2: sustained buffering after playback reports a stall and recovery clears it [1.24ms]
+(pass) F2: a slow first load is not called a stall: only buffering after the video has played is [0.17ms]
+(pass) buffering detection resets on seek, pause, end and a new buffering period [0.07ms]
+
+apps/desktop/test/names.test.ts:
+(pass) the check sees a label, a message with a name in it and JSX text, and leaves code alone [0.35ms]
+(pass) nothing the app shows says card: it is an exercise (D181) [52.01ms]
+
+apps/desktop/test/audio-seek.test.tsx:
+(pass) a seek made before the metadata loads is where it plays from, not the saved place [4.58ms]
+(pass) with no seek first, it picks up at the saved place [0.37ms]
+(pass) a skip before the metadata loads goes from the saved place [0.36ms]
+(pass) a book in parts plays one part after the other on one clock [0.70ms]
+(pass) a seek into another part of a book loads that part there, and that place is where it opens next [0.97ms]
+(pass) Pause pressed while a book's next part is still on its way keeps it paused when the part arrives [0.48ms]
+(pass) seeking away from an unreadable audiobook part brings back the player once the chosen part loads [0.40ms]
+(pass) a part of a book that fails says so, and Try again asks for that part at his place, not where the book was opened [0.38ms]
+(pass) leaving a recording keeps where it got to, not where it opened [0.77ms]
+(pass) Try again lets go of the file the stalled element still waits on [0.18ms]
+(pass) a wait's delayed line is gone in the very render its wait ends [22.00ms]
+(pass) an owed episode's file that hasn't loaded says its transcript is on its way [13.21ms]
+(pass) a second skip while the first move is still under way counts from where the first is going (F2263) [0.81ms]
+(pass) a recording he pauses while it is still starting stays paused, and plays again when he asks (F2440) [0.27ms]
+
+apps/desktop/test/video-resume.test.ts:
+(pass) video resume > picks up where he stopped [3.73ms]
+(pass) video resume > a video played to its end starts over [0.03ms]
+
+apps/desktop/test/reader-source.test.ts:
+(pass) leaving before the read starts or before its answer never opens or marks a source [2.66ms]
+(pass) a successful return clears an opening error and only the latest read can affect the document [7.60ms]
+(pass) keep the skills and highlight saves that cross a read, recover drafts only against their original notes [9.10ms]
+(pass) a failed reread leaves the open page, reports unreadable text once and distinguishes a removed source [10.14ms]
+(pass) check only the open source for prequestions and discard a check overtaken by a fresh read [7.61ms]
+(pass) Try again checks the folder once before reopening, even when another wake follows [7.58ms]
+(pass) an author typed while the page reads again after a rename stays on screen (month rehearsal, mind M33) [6.38ms]
+(pass) a filing saved from another screen while the source is open shows in the Reader once it lands [6.45ms]
+(pass) a course's filing reaches its open lesson, and a filing that saves while the Reader reads again is read after [10.13ms]
+
+apps/desktop/test/original-match.test.ts:
+(pass) a passage is found across the page's runs, however import rejoined its hyphens, spaces and ligatures [0.56ms]
+(pass) a passage whose start import rewrote (a formula) is found by its middle and end, and never runs into the paragraph before or after [0.03ms]
+(pass) words the page lacks, or has twice, light nothing: never a wrong place [0.01ms]
+(pass) the runs' boxes join into one bar a line [0.04ms]
+(pass) interleaved PDF columns never mark the neighboring column [0.05ms]
+(pass) a passage repeated twice cannot select three copies on the page [0.01ms]
+(pass) a footnote mark the page has between the probes and the text lacks still lights the passage [0.01ms]
+
+apps/desktop/test/original-view.test.ts:
+(pass) F684: Open original uses the offline copy, with the original and web link as fallbacks [10.15ms]
+
+apps/desktop/test/reader-recovery.test.ts:
+(pass) a failed transcript names Reimport only where it is available (PARITY-24) [2.49ms]
+(pass) a failed slide points to the Mac only for a file-only iPhone source (PARITY-24) [0.51ms]
+
+ 45 pass
+ 0 fail
+ 169 expect() calls
+Ran 45 tests across 9 files. [382.00ms]

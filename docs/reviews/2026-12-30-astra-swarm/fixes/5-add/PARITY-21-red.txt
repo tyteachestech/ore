@@ -1,0 +1,52 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-settings.test.tsx:
+22 |       const button = [...slot.querySelectorAll("button")].find(b => b.textContent?.includes("Try again"));
+23 |       expect(button).toBeDefined();
+24 |       await act(async () => button!.click());
+25 |     } else await show(1);
+26 |     expect(slot.querySelector('[aria-label="Minutes a day"] [data-state="on"]')?.textContent).toBe("20");
+27 |     expect(slot.textContent).not.toContain("Read refused");
+                                      ^
+error: expect(received).not.toContain(expected)
+
+Expected to not contain: "Read refused"
+Received: "SettingsRead refusedDaily goalMinutes a dayReview time that closes Today’s first step.5101520304560Ask about your plansWeekdays onlyWeekends never count against your week.New exercises a dayExercises seen for the first time each day. Reviews are never capped.051020Daily planWhen you reviewTie review to something you already do every day.After, I review.ReminderOne notification at this time, only while today’s goal is still open.AppearanceAuto follows your Mac.AutoLightDarkSoundSound effectsA short sound when you show an answer, rate it, reach your goal and finish.Mole’s voiceA word from the mole when a session ends on a met goal or a rare recall.UndoTake a change backShake the iPhone, or swipe left with three fingers. Swipe right to do it again.Ore CloudAccountSign in to sync your Mac and iPhone with Ore Sync. Free up to 1 GB.Sign in with Apple"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-settings.test.tsx:27:34)
+      at async withRoot (~/Developer/ore-swarm-fix-5/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) phone Settings clears a failed read on reload (PARITY-21) [39.53ms]
+18 |     const show = (reload: number) => act(async () => root.render(<TooltipProvider><PhoneSettings reload={reload} notify={quiet} switching={false} /></TooltipProvider>));
+19 |     await show(0);
+20 |     expect(slot.textContent).toContain("Read refused");
+21 |     if (retry) {
+22 |       const button = [...slot.querySelectorAll("button")].find(b => b.textContent?.includes("Try again"));
+23 |       expect(button).toBeDefined();
+                          ^
+error: expect(received).toBeDefined()
+
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-settings.test.tsx:23:22)
+      at async withRoot (~/Developer/ore-swarm-fix-5/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) phone Settings clears a failed read on Try again (PARITY-21) [6.21ms]
+37 |   for (const reload of [0, 1]) await act(async () => root.render(<TooltipProvider><PhoneSettings reload={reload} notify={quiet} switching={false} /></TooltipProvider>));
+38 |   const minutes = slot.querySelector('[aria-label="Minutes a day"]')!;
+39 |   await act(async () => [...minutes.querySelectorAll("button")].find(b => b.textContent === "20")!.click());
+40 |   expect(minutes.querySelector('[data-state="on"]')?.textContent).toBe("20");
+41 |   await act(async () => late.resolve(saved(10)));
+42 |   expect(minutes.querySelector('[data-state="on"]')?.textContent).toBe("20");
+                                                                       ^
+error: expect(received).toBe(expected)
+
+Expected: "20"
+Received: "10"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-settings.test.tsx:42:67)
+      at async withRoot (~/Developer/ore-swarm-fix-5/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a late phone Settings read cannot replace a newer goal edit (PARITY-21) [15.38ms]
+
+ 0 pass
+ 3 fail
+ 7 expect() calls
+Ran 3 tests across 1 file. [247.00ms]

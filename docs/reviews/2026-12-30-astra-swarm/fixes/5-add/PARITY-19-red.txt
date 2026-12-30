@@ -1,0 +1,82 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+56 |     await type(slot.querySelector("textarea")!, input);
+57 |     const submit = slot.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+58 |     expect(submit.disabled).toBe(false);
+59 |     if (wait) {
+60 |       await act(() => Bun.sleep(500));
+61 |       expect(submit.textContent).toBe(action);
+                                      ^
+error: expect(received).toBe(expected)
+
+Expected: "Follow"
+Received: "Add"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-add-link.test.tsx:61:34)
+(fail) phone Add routes a confirmed feed to Follow (PARITY-19) [516.92ms]
+59 |     if (wait) {
+60 |       await act(() => Bun.sleep(500));
+61 |       expect(submit.textContent).toBe(action);
+62 |     }
+63 |     await act(async () => submit.click());
+64 |     expect(writes).toEqual(action === "Follow" ? [["feed", "follow", rss, "--skill", "reading"]]
+                        ^
+error: expect(received).toEqual(expected)
+
+  [
+    [
+-     "feed",
+-     "follow",
++     "inbox",
++     "--add",
+      "https://example.org/feed.xml",
+      "--skill",
+      "reading",
+    ],
+  ]
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-add-link.test.tsx:64:20)
+(fail) phone Add routes a feed submitted before the preview to Follow (PARITY-19) [6.78ms]
+(pass) phone Add routes an article that advertises a different feed to Add (PARITY-19) [509.21ms]
+(pass) phone Add routes an offline link to Add (PARITY-19) [3.46ms]
+(pass) phone Add routes a list of links to Add (PARITY-19) [2.36ms]
+
+ 3 pass
+ 2 fail
+ 14 expect() calls
+Ran 5 tests across 1 file. [1214.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+152 |     await type(slot.querySelector("textarea")!, rss);
+153 |     await act(() => Bun.sleep(500));
+154 |     expect(calls).toEqual(["find"]);
+155 |     await act(async () => slot.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+156 |     await act(async () => lookup.resolve({ url: rss }));
+157 |     expect(calls).toEqual(["find", "follow"]);
+                        ^
+error: expect(received).toEqual(expected)
+
+  [
+    "find",
++   "find",
+    "follow",
+  ]
+
+- Expected  - 0
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-add-link.test.tsx:157:19)
+(fail) Go joins a pending feed preview and follows the exact link once (PARITY-19) [521.51ms]
+
+ 0 pass
+ 8 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [786.00ms]

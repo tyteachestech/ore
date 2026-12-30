@@ -1,0 +1,50 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/change.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) the change shows at once and ⌘Z during its save takes it back, the inverse written after it [18.16ms]
+(pass) a change whose save fails goes back, says why and leaves nothing to undo [3.61ms]
+(pass) a change whose save fails takes down the toast that said it was done, and reads nothing again [2.95ms]
+(pass) ⌘Z pressed before a save that then fails writes no inverse [3.23ms]
+(pass) an undo whose save fails shows the change again and can be tried again [3.78ms]
+(pass) two changes to one thing are written in the order he made them [1.70ms]
+(pass) every write is told to `out` as it is asked for, so a list read begun before it never lands over it [0.95ms]
+(pass) ⌘Z then ⇧⌘Z before a save that then fails leaves the change off the screen [2.53ms]
+(pass) a change of several writes that fails part-way writes back the ones that landed [0.18ms]
+(pass) field edits skip failed predecessors across controls and keep later fields on screen [7.99ms]
+(pass) Undo held before a dependent field save uses its corrected inverse even if both saves fail [5.45ms]
+(pass) field Undo follows a successful predecessor and an idle field accepts freshly loaded values [8.93ms]
+(pass) a long step's toast: a quieter line under its words and the bar under both, gone once it turns into its result [2.52ms]
+(pass) a toast given new words while it sinks away stays up with them [1.82ms]
+
+apps/desktop/test/phone-settings.test.tsx:
+(pass) phone Settings clears a failed read on reload (PARITY-21) [36.81ms]
+(pass) phone Settings clears a failed read on Try again (PARITY-21) [11.85ms]
+(pass) a late phone Settings read cannot replace a newer goal edit (PARITY-21) [12.07ms]
+
+apps/desktop/test/settings-search.test.ts:
+(pass) Settings search > finds a setting by its title, its section, its group or a word for it [2.89ms]
+(pass) Settings search > ignores case, accents, curly quotes and extra spaces [0.59ms]
+(pass) Settings search > every word must match; nothing for an empty search [0.25ms]
+(pass) Settings search > a title that starts with what was typed comes before one that only holds it [0.24ms]
+(pass) Settings search > shortcuts come after settings, and every shortcut can be found [36.39ms]
+(pass) Settings search > every Row in Settings can be found [0.62ms]
+(pass) Settings search > every Row in the iPhone's Settings can be found there [0.11ms]
+(pass) Settings search > anchors are stable slugs [0.02ms]
+
+apps/desktop/test/phone-reminder.test.ts:
+(pass) before the time, today's reminder comes first, then one a day at the same time [0.19ms]
+(pass) today's goes once the goal is met, nothing is due, or the time has passed; later days stay [0.02ms]
+(pass) weekdays only leaves the weekend out; off means none at all [0.02ms]
+(pass) it says his plan, and today's minutes from the slice, later days the goal [0.05ms]
+
+apps/desktop/test/settings-saves.test.ts:
+(pass) phone: an older failed goal save never hides the newer saved goal, and Undo returns to the saved predecessor (PHONE-05) [0.67ms]
+(pass) phone: two failed goal saves restore the last persisted goal (PHONE-05) [0.14ms]
+(pass) mac: an older failed goal save never hides the newer saved goal, and Undo returns to the saved predecessor (PHONE-05) [0.21ms]
+(pass) mac: two failed goal saves restore the last persisted goal (PHONE-05) [0.10ms]
+
+ 33 pass
+ 0 fail
+ 247 expect() calls
+Ran 33 tests across 5 files. [432.00ms]

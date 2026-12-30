@@ -1,0 +1,22 @@
+bun test v1.4.4 (38afee6c8)
+
+codex-out/fix-add/feed-copy.ts:
+3 | test("empty Feed names Keep, highlighting and writing a note (PARITY-34)", async () => {
+4 |   const src = await Bun.file("apps/desktop/src/phone/Feed.tsx").text();
+5 |   const journey = await Bun.file("apps/desktop/e2e/journeys/phone-feed.ts").text();
+6 |   const expected = journey.match(/"\.phone-feed-empty"\)\.getByText\("(.+?)"\)/)![1]!;
+7 |   expect(expected).toMatch(/Keep.*highlight.*note/);
+8 |   expect(src.match(/phone-feed-empty">\s*<p>(.+?)<\/p>/)![1]).toContain(expected);
+                                                                  ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "To save a post, tap Keep, highlight a passage or write a note."
+Received: "Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved."
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/codex-out/fix-add/feed-copy.ts:8:63)
+(fail) empty Feed names Keep, highlighting and writing a note (PARITY-34) [0.38ms]
+
+ 0 pass
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [28.00ms]

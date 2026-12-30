@@ -1,0 +1,68 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/source-refresh.test.ts:
+(pass) Mac: refreshing one source keeps the other source’s read error until a full read succeeds [1.44ms]
+(pass) F294 Mac: one archive reads one changed row; Undo and filing do the same [0.99ms]
+(pass) F294 Mac: an overlapping full read still refreshes unrelated rows and cannot land late [0.29ms]
+(pass) F294 Mac: a failed first write rolls back without a needless read [0.29ms]
+(pass) iPhone: refreshing one source keeps the other source’s read error until a full read succeeds [0.26ms]
+(pass) F294 iPhone: one archive reads one changed row; Undo and filing do the same [0.35ms]
+(pass) F294 iPhone: an overlapping full read still refreshes unrelated rows and cannot land late [0.30ms]
+(pass) F294 iPhone: a failed first write rolls back without a needless read [0.11ms]
+(pass) an indexed library opens during a slow refresh, then both lists switch to current files (Mac) [0.18ms]
+(pass) an indexed library opens during a slow refresh, then both lists switch to current files (iPhone) [0.12ms]
+(pass) Mac: a second launch read keeps the preview until a current list arrives [0.16ms]
+(pass) Mac: a preview missing the open source cannot confirm it is gone [0.12ms]
+(pass) Mac: a late saved list cannot replace current source rows [0.11ms]
+(pass) Mac: pinning from the saved list and moving up before the pin saves keeps the move and its Undo [0.52ms]
+(pass) Mac: two queued edits of a stale preview both protect an outside filing [1.50ms]
+(pass) Mac: a pin does not authorize a queued filing over a new outside edit [0.44ms]
+(pass) Mac: a change made from the saved list, once saved, does not refuse his next change to that row [0.68ms]
+(pass) Mac: filing from a saved list cannot overwrite a change made while Ore was closed [0.31ms]
+(pass) iPhone: a second launch read keeps the preview until a current list arrives [0.19ms]
+(pass) iPhone: a preview missing the open source cannot confirm it is gone [0.09ms]
+(pass) iPhone: a late saved list cannot replace current source rows [0.09ms]
+(pass) iPhone: pinning from the saved list and moving up before the pin saves keeps the move and its Undo [0.39ms]
+(pass) iPhone: two queued edits of a stale preview both protect an outside filing [0.15ms]
+(pass) iPhone: a pin does not authorize a queued filing over a new outside edit [0.29ms]
+(pass) iPhone: a change made from the saved list, once saved, does not refuse his next change to that row [0.36ms]
+(pass) iPhone: filing from a saved list cannot overwrite a change made while Ore was closed [0.13ms]
+(pass) a late tab request reads the preview once and cannot replace a newer list [0.11ms]
+(pass) iPhone lists ready sources before a slow inbox answers and after it fails [0.19ms]
+(pass) iPhone keeps checking a retried inbox after showing the new sources [0.17ms]
+(pass) iPhone Search clears its failed title read as soon as titles recover during an inbox retry [0.13ms]
+(pass) iPhone reports a failed source read while it finishes checking the inbox [0.13ms]
+(pass) an iPhone inbox retry follows the latest refresh without holding navigation [0.14ms]
+(pass) a source the AI files after the add loses No skill by itself, and its row is then left alone [0.21ms]
+(pass) reading a just-added source again fails quietly and is tried again, and one gone from the library is dropped [0.18ms]
+(pass) a just-added source's late answer never replaces rows read after it was asked [0.12ms]
+
+apps/desktop/test/phone-reader-opening.test.ts:
+(pass) phone Reader opens with just the matching source’s title and author (PARITY-29) [0.27ms]
+
+apps/desktop/test/phone-opening.test.ts:
+(pass) the phone checks the chosen folder while the screen loads and lists it once after Share finishes [0.39ms]
+(pass) a library that fails to open leaves shares untouched and is asked again [0.07ms]
+(pass) an early listing failure reaches the first command and a later mount reads the folder again [0.05ms]
+(pass) after suspension during launch the first phone command sees files added since the early scan [0.09ms]
+
+apps/desktop/test/reader-source.test.ts:
+(pass) leaving before the read starts or before its answer never opens or marks a source [2.74ms]
+(pass) a successful return clears an opening error and only the latest read can affect the document [7.67ms]
+(pass) keep the skills and highlight saves that cross a read, recover drafts only against their original notes [9.08ms]
+(pass) a failed reread leaves the open page, reports unreadable text once and distinguishes a removed source [10.16ms]
+(pass) check only the open source for prequestions and discard a check overtaken by a fresh read [7.63ms]
+(pass) Try again checks the folder once before reopening, even when another wake follows [7.62ms]
+(pass) an author typed while the page reads again after a rename stays on screen (month rehearsal, mind M33) [6.37ms]
+(pass) a filing saved from another screen while the source is open shows in the Reader once it lands [6.46ms]
+(pass) a course's filing reaches its open lesson, and a filing that saves while the Reader reads again is read after [10.18ms]
+
+apps/desktop/test/course-filters.test.ts:
+(pass) course kind filters show matching lessons in their own tabs on both devices [0.23ms]
+(pass) course author filters show matching lessons in their own tabs on both devices [0.02ms]
+(pass) unfiltered courses stay grouped until every lesson is done; Archive stays flat [0.07ms]
+
+ 52 pass
+ 0 fail
+ 216 expect() calls
+Ran 52 tests across 5 files. [174.00ms]

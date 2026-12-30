@@ -1,0 +1,38 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+88 |         await act(async () => void field.dispatchEvent(event));
+89 |         return event.defaultPrevented;
+90 |       };
+91 |       for (const key of ["Escape", "Enter"]) {
+92 |         expect(await press(key, key === "Escape" ? 27 : 13, true)).toBe(false);
+93 |         expect(await press(key, 229)).toBe(false);
+                                           ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-add-link.test.tsx:93:39)
+(fail) phone Add leaves Enter and Escape to composition (PARITY-22) [15.56ms]
+88 |         await act(async () => void field.dispatchEvent(event));
+89 |         return event.defaultPrevented;
+90 |       };
+91 |       for (const key of ["Escape", "Enter"]) {
+92 |         expect(await press(key, key === "Escape" ? 27 : 13, true)).toBe(false);
+93 |         expect(await press(key, 229)).toBe(false);
+                                           ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-add-link.test.tsx:93:39)
+(fail) phone Follow leaves Enter and Escape to composition (PARITY-22) [2.39ms]
+
+ 0 pass
+ 5 filtered out
+ 2 fail
+ 8 expect() calls
+Ran 2 tests across 1 file. [191.00ms]

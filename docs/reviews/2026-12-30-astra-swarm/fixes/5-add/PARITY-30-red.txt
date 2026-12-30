@@ -1,0 +1,36 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-audio-error.test.ts:
+ 5 | const source = readFileSync(new URL("../src/Video.tsx", import.meta.url), "utf8");
+ 6 | const errors = [...source.matchAll(/<div className="video-error">\s*\{(owed \?.*)\}/g)];
+ 7 | for (const [index, name] of ["load timeout", "playback error"].entries()) {
+ 8 |   test(`phone recording ${name} never points below the player (PARITY-30)`, () => {
+ 9 |     const message = new Function("PHONE", "owed", "book", `return ${errors[index]![1]}`);
+10 |     expect(message(true, false, false)).toContain("The transcript is available.");
+                                             ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "The transcript is available."
+Received: "The recording hasn’t loaded. Its transcript is below."
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-audio-error.test.ts:10:41)
+(fail) phone recording load timeout never points below the player (PARITY-30) [0.56ms]
+ 5 | const source = readFileSync(new URL("../src/Video.tsx", import.meta.url), "utf8");
+ 6 | const errors = [...source.matchAll(/<div className="video-error">\s*\{(owed \?.*)\}/g)];
+ 7 | for (const [index, name] of ["load timeout", "playback error"].entries()) {
+ 8 |   test(`phone recording ${name} never points below the player (PARITY-30)`, () => {
+ 9 |     const message = new Function("PHONE", "owed", "book", `return ${errors[index]![1]}`);
+10 |     expect(message(true, false, false)).toContain("The transcript is available.");
+                                             ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "The transcript is available."
+Received: "This recording won’t play here. Its transcript is below."
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-audio-error.test.ts:10:41)
+(fail) phone recording playback error never points below the player (PARITY-30) [0.08ms]
+
+ 0 pass
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 file. [47.00ms]

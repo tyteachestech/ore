@@ -1,0 +1,684 @@
+diff --git a/apps/desktop/e2e/journeys/phone-feed.ts b/apps/desktop/e2e/journeys/phone-feed.ts
+index 32753bb9f..cbb30dbb0 100644
+--- a/apps/desktop/e2e/journeys/phone-feed.ts
++++ b/apps/desktop/e2e/journeys/phone-feed.ts
+@@ -56,7 +56,7 @@ const view = async (page: Page, pick: string) => {
+ journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a picture, its title, and its feed and day; a link that is no link is refused in the sheet (D387)", async (page) => {
+   await blog(page, ["Spacing in practice", "Why rereading feels like learning", "A week of recall"]);
+   await openFeed(page);
+-  await page.locator(".phone-feed-empty").getByText("only one you highlight or write a note on is saved").waitFor();
++  await page.locator(".phone-feed-empty").getByText("To save a post, tap Keep, highlight a passage or write a note.").waitFor();
+   await tap(page, page.locator(".phone-feed-empty").getByRole("button", { name: "Follow" }));
+   // Words that are no link are never saved as a source from here (the Mac's Follow box, F385).
+   await page.locator(".add-link .field").fill("spacing and recall");
+diff --git a/apps/desktop/src/Add.tsx b/apps/desktop/src/Add.tsx
+index 4ed45a793..27ef29232 100644
+--- a/apps/desktop/src/Add.tsx
++++ b/apps/desktop/src/Add.tsx
+@@ -1,5 +1,5 @@
+ import { Rss, BookOpenText, FilePdf, FileText, FileX, Globe, GraduationCap, Headphones, Image as ImageIcon, LinkSimple, NotePencil, Paperclip, PlayCircle, Plus, TextAlignLeft, Stack, YoutubeLogo, type Icon } from "./icons";
+-import { useEffect, useRef, useState } from "react";
++import { useEffect, useMemo, useRef, useState } from "react";
+ import { Grow } from "./Grow";
+ import { feedProof, type FoundFeed } from "./Feed";
+ import { FEED_REFUSAL, feedAddress } from "../../../packages/core/src/feed-link";
+@@ -12,7 +12,7 @@ import { peekLine, usePeek } from "./link-peek";
+ import { copiedFiles, pastesFiles, takeCopied } from "./copied";
+ import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, linkedFile, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
+ import { SkillChips, SkillPicker } from "./Skills";
+-import { count, useFocusWhileMounted, type Notify } from "./util";
++import { count, singleFlight, useFocusWhileMounted, type Notify } from "./util";
+ import { Working } from "./Working";
+ 
+ /** A site's front page: what it holds is its feed, not one page to read. */
+@@ -40,23 +40,22 @@ function useCourse(url: string | null): { title: string; lessons: unknown[] } |
+ }
+ 
+ /** The feed behind a link he pasted (a blog, a Substack, a YouTube channel), so the box can offer Follow. */
+-function useFeedOf(url: string | null): FoundFeed | null {
++export function useFeedOf(url: string | null) {
+   const [found, setFound] = useState<{ from: string; feed: FoundFeed | null } | null>(null);
++  // Go on the phone can ask before the preview answers. Share that lookup for this URL only.
++  const find = useMemo(() => singleFlight(() => url ? ore<FoundFeed>("feed", "find", url).catch(() => null) : Promise.resolve(null)), [url]);
+   useEffect(() => {
+     if (!url) return;
+     let live = true;
+     const t = setTimeout(() => {
+-      ore<FoundFeed>("feed", "find", url).then(
+-        (feed) => live && setFound({ from: url, feed }),
+-        () => live && setFound({ from: url, feed: null }),
+-      );
++      find().then((feed) => live && setFound({ from: url, feed }));
+     }, 400);
+     return () => {
+       live = false;
+       clearTimeout(t);
+     };
+-  }, [url]);
+-  return url && found?.from === url ? found.feed : null;
++  }, [url, find]);
++  return { feed: url && found?.from === url ? found.feed : undefined, find };
+ }
+ 
+ /** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in, the whole reason on hover. */
+@@ -179,7 +178,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
+   leaving.current = value.trim() && !busy && !went.current ? { value, pasted, picked, files } : undefined;
+   const list = withHtml(entries(value, files), pasted);
+   const one = list.length === 1 && list[0]!.kind === "link" && (following || !isCourseLink(list[0]!.url)) ? list[0]!.url : null;
+-  const feed = useFeedOf(busy || (one && linkedFile(one)) ? null : one);
++  const { feed } = useFeedOf(busy || (one && linkedFile(one)) ? null : one);
+   const peek = usePeek(busy || following ? null : one);
+   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
+   const isFeed = !!feed && feed.url === one;
+diff --git a/apps/desktop/src/OriginalSlides.tsx b/apps/desktop/src/OriginalSlides.tsx
+index 4b8c0b756..d3c66c9e9 100644
+--- a/apps/desktop/src/OriginalSlides.tsx
++++ b/apps/desktop/src/OriginalSlides.tsx
+@@ -9,7 +9,7 @@ import { Working } from "./Working";
+  *  beside the text Ore read from it. `slide` is the slide being read and the tab follows it; ‹ › look at another,
+  *  until the reading moves to a new slide (as the PDF's pages do, D202). Drawn by Dice UI's `pptx` (Apache-2.0),
+  *  read-only, and loaded only when the tab opens: it is a chunk of its own. */
+-export default function OriginalSlides({ file, slide }: { file: string; slide: number }) {
++export default function OriginalSlides({ file, slide, canOpen }: { file: string; slide: number; canOpen: boolean }) {
+   const store = useCreatePresentationStore();
+   const [failed, setFailed] = useState(false);
+   useEffect(() => {
+@@ -26,13 +26,13 @@ export default function OriginalSlides({ file, slide }: { file: string; slide: n
+   return (
+     <div className="original">
+       <Presentation.Provider store={store}>
+-        <Deck slide={slide} failed={failed} />
++        <Deck slide={slide} failed={failed} canOpen={canOpen} />
+       </Presentation.Provider>
+     </div>
+   );
+ }
+ 
+-function Deck({ slide, failed }: { slide: number; failed: boolean }) {
++function Deck({ slide, failed, canOpen }: { slide: number; failed: boolean; canOpen: boolean }) {
+   const { presentation, status } = usePresentation();
+   const { index, total, goToIndex } = useSlide();
+   /** A slide he turned to himself; the reading's slide takes over again when it changes. */
+@@ -43,7 +43,7 @@ function Deck({ slide, failed }: { slide: number; failed: boolean }) {
+     if (total && index !== shown - 1) goToIndex(shown - 1);
+   }, [shown, total, index, goToIndex]);
+ 
+-  if (failed || status === "error") return <p className="loading">This deck’s slides can’t be shown here. Open the original from ⋯ to see them.</p>;
++  if (failed || status === "error") return <p className="loading">This deck’s slides can’t be shown here. {canOpen ? "Open the original from ⋯ to see them." : "On your Mac, choose Open original."}</p>;
+   if (!presentation) return <p className="loading"><Working label="Opening the original…" /></p>;
+   return (
+     <>
+diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
+index a921bab7c..58989cdfe 100644
+--- a/apps/desktop/src/Reader.tsx
++++ b/apps/desktop/src/Reader.tsx
+@@ -4903,7 +4903,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+           </TableCtx.Provider>
+           {!doc.body.trim() && (
+             <p className="doc-empty">
+-              {doc.owed?.length ? (doc.owed_error ? `Couldn’t get the transcript: ${doc.owed_error} Reimport tries again.` : filling ? <FillingLine filling={filling} /> : doc.type === "youtube" ? "The transcript comes in when Ore is open on your Mac. Watch it above meanwhile." : PHONE && doc.fills_here === false ? "The transcript comes in when Ore is open on your Mac. This iPhone can’t hear speech." : "This episode’s transcript is on its way: its audio is downloaded, then heard.") : video ? "This video has no transcript, so there’s no text to highlight. Watch it above and write what you took from it in the source note." : `No text was saved for this source.${doc.url ? " Open the original from ⋯ to read it." : " Archive it from ⋯ and add the text again."}`}
++              {doc.owed?.length ? (doc.owed_error
++                ? `Couldn’t get the transcript: ${doc.owed_error}${!doc.reimport ? "" : PHONE ? " On your Mac, choose ⋯ → Reimport." : " Reimport tries again."}`
++                : filling ? <FillingLine filling={filling} /> : doc.type === "youtube" ? "The transcript comes in when Ore is open on your Mac. Watch it above meanwhile." : PHONE && doc.fills_here === false ? "The transcript comes in when Ore is open on your Mac. This iPhone can’t hear speech." : "This episode’s transcript is on its way: its audio is downloaded, then heard.") : video ? "This video has no transcript, so there’s no text to highlight. Watch it above and write what you took from it in the source note." : `No text was saved for this source.${doc.url ? " Open the original from ⋯ to read it." : " Archive it from ⋯ and add the text again."}`}
+             </p>
+           )}
+           {PHONE && ready && canFinish && !closedBook && (
+@@ -5160,7 +5162,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+             </Suspense>
+           ) : originalShown && deck ? (
+             <Suspense fallback={null}>
+-              <Slides file={deck} slide={page} />
++              <Slides file={deck} slide={page} canOpen={!PHONE || !!doc.url} />
+             </Suspense>
+           ) : notesShown || (PHONE && !questionsShown) ? (
+             <SourceNoteBody
+diff --git a/apps/desktop/src/Video.tsx b/apps/desktop/src/Video.tsx
+index 541f3943b..06cb23b8e 100644
+--- a/apps/desktop/src/Video.tsx
++++ b/apps/desktop/src/Video.tsx
+@@ -591,12 +591,12 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
+       {audio ? (
+         player.error === -3 ? (
+           <div className="video-error">
+-            {owed ? "This episode hasn’t loaded. Its transcript is on its way." : book ? "The audiobook hasn’t loaded." : "The recording hasn’t loaded. Its transcript is below."}
++            {owed ? "This episode hasn’t loaded. Its transcript is on its way." : book ? "The audiobook hasn’t loaded." : PHONE ? "The recording hasn’t loaded. The transcript is available." : "The recording hasn’t loaded. Its transcript is below."}
+             <button onClick={player.retry}>Try again</button>
+           </div>
+         ) : player.error !== null ? (
+           <div className="video-error">
+-            {owed ? "This episode won’t play here. Its transcript is on its way." : book ? "This audiobook won’t play here." : "This recording won’t play here. Its transcript is below."}
++            {owed ? "This episode won’t play here. Its transcript is on its way." : book ? "This audiobook won’t play here." : PHONE ? "This recording won’t play here. The transcript is available." : "This recording won’t play here. Its transcript is below."}
+             {/* A file that could not be read just now (a drive asleep, a sync still bringing it) may read the next time. */}
+             <button onClick={player.retry}>Try again</button>
+           </div>
+diff --git a/apps/desktop/src/phone/AddLink.tsx b/apps/desktop/src/phone/AddLink.tsx
+index b4b2e9f12..996152732 100644
+--- a/apps/desktop/src/phone/AddLink.tsx
++++ b/apps/desktop/src/phone/AddLink.tsx
+@@ -6,6 +6,8 @@
+ import { Working } from "../Working";
+ import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
+ import { useEffect, useId, useRef, useState } from "react";
++import { feedAddress, FEED_REFUSAL } from "../../../../packages/core/src/feed-link";
++import { useFeedOf } from "../Add";
+ import { Grow } from "../Grow";
+ import { Camera, CaretRight, FileText, Image, X } from "../icons";
+ import { Trap } from "../Trap";
+@@ -74,7 +76,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
+   start?: string;
+   onClose: () => void;
+   onAdded: (text: AddedSource | undefined, open: boolean) => void | Promise<void>;
+-  onFollowed?: (r: Followed, link: string) => void;
++  onFollowed?: (r: Followed, link: string, skill?: string) => void;
+   fileError?: string;
+   onRetryFiles?: (message: string) => void;
+ }) {
+@@ -141,6 +143,11 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
+   // Only what Add would take as a link (queueLink's test): "https://notalink" is refused, never fetched.
+   const link = only.length === 1 && only[0]!.kind === "link" && /^https?:\/\/[^\s/]+\.[^\s.]+\S*$/i.test(only[0]!.url) ? only[0]!.url : null;
+   const peek = usePeek(link);
++  // Feed discovery shares the phone's write queue. Ordinary pages go straight to the inbox.
++  const candidate = link && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
++  const { feed, find } = useFeedOf(candidate);
++  const direct = feed?.url === candidate;
++  const preview = direct ? `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
+   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
+   const add = async () => {
+     if (busy || (follow ? !url.trim() : !only.length)) return;
+@@ -149,13 +156,15 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
+     setBusy(true);
+     const to = skill ? ["--skill", skill] : [];
+     try {
+-      if (follow) {
+-        const link = url.trim();
++      // Go can beat the preview. Only the feed itself qualifies, never a page advertising it.
++      const found = candidate && feed === undefined ? await find() : feed;
++      const target = follow ? url.trim() : found?.url === candidate ? candidate : null;
++      if (target) {
+         // The words of a link only: anything else is no feed, and is never saved as a source from here.
+-        if (/\s/.test(link) || !/^(https?:\/\/)?[^\s/]+\.[^\s/]+/i.test(link)) throw new Error("Paste the link of a blog, a newsletter or a YouTube channel.");
+-        const r = await ore<Followed>("feed", "follow", /^https?:\/\//i.test(link) ? link : `https://${link}`);
++        if (/\s/.test(target) || !/^(https?:\/\/)?[^\s/]+\.[^\s/]+/i.test(target)) throw new Error("Paste the link of a blog, a newsletter or a YouTube channel.");
++        const r = await ore<Followed>("feed", "follow", /^https?:\/\//i.test(target) ? target : `https://${target}`, ...to);
+         if (leftLinks.get(place)?.text === sent) leftLinks.delete(place);
+-        onFollowed?.(r, r.feed.url);
++        onFollowed?.(r, r.feed.url, skill);
+         done();
+         return;
+       }
+@@ -241,12 +250,14 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
+   return sheetLayer(
+     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && dismiss(true)}>
+       <Trap>
+-        <form ref={box} tabIndex={-1} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
++        <form ref={box} tabIndex={-1} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"}
++          onSubmit={(e) => (e.preventDefault(), void add())}
++          onKeyDown={(e) => e.key === "Escape" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && (e.stopPropagation(), dismiss())}>
+           {!follow && (
+             <header>
+               <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
+               {busy ? <Working label="Adding…" /> : "Add a source"}
+-              <button type="submit" disabled={!only.length}>Add</button>
++              <button type="submit" disabled={!only.length}>{direct ? "Follow" : "Add"}</button>
+             </header>
+           )}
+           <Grow
+@@ -280,10 +291,10 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
+               }
+             }}
+             // The keyboard's Go adds, as the one-line field's did; pasted text keeps its lines.
+-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), void add())}
++            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && (e.preventDefault(), void add())}
+           />
+-          {error ? <p className="phone-error" id="add-link-error" role="alert">{error.message}</p> : peek && (
+-            <p className="add-link-peek">{"refused" in peek ? retryMessage(phoneReason(peek.refused)) : peekLine(peek)}</p>
++          {error ? <p className="phone-error" id="add-link-error" role="alert">{error.message}</p> : preview && (
++            <p className="add-link-peek">{preview}</p>
+           )}
+           {follow ? (
+             <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
+@@ -327,8 +338,7 @@ export function macOnly(error: string): string | null {
+ /** How core's refusals name the Mac's way in (core's FROM_TAB starts with it; phone-waiting.test.ts checks). */
+ export const MAC_WAY = "add it from the browser";
+ 
+-/** Why the phone couldn't read a link, without the Mac's own next steps (its Browser tab, `ore add --tab`,
+- *  pasting the text into the add box), which the phone doesn't have: the Mac tries the link itself (D227.3).
++/** Why the phone couldn't read a link, without the Mac's own instructions for its Add box.
+  *  In each sentence the clause naming one of them goes, with the rest of that sentence; what came before it
+  *  stays, and a sentence that was only that goes whole. */
+ export function phoneReason(error: string): string {
+@@ -348,8 +358,11 @@ export function phoneReason(error: string): string {
+   return kept || "Ore couldn’t read this page here.";
+ }
+ 
+-/** Only a shared library sends a failed import on to the Mac. */
+-export const retryMessage = (reason: string) => localOnly() ? reason : `${reason} Your Mac will try it.`;
++/** Keep the page's paste alternative (D350) in the phone's words. Only a shared library sends it on to the Mac. */
++export function retryMessage(error: string) {
++  const paste = (error.includes(MAC_WAY) && /\bpaste\b/i.test(error)) || /copy the page’s text and paste/i.test(error);
++  return phoneReason(error) + (paste ? " Copy the page text and paste it in Add a source." : "") + (localOnly() ? "" : " Your Mac will try it.");
++}
+ 
+ /** Links on their way in, including those that need another try. */
+ export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Waiting[]; reading: boolean; onRemove: (l: Waiting) => void; onRetry: () => void }) {
+@@ -365,7 +378,7 @@ export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Wai
+               <span className="phone-waiting-note phone-waiting-why">{macOnly(l.error)}{localOnly() && " Turn on Ore Sync in Settings to send it."}</span>
+             ) : l.error && !reading ? (
+               <>
+-                <span className="phone-error">{retryMessage(phoneReason(l.error))}</span>
++                <span className="phone-error">{retryMessage(l.error)}</span>
+                 {/* An import tries every one that failed again, so one tap does (a train's tunnel, a site that was down). */}
+                 <button className="phone-back" onClick={onRetry}>
+                   Try again
+diff --git a/apps/desktop/src/phone/Feed.tsx b/apps/desktop/src/phone/Feed.tsx
+index 545967474..563ea45a1 100644
+--- a/apps/desktop/src/phone/Feed.tsx
++++ b/apps/desktop/src/phone/Feed.tsx
+@@ -207,7 +207,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
+       {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working label="Opening your feeds…" /></p>}
+       {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
+         <div className="phone-empty phone-feed-empty">
+-          <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>
++          <p>Follow a blog, a newsletter or a YouTube channel to see its posts here. To save a post, tap Keep, highlight a passage or write a note.</p>
+           <button className="pill-btn" onClick={onFollow}>
+             <Plus size={12} weight="bold" aria-hidden="true" /> Follow
+           </button>
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index 020fb88dc..f31095859 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -1016,11 +1016,11 @@ function LibraryApp() {
+   }, [openId, notify, refresh]);
+   /** A feed followed from the Feed's sheet: said by name, with Undo to unfollow it. What it holds is not said as on
+    *  the Mac: its posts are in the list behind the toast, and the phone's toast has two short lines. */
+-  const followed = (r: Followed, link: string) => {
++  const followed = (r: Followed, link: string, skill?: string) => {
+     setFeedTick((n) => n + 1);
+     if (r.already) return void notify(`Already following ${r.feed.title}`, "info");
+     const again = () => setFeedTick((n) => n + 1);
+-    notify(r.found.posts ? `Following ${r.feed.title}` : `Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(again), () => ore("feed", "follow", link).then(again));
++    notify(r.found.posts ? `Following ${r.feed.title}` : `Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(again), () => ore("feed", "follow", link, ...(skill ? ["--skill", skill] : [])).then(again));
+   };
+   // What a note's [[ link and the keyboard bar's link button pick from, and where a tapped link goes (as on the Mac).
+   const targets: LinkTarget[] = useMemo(
+@@ -1285,6 +1285,7 @@ function LibraryApp() {
+             onCloseSide={() => setNoting(false)}
+             onToggleSide={() => setNoting((v) => !v)}
+             renameSource={0}
++            known={items?.find((i) => i.id === openId && !i.preview) ?? archived?.find((i) => i.id === openId && !i.preview)}
+             priority={items?.find((i) => i.id === openId)?.priority}
+             onImportance={(item, p) => void setImportance(item, p)}
+             actionsRef={actions}
+@@ -1728,7 +1729,7 @@ function LibraryApp() {
+       )}
+       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
+       {picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
+-      {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added}
++      {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added} onFollowed={followed}
+         onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
+       {editingSkill && skills.some((s) => s.id === editingSkill) && (
+         <SkillEditor
+diff --git a/apps/desktop/src/phone/Settings.tsx b/apps/desktop/src/phone/Settings.tsx
+index 38740274e..150687566 100644
+--- a/apps/desktop/src/phone/Settings.tsx
++++ b/apps/desktop/src/phone/Settings.tsx
+@@ -9,7 +9,8 @@ import { AppearanceRow, CloudAccount, goalOptions, Group, newOptions, PlanField,
+ import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
+ import { change, valueChange } from "../change";
+ import { ore, opt } from "../ore";
+-import { errorText, type Notify } from "../util";
++import { errorText, inOrder, type Notify } from "../util";
++import { useLate, Working } from "../Working";
+ import { allowReminders, planReminders } from "./reminder";
+ 
+ type Review = import("../../../../packages/cli/src/answers").ReviewSettings;
+@@ -70,11 +71,21 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
+   const [review, setReview] = useState<Review | null>(null);
+   const [error, setError] = useState<string | null>(null);
+   const sounds = useSounds(), voice = useVoice();
+-  useEffect(() => {
+-    ore<{ review: Review }>("settings").then((d) => setReview(d.review), (e) => setError(errorText(e)));
+-  }, [reload]);
+   const now = useRef(review);
+   now.current = review;
++  const [tries, setTries] = useState(0);
++  const slow = useLate(!review && !error, 500);
++  useEffect(() => {
++    let live = true;
++    const before = now.current;
++    setError(null);
++    // Read behind earlier goal saves. A new read or a local edit supersedes this one.
++    inOrder("goal", () => ore<{ review: Review }>("settings")).then(
++      (d) => { if (live && now.current === before) setReview((now.current = d.review)); },
++      (e) => { if (live && now.current === before) setError(errorText(e)); },
++    );
++    return () => { live = false; };
++  }, [reload, tries]);
+ 
+   /** At once, put back if the write fails; on the history so Undo takes it back. */
+   const set = <K extends Key>(key: K, value: Review[K]): Promise<boolean> => {
+@@ -147,7 +158,9 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
+         <p className="settings-none" role="status">No settings found</p>
+       ))}
+       <div hidden={searching} inert={switching}>
+-      {error && <p className="phone-error">{error}</p>}
++      {error ? (
++        <button className="phone-back phone-error" onClick={() => setTries((n) => n + 1)}>{error} · Try again</button>
++      ) : !review && slow && <p className="phone-empty"><Working label="Loading your settings…" /></p>}
+       {review && (
+         <>
+           <Group title="Daily goal">
+diff --git a/apps/desktop/test/phone-add-link.test.tsx b/apps/desktop/test/phone-add-link.test.tsx
+new file mode 100644
+index 000000000..c4ff8d78b
+--- /dev/null
++++ b/apps/desktop/test/phone-add-link.test.tsx
+@@ -0,0 +1,162 @@
++import { afterAll, expect, test } from "bun:test";
++import { Window } from "happy-dom";
++import { act } from "react";
++import { quiet } from "./fixtures/stub";
++
++const w = new Window();
++w.document.write("<!doctype html><html><body></body></html>");
++const g = globalThis as Record<string, unknown>;
++const globals = ["window", "document", "HTMLElement", "Element", "Node", "MutationObserver", "ResizeObserver", "getComputedStyle",
++  "HTMLTextAreaElement", "navigator", "IS_REACT_ACT_ENVIRONMENT", "localStorage", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia", "CustomEvent", "Event", "KeyboardEvent"];
++const prior = globals.map((k) => Object.getOwnPropertyDescriptor(g, k));
++for (const k of globals) {
++  const v = (w as unknown as Record<string, unknown>)[k];
++  Object.defineProperty(g, k, { configurable: true, writable: true, value: typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v });
++}
++g.IS_REACT_ACT_ENVIRONMENT = true;
++afterAll(async () => {
++  await w.happyDOM.close();
++  globals.forEach((k, i) => (prior[i] ? Object.defineProperty(g, k, prior[i]!) : delete g[k]));
++});
++const { createRoot } = await import("react-dom/client");
++const { AddLink } = await import("../src/phone/AddLink");
++
++async function type(field: HTMLTextAreaElement, text: string) {
++  await act(async () => {
++    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
++    field.dispatchEvent(new Event("input", { bubbles: true }));
++  });
++}
++
++const rss = "https://example.org/feed.xml";
++const article = "https://example.org/feed/story";
++
++for (const [name, input, found, wait, action] of [
++  ["a confirmed feed", rss, rss, true, "Follow"],
++  ["a feed submitted before the preview", rss, rss, false, "Follow"],
++  ["an article that advertises a different feed", article, rss, true, "Add"],
++  ["an offline link", rss, null, false, "Add"],
++  ["a list of links", rss + "\n" + article, rss, false, "Add"],
++] as const) {
++  test(`phone Add routes ${name} to ${action} (PARITY-19)`, async () => {
++    const slot = document.body.appendChild(document.createElement("div"));
++    const root = createRoot(slot);
++    const writes: string[][] = [];
++    const followed: string[] = [];
++    Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++      if (args[0] === "peek") return null;
++      if (args[1] === "find") {
++        if (!found) throw new Error("Offline");
++        return { url: found, title: "Notes", posts: 5 };
++      }
++      writes.push(args);
++      return { feed: { url: rss } };
++    } } });
++    await act(async () => root.render(<AddLink skill="reading" notify={quiet} onClose={() => {}} onAdded={() => {}} onFollowed={(_, url) => followed.push(url)} />));
++    await type(slot.querySelector("textarea")!, input);
++    const submit = slot.querySelector<HTMLButtonElement>('button[type="submit"]')!;
++    expect(submit.disabled).toBe(false);
++    if (wait) {
++      await act(() => Bun.sleep(500));
++      expect(submit.textContent).toBe(action);
++    }
++    await act(async () => submit.click());
++    expect(writes).toEqual(action === "Follow" ? [["feed", "follow", rss, "--skill", "reading"]]
++      : input.split("\n").map((url) => ["inbox", "--add", url, "--skill", "reading"]));
++    expect(followed).toEqual(action === "Follow" ? [rss] : []);
++    await act(async () => root.unmount());
++    slot.remove();
++  });
++}
++
++for (const follow of [false, true]) {
++  test(`phone ${follow ? "Follow" : "Add"} leaves Enter and Escape to composition (PARITY-22)`, async () => {
++    const slot = document.body.appendChild(document.createElement("div"));
++    const root = createRoot(slot);
++    const calls: string[] = [];
++    Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++      calls.push(args[0]!);
++      return { feed: { url: rss } };
++    } } });
++    try {
++      await act(async () => root.render(<AddLink follow={follow} notify={quiet} onClose={() => calls.push("close")} onAdded={() => {}} />));
++      const field = slot.querySelector("textarea")!;
++      await type(field, "https://example.org/post");
++      const press = async (key: string, keyCode: number, isComposing = false, shiftKey = false) => {
++        const event = new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true });
++        Object.defineProperties(event, { keyCode: { value: keyCode }, isComposing: { value: isComposing } });
++        await act(async () => void field.dispatchEvent(event));
++        return event.defaultPrevented;
++      };
++      for (const key of ["Escape", "Enter"]) {
++        expect(await press(key, key === "Escape" ? 27 : 13, true)).toBe(false);
++        expect(await press(key, 229)).toBe(false);
++      }
++      expect(await press("Enter", 13, false, true)).toBe(false);
++      expect(calls).toEqual([]);
++      expect(await press("Enter", 13)).toBe(true);
++      expect(calls).toEqual([follow ? "feed" : "inbox", "close"]);
++      await press("Escape", 27);
++      expect(calls.at(2)).toBe("close");
++    } finally {
++      await act(async () => root.unmount());
++      slot.remove();
++    }
++  });
++}
++
++test("a refused page offers paste in both Add and Coming in, with Mac retry only when shared (PARITY-28)", async () => {
++  const { refusal } = await import("../../../packages/core/src/ingest/check");
++  const { WaitingLinks } = await import("../src/phone/AddLink");
++  const { mountDisk } = await import("../src/phone/fs");
++  const { renderToStaticMarkup } = await import("react-dom/server");
++  const refused = refusal("Just a moment...", "Checking your browser", "example.org")!;
++  const waiting = (error: string) => renderToStaticMarkup(<WaitingLinks reading={false} onRemove={() => {}} onRetry={() => {}}
++    links={[{ id: "1", url: "https://example.org", error, device: "iphone", added: "2026-12-01", skills: [] }]} />);
++  const mount = (local: boolean) => mountDisk("/lib", "/folder", async () => { throw Error("Unexpected disk call"); },
++    { local, syncing: false }, Promise.resolve({ files: [], startedAt: Date.now() }));
++  await mount(true);
++  const slot = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(slot);
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => ({ refused }) } });
++  try {
++    await act(async () => root.render(<AddLink notify={quiet} onClose={() => {}} onAdded={() => {}} />));
++    await type(slot.querySelector("textarea")!, "https://example.org");
++    await act(() => Bun.sleep(400));
++    for (const text of [slot.querySelector(".add-link-peek")!.textContent!, waiting(refused)]) {
++      expect(text).toContain("bot check");
++      expect(text).toMatch(/paste.*Add a source/i);
++      expect(text).not.toMatch(/Browser tab|ore add|Mac/);
++    }
++    expect(waiting("This PDF is damaged.")).not.toMatch(/paste/i);
++    await mount(false);
++    expect(waiting(refused)).toMatch(/paste.*Your Mac will try it/);
++  } finally {
++    await act(async () => root.unmount());
++    slot.remove();
++  }
++});
++
++test("Go joins a pending feed preview and follows the exact link once (PARITY-19)", async () => {
++  const slot = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(slot);
++  const lookup = Promise.withResolvers<{ url: string }>();
++  const calls: string[] = [];
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++    if (args[0] === "peek") return null;
++    calls.push(args[1]!);
++    return args[1] === "find" ? lookup.promise : { feed: { url: rss } };
++  } } });
++  try {
++    await act(async () => root.render(<AddLink notify={quiet} onClose={() => {}} onAdded={() => {}} />));
++    await type(slot.querySelector("textarea")!, rss);
++    await act(() => Bun.sleep(500));
++    expect(calls).toEqual(["find"]);
++    await act(async () => slot.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
++    await act(async () => lookup.resolve({ url: rss }));
++    expect(calls).toEqual(["find", "follow"]);
++  } finally {
++    await act(async () => root.unmount());
++    slot.remove();
++  }
++});
+diff --git a/apps/desktop/test/phone-audio-error.test.ts b/apps/desktop/test/phone-audio-error.test.ts
+new file mode 100644
+index 000000000..da6aa4344
+--- /dev/null
++++ b/apps/desktop/test/phone-audio-error.test.ts
+@@ -0,0 +1,15 @@
++import { expect, test } from "bun:test";
++import { readFileSync } from "node:fs";
++
++// Both the loading timeout and a playback failure reach the bottom-mounted phone player.
++const source = readFileSync(new URL("../src/Video.tsx", import.meta.url), "utf8");
++const errors = [...source.matchAll(/<div className="video-error">\s*\{(owed \?.*)\}/g)];
++for (const [index, name] of ["load timeout", "playback error"].entries()) {
++  test(`phone recording ${name} never points below the player (PARITY-30)`, () => {
++    const message = new Function("PHONE", "owed", "book", `return ${errors[index]![1]}`);
++    expect(message(true, false, false)).toContain("The transcript is available.");
++    expect(message(false, false, false)).toContain("Its transcript is below.");
++    expect(message(true, true, false)).toContain("transcript is on its way");
++    expect(message(true, false, true)).not.toContain("transcript");
++  });
++}
+diff --git a/apps/desktop/test/phone-reader-opening.test.ts b/apps/desktop/test/phone-reader-opening.test.ts
+new file mode 100644
+index 000000000..2340516e9
+--- /dev/null
++++ b/apps/desktop/test/phone-reader-opening.test.ts
+@@ -0,0 +1,17 @@
++import { expect, test } from "bun:test";
++import { readFileSync } from "node:fs";
++
++// Check the row sent to Reader before show answers, including opening from Archive.
++test("phone Reader opens with just the matching source’s title and author (PARITY-29)", () => {
++  const app = readFileSync(new URL("../src/phone/PhoneApp.tsx", import.meta.url), "utf8");
++  const props = app.slice(app.indexOf("<Reader\n"), app.indexOf("onImportance=", app.indexOf("<Reader\n")));
++  const known = props.match(/known=\{(.+)\}/)?.[1];
++  const lookup = new Function("items", "archived", "openId", `return ${known}`);
++  const a = { id: "a", title: "Spacing", author: "A. Writer" };
++  const b = { id: "b", title: "Teaching", author: "B. Writer", archived_at: "2026-12-01" };
++  expect(lookup([a], [b], "a")).toEqual(a);
++  expect(lookup([a], [b], "b")).toEqual(b);
++  expect(lookup(null, null, "a")).toBeUndefined();
++  expect(lookup([a], [b], "gone")).toBeUndefined();
++  expect(lookup([{ ...a, preview: true }], [], "a")).toBeUndefined();
++});
+diff --git a/apps/desktop/test/phone-review.test.ts b/apps/desktop/test/phone-review.test.ts
+index dcc806104..a1a370c1b 100644
+--- a/apps/desktop/test/phone-review.test.ts
++++ b/apps/desktop/test/phone-review.test.ts
+@@ -18,7 +18,7 @@ function app(origin: string | null, saved = Promise.resolve()) {
+     wakeOpenScreens: () => reads++,
+     setReviewing: (value: typeof reviewing) => reviewing = value,
+     open: (id: string) => openId = id, setOpenId: (id: string | null) => openId = id,
+-    backTo, searched: { current: null }, confirmed: true, skills: [], items: [],
++    backTo, searched: { current: null }, confirmed: true, skills: [], items: [], archived: [],
+     setSearching: noop, setSide: noop, setNoting: noop, setJumpTo: noop, setReviewOver: noop,
+     notify: noop, planReminders: noop, setTick: noop, setFinishing: noop, setRecorded: noop,
+     noting: false, side: "note", finishing: false, jumpTo: undefined, actions: {}, targets: [], openLink: noop,
+diff --git a/apps/desktop/test/phone-settings.test.tsx b/apps/desktop/test/phone-settings.test.tsx
+new file mode 100644
+index 000000000..969928789
+--- /dev/null
++++ b/apps/desktop/test/phone-settings.test.tsx
+@@ -0,0 +1,43 @@
++import { TooltipProvider } from "@radix-ui/react-tooltip";
++import { expect, test } from "bun:test";
++import { act } from "react";
++import { withRoot } from "./fixtures/root";
++import { quiet } from "./fixtures/stub";
++
++const saved = (goal_minutes: number) => ({ review: { goal_minutes, new_per_day: 5, plan: "", reminder: "", ask_plans: true, weekdays_only: false } });
++
++for (const retry of [false, true]) {
++  test(`phone Settings clears a failed read on ${retry ? "Try again" : "reload"} (PARITY-21)`, () => withRoot(async (w, slot, root) => {
++    const { PhoneSettings } = await import("../src/phone/Settings");
++    let attempts = 0;
++    Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args?: string[] } = {}) => {
++      if (args?.[0] !== "settings") return false;
++      if (!attempts++) throw "Read refused";
++      return saved(20);
++    } } });
++    const show = (reload: number) => act(async () => root.render(<TooltipProvider><PhoneSettings reload={reload} notify={quiet} switching={false} /></TooltipProvider>));
++    await show(0);
++    expect(slot.textContent).toContain("Read refused");
++    if (retry) {
++      const button = [...slot.querySelectorAll("button")].find(b => b.textContent?.includes("Try again"));
++      expect(button).toBeDefined();
++      await act(async () => button!.click());
++    } else await show(1);
++    expect(slot.querySelector('[aria-label="Minutes a day"] [data-state="on"]')?.textContent).toBe("20");
++    expect(slot.textContent).not.toContain("Read refused");
++  }));
++}
++
++test("a late phone Settings read cannot replace a newer goal edit (PARITY-21)", () => withRoot(async (w, slot, root) => {
++  const { PhoneSettings } = await import("../src/phone/Settings");
++  const late = Promise.withResolvers<ReturnType<typeof saved>>();
++  let reads = 0;
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args?: string[] } = {}) =>
++    args?.[0] === "settings" ? reads++ ? late.promise : saved(10) : false } });
++  for (const reload of [0, 1]) await act(async () => root.render(<TooltipProvider><PhoneSettings reload={reload} notify={quiet} switching={false} /></TooltipProvider>));
++  const minutes = slot.querySelector('[aria-label="Minutes a day"]')!;
++  await act(async () => [...minutes.querySelectorAll("button")].find(b => b.textContent === "20")!.click());
++  expect(minutes.querySelector('[data-state="on"]')?.textContent).toBe("20");
++  await act(async () => late.resolve(saved(10)));
++  expect(minutes.querySelector('[data-state="on"]')?.textContent).toBe("20");
++}));
+diff --git a/apps/desktop/test/reader-recovery.test.ts b/apps/desktop/test/reader-recovery.test.ts
+new file mode 100644
+index 000000000..44085ceb3
+--- /dev/null
++++ b/apps/desktop/test/reader-recovery.test.ts
+@@ -0,0 +1,34 @@
++import { expect, test } from "bun:test";
++import { readFileSync } from "node:fs";
++import React from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++
++// Run the Reader's actual messages for each device, without downloading an episode or deck.
++const reader = readFileSync(new URL("../src/Reader.tsx", import.meta.url), "utf8");
++const slides = readFileSync(new URL("../src/OriginalSlides.tsx", import.meta.url), "utf8");
++const jsx = new Bun.Transpiler({ loader: "tsx", tsconfig: { compilerOptions: { jsx: "react" } } });
++
++test("a failed transcript names Reimport only where it is available (PARITY-24)", () => {
++  const empty = reader.match(/<p className="doc-empty">[\s\S]*?<\/p>/)![0];
++  const render = new Function("React", "doc", "PHONE", "filling", jsx.transformSync(`return ${empty}`));
++  const message = (phone: boolean, reimport: boolean) => renderToStaticMarkup(render(React,
++    { owed: ["transcript"], owed_error: "Download failed.", reimport }, phone, null));
++  expect(message(true, true)).toMatch(/Download failed.*Mac.*Reimport/);
++  expect(message(false, true)).toContain("Reimport tries again");
++  for (const phone of [false, true]) expect(message(phone, false)).not.toContain("Reimport");
++});
++
++test("a failed slide points to the Mac only for a file-only iPhone source (PARITY-24)", () => {
++  const tag = reader.match(/<Slides [^>]+\/>/)![0];
++  const error = slides.match(/if \(failed \|\| status === "error"\) return (<p[\s\S]*?<\/p>)/)![1];
++  const render = new Function("React", "doc", "PHONE", jsx.transformSync(`
++    const deck = "file.pptx", page = 1;
++    const Slides = ({ canOpen }) => ${error};
++    return ${tag};
++  `));
++  const message = (phone: boolean, url?: string) => renderToStaticMarkup(render(React, { url }, phone));
++  expect(message(true)).toContain("Mac");
++  expect(message(true)).not.toContain("⋯");
++  expect(message(true, "https://example.org/deck")).toContain("⋯");
++  expect(message(false)).toContain("⋯");
++});

@@ -1,0 +1,36 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/reader-recovery.test.ts:
+11 | test("a failed transcript names Reimport only where it is available (PARITY-24)", () => {
+12 |   const empty = reader.match(/<p className="doc-empty">[\s\S]*?<\/p>/)![0];
+13 |   const render = new Function("React", "doc", "PHONE", "filling", jsx.transformSync(`return ${empty}`));
+14 |   const message = (phone: boolean, reimport: boolean) => renderToStaticMarkup(render(React,
+15 |     { owed: ["transcript"], owed_error: "Download failed.", reimport }, phone, null));
+16 |   expect(message(true, true)).toMatch(/Download failed.*Mac.*Reimport/);
+                                   ^
+error: expect(received).toMatch(expected)
+
+Expected substring or pattern: /Download failed.*Mac.*Reimport/
+Received: "<p class=\"doc-empty\">Couldn’t get the transcript: Download failed. Reimport tries again.</p>"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/reader-recovery.test.ts:16:31)
+(fail) a failed transcript names Reimport only where it is available (PARITY-24) [2.77ms]
+25 |     const deck = "file.pptx", page = 1;
+26 |     const Slides = ({ canOpen }) => ${error};
+27 |     return ${tag};
+28 |   `));
+29 |   const message = (phone: boolean, url?: string) => renderToStaticMarkup(render(React, { url }, phone));
+30 |   expect(message(true)).toContain("Mac");
+                             ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "Mac"
+Received: "<p class=\"loading\">This deck’s slides can’t be shown here. Open the original from ⋯ to see them.</p>"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/reader-recovery.test.ts:30:25)
+(fail) a failed slide points to the Mac only for a file-only iPhone source (PARITY-24) [0.44ms]
+
+ 0 pass
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 file. [63.00ms]

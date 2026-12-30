@@ -1,0 +1,33 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-waiting.test.ts:
+(pass) phone: a refused link's reason leaves out the Mac's next steps [0.41ms]
+(pass) a playlist from the phone says the Mac adds it as a course [0.03ms]
+
+apps/desktop/test/backdrops.test.ts:
+(pass) every sheet backdrop that closes bare is listed, with why it has no field to save first [13.00ms]
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) phone Add routes a confirmed feed to Follow (PARITY-19) [522.31ms]
+(pass) phone Add routes a feed submitted before the preview to Follow (PARITY-19) [3.66ms]
+(pass) phone Add routes an article that advertises a different feed to Add (PARITY-19) [505.77ms]
+(pass) phone Add routes an offline link to Add (PARITY-19) [2.45ms]
+(pass) phone Add routes a list of links to Add (PARITY-19) [1.96ms]
+(pass) phone Add leaves Enter and Escape to composition (PARITY-22) [2.57ms]
+(pass) phone Follow leaves Enter and Escape to composition (PARITY-22) [1.16ms]
+(pass) a refused page offers paste in both Add and Coming in, with Mac retry only when shared (PARITY-28) [417.69ms]
+
+apps/desktop/test/phone-waiting-undo.test.ts:
+(pass) waiting link: the screen's Remove, Undo and Redo keep the original entry (PHONE-02) [3.66ms]
+(pass) waiting file: the screen's Remove, Undo and Redo keep the original entry (PHONE-02) [1.89ms]
+
+apps/desktop/test/phone-add.test.ts:
+(pass) phone Add: links are queued, any other words are one text source, as in the Mac's Add box [0.25ms]
+(pass) a paste of only invisible characters is empty, on the Mac and the phone (F557) [0.02ms]
+(pass) a pasted list keeps its HTML, so its items come in as a list (F556) [0.05ms]
+
+ 16 pass
+ 0 fail
+ 83 expect() calls
+Ran 16 tests across 5 files. [1.73s]

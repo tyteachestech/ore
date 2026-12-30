@@ -1,0 +1,43 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/grow.test.tsx:
+(pass) Grow > emptied by the app, the field starts over as a new element and keeps focus [7.97ms]
+(pass) Grow > emptied by him, it stays the same element [0.92ms]
+(pass) Grow > an empty field the app empties again stays [0.44ms]
+
+apps/desktop/test/backdrops.test.ts:
+(pass) every sheet backdrop that closes bare is listed, with why it has no field to save first [18.51ms]
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) phone Add routes a confirmed feed to Follow (PARITY-19) [516.67ms]
+(pass) phone Add routes a feed submitted before the preview to Follow (PARITY-19) [3.15ms]
+(pass) phone Add routes an article that advertises a different feed to Add (PARITY-19) [505.54ms]
+(pass) phone Add routes an offline link to Add (PARITY-19) [2.48ms]
+(pass) phone Add routes a list of links to Add (PARITY-19) [2.04ms]
+(pass) phone Add leaves Enter and Escape to composition (PARITY-22) [2.64ms]
+(pass) phone Follow leaves Enter and Escape to composition (PARITY-22) [1.14ms]
+
+apps/desktop/test/phone-add.test.ts:
+(pass) phone Add: links are queued, any other words are one text source, as in the Mac's Add box [0.24ms]
+(pass) a paste of only invisible characters is empty, on the Mac and the phone (F557) [0.03ms]
+(pass) a pasted list keeps its HTML, so its items come in as a list (F556) [0.06ms]
+
+apps/desktop/test/key-dispatch.test.ts:
+(pass) KEYS-01 composition stays in text editing > Add, Tutor, Review and TitleField ignore composition commands {"isComposing":true,"keyCode":13} [0.95ms]
+(pass) KEYS-01 composition stays in text editing > Add, Tutor, Review and TitleField ignore composition commands {"isComposing":false,"keyCode":229} [0.36ms]
+(pass) KEYS-01 composition stays in text editing > Tutor's mention picker leaves composing navigation and confirmation to the IME [0.14ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Meta shortcuts reach every checked-answer action [1.32ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Ctrl shortcuts reach every checked-answer action [0.70ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Alt shortcuts reach every checked-answer action [1.18ms]
+(pass) KEYS-03 modified Review shortcuts > accepted Shift shortcuts reach every checked-answer action [1.06ms]
+(pass) KEYS-03 modified Review shortcuts > modified shortcuts keep text focus, repeat and answer-delay protection; fixed ratings stay unmodified [0.76ms]
+(pass) KEYS-04 one held Retire press removes only one exercise after its save completes [12.46ms]
+(pass) KEYS-05 Review accepts keypad confidence and ratings > top-row and keypad digits choose confidence 1–3 and ratings 1–4 [1.16ms]
+(pass) KEYS-05 Review accepts keypad confidence and ratings > keypad navigation, modifiers, typing and held ratings do not rate [0.40ms]
+(pass) KEYS-05 Review accepts keypad confidence and ratings > an existing custom keypad shortcut still runs instead of rating or choosing confidence [0.35ms]
+
+ 26 pass
+ 0 fail
+ 146 expect() calls
+Ran 26 tests across 5 files. [1375.00ms]

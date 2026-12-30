@@ -1,0 +1,39 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/video-stall.test.ts:
+(pass) F2: sustained buffering after playback reports a stall and recovery clears it [1.20ms]
+(pass) F2: a slow first load is not called a stall: only buffering after the video has played is [0.15ms]
+(pass) buffering detection resets on seek, pause, end and a new buffering period [0.07ms]
+
+apps/desktop/test/phone-audio-error.test.ts:
+(pass) phone recording load timeout never points below the player (PARITY-30) [0.06ms]
+(pass) phone recording playback error never points below the player (PARITY-30) [0.01ms]
+
+apps/desktop/test/media-keys.test.ts:
+(pass) video keys on a focused control > a button keeps Space, the player keeps its other keys [0.41ms]
+(pass) video keys on a focused control > a slider keeps every key; text leaves them all to the player [0.03ms]
+
+apps/desktop/test/audio-seek.test.tsx:
+(pass) a seek made before the metadata loads is where it plays from, not the saved place [6.02ms]
+(pass) with no seek first, it picks up at the saved place [0.37ms]
+(pass) a skip before the metadata loads goes from the saved place [0.38ms]
+(pass) a book in parts plays one part after the other on one clock [0.62ms]
+(pass) a seek into another part of a book loads that part there, and that place is where it opens next [0.71ms]
+(pass) Pause pressed while a book's next part is still on its way keeps it paused when the part arrives [0.41ms]
+(pass) seeking away from an unreadable audiobook part brings back the player once the chosen part loads [0.48ms]
+(pass) a part of a book that fails says so, and Try again asks for that part at his place, not where the book was opened [0.39ms]
+(pass) leaving a recording keeps where it got to, not where it opened [0.87ms]
+(pass) Try again lets go of the file the stalled element still waits on [0.18ms]
+(pass) a wait's delayed line is gone in the very render its wait ends [22.39ms]
+(pass) an owed episode's file that hasn't loaded says its transcript is on its way [12.81ms]
+(pass) a second skip while the first move is still under way counts from where the first is going (F2263) [0.72ms]
+(pass) a recording he pauses while it is still starting stays paused, and plays again when he asks (F2440) [0.29ms]
+
+apps/desktop/test/video-resume.test.ts:
+(pass) video resume > picks up where he stopped [4.10ms]
+(pass) video resume > a video played to its end starts over [0.04ms]
+
+ 23 pass
+ 0 fail
+ 91 expect() calls
+Ran 23 tests across 5 files. [249.00ms]

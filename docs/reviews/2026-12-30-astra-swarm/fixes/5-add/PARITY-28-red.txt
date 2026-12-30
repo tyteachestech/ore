@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+123 |     await act(async () => root.render(<AddLink notify={quiet} onClose={() => {}} onAdded={() => {}} />));
+124 |     await type(slot.querySelector("textarea")!, "https://example.org");
+125 |     await act(() => Bun.sleep(400));
+126 |     for (const text of [slot.querySelector(".add-link-peek")!.textContent!, waiting(refused)]) {
+127 |       expect(text).toContain("bot check");
+128 |       expect(text).toMatch(/paste.*Add a source/i);
+                         ^
+error: expect(received).toMatch(expected)
+
+Expected substring or pattern: /paste.*Add a source/i
+Received: "example.org showed a bot check instead of the page, so Ore couldn’t read it."
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-add-link.test.tsx:128:20)
+(fail) a refused page offers paste in both Add and Coming in, with Mac retry only when shared (PARITY-28) [433.64ms]
+
+ 0 pass
+ 7 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [694.00ms]
