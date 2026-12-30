@@ -1118,6 +1118,8 @@ img.doc-thumb { cursor: zoom-in; }
   user-select: none; -webkit-user-select: none; cursor: default;
 }
 .popup { max-width: calc(100% - 16px); } /* whole on a page narrower than it (Reader's leftFor centres it there) */
+/* and over the 52px a page leaves the corner buttons */
+:root:not(.phone) :is(.app.collapsed, .app.tutoring, .reader.quizzing) .reader-scroll .popup { max-width: calc(100% + 36px); }
 .popup.wide { width: 440px; }
 .popup.in-margin { position: fixed; }
 .popup.in-margin::before { content: ""; position: absolute; left: -8px; top: var(--pointer); transform: translateY(-50%); width: 9px; height: 16px; background: inherit; clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
