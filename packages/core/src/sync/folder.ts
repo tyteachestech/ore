@@ -162,11 +162,12 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       // Before and after: a folder put back while the rest is being listed was listed without its files.
       whole();
       walk(lib.root, out);
-      // One the walk missed that is there after all isn't gone: its folder went and came back meanwhile. A new spelling
-      // of a name is the same file on some disks, and only the spelling it has now is listed.
-      const plain = (p: string) => p.normalize("NFC").toUpperCase();
-      const listed = new Set(out.map(plain));
-      for (const p of seen) if (!listed.has(plain(p)) && !away(p) && existsSync(join(lib.root, p)) && lstatSync(join(lib.root, p)).isFile()) out.push(p);
+      // One the walk missed that is there after all isn't gone: its folder went and came back meanwhile. A name he only
+      // respelled (Notes.md to notes.md) also still opens on a Mac, but it is a file already listed.
+      const listed = new Set(out);
+      const missed = [...seen].filter((p) => !listed.has(p) && !away(p) && existsSync(join(lib.root, p)) && lstatSync(join(lib.root, p)).isFile());
+      const ids = missed.length ? new Set(out.map((p) => join(lib.root, p)).filter((full) => existsSync(full)).map(identity)) : listed;
+      out.push(...missed.filter((p) => !ids.has(identity(join(lib.root, p)))));
       whole();
       // An offloaded directory hides its children. They did not disappear from the other device.
       return offloaded.size ? [...new Set([...out, ...[...seen].filter(away)])] : out;

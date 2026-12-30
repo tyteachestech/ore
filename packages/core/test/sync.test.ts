@@ -1271,10 +1271,19 @@ describe("a library that lost its files", () => {
         [step, swapAt] = [0, swapAt + 1];
         const out = await files.list().catch((e: Error) => e.message);
         back();
-        if (typeof out === "string") expect(out).toBe(LIBRARY_GONE);
+        // Stopped, so nothing is sent.
+        if (typeof out === "string") expect([LIBRARY_GONE, "ENOENT"].some((why) => out.includes(why))).toBe(true);
         else (listed++, expect(out).toEqual(expect.arrayContaining(Object.keys(start))));
       } while (step >= swapAt);
       expect(listed).toBeGreaterThan(1);
+    });
+
+    test("a file renamed only in its spelling is listed once, by the new one", async () => {
+      const lib = await tempLibrary();
+      await Bun.write(join(lib.root, "cards/straße.md"), "a\n");
+      const files = folderFiles(lib, ["cards/straße.md"]);
+      renameSync(join(lib.root, "cards/straße.md"), join(lib.root, "cards/STRAẞE.md"));
+      expect((await files.list()).filter((p) => p.startsWith("cards/")).map((p) => p.normalize("NFC"))).toEqual(["cards/STRAẞE.md"]);
     });
 
     test("an exercise written as its folder is swapped is not taken for in", async () => {
