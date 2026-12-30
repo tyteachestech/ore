@@ -158,6 +158,7 @@ export function touches(args: readonly string[]): string[] {
     case "annotate":
       return has("--field") ? (args.includes("--field=question") ? ["questions/list"] : args.includes("--field=apply") ? ["tries"] : []) : has("--status") ? ["questions/list", "tries"] : args.includes("--mark=apply") ? ["tries"] : [];
     case "card":
+      if (sub === "set" && args[2]) return [`exercises/${args[2]}`];
       return sub === "retire" || sub === "restore" ? ["questions", "today"] : [];
     // A rating or its undo: no screen reads again for it, but a queue read before it is old (ahead.ts).
     case "review":

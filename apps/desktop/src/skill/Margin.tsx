@@ -1,24 +1,30 @@
 // What hangs beside the note: each part's own evidence, level with the line it belongs to. The source a line came
 // from, the question still open about it, the try that uses it. Laid over the page, never in the note's Markdown.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Question, Try } from "../ore";
+import { SKILL_COLORS, type Question, type Try } from "../ore";
 import { planOf, usesOf, whenSaid } from "../Forge";
 import { questionText } from "../Questions";
 import { noteLines, partHeads, type NotePart } from "../../../../packages/core/src/note-parts";
 import { SourceLine, useSources } from "./sources";
 import { QuestionMark, TryMark } from "./Marks";
 
-/** A heading's words as drawn: its Markdown marks and link targets off. */
-export const plain = (t: string) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
+/** A heading's words as drawn: strip Markdown and the editor's paired marks (editor/colors.ts). */
+const color = `\\s+data-color="(?:${SKILL_COLORS.join("|")})"`;
+const highlight = new RegExp(`<mark(?:${color})?\\s*>(.*?)</mark>`, "g");
+const colored = new RegExp(`<span${color}\\s*>(.*?)</span>`, "g");
+export const plain = (t: string) => t
+  .replace(/<u\s*>(.*?)<\/u>/g, "$1").replace(highlight, "$1").replace(colored, "$1")
+  .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
 
 /** Each part's own heading in the drawn note, in order; a part folded away has none. */
 export function headingsOf(box: HTMLElement, parts: NotePart[]): (HTMLElement | undefined)[] {
   const out: (HTMLElement | undefined)[] = parts.map(() => undefined);
   let k = 0;
   for (const h of box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")) {
+    if (h.closest("blockquote")) continue;
     const i = parts.findIndex((p, j) => j >= k && p.depth === Number(h.tagName[1]) && plain(p.heading) === plain(h.textContent ?? ""));
     if (i < 0) continue;
-    out[i] = h;
+    if (!h.closest(".toggle.closed")) out[i] = h;
     k = i + 1;
   }
   return out;

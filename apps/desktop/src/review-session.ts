@@ -6,6 +6,7 @@ import { newSession, rated, sfx, warm } from "./sfx";
 import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today, type Try } from "./ore";
 import type { ReviewSettings } from "../../../packages/cli/src/answers";
 import { Stale } from "./history";
+import { store } from "./store";
 import { errorText, type Forget, type Notify } from "./util";
 
 /** Core's words (`undoReview`) for a rating Undo that can never apply: gone from the log (a restore from the
@@ -572,6 +573,15 @@ export class ReviewSession<S> {
   aside(on: boolean) {
     this.reading = on;
     this.pause();
+    // The passage's editor can change the answer under a checked exercise. Ask that one
+    // afresh, keeping the session and Later order. An unrelated edit leaves the check intact.
+    if (on) return store.follow("exercises", (keys) => {
+      if (this.ahead && keys.includes(`exercises/${this.ahead.id}`)) this.dropAhead();
+      if (this.queue?.[0] && keys.includes(`exercises/${this.queue[0].id}`)) {
+        this.turn++;
+        this.changed();
+      }
+    });
   }
   private hidden = false;
   private reading = false;

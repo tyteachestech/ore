@@ -86,14 +86,14 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   straight?: boolean;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
-  /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
+  /** Paused while he reads a passage, its keys off. On the phone the inert screen shows through a swipe back. */
   paused?: boolean;
   /** Under the palette or the shortcuts sheet (controls-08): its keys are theirs until they close. */
   under?: boolean;
   /** Set to what Esc does without the end screen, for a palette action to leave Review first. */
   leave?: MutableRefObject<(() => Promise<void>) | null>;
   skills: Skill[];
-  onOpenSource: (item: string, at?: string) => void;
+  onOpenSource: (item: string, at: string | undefined, exercise: string) => void;
   /** Ends the session and opens that skill's Dig. */
   onDig?: (skill: string) => void;
   onClose: (again?: KeepGoing) => void;
@@ -998,7 +998,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
     // A full-window sheet: Tab and ⇧Tab stay on the card, never in the hidden app behind it. Let go while a
     // layer sits over it (⌘K, ⌘/) or it is paused on a source, so that layer owns focus and Esc.
     <Trap off={paused || under}>
-    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
+    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused && !PHONE} data-gives-back="" data-done={done} data-steps={done + left}>
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
@@ -1279,7 +1279,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
                       </span>
                       <button
                         // The session stays open: leaving the source picks it up again on this card.
-                        onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at)}
+                        onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at, card.id)}
                       >
                         Open in source <ArrowSquareOut size={12} aria-hidden="true" />
                       </button>

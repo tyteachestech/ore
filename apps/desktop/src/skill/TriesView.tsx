@@ -7,7 +7,7 @@ import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { ArrowRight, Check, Plus } from "../icons";
 import { keepKeysIn } from "../keys";
-import { MoreButton, WithMenu, type MenuAction } from "../Menu";
+import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { opt, ore, PHONE, type CardFull, type Skill, type Try } from "../ore";
 import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
@@ -26,7 +26,7 @@ export const whole = (s: string, word: string, was: string | undefined) => (s &&
 export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item" | "id">) => void): MenuAction[] => [
   ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
   ...(x.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(x) }]),
-  { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) },
+  askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) }, "Remove this try", !!x.point),
 ];
 
 export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
@@ -140,7 +140,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
     ...(mine ? [] : [{ id: "rehearse", label: hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse", run: rehearse }]),
     ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
-    { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
+    askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) }, "Remove this try", !!t.point),
   ];
   if (rehearsing && !mine) return <div className="desk-one"><Rehearsal skill={skill} t={t} onPlan={(p) => tries.plan(t, p, true)} onClose={() => setRehearsing(false)} /></div>;
   const enter = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

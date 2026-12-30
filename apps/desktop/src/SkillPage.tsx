@@ -28,7 +28,7 @@ import { MINUTES, type Ten, type TenStep } from "./ten-minutes";
 import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
 import { SkillDesk } from "./skill/SkillDesk";
-import { citesOf, plain } from "./skill/Margin";
+import { citesOf, headingsOf, plain } from "./skill/Margin";
 import { questionActions, QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
@@ -190,17 +190,19 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     for (const q of qs.qs ?? []) if (q.status === "open") for (const x of q.matches) m.set(x.item, [...(m.get(x.item) ?? []), questionText(q)]);
     onMatches(m);
   }, [qs.qs, onMatches]);
+  // Only the note's own headings count, in the same order as Recall (F2183).
+  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
   const pinned = useRef(0);
   const [part, setPart] = useState(0);
   const spy = (el: HTMLElement) => {
     if (pinned.current && Date.now() - pinned.current < 400) return;
     pinned.current = 0;
-    const hs = [...el.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")];
+    const hs = headingsOf(el, noteParts_);
     const top = 86;
     let at = 0;
-    hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
+    hs.forEach((h, i) => { if (h && h.getBoundingClientRect().top <= top) at = i; });
     // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h && h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
     setPart(at);
   };
   useEffect(() => {
@@ -213,7 +215,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     };
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
-  }, [noteScroll, sub]);
+  }, [noteScroll, sub, noteParts_]);
   /** Where the overview was scrolled, for Back from the note or a try; each of those opens at its top. */
   const homeAt = useRef(0);
   useLayoutEffect(() => {
@@ -223,19 +225,17 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     if (!sub && homeAt.current > 0) return holdScroll(el, homeAt.current, restoring, "touchstart");
     el.scrollTop = 0;
   }, [sub]);
-  // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
-  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
   const lastOf = useMemo(() => latestRecalls(noteParts_, recalls ?? []), [noteParts_, recalls]);
-  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
-  const headings = () => pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)");
+  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: plain(p.heading) })), [noteParts_]);
+  const headings = () => noteCol.current && headingsOf(noteCol.current, noteParts_);
   /** Opens the note, then does this once its words are drawn (its editor is made over some frames). */
-  const openNote = (then: () => void) => {
+  const openNote = (then: () => void, target?: number) => {
     if (onNote) return then();
     going.current = true;
     onSub("note");
     const end = performance.now() + 3000;
     const wait = () => {
-      const drawn = editor.current && (noteParts_.length ? headings()?.length : true);
+      const drawn = editor.current && (target === undefined ? !noteParts_.length || headings()?.some(Boolean) : headings()?.[target]);
       if (!drawn && performance.now() < end) return void requestAnimationFrame(wait);
       then();
       going.current = false;
@@ -243,10 +243,12 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     requestAnimationFrame(wait);
   };
   const toPart = (i: number) => openNote(() => {
+    const h = headings()?.[i];
+    if (!h) return;
     pinned.current = Date.now();
     setPart(i);
-    headings()?.[i]?.scrollIntoView({ block: "start" });
-  });
+    h.scrollIntoView({ block: "start" });
+  }, i);
   const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
   const tenBtn = useRef<HTMLButtonElement>(null);
   const recall = useSkillRecall({
@@ -624,12 +626,8 @@ export function RecallMarks({ host, parts, onRecall, last }: { host: { current: 
         const o = box.getBoundingClientRect();
         // Each part is paired with the drawn heading of its name and level, in order: the editor draws headings the
         // parts don't count (a toggle's, one in a quote) and a heading folded away has no box to sit beside.
-        let k = 0;
-        const next = [...box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")].flatMap((h) => {
-          const depth = Number(h.tagName[1]);
-          const i = parts.findIndex((p, j) => j >= k && p.depth === depth && plain(p.heading) === plain(h.textContent ?? ""));
-          if (i < 0) return [];
-          k = i + 1;
+        const next = headingsOf(box, parts).flatMap((h, i) => {
+          if (!h) return [];
           const r = h.getBoundingClientRect();
           if (!parts[i]!.lines.length || !r.width || !r.height) return [];
           const words = document.createRange();

@@ -347,7 +347,7 @@ export function MoreButton({ label, actions, className = "more", icon, hint = "M
 /** On the iPhone, a row that deletes asks first (Tyler 2026-12-01, D398): the row opens a step
  *  with the one red row that does it, as an iOS menu's Delete does, since no toast offers Undo there. The Mac
  *  keeps the row as it is: its toast and ⌘Z are the way back. */
-export const askFirst = (a: MenuAction, sure: string): MenuAction => (PHONE ? { ...a, run: () => {}, sub: [{ id: `${a.id}-sure`, label: sure, danger: true, run: a.run }] } : a);
+export const askFirst = (a: MenuAction, sure: string, needed = true): MenuAction => (PHONE && needed ? { ...a, run: () => {}, sub: [{ id: `${a.id}-sure`, label: sure, danger: true, run: a.run }] } : a);
 
 /** On the phone the ⋯ menu is one bottom sheet that steps through (D155; Cult UI's family drawer, Apple's
  *  action sheets): the actions as 44pt rows, each with its icon as in the Mac's menus (menu-icons.ts), and a submenu ("Skills") swaps into the same sheet behind a

@@ -2,7 +2,7 @@ import { InputRule, undoInputRule } from "@milkdown/kit/prose/inputrules";
 import { keydownHandler, keymap } from "@milkdown/kit/prose/keymap";
 import { lift, setBlockType } from "@milkdown/kit/prose/commands";
 import { Fragment, Slice, type Node as PMNode, type ResolvedPos } from "@milkdown/kit/prose/model";
-import { splitListItem } from "@milkdown/kit/prose/schema-list";
+import { liftListItem, splitListItem } from "@milkdown/kit/prose/schema-list";
 import { type Command, type EditorState, NodeSelection, Plugin, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose } from "@milkdown/kit/utils";
@@ -350,9 +350,12 @@ const nest: Command = (state, dispatch) => {
 
 /** Shift-Tab takes a nested line back out: from an item's later lines, or from a toggle's body. On an item
  *  that is not nested it does nothing, as in Notion: it never turns the item into text. */
-const unnest: Command = (state, dispatch) => {
+export const unnest: Command = (state, dispatch) => {
   const { $from } = state.selection;
-  if (inItem($from) && ($from.depth < 4 || $from.node(-3).type.name !== "list_item")) return true;
+  if (inItem($from)) {
+    if ($from.depth < 4 || $from.node(-3).type.name !== "list_item") return false;
+    return liftListItem($from.node(-1).type)(state, dispatch);
+  }
   if (!["paragraph", "heading"].includes($from.parent.type.name) || $from.depth < 2) return false;
   const parent = $from.node(-1);
   const i = $from.index(-1);
@@ -376,7 +379,8 @@ export const notionKeys = $prose(() =>
     ArrowDown: downOutOfCode,
     "Mod-Enter": tick,
     Tab: (state, dispatch, view) => !!view && !menuOpen(view) && (tabInCode(state, dispatch) || nest(state, dispatch)),
-    "Shift-Tab": unnest,
+    // Consume Shift-Tab even on a top-level item so Milkdown's fallback can't strip its marker.
+    "Shift-Tab": (state, dispatch) => unnest(state, dispatch) || inItem(state.selection.$from),
     "Mod-z": undoInputRule,
     ...turnKeys,
   }),

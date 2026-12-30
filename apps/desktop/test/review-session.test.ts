@@ -1689,3 +1689,31 @@ test("an edit or the original after Bad version keeps the forecast from the comm
     expect(t.wrote("card show a --review")).toHaveLength(1);
   } finally { setSystemTime(); }
 });
+
+test("a wording saved in the passage while paused reopens only that exercise and drops a stale prefetch", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const edit = (id: string, save = Promise.resolve()) => store.writing(touches(["card", "set", id, "--answer=Correction"]), save);
+  const t = await open();
+  t.on("a");
+  t.s.later();
+  const turn = t.s.turn;
+  t.s.loadAhead("c");
+  const leave = t.s.aside(true);
+  try {
+    await edit("a");
+    await edit("b", Promise.reject(new Error("failed"))).catch(() => {});
+    expect(t.s.turn).toBe(turn);
+    await edit("c");
+    expect(t.s.turn).toBe(turn);
+    await edit("b");
+    expect(t.s.turn).toBeGreaterThan(turn);
+    expect(t.ids()).toEqual(["b", "c", "a"]);
+  } finally {
+    leave?.();
+    t.s.aside(false);
+  }
+  await t.rate("b");
+  expect(t.s.takeAhead("c")).toBeUndefined();
+  expect(t.wrote("session start")).toHaveLength(1);
+});

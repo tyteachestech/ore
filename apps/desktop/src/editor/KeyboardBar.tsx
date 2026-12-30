@@ -161,7 +161,7 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
     <div className="kb-bar" role="toolbar" aria-label="Note blocks" onMouseDown={(e) => e.preventDefault()}>
       {/* Wider than a phone in a list: the rest scrolls under a fade, and Hide stays put at the right (Notion). */}
       <div className="kb-scroll" ref={(el) => more(el)} onScroll={(e) => more(e.currentTarget)}>
-      {(cell ? BUTTONS.filter((b) => b.a === "link") : BUTTONS.filter((b) => s.inList || (b.a !== "indent" && b.a !== "outdent"))).map((b) => (
+      {(cell ? BUTTONS.filter((b) => b.a === "link") : BUTTONS.filter((b) => b.a === "outdent" ? s.outdent : b.a !== "indent" || s.inList)).map((b) => (
         <button
           key={b.a}
           className={`kb-btn${active(b.a) ? " on" : ""}`}

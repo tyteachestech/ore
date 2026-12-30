@@ -1,5 +1,6 @@
 import { addedAgain, importHistory } from "../import-actions";
 import { sourceLists } from "../source-rows";
+import { store } from "../store";
 // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
 // Everything inside the screens is the Mac app's own code.
@@ -51,7 +52,7 @@ import { Working } from "../Working";
 import { change, type Change } from "../change";
 import { skillActions, sourceActions, type Lists } from "../list-actions";
 import { motionMs } from "../glide";
-import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeScreens, type Notify } from "../util";
+import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
 followAppearance();
@@ -236,7 +237,7 @@ function focusDestination() {
 }
 
 /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
-type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
+type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string } } | null };
 export const PLACE = "ore-phone-place";
 function loadPlace(): Place {
   try {
@@ -615,8 +616,11 @@ function LibraryApp() {
   /** Finish has recorded the source Done: a relaunch from here on never opens Finish again (its closing moment shows). */
   const [recorded, setRecorded] = useState(false);
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
-  /** `source`: Review this source, only its exercises. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+  /** `source`: Review this source, only its exercises. While paused on a passage, keep the Reader
+   *  that launched Review (if any) separate from the source he is looking at. */
+  const [reviewing, setReviewing] = useState<(Place["review"] & { first?: string; straight?: boolean; run: number }) | null>(
+    start.review && { ...start.review, first: start.review.paused?.exercise, straight: !!start.review.paused, run: 0 },
+  );
   const [reviewOver, setReviewOver] = useState(false);
   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
@@ -700,7 +704,7 @@ function LibraryApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: openId ? reviewing.paused : undefined } } satisfies Place));
     } catch {}
   }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing, reviewOver]);
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
@@ -1055,6 +1059,11 @@ function LibraryApp() {
   const backFromSource = () => {
     const prev = backTo.current.pop();
     if (!prev) {
+      if (reviewing?.paused) {
+        setReviewing({ ...reviewing, paused: undefined });
+        setJumpTo(undefined);
+        return setOpenId(reviewing.paused.before);
+      }
       setSearching(!!searched.current);
       return setOpenId(null);
     }
@@ -1223,10 +1232,19 @@ function LibraryApp() {
     void planReminders();
     setTick((t) => t + 1);
   };
+  // As on the Mac, refresh a skill left open underneath only on exit. A swipe can beat the rating save.
+  const wasReviewing = useRef(false);
+  useEffect(() => {
+    if (wasReviewing.current && !reviewing) void store.landed(["reviews"]).then(wakeOpenScreens);
+    wasReviewing.current = !!reviewing;
+  }, [reviewing]);
 
   // A full screen opens over the tabs, which stay underneath for the swipe back to reveal.
-  const over = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
-      <Screen className="phone-full" onBack={endReview}>
+  // Keep the same session underneath the passage (even while it reopens) and a skill its note linked to.
+  const paused = !!reviewing?.paused && (!!openId || (!!skill && backToSourceNote.current?.skill === skill));
+  const linkedSkill = paused && !openId;
+  const review = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
+      <Screen key="review" className="phone-full" onBack={endReview} covered={paused}>
         <Boundary onBack={endReview}>
           <Review
             key={reviewing.run}
@@ -1236,22 +1254,24 @@ function LibraryApp() {
             first={reviewing.first}
             straight={reviewing.straight}
             skills={skills}
-            onOpenSource={(item, at) => {
-              endReview();
+            paused={paused}
+            onOpenSource={(item, at, exercise) => {
+              setReviewing({ ...reviewing, paused: { before: openId, exercise } });
               open(item, at);
             }}
             // Keep going after the mole's two minutes is a full session, as on the Mac.
             onClose={(again) => (again ? setReviewing({ ...again, run: reviewing.run + 1 }) : endReview())}
             onOver={setReviewOver}
-            // A rating undone after Review closed: Today, mounted under it all along, reads its numbers again (F159).
-            onLogged={() => setTick((t) => t + 1)}
+            // Undo or Redo after Review closed changes Today's numbers and what the open skill shows.
+            onLogged={() => (setTick((t) => t + 1), wakeOpenScreens())}
             notify={notify}
             // Closed, focus goes to Today's Start review (else the screen's first control), never the page (Codex sweep 3, a11y).
             giveBack={() => [".home .home-go", ".phone-app :is(main, .phone-page) button"].map((q) => document.querySelector<HTMLElement>(q)).find(usable)}
           />
         </Boundary>
       </Screen>
-    ) : readerOpen ? (
+    ) : null;
+  const reader = readerOpen && (!review || paused) ? (
       <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} toTabs={!searched.current} onForward={setNoting} stay={backTo.current.length > 0}>
         {/* From the note, Back returns to the source, as the left-edge swipe does. */}
         <Back label={noting ? "Source" : "Back"} title={noting && side === "questions" ? "Collected" : undefined} stay={noting || backTo.current.length > 0} onClick={() => (noting ? setNoting(false) : backFromSource())} />
@@ -1278,7 +1298,7 @@ function LibraryApp() {
               return c ? lessonsOf(items ?? [], c.id) : undefined;
             })()}
             onOpenLesson={(id) => open(id)}
-            onReview={(item) => setReviewing({ pick: null, source: item.id, run: 0 })}
+            onReview={paused ? undefined : (item) => setReviewing({ pick: null, source: item.id, run: 0 })}
             onExercises={(item) => setExercisesOf({ item: item.id })}
             jumpTo={jumpTo}
             blocked={false}
@@ -1333,7 +1353,7 @@ function LibraryApp() {
     }).then((ok) => ok || void refresh());
   };
 
-  const pushed = !!(skillOf || courseOf.length || settings || over);
+  const pushed = !!(skillOf || courseOf.length || settings || review || reader);
   const covered = !!child || pushed;
   comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
   const childItems = child === "archive" ? archived : loose;
@@ -1585,6 +1605,7 @@ function LibraryApp() {
           </LibraryPage>
         </Screen>
       )}
+      {linkedSkill && review}
       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={viaForge}>
@@ -1619,7 +1640,7 @@ function LibraryApp() {
               onFound={() => {}}
               sub={skillSub}
               onSub={(sub) => { setDirectPlan(null); setSkillSub(sub); }}
-              phone={{ bar: skillBar, covered: !!(openId || adding || course || reviewing || settings || (skillSub && skillSub !== "note")) }}
+              phone={{ bar: skillBar, covered: !!(openId || adding || course || (reviewing && !paused) || settings || (skillSub && skillSub !== "note")) }}
             >
               {(() => {
                 const mine = (items ?? []).filter((i) => i.skills.includes(skill));
@@ -1676,7 +1697,8 @@ function LibraryApp() {
           <PhoneSettings switching={switching} reload={tick} notify={notify} />
         </Screen>
       )}
-      {over}
+      {!linkedSkill && review}
+      {reader}
       {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
       {searching && (
         <Palette
@@ -1708,7 +1730,7 @@ function LibraryApp() {
         />
       )}
       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
-      {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
+      {picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
       {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added}
         onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (

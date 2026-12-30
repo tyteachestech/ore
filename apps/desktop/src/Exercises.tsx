@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { change } from "./change";
 import { escTaken, Hint } from "./Hint";
 import { is } from "./keys";
-import { WithMenu, type MenuAction } from "./Menu";
+import { askFirst, WithMenu, type MenuAction } from "./Menu";
 import { useMore } from "./more";
-import { ore, opt, type CardFull } from "./ore";
+import { ore, opt, PHONE, type CardFull } from "./ore";
 import { X } from "./icons";
 import { EditCard, editDrafts, sameText } from "./Review";
 import { onBackdrop, Trap } from "./Trap";
@@ -94,7 +94,9 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   const cancel = () => (editing && editDrafts.delete(editing), setEditing(null));
   const actions = (c: Card): MenuAction[] => [
     { id: "edit-card", label: "Edit exercise", run: () => edit(c) },
-    { id: "retire-card", label: "Retire exercise", divider: true, run: () => void retire(c) },
+    PHONE && c.state === "draft"
+      ? askFirst({ id: "retire-card", label: "Delete exercise", danger: true, divider: true, run: () => void retire(c) }, "Delete this exercise")
+      : { id: "retire-card", label: "Retire exercise", divider: true, run: () => void retire(c) },
   ];
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (open && is(e.nativeEvent, "finish")) return e.preventDefault(), void save(open);
@@ -134,7 +136,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
                   {editing === c.id ? (
                     <EditCard draft={draft} setDraft={setDraft} points={c.kind === "prompt"} ok={ok} busy={busy} onSave={() => void save(c)} onCancel={cancel} />
                   ) : (
-                    <WithMenu actions={() => actions(c)}>
+                    <WithMenu actions={() => actions(c)} hold>
                       <button className="exercise-row" onClick={() => edit(c)}>
                         <span className="exercise-q"><ExerciseText text={c.question} inline /></span>
                         <span className="exercise-a"><ExerciseText text={c.answer} inline /></span>

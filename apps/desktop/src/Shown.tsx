@@ -1,7 +1,9 @@
 import * as Popover from "@radix-ui/react-popover";
+import { useState } from "react";
 import { PHONE } from "./ore";
 import type { Shown } from "../../../packages/cli/src/answers";
 import { Hint } from "./Hint";
+import { useTapCloses } from "./Menu";
 
 /** Only what he has: a 0 would read as something missing, and real use is his to tell Ore or not. */
 const rowsOf = (s: Shown) => ([
@@ -13,9 +15,14 @@ const rowsOf = (s: Shown) => ([
 
 export function ShownCounts({ value: s }: { value: Shown }) {
   const rows = rowsOf(s);
+  const [open, setOpen] = useState<string | null>(null);
+  useTapCloses(rows.some(([label]) => label === open), () => setOpen(null));
   if (!rows.length) return null;
   return <span className="shown-counts">{rows.map(([label, n, hint]) => PHONE
-    ? <Popover.Root key={label}><Popover.Trigger asChild><button type="button" className="shown-count">{label} {n}</button></Popover.Trigger><Popover.Portal><Popover.Content className="popover shown-info" sideOffset={6} collisionPadding={12} aria-label={label}>{hint}</Popover.Content></Popover.Portal></Popover.Root>
+    ? <Popover.Root key={label} open={open === label} onOpenChange={(on) => setOpen(on ? label : null)}>
+        <Popover.Trigger asChild><button type="button" className="shown-count">{label} {n}</button></Popover.Trigger>
+        <Popover.Portal><Popover.Content className="popover shown-info" sideOffset={6} collisionPadding={12} aria-label={label}>{hint}</Popover.Content></Popover.Portal>
+      </Popover.Root>
     : <Hint key={label} text={hint}><span tabIndex={0}>{label} {n}</span></Hint>)}</span>;
 }
 

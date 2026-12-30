@@ -1,0 +1,54 @@
+import { expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { noteParts } from "../../../packages/core/src/note-parts";
+import { headingsOf, plain } from "../src/skill/Margin";
+
+const page = await Bun.file(new URL("../src/SkillPage.tsx", import.meta.url)).text();
+const box = new Window().document.createElement("div") as unknown as HTMLElement;
+
+test("Contents and Recall skip quoted headings with the same name, retaining missing and repeated part positions", () => {
+  const parts = noteParts("## First\n\n> ## Two\n\n```\n## Two\n```\n\n## Missing\n\n## **Two**\n\n### Two\n\n## Two");
+  box.innerHTML = '<div class="note-editor"><h2 id="first">First</h2><blockquote><h2>Two</h2></blockquote><h2 id="a"><strong>Two</strong></h2><h3 id="b">Two</h3><h2 id="c">Two</h2></div>';
+  expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["first", undefined, "a", "b", "c"]);
+  box.querySelector("#a")!.textContent = "Edited";
+  expect(headingsOf(box, noteParts("## First\n\n> ## Two\n\n## Edited\n\n### Two\n\n## Two")).map(h => h?.id)).toEqual(["first", "a", "b", "c"]);
+});
+
+test("phone Contents waits for the chosen heading and tracks its part after a quotation", () => {
+  const code = page.slice(page.indexOf("const parts = useMemo(() => noteParts_"), page.indexOf("const cites = useMemo"));
+  const spy = page.slice(page.indexOf("const spy = "), page.indexOf("  useEffect(", page.indexOf("const spy = ")));
+  const frames: (() => void)[] = [];
+  let part = -1;
+  const draw = new Function("box", "noteParts_", "headingsOf", "plain", "setPart", "requestAnimationFrame", new Bun.Transpiler({ loader: "ts" }).transformSync(`
+    const pageRef = { current: box }, noteCol = pageRef, editor = { current: {} }, pinned = {}, going = {};
+    const onNote = false, onSub = () => {}, useMemo = fn => fn();
+    ${code}
+    ${spy}
+    return { parts, toPart, spy, pinned, going };
+  `));
+  box.innerHTML = '<div class="note-editor"><h2>First</h2><blockquote><h2>Quoted</h2></blockquote></div>';
+  const view = draw(box, noteParts("## First\n\n> ## Quoted\n\n## **Second**"), headingsOf, plain, (i: number) => part = i, (f: () => void) => frames.push(f));
+  view.toPart(1);
+  frames.shift()!();
+  expect(view.going.current).toBe(true); // still suppress saved-scroll restoration
+  const h = box.ownerDocument.createElement("h2");
+  h.textContent = "Second";
+  let landed = false;
+  h.scrollIntoView = () => { landed = true; };
+  box.firstElementChild!.appendChild(h);
+  frames.shift()!();
+  expect(landed).toBe(true);
+  expect(view.parts[1].text).toBe("Second");
+  expect(view.going.current).toBe(false);
+  view.pinned.current = 0;
+  view.spy(box);
+  expect(part).toBe(1);
+});
+
+test("Contents names and reaches underlined, highlighted and coloured headings by their visible words", () => {
+  const parts = noteParts('## <u>Delayed tests</u>\n\n## <mark>Retrieval cues</mark>\n\n## <span data-color="blue">**When**</span> to <mark data-color="red">try</mark>');
+  box.innerHTML = '<div class="note-editor"><h2 id="a"><u>Delayed tests</u></h2><h2 id="b"><mark data-color="yellow">Retrieval cues</mark></h2><h2 id="c"><span data-color="blue"><strong>When</strong></span> to <mark data-color="red">try</mark></h2></div>';
+  expect(parts.map(p => plain(p.heading))).toEqual(["Delayed tests", "Retrieval cues", "When to try"]);
+  expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["a", "b", "c"]);
+  expect(plain("A <span>literal</span> example")).toBe("A <span>literal</span> example");
+});
