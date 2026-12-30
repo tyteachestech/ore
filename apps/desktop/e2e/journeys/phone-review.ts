@@ -1324,6 +1324,7 @@ journey("phone: a tap on the next exercise counts while it is still sliding in",
     await tap(page, button("Hard"));
     await full.locator(`.review-card:not([data-id="${was}"])`).waitFor();
   };
+  await tap(page, button("No idea"));
   // Each exercise from here is held where its slide starts, so a tap meets it moving on any machine.
   await page.evaluate(() => {
     const w = window as any;
@@ -1346,7 +1347,6 @@ journey("phone: a tap on the next exercise counts while it is still sliding in",
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
     if (!(await page.evaluate(() => (window as any).__early as Promise<boolean>))) throw new Error(`${what} did nothing as the exercise slid in`);
   };
-  await tap(page, button("No idea"));
   await rateIt();
   await early("Guess", page.getByRole("radio", { name: "Guess", exact: true }), '.phone-full [role="radio"][aria-checked="true"]');
   // Within 44 pt of the rating he tapped, a tap in its first 350 ms is a double tap and does nothing (the journey above).
