@@ -28,6 +28,9 @@ function run(script: string, ...args: string[]) {
   });
 }
 
+/** What `pmset -g assertions` says while an app has the speakers open. */
+const SOUND = '   pid 544(coreaudiod): [0x1] 00:40:15 PreventUserIdleSystemSleep named: "x"  \n\tCreated for PID: ';
+
 // D433, amended 2026-12-29: automatic installs, only of a green master, only while he is away from the Mac. The iPhone
 // can't be reached unless a test says what it runs.
 function mac() {
@@ -44,6 +47,8 @@ function mac() {
     const c = cmd.join(" ");
     if (c.startsWith("ioreg -c")) return `"HIDIdleTime" = ${is.idle * 1e9}`;
     if (c.startsWith("ioreg -n")) return is.locked ? "<key>CGSSessionScreenIsLocked</key>\n\t<true/>" : "";
+    if (c === "ps -o comm= -p 2070") return "/Applications/Klack.app/Contents/MacOS/Klack";
+    if (c === "ps -o comm= -p 2071") return "/Applications/Ore.app/Contents/MacOS/ore";
     if (c.startsWith("pmset")) return `PreventUserIdleDisplaySleep    0\n${is.playing}`;
     if (c.startsWith("sysctl")) return `{ ${is.load} 3.0 3.0 }`;
     if (c === "git branch --show-current") return "master";
@@ -153,6 +158,7 @@ test("automatic installs: nothing closes Ore while he is there, the Mac is locke
     ["locked", (is) => (is.locked = true)],
     ["display is off", (is) => (is.dark = true)],
     ["playing", (is) => (is.playing = "pid 410(coreaudiod): [0x1] PreventUserIdleSystemSleep")],
+    ["playing", (is) => (is.playing = `${SOUND}2070. \n${SOUND}2071. `)],
     ["playing", (is) => (is.playing = "PreventUserIdleDisplaySleep    1")],
     ["busy", (is) => (is.load = "14.2")],
     ["has not passed", (is) => (is.red = is.newer)],
@@ -200,6 +206,13 @@ test("automatic installs: a rollback pauses them, so the build he removed doesn'
 });
 
 const BEHIND = "The phone runs build 1122, 3 commits behind this checkout (1125).";
+
+test("automatic installs: his keyboard sounds (Klack) hold the speakers open all day, and don't count as something playing", async () => {
+  const { is, did, go } = mac();
+  is.playing = `${SOUND}2070. \n\tResources: audio-out BuiltInSpeakerDevice `;
+  expect(await go()).toStartWith("Mac: installed");
+  expect(did).toContain("open");
+});
 
 test("automatic installs: the iPhone gets it too, also while the Mac is locked", async () => {
   const { is, did, sha, go } = mac();
