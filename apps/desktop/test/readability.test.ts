@@ -194,3 +194,13 @@ test("a figure with a see-through background keeps its black lines readable, in 
     }
   }
 });
+
+test("the quiet words on a picked menu row and a picked Settings result keep their contrast in dark (LOOKS-13)", () => {
+  const w = screen();
+  const d = w.document;
+  d.body.innerHTML = `<div cmdk-item="" data-selected="true"><span class="sub">Create</span></div><div class="settings-result" aria-selected="true"><small>Review</small></div>`;
+  const muted = d.createElement("i");
+  muted.style.color = "var(--muted)";
+  d.body.append(muted);
+  for (const e of [d.querySelector(".sub")!, d.querySelector("small")!]) expect(w.getComputedStyle(e).color).toBe(w.getComputedStyle(muted).color);
+});

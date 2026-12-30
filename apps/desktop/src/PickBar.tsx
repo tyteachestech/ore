@@ -1,6 +1,8 @@
+import { useLayoutEffect, useRef } from "react";
 import { Archive, ArrowCounterClockwise, Check, GraduationCap, X } from "./icons";
 import { Hint } from "./Hint";
 import { MoreButton, type MenuAction } from "./Menu";
+import { focusQuietly } from "./util";
 
 /** The bar that stands while several sources are picked (D283; Linear's and Dice UI's action bar): how
  *  many, the actions that make sense for them all, and × to let go of the pick. The same actions as the pick's ⋯
@@ -13,6 +15,11 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
   // What the bar has no room to name: on the iPhone it is the only way to them (the Mac has the right-click and ⌥⌘P).
   const pin = by("pin");
   const more: MenuAction[] = [...(pin ? [pin] : []), ...(by("importance")?.sub ?? []).map((a, i) => ({ ...a, label: a.id === "level:" ? "Importance: same as their skills" : `Importance: ${a.label}`, divider: i === 0 }))];
+  // Filing the last picked source out of the list takes the button he pressed with it: × is what is left (PARITY-01).
+  const clear = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!n && clear.current && document.activeElement === document.body) focusQuietly(clear.current);
+  }, [n]);
   return (
     <div className="pick-bar" role="toolbar" aria-label={`Actions for ${n} picked sources`} data-none={n ? undefined : true}>
       {/* The iPhone's Select starts with none picked (Mail): the bar says what a tap does. */}
@@ -42,7 +49,7 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
       {more.length > 0 && <MoreButton label="More actions" className="pick-x pick-more" actions={more} align="start" />}
       <i className="pick-sep" aria-hidden="true" />
       <Hint text={<>Clear the pick <kbd>Esc</kbd></>}>
-        <button className="pick-x" aria-label="Clear the pick" onClick={onClear}>
+        <button ref={clear} className="pick-x" aria-label="Clear the pick" onClick={onClear}>
           <X size={16} aria-hidden="true" />
         </button>
       </Hint>

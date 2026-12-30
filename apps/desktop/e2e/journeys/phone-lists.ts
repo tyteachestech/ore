@@ -1511,6 +1511,14 @@ journey("phone: Reading hands focus to Edit exercises and keeps Select inside it
   await press(page, row);
   await tap(page, page.getByRole("menuitem", { name: "Select" }));
   await bar.getByText("1 picked").waitFor();
+  // A source found by its text alone is picked and counted too (PARITY-01, PARITY-07).
+  await tap(page, bar.getByRole("button", { name: "Clear the pick" }));
+  await sheet.locator("input").fill("strengthens the route back");
+  const passage = sheet.locator("li button").filter({ has: page.locator(".palette-passage") }).first();
+  await passage.scrollIntoViewIfNeeded();
+  await press(page, passage);
+  await tap(page, page.getByRole("menuitem", { name: "Select" }));
+  await bar.getByText("1 picked").waitFor();
   await tap(page, sheet.getByRole("button", { name: "Close", exact: true }));
   await sheet.waitFor({ state: "detached" });
   await skillSheet(page, "Reading");
