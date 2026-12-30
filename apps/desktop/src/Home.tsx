@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { useOpening, useOpenThings } from "./HomeNow";
 import { asking, AT_END, leftAt, lengthOf, loadPath, savePath, todaysPath } from "./home-path";
 import { TryLine, whenSaid } from "./Forge";
-import { Check, KeyPointOff } from "./icons";
+import { KeyPointOff, Pin } from "./icons";
+import { PathStep, StepBody, stepProps, StepSub } from "./PathStep";
 import { questionText } from "./Questions";
 import { QuestionMark, TryMark } from "./skill/Marks";
 import { soFar } from "./skill/questions-near";
@@ -19,7 +20,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { minutes, minutesText } from "./Ring";
 import { asksWhat, knowsDue, lastToday, pickerSkills, pickLeft, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly } from "./Skills";
-import { KindMark } from "./Thumb";
+import { KindMark, Thumb } from "./Thumb";
 import { siteOf } from "./details";
 import { Roll } from "./Roll";
 import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
@@ -69,6 +70,15 @@ export function continueReading(items: Item[], now = Date.now()): Item[] {
     list.splice(from++, 0, i);
   }
   return list;
+}
+
+/** What Home offers to jump back in to, beside the path: what he pinned, in his order, then what he last opened or just
+ *  added. `skip` is today's reading, which stands in the path. Pins leave two rows, so a new source always shows. */
+export function jumpBack(items: Item[], recent: Item[], skills: Skill[], skip: string | undefined, most: number): Item[] {
+  const rest = (list: Item[]) => list.filter((i) => i.id !== skip && !i.archived_at && !archivedOnly(i.skills, skills));
+  const pinned = rest(items.filter((i) => i.pinned_at)).sort((a, b) => a.pinned_at!.localeCompare(b.pinned_at!));
+  const others = rest(recent).filter((i) => !i.pinned_at);
+  return [...pinned.slice(0, most - Math.min(2, others.length)), ...others].slice(0, most);
 }
 
 /** How far he is in a source, 0 to 1. */
@@ -150,7 +160,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   onRetry?: () => void;
 }) {
   const keys = useKeymap();
-  const onOpenSource = (id: string) => ((focusOnBack = `.home-read[data-id="${CSS.escape(id)}"]`), openSource(id));
+  const onOpenSource = (id: string) => ((focusOnBack = `.home-source[data-id="${CSS.escape(id)}"]`), openSource(id));
   /** Off to a step's own page: Back lands on the step. */
   const leaveTo = (id: string, go: () => void) => ((focusOnBack = `.home-thing[data-id="${CSS.escape(id)}"]`), go());
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -249,25 +259,36 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     return () => window.removeEventListener("keydown", onKey);
   }, [blocked]);
 
-  // Arrows move down and up the path. Nothing is selected until an arrow is pressed.
+  // Arrows move down and up the path, then the sources under it; beside it, ← and → cross over to the nearest row.
+  // Nothing is selected until an arrow is pressed.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.key.startsWith("Arrow") || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement;
       if (t.closest?.("input, textarea, [contenteditable='true'], [role='dialog'], [role='menu']")) return;
       // A row is focused by its name: the one control in it Tab reaches (#193).
-      const all = [...document.querySelectorAll<HTMLElement>(".home .home-read, .home .home-thing")];
+      const all = [...document.querySelectorAll<HTMLElement>(".home :is(.home-source, .home-thing)")];
       if (!all.length) return;
-      const tile = t.closest<HTMLElement>(".home-read, .home-thing");
+      const tile = t.closest<HTMLElement>(".home-source, .home-thing");
       // From a step's button too, the one Home puts focus on when a step below the review leads.
-      const at = tile && t.matches(".home-open, .home-go") ? all.indexOf(tile) : -1;
-      if (at < 0 && t !== document.body) return;
+      const at = tile && t.matches(".home-open, .home-go") ? tile : null;
+      if (!at && t !== document.body) return;
       e.preventDefault();
-      const go = (el: HTMLElement | undefined) => el?.querySelector<HTMLElement>(".home-open")?.focus();
-      if (at < 0) return go(all[0]);
-      const next = all[at + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1)];
-      go(next);
-      next?.scrollIntoView({ block: "nearest" });
+      const box = (el: Element) => el.getBoundingClientRect();
+      let next: HTMLElement | undefined = all[0];
+      if (at) {
+        const side = (el: Element) => el.closest("section");
+        const across = all.filter((el) => side(el) !== side(at) && (box(el).left >= box(at).right || box(el).right <= box(at).left));
+        const way = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        const off = (el: Element) => Math.abs(box(el).top - box(at).top);
+        if (across.length && way) next = across.filter((el) => (box(el).left - box(at).left) * way > 0).sort((a, b) => off(a) - off(b))[0];
+        else {
+          const list = across.length ? all.filter((el) => side(el) === side(at)) : all;
+          next = list[list.indexOf(at) + (e.key === "ArrowDown" || way > 0 ? 1 : -1)];
+        }
+      }
+      next?.querySelector<HTMLElement>(".home-open")?.focus();
+      if (at) next?.scrollIntoView({ block: "nearest" });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -277,34 +298,38 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const now = Date.now();
   const open = useOpenThings(reload);
   const kept = loadPath(day);
+  const recent = continueReading(items, now);
   // Last time's skills will do: a read of them that fails never leaves him with nothing to read.
   const ready = !!open && itemsReady && (!skillsLoading || skills.length > 0);
   const { path, kept: keep } = todaysPath({
     items, skills, kept, readTo, movedAt, leftAt, now, questions: open?.questions ?? [], tries: open?.tries ?? [], ready,
     // An archived skill's sources wait off Home too (D173).
-    reading: continueReading(items, now).filter((i) => !archivedOnly(i.skills, skills)),
+    reading: recent.filter((i) => !archivedOnly(i.skills, skills)),
   });
   const read = path.read?.item;
+  const jump = today || error ? jumpBack(items, recent, skills, read?.id, PHONE ? 4 : 6) : [];
   const chose = JSON.stringify(keep);
   // Only a whole choice is kept: one made before his sources or questions were read would lose this morning's.
   useEffect(() => { if (ready) savePath(JSON.parse(chose)); }, [chose, ready]);
   const actionsFor = (i: Item) => (sourceMenu ? withRename(sourceMenu(i), i) : []);
   // A row drags onto a sidebar skill to file it there, as in the lists (F10).
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 6 } }));
-  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  const dragged = drag && items.find((i) => i.id === drag.id);
   // A skill lit by a drag goes dark if Home leaves mid-drag (dnd-kit then fires neither end nor cancel).
   useEffect(() => () => onDragSkill?.(null), [onDragSkill]);
 
-  // The source lists' keys on the reading (D232, D234): Rename, Pin, Archive, Open original, Reveal and Copy path act on
+  // The source lists' keys on a source here (D232, D234): Rename, Pin, Archive, Open original, Reveal and Copy path act on
   // it while it has focus, as its menu does.
-  const live = useRef({ read, actionsFor });
-  live.current = { read, actionsFor };
+  const live = useRef({ items, actionsFor });
+  live.current = { items, actionsFor };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (blocked || e.defaultPrevented || inTextField(e)) return;
-      const rowEl = (e.target as HTMLElement).closest?.<HTMLElement>(".home .home-read");
+      const rowEl = (e.target as HTMLElement).closest?.<HTMLElement>(".home .home-source");
       const key = rowEl && (["rename", "pin", "archive", "original", "reveal", "path"] as const).find((k) => is(e, k));
-      const act = key && live.current.read && live.current.actionsFor(live.current.read).find((a) => a.id === key);
+      const item = key && live.current.items.find((i) => i.id === rowEl!.dataset.id);
+      const act = item && live.current.actionsFor(item).find((a) => a.id === key);
       if (!act) return;
       e.preventDefault();
       // Focus goes to the source that takes its place, as after the same pick from its menu.
@@ -315,14 +340,14 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     return () => window.removeEventListener("keydown", onKey);
   }, [blocked]);
 
-  // ⌘C on the focused reading copies it, as on a list's selected row; never selected text or a field's.
+  // ⌘C on the focused source copies it, as on a list's selected row; never selected text or a field's.
   useEffect(() => {
     if (!onCopy) return;
     const onKey = (e: KeyboardEvent) => {
       if (blocked || e.defaultPrevented || !is(e, "copy") || inTextField(e) || getSelection()?.toString()) return;
       // Only a row he can see is focused (its keyboard ring), never one focus was put on quietly after a click.
       const on = document.activeElement as HTMLElement | null;
-      const id = on?.matches(":focus-visible") ? on.closest<HTMLElement>(".home .home-read")?.dataset.id : undefined;
+      const id = on?.matches(":focus-visible") ? on.closest<HTMLElement>(".home .home-source")?.dataset.id : undefined;
       const item = id ? items.find((i) => i.id === id) : undefined;
       if (!item) return;
       e.preventDefault();
@@ -390,13 +415,13 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   ];
   // While the day's numbers can't be read, Try again is the one thing to press.
   const on = today ? steps.find((s) => !s.done)?.kind : undefined;
-  /** One step's frame. How full the way on from it is: whole once it is done, and the review's by its minutes. */
-  const frame = (kind: (typeof steps)[number]["kind"]) => {
+  const beside = !PHONE && steps.length > 0 && jump.length > 0;
+  /** How full the way on from a step is: whole once it is done, and the review's by its minutes. */
+  const state = (kind: (typeof steps)[number]["kind"]) => {
     const done = !!steps.find((s) => s.kind === kind)?.done;
-    const share = done && (kind !== "review" || (today?.counts && any)) ? 1 : kind === "review" && today?.goal_ms ? Math.min(1, today.active_ms / today.goal_ms) : 0;
-    return { "data-step": kind, "data-on": kind === on || undefined, "data-done": done || undefined, "data-last": steps.at(-1)?.kind === kind || undefined, style: { "--way": share } as CSSProperties };
+    const way = done && (kind !== "review" || (today?.counts && any)) ? 1 : kind === "review" && today?.goal_ms ? Math.min(1, today.active_ms / today.goal_ms) : 0;
+    return { kind, on: kind === on, done, last: steps.at(-1)?.kind === kind, way };
   };
-  const node = (mark: ReactNode, done?: boolean) => <span className="home-node" aria-hidden="true">{done ? <Check size={16} weight="bold" /> : mark}</span>;
   const doneWord = (done?: boolean) => done && <span className="sr-only">Done: </span>;
   const minutesDone = today && (
     <h1 className="home-time" aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
@@ -409,7 +434,28 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const goAsk = () => path.ask && leaveTo(path.ask.q.id, () => (openOnQuestion(path.ask!.skill.id, path.ask!.q.id), openSkill(path.ask!.skill.id)));
   const goPlan = () => path.plan && leaveTo(path.plan.t.id, () => openSkill(path.plan!.skill.id, `try:${path.plan!.t.id}`));
   /** A press anywhere on a step opens it; its own controls keep theirs. */
-  const beside = (go: () => void) => (e: ReactMouseEvent) => !(e.target as Element).closest("button, a, input") && go();
+  const pressed = (go: () => void) => (e: ReactMouseEvent) => !(e.target as Element).closest("button, a, input") && go();
+  /** A source's name, or the field its Rename… puts there. */
+  const nameOf = (i: Item, className: string, before?: ReactNode) =>
+    renaming === i.id ? (
+      <TitleField value={i.title} onSave={(t) => onRename!(i, t)} onClose={() => {
+        // Focus goes back to the row the field stood in, not to the page (Finder, the lists).
+        flushSync(() => setRenaming(null));
+        root.current?.querySelector<HTMLElement>(`.home-source[data-id="${CSS.escape(i.id)}"] .home-open`)?.focus({ preventScroll: true });
+      }} />
+    ) : (
+      <button className={`${className} home-open`} onClick={() => onOpenSource(i.id)}><span>{before}{i.title}</span></button>
+    );
+  /** What every source here answers to: its menu, a drag onto a sidebar skill, and a press anywhere on it. */
+  const source = (i: Item, className: string, inside: ReactNode, more?: object) => (
+    <WithMenu key={i.id} actions={() => actionsFor(i)} hold>
+      <HomeRow key={i.id} id={i.id} drags={!!onDropOnSkill && !renaming} className={`${className} home-source`} {...more} onClick={pressed(() => onOpenSource(i.id))}>
+        {inside}
+        {sourceMenu && <MoreButton label="Source actions" actions={() => actionsFor(i)} hoverOnly />}
+      </HomeRow>
+    </WithMenu>
+  );
+  const madeBy = (i: Item) => i.course?.title ?? (i.author?.trim() || siteOf(i.url));
   return (
     <div className="home" ref={root}>
       {waitingForToday && opening && !(PHONE && skillsLoading) && <Working label={PHONE ? "Opening Today…" : "Opening Home…"} />}
@@ -430,12 +476,28 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       )}
       {/* One short way through the day: recall, read, settle a question, then use it. The step he is on is large and has
           the one button; a step he has done closes to a line, and the way on from it fills. */}
+      <DndContext
+        sensors={sensors}
+        accessibility={{ container: document.body }}
+        onDragStart={(e) => { const p = e.activatorEvent as PointerEvent; setDrag({ id: String(e.active.id), x: p.clientX, y: p.clientY }); }}
+        onDragMove={() => (setDrag((d) => d && { ...d, ...pointer! }), onDragSkill?.(skillUnder()))}
+        onDragEnd={() => {
+          const skill = skillUnder();
+          if (dragged && skill) onDropOnSkill?.(dragged, skill);
+          setDrag(null);
+          onDragSkill?.(null);
+        }}
+        onDragCancel={() => (setDrag(null), onDragSkill?.(null))}
+      >
+      {/* The path comes first for the keys and VoiceOver, and where there is one column; on a wide window it stands on the
+          right, with the sources to go back to in the main column (Tyler, 2026-12-30). */}
+      <div className="home-room">
+      <div className="home-cols" data-beside={beside || undefined} data-moved={!!moved || undefined}>
       {steps.length > 0 && (
-      <section className="home-path" aria-label="Today" data-moved={!!moved || undefined}>
+      <section className="home-path" aria-label="Today">
         {recall && today && (
-          <div className="home-step" {...frame("review")} data-color={first && !reviewed ? firstSkill?.color : undefined}>
-            {node(firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />, reviewed && today.counts && any)}
-            <div className="home-text">
+          <PathStep step={state("review")} mark={firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />}
+            ticked={reviewed && today.counts && any} time={!PHONE && minutesDone} data-color={first && !reviewed ? firstSkill?.color : undefined}>
               <div className="home-said" ref={reviewed ? undefined : said} style={waits && room ? { minHeight: room } : undefined}>
               {reviewed ? (
                 <p className="home-title"><span>{any ? message : READ_NEW}</span></p>
@@ -444,7 +506,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
               ) : (
                 <p className={`home-title${waits ? " waits" : ""}`}>{waits ? "" : "Review"}</p>
               )}
-              <Sub what={!reviewed && firstSkill && <SkillSaid skill={firstSkill} />} time={PHONE && minutesDone} />
+              <StepSub what={!reviewed && firstSkill && <SkillSaid skill={firstSkill} />} time={PHONE && minutesDone} />
               </div>
               {canStart && (
                 <div className="home-acts" data-away={(waits && !room) || undefined}>
@@ -460,73 +522,57 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
                   {asksWhat(today, choices) && <button className="home-quiet bare" onClick={() => setPicking(true)}>Choose skills</button>}
                 </div>
               )}
-            </div>
-            {!PHONE && minutesDone}
-          </div>
+          </PathStep>
         )}
 
-        {read && (today || error) && (
-          <DndContext
-            sensors={sensors}
-            accessibility={{ container: document.body }}
-            onDragStart={(e) => { const p = e.activatorEvent as PointerEvent; setDrag({ x: p.clientX, y: p.clientY }); }}
-            onDragMove={() => (setDrag((d) => d && { ...pointer! }), onDragSkill?.(skillUnder()))}
-            onDragEnd={() => {
-              const skill = skillUnder();
-              if (drag && skill) onDropOnSkill?.(read, skill);
-              setDrag(null);
-              onDragSkill?.(null);
-            }}
-            onDragCancel={() => (setDrag(null), onDragSkill?.(null))}
-          >
-            <WithMenu actions={() => actionsFor(read)} hold>
-              <HomeRow key={read.id} id={read.id} drags={!!onDropOnSkill && !renaming} className="home-step home-read" {...frame("read")} onClick={beside(() => onOpenSource(read.id))}>
-                {node(<KindMark item={read} />, path.read!.done)}
-                <div className="home-text">
-                  {renaming === read.id ? (
-                    <TitleField value={read.title} onSave={(t) => onRename!(read, t)} onClose={() => {
-                      // Focus goes back to the step the field stood in, not to the page (Finder, the lists).
-                      flushSync(() => setRenaming(null));
-                      root.current?.querySelector<HTMLElement>(".home-read .home-open")?.focus({ preventScroll: true });
-                    }} />
-                  ) : (
-                    <button className="home-title home-open" onClick={() => onOpenSource(read.id)}><span>{doneWord(path.read!.done)}{read.title}</span></button>
-                  )}
-                  {!path.read!.done && <Sub what={read.course?.title ?? (read.author?.trim() || siteOf(read.url))} time={PHONE && leftText} />}
-                  {on === "read" && <div className="home-acts"><button className="pill-btn home-go" onClick={() => onOpenSource(read.id)}>{unopened(read) ? "Read" : at >= AT_END ? "Finish" : "Keep reading"}</button></div>}
-                </div>
-                {!PHONE && leftText}
-                {sourceMenu && <MoreButton label="Source actions" actions={() => actionsFor(read)} hoverOnly />}
-              </HomeRow>
-            </WithMenu>
-            {/* Follows the pointer, beside it, so the skill under it stays visible (as the lists' ghost does). */}
-            {drag && <div className="row-ghost" style={{ left: drag.x + 14, top: drag.y + 10 }}>{read.title}</div>}
-          </DndContext>
-        )}
+        {read && (today || error) && source(read, "home-step home-read", (
+          <StepBody mark={<KindMark item={read} />} ticked={path.read!.done} time={!PHONE && !beside && leftText}>
+            {nameOf(read, "home-title", doneWord(path.read!.done))}
+            {!path.read!.done && <StepSub what={madeBy(read)} time={(PHONE || beside) && leftText} />}
+            {on === "read" && <div className="home-acts"><button className="pill-btn home-go" onClick={() => onOpenSource(read.id)}>{unopened(read) ? "Read" : at >= AT_END ? "Finish" : "Keep reading"}</button></div>}
+          </StepBody>
+        ), stepProps(state("read")))}
 
         {path.ask && (today || error) && (
-          <div className="home-step home-thing" data-id={path.ask.q.id} {...frame("ask")} onClick={beside(goAsk)}>
-            {node(<QuestionMark q={path.ask.q} size={20} />, path.ask.done)}
-            <div className="home-text">
+          <PathStep className="home-thing" data-id={path.ask.q.id} step={state("ask")} mark={<QuestionMark q={path.ask.q} size={20} />} onClick={pressed(goAsk)}>
               <button className="home-title home-open" onClick={goAsk}><span>{doneWord(path.ask.done)}{questionText(path.ask.q)}</span></button>
-              {!path.ask.done && <Sub what={path.ask.fed ? "The reading above may answer it" : soFar(path.ask.q) || <SkillSaid skill={path.ask.skill} />} />}
+              {!path.ask.done && <StepSub what={path.ask.fed ? "The reading above may answer it" : soFar(path.ask.q) || <SkillSaid skill={path.ask.skill} />} />}
               {on === "ask" && <div className="home-acts"><button className="pill-btn home-go" onClick={goAsk}>Answer</button></div>}
-            </div>
-          </div>
+          </PathStep>
         )}
 
         {path.plan && (today || error) && (
-          <div className="home-step home-thing" data-id={path.plan.t.id} {...frame("plan")} data-color={path.plan.skill.color} onClick={beside(goPlan)}>
-            {node(<TryMark t={path.plan.t} size={20} />, path.plan.done)}
-            <div className="home-text">
+          <PathStep className="home-thing" data-id={path.plan.t.id} step={state("plan")} mark={<TryMark t={path.plan.t} size={20} />} data-color={path.plan.skill.color} onClick={pressed(goPlan)}>
               <button className="home-title home-open" onClick={goPlan}><span>{doneWord(path.plan.done)}<TryLine t={path.plan.t} /></span></button>
-              {!path.plan.done && <Sub what={whenSaid(path.plan.t.when) || <SkillSaid skill={path.plan.skill} />} />}
+              {!path.plan.done && <StepSub what={whenSaid(path.plan.t.when) || <SkillSaid skill={path.plan.skill} />} />}
               {on === "plan" && <div className="home-acts"><button className="pill-btn home-go" onClick={goPlan}>Open plan</button></div>}
-            </div>
-          </div>
+          </PathStep>
         )}
       </section>
       )}
+      {jump.length > 0 && (
+        <section className="home-jump" aria-labelledby="home-jump">
+          <h2 id="home-jump">Jump back in</h2>
+          {jump.map((i) => source(i, "jump-row", (
+            <>
+              <Thumb item={i} iconSize={16} />
+              <div className="jump-text">
+                {nameOf(i, "jump-title")}
+                <p className="jump-sub">
+                  {unopened(i) && <b>New</b>}
+                  {[i.status !== "done" && timeLeft(i, readTo(i.id), unopened(i)), madeBy(i)].filter(Boolean).map((t) => <span key={String(t)}>{t}</span>)}
+                </p>
+              </div>
+              {i.pinned_at && <Pin className="jump-pin" size={12} aria-label="Pinned" />}
+            </>
+          )))}
+        </section>
+      )}
+      </div>
+      </div>
+      {/* Follows the pointer, beside it, so the skill under it stays visible (as the lists' ghost does). */}
+      {drag && dragged && <div className="row-ghost" style={{ left: drag.x + 14, top: drag.y + 10 }}>{dragged.title}</div>}
+      </DndContext>
       {/* After the whole path and its question, so neither moves it from under the pointer as it comes in. */}
       {today && open && itemsReady && !(today.due > 0 && (canStart ? first === undefined : skillsLoading)) && <Unreadable list={today.unreadable} />}
       {picking && today && (
@@ -543,9 +589,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     </div>
   );
 }
-
-/** The quiet line under a step's title. On the iPhone its time stands here too, where the Mac gives it the right edge. */
-const Sub = ({ what, time }: { what?: ReactNode; time?: ReactNode }) => (what || time ? <div className="home-sub">{what && <span>{what}</span>}{time}</div> : null);
 
 const READ_NEW = "All caught up. Read something new.";
 
@@ -592,7 +635,7 @@ function Unreadable({ list }: { list: Today["unreadable"] }) {
   );
 }
 
-/** The source on the path, which drags onto a sidebar skill (F10); a click still opens it, as the drag starts
+/** A source here, which drags onto a sidebar skill (F10); a click still opens it, as the drag starts
  *  only after the pointer moves 6px. The menu's trigger passes its ref and pointer-down too; both run. */
 function HomeRow({ id, drags, children, ref, ...props }: { id: string; drags: boolean; children: ReactNode; ref?: Ref<HTMLDivElement> } & Omit<HTMLAttributes<HTMLDivElement>, "id">) {
   const { setNodeRef, listeners } = useDraggable({ id, disabled: !drags });
