@@ -393,7 +393,8 @@ export const whenSaid = (when?: string): string | undefined => {
 const leadOf = (t: Try): string | undefined => {
   if (t.when) return undefined;
   const plan = planOf(t), lone = (plan.match(/\bI(?:[’']ll| will)\s/gi) ?? []).length === 1;
-  return (/^when\b.+?,\s+I(?:[’']ll| will)\s+/is.exec(plan) ?? (lone ? /^when\b.+?\s+I(?:[’']ll| will)\s+/is.exec(plan) : null))?.[0];
+  if (!CUE.test(plan)) return undefined;
+  return (/^.+?,\s+I(?:[’']ll| will)\s+/is.exec(plan) ?? (lone ? /^.+?\s+I(?:[’']ll| will)\s+/is.exec(plan) : null))?.[0];
 };
 /** Its moment and what he'll do then, whether he wrote them apart or in one line. */
 export const cueOf = (t: Try): { when?: string; does: string } => {

@@ -58,6 +58,8 @@ test("his answer goes into a note with no heading, signed with the sources of it
   const short = { status: "done", answers: [{ ts: "2029-10-05T00:00:00Z", text: "Wait" }] };
   await show("cited", "## Lead\n\nKeep them waiting.\n\n## Asking\n\n- Wait ([Scheduling (2026)](ore:item/x), [GitLab](ore:item/gitlab))", short);
   expect(slot.querySelector(".desk-earned button")?.textContent).toBe("In your note, under Asking");
+  await show("aside", "## Lead\n\n- Wait (as they do)\n\n## Asking\n\n- Wait", short);
+  expect(slot.querySelector(".desk-earned button")?.textContent).toBe("In your note, under Asking");
   await show("longer", "- Wait for him", short);
   expect(slot.querySelector(".desk-put .settings-btn")).toBeTruthy();
   await show("out", "Wait.", done);
