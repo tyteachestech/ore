@@ -1,0 +1,11 @@
+import {strict as assert} from "node:assert";
+import {refusal} from "../../packages/core/src/ingest/check";
+import {phoneEntries, phoneReason} from "../../apps/desktop/src/phone/AddLink";
+const mac = refusal("Just a moment...", "Checking your browser", "example.org")!;
+const phone = phoneReason(mac);
+const pasted = phoneEntries("The map of the world is a projection of a curved surface onto a plane.",null);
+console.log({mac,phone,pasted});
+assert.equal(pasted[0]?.kind,"text");
+assert.match(mac,/paste its text/i);
+assert.doesNotMatch(phone,/Browser tab|ore add --tab/i);
+assert.match(phone,/paste/i,"A local iPhone library can recover a refused page by pasting the text in Add");
