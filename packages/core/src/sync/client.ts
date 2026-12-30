@@ -279,7 +279,7 @@ export interface Result {
   refused?: string;
   /** Other devices kept writing first, round after round: some changes here wait for the next sync. */
   pending?: boolean;
-  /** Nothing was synced: every file of these folders is gone here, and he has not said why (D-new-emptied-folder). */
+  /** Nothing was synced: every file of these folders is gone here, and he has not said why (D498). */
   emptied?: Emptied[];
   /** Files written or removed here: what the app shows must be read again. */
   changed: number;
