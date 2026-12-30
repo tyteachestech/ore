@@ -1081,6 +1081,10 @@ journey("phone: a window turned on its side is not read as a keyboard, so Review
   try {
     await page.setViewportSize({ width: 844, height: 390 });
     await until("no keyboard is counted after the turn", async () => ["", "0px"].includes(await keyboard()));
+    // Home's question may fit on one line here, 34 pt tall.
+    await page.locator(".home-ask").waitFor();
+    await atRest(page.locator(".home-ask"));
+    await fits44(page, ".home-ask", "Home's question");
     await page.waitForTimeout(300);
     if (!["", "0px"].includes(await keyboard())) throw new Error(`turned on its side, the keyboard reads ${await keyboard()}`);
   } finally {

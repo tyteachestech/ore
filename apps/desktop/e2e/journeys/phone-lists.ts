@@ -23,6 +23,7 @@ journey("phone: Today's buttons come with its question, so none moves under a fi
   // The question was read after the buttons were drawn: one of three lines pushed Start review to where Choose skills was.
   await page.setViewportSize({ width: 375, height: 667 });
   await page.addInitScript(() => {
+    localStorage.removeItem("ore.today-first"); // as on a first launch, with no question kept
     const tops = ((window as unknown as { __TOPS: number[] }).__TOPS = []) as number[];
     const look = () => {
       const go = document.querySelector<HTMLElement>(".home-go");
@@ -37,6 +38,21 @@ journey("phone: Today's buttons come with its question, so none moves under a fi
   await atRest(page.locator(".home-go"));
   const tops = await page.evaluate(() => [...new Set((window as unknown as { __TOPS: number[] }).__TOPS)]);
   if (tops.length !== 1) throw new Error(`Start review was seen at ${tops.join(", then ")} pt from the top`);
+}, "phone");
+
+journey("phone: Ore opens again on the question it closed with, so Start review is there before the queue is read", async (page) => {
+  const words = await page.locator(".home-ask").innerText();
+  await page.addInitScript("window.__ORE_SLOW = { due: new Promise((ok) => (window.__DUE = ok)) }");
+  await page.reload();
+  await page.locator(".home-go").waitFor();
+  await atRest(page.locator(".home-go"));
+  const look = () => page.evaluate(() => { const go = document.querySelector<HTMLElement>(".home-go")!; return [go.checkVisibility({ opacityProperty: true }) && getComputedStyle(go).pointerEvents !== "none", go.getBoundingClientRect().top, document.querySelector<HTMLElement>(".home-ask")?.innerText]; });
+  const before = await look();
+  if (!before[0] || before[2] !== words) throw new Error(`before the queue is read, Home shows ${JSON.stringify(before)}, not Start review under "${words}"`);
+  await page.evaluate(() => (window as unknown as { __DUE: () => void }).__DUE());
+  await page.waitForTimeout(600);
+  const after = await look();
+  if (JSON.stringify(after) !== JSON.stringify(before)) throw new Error(`Home changed once the queue was read: ${JSON.stringify(before)}, then ${JSON.stringify(after)}`);
 }, "phone");
 
 journey("phone: Today's Start review is as wide as its step, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
