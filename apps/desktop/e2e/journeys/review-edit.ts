@@ -821,7 +821,7 @@ journey("review: under a long answer in a short window the four ratings stay in 
       if (bad.length) throw new Error(`scrolled to the ${at}, a rating is out of view or under a corner button: ${JSON.stringify(bad)}`);
     }
     // Every width on the way to one where the centred column clears the radio by itself, and with the mole's
-    // chat open, which leaves the column only the right of the window.
+    // chat open, which leaves the column only the left of the window.
     for (const width of [760, 800, 840, 880]) {
       await page.setViewportSize({ width, height: 480 });
       const bad = (await seen()).filter((b) => b.underOrb);
@@ -841,15 +841,15 @@ journey("review: under a long answer in a short window the four ratings stay in 
 });
 
 // F2977
-journey("review: while he answers, the radio never sits on Check, at any window width", async (page) => {
+journey("review: while he answers, the radio never sits on how sure he is, at any window width", async (page) => {
   const size = page.viewportSize()!;
   try {
     await startReview(page, null);
     await page.locator(".answer-bar .quiz-label").waitFor();
     for (const width of [720, 840, 860, 940, 1060, 1111, 1112, 1280]) {
       await page.setViewportSize({ width, height: 720 });
-      const [bar, orb] = await page.evaluate(() => ["#review-check", ".radio-orb"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
-      if (bar!.right > orb!.left && bar!.bottom > orb!.top) throw new Error(`at ${width}px the radio (from ${orb!.left}px) covers Check (to ${bar!.right}px)`);
+      const [bar, orb] = await page.evaluate(() => [".answer-bar .quiz-label", ".radio-orb"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
+      if (bar!.left < orb!.right && bar!.bottom > orb!.top) throw new Error(`at ${width}px the radio (to ${orb!.right}px) covers "How sure are you?" (from ${bar!.left}px)`);
     }
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" });
