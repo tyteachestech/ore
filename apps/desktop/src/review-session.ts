@@ -59,6 +59,8 @@ export type Screen<S> = {
   shown: () => { id: string; shown: S; answered?: boolean } | null;
   /** Keeps the time on an unfinished draft when Review leaves the exercise. */
   keepDraftTime?: (elapsedMs: number) => void;
+  /** An exercise was put off with Later, or a Later taken back. */
+  putOff?: (id: string, on: boolean) => void;
   /** A rating is being taken back: its moment goes at once. */
   unrated: () => void;
   /** Sends a key press on to the app history: his own ⌘Z that waited for a save, or the history's Undo or Redo. */
@@ -907,6 +909,7 @@ export class ReviewSession<S> {
     if (!on || on.id !== queue?.[0]?.id || !queue || this.end || this.busy) return false;
     const p: Put<S> = Object.assign(redo ?? ({} as Put<S>), { id: on.id, after: putOff(queue, this.off), off: new Set(this.off), won: this.wonLast, shown: on.shown, elapsed: on.elapsed });
     this.off.add(on.id);
+    this.screen.putOff?.(on.id, true);
     // D177's one more after a miss was this one: put off, it is no answer, so the next one he answers takes that turn.
     this.wonLast = false;
     if (!redo) {
@@ -943,6 +946,7 @@ export class ReviewSession<S> {
     const at = queue.findIndex((e) => e.id === p.id);
     if (at < 0 || (end && at !== 0)) return null;
     this.off = new Set(p.off);
+    this.screen.putOff?.(p.id, false);
     this.wonLast = p.won;
     if (end) {
       this.setBusy(true);

@@ -238,6 +238,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       // The clock moving does not renew the draft's day.
       if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
     },
+    putOff: drafts.putOff,
     unrated: () => setMoment(null),
     press: (key) => document.body.dispatchEvent(typeof key === "string" ? keydownFor(keymap[key]) : new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true })),
   };

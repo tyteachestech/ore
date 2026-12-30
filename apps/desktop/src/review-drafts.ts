@@ -2,8 +2,8 @@ import type { CardFull } from "./ore";
 import { DRAFT_MS, kept } from "./util";
 
 type EarlierAnswer = { text: string; conf?: number; at: number };
-/** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). */
-type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string };
+/** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). `later`: put off with Later (D192). */
+type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string; later?: boolean };
 // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
 export const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
 /** A draft belongs to the exact question he saw, including its remixed version (D66). */
@@ -34,8 +34,13 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
 
   return {
     answers, set,
+    /** Put off, it waits its turn; typed in again, it is what he is doing. */
+    putOff(id: string, on: boolean) {
+      const draft = store.get(id);
+      if (draft) store.set(id, { ...draft, later: on || undefined }, store.at(id));
+    },
     /** The exercise he broke off in the middle of today, the last one: a session opens on it. */
-    newest: () => store.rows().findLast(([, d, at]) => d.text.trim() && Date.now() - at <= DRAFT_MS)?.[0],
+    newest: () => store.rows().findLast(([, d, at]) => d.text.trim() && !d.later && Date.now() - at <= DRAFT_MS)?.[0],
     /** The exercise comes on screen: its draft, unless it was typed for another question. */
     open(c: Asked) {
       const saved = store.get(c.id);

@@ -65,6 +65,14 @@ test("the answer he broke off last is known, today's only, and not one with no w
   w.set("last", { text: "He learns that how", asked: "" }, now - 1000);
   w.set("bare", { text: " ", asked: "" }, now);
   expect(w.newest()).toBe("last");
+  // Put off with Later it waits its turn; taken back, or typed in again, it is what he is doing.
+  w.putOff("last", true);
+  expect(w.newest()).toBe("first");
+  w.putOff("last", false);
+  expect(w.newest()).toBe("last");
+  w.putOff("last", true);
+  w.keep({ ...card, id: "last" }, "He learns that how much");
+  expect(w.newest()).toBe("last");
 });
 
 test("a draft typed for another wording of the exercise is dropped as it opens", () => {
