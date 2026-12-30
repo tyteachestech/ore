@@ -67,7 +67,7 @@ export type SkillHomeProps = {
   written: boolean;
   /** When he opened the skill: a part recalled since is not asked for again. */
   since: number;
-  recalls: Map<string, PartRecall> | null;
+  recalls: PartRecall[] | null;
   /** What could not be read: said here, and its own page has the way to try again. */
   failed: { sources: boolean; tries: boolean; questions: boolean; note: boolean };
   blocked: boolean;
@@ -265,7 +265,7 @@ function moveOn(e: KeyboardEvent<HTMLElement>) {
 export function SkillHome(d: SkillHomeProps) {
   const { skill, failed } = d;
   const toread = d.toread ?? [];
-  const { shown, worth } = partsToRecall(d.parts ?? [], d.recalls ?? new Map(), d.since);
+  const { shown, worth } = partsToRecall(d.parts ?? [], d.recalls ?? [], d.since);
   // The large one waits for all it is chosen from: a second choice under his pointer is worse than a moment of none.
   const ready = d.first !== undefined && (!!d.toread || failed.sources) && (!!d.parts || failed.note) && !!d.recalls;
   const late = useLate(!ready, 300);

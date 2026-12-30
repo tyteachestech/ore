@@ -6,15 +6,27 @@ export type Ten = { steps: TenStep[]; at: TenStep; part: number | null };
 /** What each step is planned to take, shown on the strip so he can pace the ten minutes. */
 export const MINUTES: Record<TenStep, number> = { recall: 3, read: 4, try: 1, recap: 2 };
 
+/** Each part's latest recall, by its place in the note. Parts of one name are told apart by the lines a recall was
+ *  checked against; one that fits several equally is no part's, so none is passed over as recalled. */
+export function latestRecalls<R extends { part: string; at: string; lines?: string[] }>(parts: { heading: string; lines: string[] }[], recalls: readonly R[]): (R | undefined)[] {
+  const out = parts.map((): R | undefined => undefined);
+  for (const r of recalls) {
+    const same = parts.flatMap((p, i) => (p.heading === r.part ? [{ i, fits: p.lines.filter((l) => r.lines?.includes(l)).length }] : [])).sort((a, b) => b.fits - a.fits);
+    const [top, next] = same;
+    if (!top || (next && top.fits === next.fits)) continue;
+    if ((out[top.i]?.at ?? "") < r.at) out[top.i] = r;
+  }
+  return out;
+}
+
 /** The part to recall: one he has never recalled, in the note's order, else the one recalled longest ago. Only parts
  *  with lines under them: a bare heading has nothing to compare with. */
-export function pickPart(parts: { heading: string; lines: string[] }[], recalls: { part: string; at: string }[]): number | null {
-  const last = new Map<string, string>();
-  for (const r of recalls) if ((last.get(r.part) ?? "") < r.at) last.set(r.part, r.at);
+export function pickPart(parts: { heading: string; lines: string[] }[], recalls: { part: string; at: string; lines?: string[] }[]): number | null {
+  const last = latestRecalls(parts, recalls);
   let best: number | null = null;
   parts.forEach((p, i) => {
     if (!p.lines.length) return;
-    if (best === null || (last.get(p.heading) ?? "") < (last.get(parts[best]!.heading) ?? "")) best = i;
+    if (best === null || (last[i]?.at ?? "") < (last[best]?.at ?? "")) best = i;
   });
   return best;
 }

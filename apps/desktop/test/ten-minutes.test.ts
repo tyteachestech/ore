@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { afterStep, pickPart, planTen } from "../src/ten-minutes";
+import { afterStep, latestRecalls, pickPart, planTen } from "../src/ten-minutes";
 
 const part = (heading: string, lines: string[] = ["a line"]) => ({ heading, lines });
 
@@ -15,6 +15,14 @@ describe("Ten minutes (D442)", () => {
       { part: "Interleaving", at: "2026-12-05T00:00:00Z" },
     ];
     expect(pickPart([part("Spacing"), part("Retrieval"), part("Interleaving")], recalls)).toBe(2);
+  });
+  test("two parts of one name are told apart by their lines, and a recall that could be either's is neither's", () => {
+    const parts = [part("Example", ["Bread rises"]), part("Example", ["Dough rests"]), part("Example", ["Dough rests"])];
+    const at = (d: number, line: string) => ({ part: "Example", at: `2026-12-0${d}T00:00:00Z`, lines: [line] });
+    expect(pickPart(parts, [at(1, "Bread rises")])).toBe(1);
+    expect(latestRecalls(parts, [at(1, "Bread rises"), at(2, "Dough rests"), at(3, "Rewritten since")]).map((r) => r?.at.slice(8, 10))).toEqual(["01", undefined, undefined]);
+    // One of a kind keeps its recalls when its lines were rewritten.
+    expect(latestRecalls([part("Alone", ["New"])], [{ ...at(1, "Old"), part: "Alone" }])[0]).toBeDefined();
   });
   test("no part with lines: none", () => {
     expect(pickPart([], [])).toBeNull();

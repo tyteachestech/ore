@@ -3153,14 +3153,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const q = sourceQuote(src, doc.body, index, range);
       const args = ["highlight", p.id, opt("exact", q?.exact ?? range.toString().trim()), "--intent", "question", opt("note", question)];
       if (q) args.push("--start", String(q.start));
-      let ann = await ore<Annotation>(...args);
+      const { had, ...made } = await ore<Annotation>(...args);
+      let ann: Annotation = made;
       keptFromFeed(ann);
       // The passage was already highlighted: the core gave that one back, so it becomes the question.
       if (!hasMark(ann, "question") || markText(ann, "question") !== question) ann = await annotate<Annotation>(ann.id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question));
+      delete ann.had;
       ranges.current.set(ann.id, range);
       setAnns((l) => [...l.filter((a) => a.id !== ann.id), ann]);
       setLookup((cur) => cur && cur.range === range ? { ...cur, ann: ann.id } : cur);
-      const s = hl.step(ann.id);
+      // On a passage highlighted before, Undo takes back the question alone, never the highlight.
+      const asked = had && hasMark(had, "question") ? markText(had, "question") : undefined;
+      const s = asked !== undefined && asked !== question
+        ? { remove: () => hl.setNote(ann.id, asked, "question", false, question), bring: () => hl.setNote(ann.id, question, "question", false, asked) }
+        : had ? hl.spanStep(ann.id, had, ann, undefined, asked === undefined ? "question" : undefined) : hl.step(ann.id);
       p.notify("Question added", "quiet", s.remove, s.bring);
       return ann.id;
     } catch (e) {

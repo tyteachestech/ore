@@ -1,10 +1,11 @@
 // What a skill's overview puts first, and which parts of the note it asks for. No drawing here: SkillHome.tsx has that.
 import type { NotePart } from "../../../../packages/core/src/note-parts";
-import type { Item, PartRecall } from "../ore";
+import { lastRead, type Item, type PartRecall } from "../ore";
+import { latestRecalls } from "../ten-minutes";
 
-/** The one to read on: the source he is in, latest first, else the top of his list. */
+/** The one to read on: the source he is in, the one he read last on either device (as Home leads with), else the top of his list. */
 export const readOn = (toread: Item[]): Item | undefined =>
-  toread.filter((i) => i.status === "reading").sort((a, b) => ((b as { opened_at?: string }).opened_at ?? "").localeCompare((a as { opened_at?: string }).opened_at ?? ""))[0] ?? toread[0];
+  toread.filter((i) => i.status === "reading").sort((a, b) => lastRead(b).localeCompare(lastRead(a)))[0] ?? toread[0];
 
 /** A part of the note with words under it, its place among the note's parts, and its latest recall. */
 export type Part = { p: NotePart; i: number; r?: PartRecall };
@@ -14,8 +15,9 @@ const SHOWN = 6;
 /** The parts to say from memory: never recalled first, then the longest ago. `shown`: the first six, in the note's own
  *  order; `worth`: the first of them. One recalled since he opened the page (`since`) keeps its place there, so he sees it
  *  fill, and is never asked for again at once. */
-export function partsToRecall(parts: NotePart[], recalls: Map<string, PartRecall>, since: number): { shown: Part[]; worth?: Part } {
-  const all: Part[] = parts.map((p, i) => ({ p, i, r: recalls.get(p.heading) })).filter((x) => x.p.lines.length > 0);
+export function partsToRecall(parts: NotePart[], recalls: PartRecall[], since: number): { shown: Part[]; worth?: Part } {
+  const last = latestRecalls(parts, recalls);
+  const all: Part[] = parts.map((p, i) => ({ p, i, r: last[i] })).filter((x) => x.p.lines.length > 0);
   const justNow = (x: Part) => !!x.r && Date.parse(x.r.at) >= since;
   const at = (x: Part) => (x.r && !justNow(x) ? Date.parse(x.r.at) : 0);
   const old = [...all].sort((a, b) => at(a) - at(b) || a.i - b.i);

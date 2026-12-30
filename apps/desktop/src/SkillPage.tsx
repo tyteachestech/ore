@@ -32,6 +32,7 @@ import { citesOf, plain } from "./skill/Margin";
 import { questionActions, QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
+import { latestRecalls } from "./ten-minutes";
 import { toFirstRow } from "./skill/rows";
 import type { SkillDrop } from "./SkillDrops";
 import { SkillHome, useSkillOpening } from "./skill/SkillHome";
@@ -224,6 +225,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   }, [sub]);
   // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
   const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
+  const lastOf = useMemo(() => latestRecalls(noteParts_, recalls ?? []), [noteParts_, recalls]);
   const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
   const headings = () => pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)");
   /** Opens the note, then does this once its words are drawn (its editor is made over some frames). */
@@ -343,7 +345,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             )}
             <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
             <LinkedFrom target={ref} onOpen={onOpen} />
-            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(recalls?.get(noteParts_[i]?.heading ?? ""))} />}
+            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(lastOf[i])} />}
           </section>
           {drawing}
           {phone.bar && parts.length > 1 && createPortal(
