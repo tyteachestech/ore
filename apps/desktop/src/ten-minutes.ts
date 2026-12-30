@@ -7,13 +7,14 @@ export type Ten = { steps: TenStep[]; at: TenStep; part: number | null };
 export const MINUTES: Record<TenStep, number> = { recall: 3, read: 4, try: 1, recap: 2 };
 
 /** Each part's latest recall, by its place in the note. Parts of one name are told apart by the lines a recall was
- *  checked against; one that fits several equally is no part's, so none is passed over as recalled. */
+ *  checked against, a part inside another of its name by having no lines beyond them; one that fits several equally, or
+ *  none of them, is no part's, so none is passed over as recalled. */
 export function latestRecalls<R extends { part: string; at: string; lines?: string[] }>(parts: { heading: string; lines: string[] }[], recalls: readonly R[]): (R | undefined)[] {
   const out = parts.map((): R | undefined => undefined);
   for (const r of recalls) {
-    const same = parts.flatMap((p, i) => (p.heading === r.part ? [{ i, fits: p.lines.filter((l) => r.lines?.includes(l)).length }] : [])).sort((a, b) => b.fits - a.fits);
+    const same = parts.flatMap((p, i) => (p.heading === r.part ? [{ i, fits: p.lines.filter((l) => r.lines?.includes(l)).length, of: p.lines.length }] : [])).sort((a, b) => b.fits - a.fits || a.of - b.of);
     const [top, next] = same;
-    if (!top || (next && top.fits === next.fits)) continue;
+    if (!top || (next && (!top.fits || (top.fits === next.fits && top.of === next.of)))) continue;
     if ((out[top.i]?.at ?? "") < r.at) out[top.i] = r;
   }
   return out;

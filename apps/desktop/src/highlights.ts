@@ -183,7 +183,12 @@ export function highlights(io: {
     // Brought back whole, type and note too: a note changed while it was gone (an older step of the history
     // run meanwhile) comes back as it was when it went.
     const whole = () => (ann ? ["--status", ann.status, opt("marks", marksOf(ann).join(",")), "--field", "keep", opt("note", markText(ann, "keep"))] : ["--status", "open"]);
-    const erase = () => annotate<Annotation>(rid, "--status", "deleted").then((r) => void (r?.had && (ann = r.had)));
+    const erase = () => annotate<Annotation>(rid, "--status", "deleted").then((r) => {
+      if (!r?.had) return;
+      const { had } = r, on = ann;
+      // Removed on another screen first, it comes back as it was here, never as removed. Its place in the text is this screen's to know.
+      ann = { ...had, status: had.status === "deleted" ? on?.status ?? "open" : had.status, ...(on?.anchor && on.exact === had.exact && on.start === had.start && { anchor: on.anchor }) };
+    });
     return {
       drop,
       restore,
@@ -237,6 +242,8 @@ export function highlights(io: {
       try {
         await annotateWaking(wake, await realId(id), args);
         for (const { mark, base } of checks) base.saved = intent === "keep" ? !on && prior.includes(mark) : on;
+        // What was sent, read at its turn, can differ from what this showed when he pressed: an edit before it was refused.
+        set((l) => l.map((a) => (same(a.id, id) ? checks.reduce((m, { mark, current, base }) => (current() ? marked(m, mark, base.saved) : m), a) : a)));
       } catch (e) {
         forget?.();
         set((l) => l.map((a) => {
@@ -306,24 +313,28 @@ export function highlights(io: {
     })());
   }
 
-  /** One history step for a resized passage and any mark added by the same shortcut.
-   * Only that mark changes, so later edits to other marks survive both directions. */
-  function spanStep(id: string, from: Pick<Annotation, "exact" | "start">, to: typeof from, moved?: (on: boolean) => void, added?: Mark) {
+  /** One history step for a resized passage and any mark added by the same shortcut, or the question asked with it.
+   * Only those change, so later edits to other marks survive both directions. */
+  function spanStep(id: string, from: Pick<Annotation, "exact" | "start">, to: typeof from, moved?: (on: boolean) => void, added?: Mark, asked?: { from: string; to: string }) {
     const resized = from.start !== to.start || from.exact !== to.exact;
     const show = (on: boolean) => {
       const { start, exact } = on ? to : from;
       set((l) => l.map((a) => {
         if (a.id !== id) return a;
         if (added) a = marked(a, added, on);
+        if (asked) a = withMarkText(a, "question", on ? asked.to : asked.from);
         return resized ? { ...a, exact, start, end: start + exact.length } : a;
       }));
       if (resized) moved?.(on);
     };
-    const go = (on: boolean) => {
+    const go = async (on: boolean) => {
+      const now = asked && find(id);
+      if (now && markText(now, "question") !== (on ? asked.from : asked.to)) throw new Stale("Left as it is: the question was changed since");
       show(on);
       const { start, exact } = on ? to : from;
       const args = resized ? [opt("exact", exact), "--start", String(start)] : [];
       if (added) args.push("--mark", added, "--enabled", String(on));
+      if (asked) args.push("--field", "question", opt("note", on ? asked.to : asked.from), opt("note-was", on ? asked.from : asked.to));
       return annotate(id, ...args).catch((e) => { show(!on); throw e; });
     };
     return { remove: () => go(false), bring: () => go(true) };
@@ -382,7 +393,8 @@ export function highlights(io: {
           } else savedStep = step(ann.id, ann);
           const row = list.find((a) => a.id === tmp);
           // A type or note he gave the stand-in meanwhile is being written to the one already there: shown on it too.
-          const base = shown && busy.has(ann.id) ? { ...shown, exact: ann.exact, prefix: ann.prefix, suffix: ann.suffix, start: ann.start, end: ann.end, rev: ann.rev } : ann;
+          // One read again since the save is newer than its answer.
+          const base = shown && shown.rev > ann.rev ? shown : shown && busy.has(ann.id) ? { ...shown, exact: ann.exact, prefix: ann.prefix, suffix: ann.suffix, start: ann.start, end: ann.end, rev: ann.rev } : ann;
           const next = row ? pendingEdits(base, draft, row) : base;
           set((l) => (shown ? l.filter((a) => a.id !== tmp) : l).map((a) => a.id === (shown ? ann.id : tmp) ? next : a));
           if (!was) steps.set(ann.id, forget);

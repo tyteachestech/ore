@@ -24,6 +24,11 @@ describe("Ten minutes (D442)", () => {
     // One of a kind keeps its recalls when its lines were rewritten.
     expect(latestRecalls([part("Alone", ["New"])], [{ ...at(1, "Old"), part: "Alone" }])[0]).toBeDefined();
   });
+  test("a part inside another of its name gets the recalls of its own lines, the outer one those of all of them", () => {
+    const parts = [part("Example", ["Intro", "Dough rests"]), part("Example", ["Dough rests"])];
+    const at = (d: number, lines: string[]) => ({ part: "Example", at: `2026-12-0${d}T00:00:00Z`, lines });
+    expect(latestRecalls(parts, [at(1, ["Intro", "Dough rests"]), at(2, ["Dough rests"]), at(3, ["Rewritten since"])]).map((r) => r?.at.slice(8, 10))).toEqual(["01", "02"]);
+  });
   test("no part with lines: none", () => {
     expect(pickPart([], [])).toBeNull();
     expect(pickPart([part("Only a heading", [])], [])).toBeNull();

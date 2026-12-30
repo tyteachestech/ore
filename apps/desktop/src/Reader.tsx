@@ -2717,7 +2717,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         keptFromFeed(ann);
         if (fresh.current === tmp) fresh.current = ann.id;
         const r = ranges.current.get(tmp);
-        const old = ranges.current.get(ann.id);
+        const old = ranges.current.get(ann.id) ?? (was && rangeOfAnn(was));
         ranges.current.delete(tmp);
         if (r) ranges.current.set(ann.id, r);
         // The passage was already highlighted (`was`): the core gave that highlight back, so the popup edits it.
@@ -2869,6 +2869,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return done;
   }
 
+
+  /** Where a highlight this screen hasn't drawn yet sits on the page: one made or grown on another screen since. */
+  const rangeOfAnn = (a: Annotation) => (idx.current && src && doc?.body !== undefined ? rangeFor(idx.current, src, doc.body, { ...a, start: a.anchor?.start ?? a.start }) : null);
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
@@ -3159,14 +3162,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // The passage was already highlighted: the core gave that one back, so it becomes the question.
       if (!hasMark(ann, "question") || markText(ann, "question") !== question) ann = await annotate<Annotation>(ann.id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question));
       delete ann.had;
-      ranges.current.set(ann.id, range);
+      const to = (had && rangeOfAnn(ann)) ?? range;
+      ranges.current.set(ann.id, to);
       setAnns((l) => [...l.filter((a) => a.id !== ann.id), ann]);
       setLookup((cur) => cur && cur.range === range ? { ...cur, ann: ann.id } : cur);
-      // On a passage highlighted before, Undo takes back the question alone, never the highlight.
-      const asked = had && hasMark(had, "question") ? markText(had, "question") : undefined;
-      const s = asked !== undefined && asked !== question
-        ? { remove: () => hl.setNote(ann.id, asked, "question", false, question), bring: () => hl.setNote(ann.id, question, "question", false, asked) }
-        : had ? hl.spanStep(ann.id, had, ann, undefined, asked === undefined ? "question" : undefined) : hl.step(ann.id);
+      if (!had) {
+        const s = hl.step(ann.id);
+        p.notify("Question added", "quiet", s.remove, s.bring);
+        return ann.id;
+      }
+      // On a passage highlighted before, Undo takes back the question and the words it took in, never the highlight.
+      const from = markText(had, "question"), added = !hasMark(had, "question"), old = rangeOfAnn(had);
+      const grew = had.start !== ann.start || had.exact !== ann.exact;
+      if (!grew && !added && from === question) return ann.id; // asked already: nothing to take back
+      const s = hl.spanStep(ann.id, had, ann, old ? moveBetween(ann.id, old, to) : undefined, added ? "question" : undefined, from !== question ? { from, to: question } : undefined);
       p.notify("Question added", "quiet", s.remove, s.bring);
       return ann.id;
     } catch (e) {

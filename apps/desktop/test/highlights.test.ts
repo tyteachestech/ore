@@ -790,3 +790,59 @@ test("the closing count waits for a removal, and for its Undo", async () => {
   await undo;
   expect(await settled()).toBe(true);
 });
+
+test("a highlight removed on two screens comes back open, where this screen had it, never as removed", async () => {
+  const anchor = { start: 3, end: 4 };
+  const t = open([ann("a", { note: "Mine", anchor } as Partial<Annotation>)]);
+  const removed = t.hl.remove("a");
+  (await t.last("annotate a --status deleted")).ok(ann("a", { status: "deleted", had: ann("a", { note: "Mine", status: "deleted" }) }));
+  await removed;
+  const undo = t.steps[0]!.undo!();
+  (await t.last("annotate a --status open --marks= --field keep --note=Mine")).ok();
+  await undo;
+  expect(t.hl.find("a")).toMatchObject({ status: "open", anchor });
+});
+
+test("clearing marks over a refused one, taken back before it lands, shows the marks that were sent", async () => {
+  const t = open([ann("a")]);
+  const all = [t.hl.setIntent("a", "card"), t.hl.setIntent("a", "keep")];
+  await tick();
+  const undo = t.steps[1]!.undo!(); // while both are out: it shows Key point, which is then refused
+  expect(t.hl.find("a")!.marks).toEqual(["card"]);
+  (await t.last("annotate a --mark card --enabled true")).fail("Disk full");
+  await tick(); await tick();
+  (await t.last("annotate a --marks=")).ok();
+  await tick(); await tick();
+  if (t.sent.length > 2) t.sent.at(-1)!.ok();
+  await Promise.all([...all, undo]);
+  expect(t.hl.find("a")).toMatchObject({ marks: [] });
+});
+
+test("a passage read again since its save came back keeps the newer words, type and place", async () => {
+  const t = open([ann("a")]);
+  const { save } = making(t);
+  t.hl.read([ann("a", { note: "Written on the iPhone", intent: "card", marks: ["card"], exact: "a b c", end: 5, rev: 5 })], true);
+  save.ok(ann("a", { exact: "a b", end: 3, rev: 2, had: ann("a") }));
+  await tick();
+  expect(t.hl.list()).toMatchObject([{ id: "a", note: "Written on the iPhone", marks: ["card"], exact: "a b c", rev: 5 }]);
+});
+
+test("a question asked on a passage already highlighted is one step: its words, mark and reach, there and back", async () => {
+  const had = ann("a", { intent: "card", marks: ["card"], questionText: "Before?" } as Partial<Annotation>);
+  const now = ann("a", { intent: "question", marks: ["card", "question"], questionText: "Why?", exact: "a b", end: 3 } as Partial<Annotation>);
+  const t = open([now]);
+  const moved: boolean[] = [];
+  const s = t.hl.spanStep("a", had, now, (on) => moved.push(on), "question", { from: "Before?", to: "Why?" });
+  const back = s.remove();
+  (await t.last("annotate a --exact=a --start 0 --mark question --enabled false --field question --note=Before? --note-was=Why?")).ok();
+  await back;
+  expect(t.hl.find("a")).toMatchObject({ marks: ["card"], exact: "a", questionText: "Before?" });
+  const again = s.bring();
+  (await t.last("annotate a --exact=a b --start 0 --mark question --enabled true --field question --note=Why? --note-was=Before?")).ok();
+  await again;
+  expect(moved).toEqual([false, true]);
+  // Reworded since: the step says so and changes nothing.
+  t.hl.set((l) => l.map((a) => ({ ...a, questionText: "Reworded" })));
+  await expect(s.remove()).rejects.toThrow("changed since");
+  expect(t.hl.find("a")).toMatchObject({ questionText: "Reworded", exact: "a b" });
+});
