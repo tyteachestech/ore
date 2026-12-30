@@ -1,0 +1,122 @@
+diff --git a/apps/desktop/src/Questions.tsx b/apps/desktop/src/Questions.tsx
+index f2b85ea09..a880cc936 100644
+--- a/apps/desktop/src/Questions.tsx
++++ b/apps/desktop/src/Questions.tsx
+@@ -481,10 +481,11 @@ export function useQuestionDraft(open = false) {
+ /** A question typed in place. Enter or clicking away saves it under these skills. Esc drops it. */
+ /** `item`: the source he is asking from. A question lives under skills (D75), and is marked as one this source
+  *  may answer: Collected lists only this source's questions (D219), so it would vanish as he asked it. */
+-export function AskQuestion({ skills, item, onDone, notify, editor }: {
++export function AskQuestion({ skills, item, onClose, onChanged, notify, editor }: {
+   skills: string[];
+   item?: string;
+-  onDone: (added: boolean) => void;
++  onClose?: () => void;
++  onChanged: () => void;
+   notify: Notify;
+   editor?: ReturnType<typeof useQuestionDraft>;
+ }) {
+@@ -492,7 +493,7 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
+   const local = useQuestionDraft(true);
+   const { draft, setDraft } = editor ?? local;
+   const { text = "", busy, error } = draft ?? {};
+-  const cancel = () => (setDraft(null), onDone(false));
++  const cancel = () => (setDraft(null), onClose?.());
+   // Asked (Enter) or dropped (Esc), focus goes back to the + that opened it; opened with nothing focused (a
+   // click in WebKit, a key), to the panel's own Ask a question. A click away leaves it where it landed.
+   const [opener] = useState(() => document.activeElement as HTMLElement | null);
+@@ -532,13 +533,16 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
+           });
+         return r;
+       })());
+-      giveBack();
+-      // A late answer belongs to this question, even if he cancelled and started another.
+-      setDraft((current) => current === pending ? null : current);
+-      onDone(true);
+       // Asking goes on the history: ⌘Z takes the question back, ⇧⌘Z asks it again.
+-      const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onDone(true));
++      const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onChanged());
+       notify("Question added", "quiet", () => set("deleted"), () => set("open"));
++      // The sheet can reopen with a new field while this save is out. Only close our own.
++      setDraft((current) => current === pending ? null : current);
++      if (field.current) {
++        giveBack();
++        onClose?.();
++      }
++      onChanged();
+     } catch (e) {
+       setDraft((current) => current === pending ? { text, error: errorText(e) } : current);
+     }
+@@ -777,7 +781,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
+             skills={skills.map((s) => s.id)}
+             item={item}
+             notify={notify}
+-            onDone={(added) => { if (added) reload(); }}
++            onChanged={reload}
+           />
+         )}
+         {show && failed && (
+diff --git a/apps/desktop/src/skill/QuestionsView.tsx b/apps/desktop/src/skill/QuestionsView.tsx
+index d3982cc49..c9c87fb41 100644
+--- a/apps/desktop/src/skill/QuestionsView.tsx
++++ b/apps/desktop/src/skill/QuestionsView.tsx
+@@ -94,7 +94,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
+           {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}
+           {PHONE && <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
+         </div>}
+-        {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onDone={(added) => (onAsking(false), added && (c.qs.reload(), c.onAdded()))} />}
++        {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onClose={() => onAsking(false)} onChanged={() => (c.qs.reload(), c.onAdded())} />}
+         {c.qs.failed && <div className="empty-state err" role="alert"><p>{c.qs.failed}</p><button className="pill-btn" onClick={c.qs.retry}>Try again</button></div>}
+         {loading && late && <p className="quiet"><Working label="Loading questions…" /></p>}
+         {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
+diff --git a/apps/desktop/test/question-note.test.tsx b/apps/desktop/test/question-note.test.tsx
+index e1455b66f..262f595b8 100644
+--- a/apps/desktop/test/question-note.test.tsx
++++ b/apps/desktop/test/question-note.test.tsx
+@@ -73,3 +73,46 @@ test("a new skill asks him to write what he knows until there is something to re
+   expect(canRecall(skill, [], [], undefined, true)).toBe(true);
+   expect(canRecall({ ...skill, goal: undefined } as Skill, [], [], undefined, true)).toBe(false);
+ });
++
++test("a saved question and its Undo and Redo refresh the list without closing a newer question", () => withRoot(async (w, slot, root) => {
++  const saved = Promise.withResolvers<void>();
++  const writes: string[] = [];
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++    writes.push(args[0]!);
++    if (args[0] === "snippet") await saved.promise;
++    return { annotation: { id: "q" } };
++  } } });
++  let closed = 0, reloads = 0;
++  let undo: () => Promise<void>, redo: () => Promise<void>;
++  const open = (key: string) => act(async () => root.render(<TooltipProvider><QuestionsView
++    key={key} skill={{ id: "s", name: "Learning" } as Skill} qs={{ qs: [], reload: () => reloads++ } as never}
++    edits={{ setStatus() {}, remove() {} }} parts={[]} cites={[]} noteText="" append={async () => true} strike={async () => {}}
++    notify={((_m: string, _k: string, u: typeof undo, r: typeof redo) => { undo = u; redo = r; }) as never}
++    open={null} onOpen={() => {}} asking onAsking={(on) => { if (!on) closed++; }}
++    onSource={() => {}} onPart={() => {}} onReview={() => {}} onAdded={() => {}} /></TooltipProvider>));
++  const type = async (words: string) => {
++    const input = slot.querySelector<HTMLInputElement>(".q-ask input")!;
++    await act(async () => {
++      Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")!.set!.call(input, words);
++      input.dispatchEvent(new Event("input", { bubbles: true }));
++      input.dispatchEvent(new w.KeyboardEvent("keyup", { bubbles: true }) as unknown as Event);
++    });
++    return input;
++  };
++  await open("first");
++  const first = await type("Which prompts promote transfer?");
++  await act(async () => void first.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as unknown as Event));
++  expect(first.readOnly).toBe(true);
++  await open("second");
++  const second = await type("How could I test this next week?");
++  await act(async () => saved.resolve());
++  expect(reloads).toBe(1);
++  expect(closed).toBe(0);
++  await act(async () => undo());
++  await act(async () => redo());
++  expect(reloads).toBe(3);
++  expect(closed).toBe(0);
++  expect(second.value).toBe("How could I test this next week?");
++  expect(document.activeElement).toBe(second);
++  expect(writes).toEqual(["snippet", "annotate", "annotate"]);
++}));

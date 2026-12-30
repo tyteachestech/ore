@@ -1,0 +1,91 @@
+diff --git a/apps/desktop/e2e/journeys/phone-lists.ts b/apps/desktop/e2e/journeys/phone-lists.ts
+index 42cdcf290..a778cca74 100644
+--- a/apps/desktop/e2e/journeys/phone-lists.ts
++++ b/apps/desktop/e2e/journeys/phone-lists.ts
+@@ -1503,6 +1503,14 @@ journey("phone: Reading hands focus to Edit exercises and keeps Select inside it
+   await press(page, row);
+   await tap(page, page.getByRole("menuitem", { name: "Select" }));
+   await bar.getByText("1 picked").waitFor();
++  // A source found by its text alone is picked and counted too (PARITY-01, PARITY-07).
++  await tap(page, bar.getByRole("button", { name: "Clear the pick" }));
++  await sheet.locator("input").fill("strengthens the route back");
++  const passage = sheet.locator("li button").filter({ has: page.locator(".palette-passage") }).first();
++  await passage.scrollIntoViewIfNeeded();
++  await press(page, passage);
++  await tap(page, page.getByRole("menuitem", { name: "Select" }));
++  await bar.getByText("1 picked").waitFor();
+   await tap(page, sheet.getByRole("button", { name: "Close", exact: true }));
+   await sheet.waitFor({ state: "detached" });
+   await skillSheet(page, "Reading");
+diff --git a/apps/desktop/src/PickBar.tsx b/apps/desktop/src/PickBar.tsx
+index be22d9be2..220333185 100644
+--- a/apps/desktop/src/PickBar.tsx
++++ b/apps/desktop/src/PickBar.tsx
+@@ -1,6 +1,8 @@
++import { useLayoutEffect, useRef } from "react";
+ import { Archive, ArrowCounterClockwise, Check, GraduationCap, X } from "./icons";
+ import { Hint } from "./Hint";
+ import { MoreButton, type MenuAction } from "./Menu";
++import { focusQuietly } from "./util";
+ 
+ /** The bar that stands while several sources are picked (D283; Linear's and Dice UI's action bar): how
+  *  many, the actions that make sense for them all, and × to let go of the pick. The same actions as the pick's ⋯
+@@ -13,6 +15,11 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
+   // What the bar has no room to name: on the iPhone it is the only way to them (the Mac has the right-click and ⌥⌘P).
+   const pin = by("pin");
+   const more: MenuAction[] = [...(pin ? [pin] : []), ...(by("importance")?.sub ?? []).map((a, i) => ({ ...a, label: a.id === "level:" ? "Importance: same as their skills" : `Importance: ${a.label}`, divider: i === 0 }))];
++  // Filing the last picked source out of the list takes the button he pressed with it: × is what is left (PARITY-01).
++  const clear = useRef<HTMLButtonElement>(null);
++  useLayoutEffect(() => {
++    if (!n && clear.current && document.activeElement === document.body) focusQuietly(clear.current);
++  }, [n]);
+   return (
+     <div className="pick-bar" role="toolbar" aria-label={`Actions for ${n} picked sources`} data-none={n ? undefined : true}>
+       {/* The iPhone's Select starts with none picked (Mail): the bar says what a tap does. */}
+@@ -42,7 +49,7 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
+       {more.length > 0 && <MoreButton label="More actions" className="pick-x pick-more" actions={more} align="start" />}
+       <i className="pick-sep" aria-hidden="true" />
+       <Hint text={<>Clear the pick <kbd>Esc</kbd></>}>
+-        <button className="pick-x" aria-label="Clear the pick" onClick={onClear}>
++        <button ref={clear} className="pick-x" aria-label="Clear the pick" onClick={onClear}>
+           <X size={16} aria-hidden="true" />
+         </button>
+       </Hint>
+diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
+index dbbd48388..9533788f3 100644
+--- a/apps/desktop/src/styles.css
++++ b/apps/desktop/src/styles.css
+@@ -477,6 +477,7 @@ h2 > .skill-said > .skill-icon.glyph { --s: calc(20px * var(--type, 1)); }
+ [cmdk-item] { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--text); }
+ [cmdk-item][data-selected="true"] { background: var(--bg-active); }
+ [cmdk-item] .sub { color: var(--faint); }
++[cmdk-item][data-selected="true"] .sub { color: var(--muted); }
+ [cmdk-item] kbd { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+ [cmdk-empty] { color: var(--muted); padding: 16px; }
+ [cmdk-list] + .panel-foot { border-top: 1px solid var(--border); /* edge: divider */ }
+@@ -4398,6 +4399,7 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
+ .settings-result > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .settings-result > small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .settings-result[aria-selected="true"] { background: var(--bg-active); }
++.settings-result[aria-selected="true"] > small { color: var(--muted); }
+ .settings-none { margin: 0; padding: 20px 10px; text-align: center; font-size: 12px; color: var(--faint); }
+ /* The row a search jumped to glows twice, then is its plain self (T3 Code's pulse). */
+ @keyframes settings-found { 50% { box-shadow: inset 0 0 0 2px var(--focus); } }
+diff --git a/apps/desktop/test/readability.test.ts b/apps/desktop/test/readability.test.ts
+index e6977d9ac..28429c0ad 100644
+--- a/apps/desktop/test/readability.test.ts
++++ b/apps/desktop/test/readability.test.ts
+@@ -194,3 +194,13 @@ test("a figure with a see-through background keeps its black lines readable, in
+     }
+   }
+ });
++
++test("the quiet words on a picked menu row and a picked Settings result keep their contrast in dark (LOOKS-13)", () => {
++  const w = screen();
++  const d = w.document;
++  d.body.innerHTML = `<div cmdk-item="" data-selected="true"><span class="sub">Create</span></div><div class="settings-result" aria-selected="true"><small>Review</small></div>`;
++  const muted = d.createElement("i");
++  muted.style.color = "var(--muted)";
++  d.body.append(muted);
++  for (const e of [d.querySelector(".sub")!, d.querySelector("small")!]) expect(w.getComputedStyle(e).color).toBe(w.getComputedStyle(muted).color);
++});

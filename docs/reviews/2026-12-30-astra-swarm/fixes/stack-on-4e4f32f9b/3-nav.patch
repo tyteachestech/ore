@@ -1,0 +1,662 @@
+diff --git a/apps/desktop/e2e/journeys/app.ts b/apps/desktop/e2e/journeys/app.ts
+index 335ab7be8..911260454 100644
+--- a/apps/desktop/e2e/journeys/app.ts
++++ b/apps/desktop/e2e/journeys/app.ts
+@@ -792,6 +792,22 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
+   await until("⌘Z takes that back too", async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === AGENTS));
+ });
+ 
++journey("Reader: Source actions stays under the pointer as the sidebar slides shut", async (page) => {
++  await openSource(page, TESTING);
++  if (await page.locator(".mynotes").count()) {
++    await page.locator(".panel-toggle").first().click();
++    await page.locator(".morph-sheet").waitFor({ state: "detached" });
++  }
++  await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
++  const actions = page.locator('.reader-tools [aria-label="Source actions"]');
++  const box = (await actions.boundingBox())!;
++  await page.getByRole("button", { name: "Hide sidebar" }).click();
++  await page.locator(".morph-sheet").waitFor();
++  const hit = await actions.evaluate((button, r) => button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)), box);
++  if (!hit) throw new Error("Source actions moved with the text while its right edge stayed put");
++  await page.keyboard.press("Escape");
++});
++
+ journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D461)", async (page) => {
+   // Long enough that no machine is slow enough to outlast it: only the next press or key ends a slide here.
+   await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+diff --git a/apps/desktop/e2e/journeys/phone-lists.ts b/apps/desktop/e2e/journeys/phone-lists.ts
+index 434220fd0..f33ba0c22 100644
+--- a/apps/desktop/e2e/journeys/phone-lists.ts
++++ b/apps/desktop/e2e/journeys/phone-lists.ts
+@@ -873,6 +873,28 @@ const WATCH_PUSHES = `window.__pushes = []; new MutationObserver((all) => { for
+ 
+ const pushes = (page: Page) => page.evaluate(() => (window as unknown as { __pushes: boolean[] }).__pushes);
+ 
++journey("phone: Back hands focus and the first exposed tap to the tabs during the slide", async (page) => {
++  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
++  await slid(page);
++  // Hold the slide with Sources exposed and Settings still over the right edge.
++  const point = await page.evaluate(() => {
++    document.querySelector<HTMLButtonElement>(".phone-back")!.click();
++    for (const el of document.querySelectorAll(".phone-full, .phone-shell")) {
++      for (const a of el.getAnimations()) {
++        a.pause();
++        a.currentTime = 80;
++      }
++    }
++    const r = document.querySelector(".phone-tabs button:nth-child(3)")!.getBoundingClientRect();
++    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
++  });
++  if (!await page.locator(".phone-tabs [aria-current=page]:focus").count()) throw new Error("Back left focus off the tabs");
++  await page.touchscreen.tap(point.x, point.y);
++  await page.locator(".phone-full, .phone-shell").evaluateAll((els) => els.forEach((e) => e.getAnimations().forEach((a) => a.finish())));
++  await page.locator(".phone-full").waitFor({ state: "detached" });
++  if (await page.locator(".phone-tabs [aria-current=page]").innerText() !== "Sources") throw new Error("the first tap on Sources was lost");
++}, "phone");
++
+ journey("phone: a screen he opens slides in from the right and Back slides it away; the one he left open is just there at launch (D331)", async (page) => {
+   await readToday(page, AGENTS);
+   await page.addInitScript(WATCH_PUSHES);
+@@ -1160,6 +1182,24 @@ journey("phone: Sources narrows by kind and skill from Filter, each a tag under
+   await until("every source is back", async () => (await rows()) === all);
+ }, "phone");
+ 
++journey("phone: a swipe finishing Archive leaves the source opened just above it in the Reader", async (page) => {
++  await phoneTab(page, "Sources");
++  const rows = page.locator(".phone-sources li button:has(.phone-lined)");
++  const archived = await rows.nth(1).locator(".phone-lined > span").innerText();
++  const first = (await rows.first().boundingBox())!;
++  const second = (await rows.nth(1).boundingBox())!;
++  const y = second.y + second.height / 2;
++  await swipe(page, [320, y], [80, y]);
++  await page.touchscreen.tap(195, first.y + first.height / 2);
++  await page.locator(".phone-source").waitFor();
++  await slid(page);
++  await tap(page, page.locator(".phone-source .phone-back"));
++  await page.locator(".phone-source").waitFor({ state: "detached" });
++  await rows.filter({ hasText: archived }).waitFor({ state: "detached" });
++  await page.keyboard.press("Meta+z");
++  await rows.filter({ hasText: archived }).waitFor();
++}, "phone");
++
+ journey("phone: Select picks several sources and the bar at the foot archives them as one step, with one Undo (F494, D283)", async (page) => {
+   await phoneTab(page, "Sources");
+   const row = (t: string) => page.locator(".phone-sources li").filter({ hasText: t }).first();
+diff --git a/apps/desktop/src/App.tsx b/apps/desktop/src/App.tsx
+index cdcd1e327..db7698866 100644
+--- a/apps/desktop/src/App.tsx
++++ b/apps/desktop/src/App.tsx
+@@ -1331,6 +1331,13 @@ export function App() {
+    *  finds it), then sources whose text, highlights or note match (`ore search`), each with its line. */
+   const filterRef = useRef<HTMLInputElement>(null);
+   const q = query.trim();
++  const pasted = useRef<string | null>(null);
++  const searchSources = (value: string, input?: InputEvent) => {
++    const next = value.trim();
++    pasted.current = next !== q && input?.inputType === "insertFromPaste" && !input.isComposing ? next : null;
++    setQuery(value);
++    setCursor(null);
++  };
+   /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
+    *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
+    *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
+@@ -1357,6 +1364,8 @@ export function App() {
+   const flushWanted = useRef(0);
+   useEffect(() => {
+     if (!q || !sourcesReady) return;
++    const paste = pasted.current === q;
++    pasted.current = null;
+     let live = true;
+     const t = setTimeout(() => {
+       oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
+@@ -1370,7 +1379,7 @@ export function App() {
+         },
+         (e) => live && setHits({ q, snip: new Map(), at: new Map(), error: errorText(e) }),
+       );
+-    }, 120);
++    }, paste ? 0 : 120);
+     return () => {
+       live = false;
+       clearTimeout(t);
+@@ -2324,10 +2333,7 @@ export function App() {
+               placeholder={filters.length ? "" : "Search"}
+               spellCheck={false}
+               aria-label="Search sources"
+-              onChange={(e) => {
+-                setQuery(e.target.value);
+-                setCursor(null);
+-              }}
++              onChange={(e) => searchSources(e.target.value, e.nativeEvent as InputEvent)}
+               onKeyDown={(e) => {
+                 if (e.key === "Escape") {
+                   e.preventDefault();
+@@ -2531,7 +2537,7 @@ export function App() {
+             shelf={items ? shelf : undefined}
+             unread={!!listError}
+             onReviewSkill={(short, first, straight) => startReview([skill], undefined, short, first, straight)}
+-            search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
++            search={{ value: query, set: searchSources, keys: searchKeys }}
+             targets={targets}
+             blocked={overlay}
+             onOpen={openLink}
+diff --git a/apps/desktop/src/Collected.tsx b/apps/desktop/src/Collected.tsx
+index 613a657e2..f2931c247 100644
+--- a/apps/desktop/src/Collected.tsx
++++ b/apps/desktop/src/Collected.tsx
+@@ -94,6 +94,14 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
+   }, [anns, ready]);
+   useEffect(() => {
+     if (!pop) return;
++    // A second mark before +1 clears restarts the same pop. Replacing the button
++    // would drop a press or keyboard focus when the feedback changes.
++    if (!PHONE && pop.n > 1) {
++      const chip = chips.current.get(pop.intent);
++      for (const a of chip?.getAnimations?.() ?? []) {
++        if ("animationName" in a && a.animationName === "collected-pop") a.currentTime = 0;
++      }
++    }
+     const t = setTimeout(() => setPop(null), 1760); // past the "+1" (820ms in, 900ms long: styles.css)
+     return () => clearTimeout(t);
+   }, [pop]);
+@@ -133,7 +141,6 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
+     return (
+       <div className="collected" role="group" aria-label="Collected in this source">
+         <button
+-          key={!PHONE && pop ? `all-${pop.n}` : "all"}
+           ref={(el) => INTENTS.forEach((i) => void (el ? chips.current.set(i, el) : chips.current.delete(i)))}
+           className={`collected-chip all${pop ? " pop" : ""}`}
+           aria-label={`${total} collected`}
+@@ -155,14 +162,13 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
+         return (
+           <Hint key={i} text={`${collectedCount(i, counts[i]).toLowerCase()} collected here`} keys="collected" side="top">
+             <button
+-              key={popping ? `${i}-${pop.n}` : i}
+               ref={(el) => void (el ? chips.current.set(i, el) : chips.current.delete(i))}
+               className={`collected-chip ${i}${popping ? " pop" : ""}`}
+               aria-label={collectedCount(i, counts[i])}
+               aria-pressed={kind === i}
+               onClick={() => onOpen(i)}
+             >
+-              {popping && <span className="plus" aria-hidden="true">+1</span>}
++              {popping && <span key={pop.n} className="plus" aria-hidden="true">+1</span>}
+               <Glyph size={15} weight="fill" aria-hidden="true" />
+               {counts[i]}
+             </button>
+diff --git a/apps/desktop/src/HeadSearch.tsx b/apps/desktop/src/HeadSearch.tsx
+index cdb4db433..e0e210b5b 100644
+--- a/apps/desktop/src/HeadSearch.tsx
++++ b/apps/desktop/src/HeadSearch.tsx
+@@ -3,7 +3,7 @@ import { Hint } from "./Hint";
+ import { MagnifyingGlass } from "./icons";
+ import { useFocusBack } from "./util";
+ 
+-type Search = { label: string; value: string; onChange: (v: string) => void; open: boolean; setOpen: (o: boolean) => void; onKeys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
++type Search = { label: string; value: string; onChange: (v: string, input?: InputEvent) => void; open: boolean; setOpen: (o: boolean) => void; onKeys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
+ 
+ /** A section's search (D203), Linear's: a magnifying glass in the header that becomes a field. What is
+  *  typed narrows the section's rows, best match first. Esc clears it, then closes it; so does leaving it empty. */
+@@ -40,7 +40,7 @@ export function SearchField({ label, value, onChange, open, setOpen, onKeys, cla
+         value={value}
+         spellCheck={false}
+         aria-label={label}
+-        onChange={(e) => onChange(e.target.value)}
++        onChange={(e) => onChange(e.target.value, e.nativeEvent as InputEvent)}
+         // Back in the field after ↓ took him to the rows: open again, so Esc clears before it closes.
+         onFocus={() => setOpen(true)}
+         onBlur={() => setOpen(false)}
+diff --git a/apps/desktop/src/Palette.tsx b/apps/desktop/src/Palette.tsx
+index 7f3d16b31..ca0b79558 100644
+--- a/apps/desktop/src/Palette.tsx
++++ b/apps/desktop/src/Palette.tsx
+@@ -2,6 +2,8 @@ import { more } from "./more";
+ import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
+ import { CaretRight, Folder, GraduationCap, X } from "./icons";
+ import { Command } from "cmdk";
++import { flushSync } from "react-dom";
++import { LongList } from "./Lite";
+ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+ import { SkillIcon } from "./IconPicker";
+ import { SkillChips, SkillSaid } from "./Skills";
+@@ -277,6 +279,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
+  *  (`ore search`, SQLite FTS5) in their own group below. */
+ export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+   const [q, setQ] = useState(left?.current?.q ?? "");
++  const pasted = useRef<string | null>(null);
+   const [page, setPage] = useState<Page | null>(null);
+   const query = q.trim();
+   const link = !page && onLink ? linkOf(q) : null;
+@@ -366,6 +369,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+   };
+ 
+   useEffect(() => {
++    const paste = pasted.current === q;
++    pasted.current = null;
+     if (page || query.length < 2) return;
+     let live = true;
+     const t = setTimeout(() => {
+@@ -384,7 +389,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+           setError(`Couldn’t search the text: ${errorText(e)}`);
+         },
+       );
+-    }, 150);
++    }, paste ? 0 : 150);
+     return () => {
+       live = false;
+       clearTimeout(t);
+@@ -704,13 +709,15 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+         value={selected}
+         onValueChange={setSelected}
+         onKeyDownCapture={(e) => {
++          // cmdk moves among mounted options. Give it the whole list before the first
++          // navigation key, even if the phone has drawn only the first screen so far.
++          if (PHONE && !arrowing && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) flushSync(() => setArrowing(true));
+           // A button owns Return. Otherwise cmdk activates the selected
+           // result before the browser can click Try again, Clear or Cancel.
+           if (e.key === "Enter" && (e.target as HTMLElement).closest("button")) e.stopPropagation();
+         }}
+         onKeyDown={(e) => {
+           if (e.key === "Meta") setNumbers(true);
+-          if (PHONE && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) setArrowing(true);
+           // ⌘1–⌘9 run a row here, before the app's ⌘1/⌘2 (To read, Done) see them.
+           const n = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code) ? quick[Number(e.code.slice(5)) - 1] : undefined;
+           if (n) {
+@@ -750,6 +757,12 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+             ref={inputRef}
+             className="panel-input"
+             value={q}
++            // cmdk passes only the value. Read how it arrived before the change handler runs.
++            onInputCapture={(e) => {
++              const input = e.nativeEvent as InputEvent;
++              const value = e.currentTarget.value;
++              pasted.current = value !== q && input.inputType === "insertFromPaste" && !input.isComposing ? value : null;
++            }}
+             onValueChange={(v) => {
+               setQ(v);
+               setError(null);
+@@ -787,20 +800,23 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
+           {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F2292). */}
+           {!searchError && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+-          {groups.map((g, i) => (
++          {groups.map((g, i) => {
++            const rows = g.rows.map((r) => {
++              const i = numbers ? quick.indexOf(r) : -1;
++              return (
++                <Command.Item key={r.value} value={r.value} onSelect={() => pick(r)}>
++                  {r.label}
++                  {i >= 0 ? <kbd>⌘{i + 1}</kbd> : r.extra}
++                </Command.Item>
++              );
++            });
+             // Its heading and which showing of it this is, so a group keeps its items while groups move.
+-            <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
+-              {g.rows.map((r) => {
+-                const i = numbers ? quick.indexOf(r) : -1;
+-                return (
+-                  <Command.Item key={r.value} value={r.value} onSelect={() => pick(r)}>
+-                    {r.label}
+-                    {i >= 0 ? <kbd>⌘{i + 1}</kbd> : r.extra}
+-                  </Command.Item>
+-                );
+-              })}
+-            </Command.Group>
+-          ))}
++            return (
++              <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
++                {PHONE ? <LongList upTo={arrowing ? rows.length : 0}>{rows}</LongList> : rows}
++              </Command.Group>
++            );
++          })}
+         </Command.List>
+         {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
+         {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={skillById} hit={hits.find((h) => h.key === selected)} query={query} />}
+diff --git a/apps/desktop/src/SkillPage.tsx b/apps/desktop/src/SkillPage.tsx
+index 41d79436a..80bf46231 100644
+--- a/apps/desktop/src/SkillPage.tsx
++++ b/apps/desktop/src/SkillPage.tsx
+@@ -50,7 +50,7 @@ export type Props = {
+   /** The Mac's: a cover dragged onto a sidebar skill. */
+   drop?: SkillDrop;
+   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
+-  search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
++  search: { value: string; set: (v: string, input?: InputEvent) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
+   targets: LinkTarget[];
+   blocked: boolean;
+   onOpen: (t: Omit<LinkTarget, "title">) => void;
+diff --git a/apps/desktop/src/morph.ts b/apps/desktop/src/morph.ts
+index 480b7686f..8e9bf6bbf 100644
+--- a/apps/desktop/src/morph.ts
++++ b/apps/desktop/src/morph.ts
+@@ -73,6 +73,8 @@ export function morph(change: () => void) {
+   if (root.hasAttribute("data-keys") || root.classList.contains("phone") || motion.matches) return change();
+   const page = card();
+   const was = page?.getBoundingClientRect();
++  const tools = page?.querySelector(".reader-tools");
++  const right = tools?.getBoundingClientRect().right;
+   const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), floating: el.matches(".float"), home: el.parentElement!, top: el.scrollTop, picture: el.matches(".sidebar") ? null : pictureOf(el) }]));
+   /** Floated out by the pointer, the sidebar is already in view where it docks, and let go it sinks back the way it came. */
+   const floated = !!document.querySelector(".app > .sidebar.peek");
+@@ -124,7 +126,11 @@ export function morph(change: () => void) {
+     moves.push(sheet.animate([px(was), px(end)], { ...timing, fill: "forwards" }));
+     page.dataset.morph = "";
+     const by = was.left + was.width / 2 - (end.left + end.width / 2);
+-    for (const el of parts(page)) moves.push(el.animate([{ translate: `${by}px 0` }, { translate: "0 0" }], timing));
++    for (const el of parts(page)) {
++      // The Reader's tools follow their right edge, including the inset beside the panel toggle.
++      const dx = el === tools && right !== undefined ? right - el.getBoundingClientRect().right : by;
++      if (dx) moves.push(el.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], timing));
++    }
+     undo.push(() => (sheet.remove(), delete page.dataset.morph));
+   }
+   const resize = (event: PointerEvent) => {
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index b57d04f3e..c1e80020d 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -81,7 +81,7 @@ const Pop = createContext<(done: () => void) => void>((done) => done());
+  *  the way (or with a flick) and it slides off and goes back, otherwise it springs back. A screen
+  *  with a second page (a source and its note, `.reader`) pages instead: from the right edge to the
+  *  note, and from the left edge back to the source, each keeping its scroll. */
+-function Screen({ onBack, onForward, stay, className, children, covered, locked }: { covered?: boolean; locked?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Tries back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
++function Screen({ onBack, onForward, stay, className, children, covered, locked, toTabs }: { toTabs?: boolean; covered?: boolean; locked?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Tries back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
+   const ref = useRef<HTMLDivElement>(null);
+   const edge = useRef<"left" | "right">("left");
+   const strip = useRef<HTMLElement | null>(null);
+@@ -109,9 +109,32 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked
+     // taken away: a ⌘Z during the slide took back the step before it (real-use round 9).
+     void settleOpenNotes();
+     const going = el && slide(el, `translateX(${dx}px)`, "translateX(100%)");
++    const below = under();
++    const tabs = toTabs && !locked && below?.matches(".phone-shell") ? below : null;
++    if (tabs) {
++      tabs.inert = false;
++      tabs.removeAttribute("aria-hidden");
++      tabs.querySelector<HTMLElement>(".phone-tabs [aria-current=page]")?.focus({ preventScroll: true });
++    }
+     if (!el || !going) return done();
+     leaving.current = true;
+-    slide(under(), underAt(dx), "none");
++    slide(below, underAt(dx), "none");
++    if (tabs) {
++      // The exposed part of the tabs is live. Keep the moving surface over the rest,
++      // with its controls out of reach. Finish Back before the next action can open
++      // another source (or the same Settings), even if the slide hasn't landed yet.
++      el.setAttribute("aria-hidden", "true");
++      for (const child of el.children) if (child instanceof HTMLElement) child.inert = true;
++      const untilGone = new AbortController();
++      const finish = () => {
++        if (untilGone.signal.aborted) return;
++        untilGone.abort();
++        if (el.isConnected) flushSync(done);
++      };
++      for (const event of ["pointerdown", "keydown", "click"]) tabs.addEventListener(event, finish, { capture: true, signal: untilGone.signal });
++      going.finished.then(finish, finish);
++      return;
++    }
+     // Held off screen until React takes it away; put back if it is still here (a close that was refused).
+     el.style.transform = "translateX(100%)";
+     const gone = () => {
+@@ -120,10 +143,10 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked
+     };
+     // A slide that was cut short still closes.
+     going.finished.then(gone, gone);
+-  }, []);
++  }, [toTabs, locked]);
+   useHorizontalDrag(ref, {
+     accept: (t) => {
+-      if (locked) return false;
++      if (locked || leaving.current) return false;
+       const pages = onForward ? ref.current?.querySelector<HTMLElement>(".reader") : null;
+       const noting = !!pages?.classList.contains("noting");
+       if (t.clientX <= 24) edge.current = "left";
+@@ -1082,7 +1105,8 @@ function LibraryApp() {
+   const sources = sourceActions(lists);
+   /** Archive from the source's menu: back to the list at once, with Undo, as on the Mac. */
+   const archive = (item: Item) => {
+-    setOpenId(null);
++    // A swipe finishes after the row slides away. He may already be reading another source.
++    setOpenId((id) => id === item.id ? null : id);
+     void sources.archive(item);
+   };
+   const restore = (item: Item) => void sources.restore(item);
+@@ -1228,7 +1252,7 @@ function LibraryApp() {
+         </Boundary>
+       </Screen>
+     ) : readerOpen ? (
+-      <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} onForward={setNoting} stay={backTo.current.length > 0}>
++      <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} toTabs={!searched.current} onForward={setNoting} stay={backTo.current.length > 0}>
+         {/* From the note, Back returns to the source, as the left-edge swipe does. */}
+         <Back label={noting ? "Source" : "Back"} title={noting && side === "questions" ? "Collected" : undefined} stay={noting || backTo.current.length > 0} onClick={() => (noting ? setNoting(false) : backFromSource())} />
+         <Boundary onBack={() => ((backTo.current = []), setOpenId(null))}>
+@@ -1539,7 +1563,7 @@ function LibraryApp() {
+         </div>
+       </div>
+       {child && (
+-        <Screen className="phone-full phone-sublist" onBack={closeList} covered={pushed}>
++        <Screen className="phone-full phone-sublist" toTabs onBack={closeList} covered={pushed}>
+           <Back label={TAB_NAMES[rootTab]} title={TAB_NAMES[child]} onClick={closeList}>
+             {add}
+             <button className="phone-icon" aria-label="Search" onClick={search}>
+@@ -1563,7 +1587,7 @@ function LibraryApp() {
+       )}
+       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
+       {skill && skillOf && (
+-        <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
++        <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={viaForge}>
+           <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
+             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
+             <span className="phone-bar-tools" ref={setSkillBar} />
+@@ -1639,7 +1663,7 @@ function LibraryApp() {
+       )}
+       {/* A course's lessons in order, pushed over the list its row was in; a lesson opens over it. */}
+       {courseOf.length > 0 && (
+-        <Screen className="phone-full" onBack={() => setCourse(null)}>
++        <Screen className="phone-full" toTabs onBack={() => setCourse(null)}>
+           <Back label={skillOf?.name ?? TAB_NAMES[tab]} title={courseOf[0]!.course!.title} onClick={() => setCourse(null)} />
+           <div className="phone-page">
+             <SourceList title={courseOf[0]!.course!.title} items={courseOf} onOpen={open} row={row} flat />
+@@ -1647,7 +1671,7 @@ function LibraryApp() {
+         </Screen>
+       )}
+       {settings && (
+-        <Screen className="phone-full" locked={switching} onBack={() => setSettings(false)}>
++        <Screen className="phone-full" toTabs locked={switching} onBack={() => setSettings(false)}>
+           <Back label={TAB_NAMES[tab]} title="Settings" disabled={switching} onClick={() => setSettings(false)} />
+           <PhoneSettings switching={switching} reload={tick} notify={notify} />
+         </Screen>
+diff --git a/apps/desktop/test/collected-pop.test.tsx b/apps/desktop/test/collected-pop.test.tsx
+new file mode 100644
+index 000000000..fd67b7847
+--- /dev/null
++++ b/apps/desktop/test/collected-pop.test.tsx
+@@ -0,0 +1,55 @@
++import { afterAll, expect, jest, test } from "bun:test";
++import { Window } from "happy-dom";
++import { act } from "react";
++import type { Annotation } from "../src/ore";
++
++const w = new Window();
++w.document.write("<!doctype html><html><body></body></html>");
++const g = globalThis as Record<string, unknown>;
++const globals = ["window", "document", "HTMLElement", "Element", "Node", "MutationObserver", "ResizeObserver", "getComputedStyle",
++  "navigator", "localStorage", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia", "CustomEvent", "Event", "KeyboardEvent", "IS_REACT_ACT_ENVIRONMENT"];
++const prior = globals.map((k) => Object.getOwnPropertyDescriptor(g, k));
++for (const k of globals) {
++  const v = (w as unknown as Record<string, unknown>)[k];
++  Object.defineProperty(g, k, { configurable: true, writable: true, value: k === "IS_REACT_ACT_ENVIRONMENT" ? true : typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v });
++}
++afterAll(async () => {
++  await w.happyDOM.close();
++  globals.forEach((k, i) => (prior[i] ? Object.defineProperty(g, k, prior[i]!) : delete g[k]));
++});
++const { createRoot } = await import("react-dom/client");
++const { Collected } = await import("../src/Collected");
++const { TooltipProvider } = await import("@radix-ui/react-tooltip");
++
++for (const fit of ["all", "one"] as const) test(`Collected (${fit}) keeps the focused button through repeated +1 and expiry`, async () => {
++  jest.useFakeTimers();
++  const box = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(box);
++  const opens: (string | undefined)[] = [];
++  const show = (n: number) => {
++    const anns = Array.from({ length: n }, (_, i) => ({ id: String(i), intent: "card" } as Annotation));
++    return act(async () => root.render(<TooltipProvider>
++      <Collected ready anns={anns} rectOf={() => undefined} fit={fit} onOpen={(kind) => opens.push(kind)} />
++    </TooltipProvider>));
++  };
++  try {
++    await show(1);
++    await show(2);
++    const button = box.querySelector("button")!;
++    const plus = button.querySelector(".plus");
++    expect(plus !== null).toBe(true);
++    await act(async () => button.focus());
++    await show(3);
++    expect(box.querySelector(".plus") !== plus).toBe(true);
++    await act(async () => void jest.advanceTimersByTime(1800));
++    expect(box.querySelector(".plus")).toBeNull();
++    expect(button.isConnected && document.activeElement === button).toBe(true);
++    expect(button.getAttribute("aria-label")).toBe(fit === "one" ? "3 collected" : "3 Key points");
++    button.click();
++    expect(opens).toEqual([fit === "one" ? undefined : "card"]);
++  } finally {
++    await act(async () => root.unmount());
++    box.remove();
++    jest.useRealTimers();
++  }
++});
+diff --git a/apps/desktop/test/fixtures/native-interaction.tsx b/apps/desktop/test/fixtures/native-interaction.tsx
+index a16d735c0..ede47013d 100644
+--- a/apps/desktop/test/fixtures/native-interaction.tsx
++++ b/apps/desktop/test/fixtures/native-interaction.tsx
+@@ -273,6 +273,43 @@ async function localRetry(mode: string) {
+   assert.equal(reads, 4);
+ }
+ 
++async function searchResults() {
++  const { Profiler } = await import("react");
++  const { Palette } = await import("../../src/Palette");
++  const hits = Array.from({ length: 189 }, (_, n) => ({ kind: "item", ref: String(n), title: `Report ${n}`, snippet: "Choosing [durability]" }));
++  let answered!: () => void;
++  const searched = new Promise<void>((resolve) => { answered = resolve; });
++  mock.module("../../src/phone/core", () => ({ run: async () => { answered(); return hits; } }));
++  Object.assign(globalThis, { Event: w.Event, KeyboardEvent: w.KeyboardEvent, CSS: w.CSS, localStorage: w.localStorage });
++  const rows = () => host.querySelectorAll('[role="option"][data-value^="text "]');
++  const none = () => {};
++  const opened: string[] = [];
++  let first = 0;
++  const count = () => { if (!first) first = rows().length; };
++  await act(async () => root.render(
++    <Profiler id="search" onRender={count}>
++      <Palette actions={[]} recent={[]} items={[]} retrySources={async () => {}} skills={[]} skill={null}
++        onSkill={none} onSkillNote={none} onOpen={(id) => opened.push(id)} onCreated={none} onClose={none} />
++    </Profiler>
++  ));
++  const field = host.querySelector<HTMLInputElement>("[cmdk-input]")!;
++  const press = (key: string) => act(async () => {
++    field.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }) as unknown as Event);
++  });
++  await act(async () => {
++    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, "durability");
++    field.dispatchEvent(new w.InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }) as unknown as Event);
++  });
++  await act(async () => { await searched; });
++  assert.ok(first > 0 && first < hits.length, `first paint waited for ${first} rows`);
++  assert.equal(rows().length, hits.length, "every option is available without scrolling");
++  await press("End");
++  assert.equal(rows()[hits.length - 1]!.getAttribute("aria-selected"), "true");
++  await press("ArrowUp");
++  await press("Enter");
++  assert.deepEqual(opened, [hits.at(-2)!.ref]);
++}
++
+ async function tab() {
+   const { Trap } = await import("../../src/Trap");
+   await act(async () => root.render(
+@@ -302,6 +339,7 @@ try {
+   if (["feed", "questions", "questions-note"].includes(process.argv[2]!)) await localRetry(process.argv[2]!);
+   else if (process.argv[2] === "pull") await pullSearch();
+   else if (process.argv[2] === "deferred") await deferredSwipe();
++  else if (process.argv[2] === "search-results") await searchResults();
+   else if (process.argv[2] === "tab") await tab();
+   else if (process.argv[2] === "sections") await sections();
+   else if (process.argv[2] === "row" || process.argv[2] === "overlap") await rowSwipe();
+diff --git a/apps/desktop/test/native-interaction.test.ts b/apps/desktop/test/native-interaction.test.ts
+index e3e60819b..cecf57014 100644
+--- a/apps/desktop/test/native-interaction.test.ts
++++ b/apps/desktop/test/native-interaction.test.ts
+@@ -14,6 +14,7 @@ for (const [mode, name] of [
+   ["sections", "an interrupted Sections pull restores its previous height and scroll"],
+   ["row", "Reduce Motion settles the swipe at lift with one haptic per threshold crossing"],
+   ["overlap", "a new swipe keeps control during spring back without losing a committed action"],
++  ["search-results", "iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return"],
+   ["tab", "Mac sheets recover a lost ⌥Tab at the first or last reachable control"],
+ ] as const) test(name, async () => {
+   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/native-interaction.tsx"), mode], { env: { ...process.env, VITE_PHONE: mode === "tab" ? "0" : "1" }, stdout: "pipe", stderr: "pipe" });
+diff --git a/apps/desktop/test/palette-text.test.tsx b/apps/desktop/test/palette-text.test.tsx
+index 10ccd9e22..ab58cf2d5 100644
+--- a/apps/desktop/test/palette-text.test.tsx
++++ b/apps/desktop/test/palette-text.test.tsx
+@@ -183,3 +183,61 @@ test("⌘K previews only the selected source and ignores a late answer for the p
+     at.remove();
+   }
+ });
++
++test("a completed paste searches once without the typing delay and a replacement owns the result", async () => {
++  const { jest } = await import("bun:test");
++  const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
++  const queries: string[] = [];
++  let late!: (hits: unknown[]) => void;
++  Object.assign(w, {
++    __TAURI_INTERNALS__: {
++      convertFileSrc: (p: string) => p,
++      invoke: async (_: string, { args }: { args: string[] }) => {
++        if (args[0] !== "search") return [];
++        queries.push(args[1]!);
++        if (queries.length === 1) return new Promise<unknown[]>((resolve) => { late = resolve; });
++        if (queries.length === 2) throw new Error("Index busy");
++        return [];
++      },
++    },
++  });
++  const at = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(at);
++  const none = () => {};
++  jest.useFakeTimers();
++  const advance = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
++  try {
++    await act(async () => root.render(<Palette actions={[]} recent={[]} items={[]} retrySources={async () => {}} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onAsk={none} onCreated={none} onClose={none} />));
++    const input = at.querySelector<HTMLInputElement>("[cmdk-input]")!;
++    const edit = (value: string, inputType = "insertFromPaste", isComposing = false) => act(async () => {
++      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, value);
++      input.dispatchEvent(new w.InputEvent("input", { bubbles: true, inputType, isComposing }) as unknown as Event);
++    });
++    await edit("a");
++    await advance(170);
++    await edit("typed", "insertText");
++    await advance(50);
++    await edit("composing", "insertFromPaste", true);
++    await advance(50);
++    expect(queries).toEqual([]);
++    await edit("first");
++    await advance(1);
++    expect(queries).toEqual(["--query=first"]);
++    expect(at.querySelector('[data-value="ask"]')).toBeNull();
++    await edit("second");
++    await advance(1);
++    expect(at.textContent).toContain("Index busy");
++    await act(async () => late([{ kind: "item", ref: "old", title: "Stale result" }]));
++    expect(at.textContent).toContain("Index busy");
++    expect(at.textContent).not.toContain("Stale result");
++    await edit("third", "insertText");
++    await advance(50);
++    expect(queries).toEqual(["--query=first", "--query=second"]);
++    await advance(150);
++    expect(queries).toEqual(["--query=first", "--query=second", "--query=third"]);
++  } finally {
++    await act(async () => root.unmount());
++    at.remove();
++    jest.useRealTimers();
++  }
++});
