@@ -111,7 +111,7 @@ kbd {
 .sidebar[hidden] { display: none; }
 .sidebar {
   background: var(--bg-side);
-  padding: calc(var(--titlebar) + 6px) 8px var(--mole-room); /* the tutor's mole sits at its foot */
+  padding: calc(var(--titlebar) + 6px) 8px var(--mole-room); /* the ambience radio sits at its foot (D254) */
   overflow-y: auto;
   overscroll-behavior: none;
 }
@@ -672,10 +672,16 @@ body:has(.review:not([hidden]) .review-bar) .toasts { bottom: 78px; }
 body:has(.review:not([hidden]) .review-bar .review-rate) .toasts { bottom: 117px; }
 body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 147px; }
 /* The tutor's field sits at the window's foot, where a toast and the pick bar land: with the tutor open they stand
-   in the room beside it, never over what he is typing (F447). A floating tutor is 400px wide, 16px
-   in from the left; a docked one is --tutor-w at the right. The window is never under 720px, which leaves them 256px. */
-body:has(aside.tutor.float) :is(.toasts, .pick-bar) { --pick-x: -50%; left: calc((100vw + 416px) / 2); }
+   in the room left of it, never over what he is typing (F447). A floating tutor is 400px wide, 16px
+   in from the right; a docked one is --tutor-w. The window is never under 720px, which leaves them 256px. */
+body:has(aside.tutor.float) :is(.toasts, .pick-bar) { --pick-x: -50%; left: calc((100vw - 432px) / 2); }
 body:has(aside.tutor.float) .toasts { max-width: min(70vw, 420px, calc(100vw - 464px)); }
+/* The pick bar goes in the middle of the list that is left, ends before the chat, and is never cut at the window's edge. */
+.app .pick-bar { --side: var(--sidebar); }
+.app.collapsed .pick-bar { --side: 0px; }
+body:has(aside.tutor.float) .pick-bar { --mid: calc((100vw - 432px + var(--side)) / 2); left: var(--mid); --pick-x: max(8px - var(--mid), min(-50%, 100vw - 432px - var(--mid) - 100%)); }
+/* Beside a quiz panel the chat leaves no room for a toast, so it comes at the top there. */
+body:has(.app .quiz):has(aside.tutor.float):not(:has(.review:not([hidden]))) .toasts { top: 12px; bottom: auto; left: 50%; max-width: min(70vw, 420px); }
 body:has(aside.tutor:not(.float)) :is(.toasts, .pick-bar) { --pick-x: -50%; left: calc((100vw - var(--tutor-w, 0px)) / 2); }
 body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100vw - var(--tutor-w, 0px) - 32px)); }
 @keyframes pick-in { from { opacity: 0; transform: translate(var(--pick-x), 4px) scale(0.97); } }
@@ -1134,8 +1140,6 @@ img.doc-thumb { cursor: zoom-in; }
   user-select: none; -webkit-user-select: none; cursor: default;
 }
 .popup { max-width: calc(100% - 16px); } /* whole on a page narrower than it (Reader's leftFor centres it there) */
-/* and over the 52px a page leaves the corner buttons */
-:root:not(.phone) :is(.app.collapsed, .app.tutoring, .reader.quizzing) .reader-scroll .popup { max-width: calc(100% + 36px); }
 .popup.wide { width: 440px; }
 .popup.in-margin { position: fixed; }
 .popup.in-margin::before { content: ""; position: absolute; left: -8px; top: var(--pointer); transform: translateY(-50%); width: 9px; height: 16px; background: inherit; clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
@@ -2531,7 +2535,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 /* On the Mac the rating is the bottom bar once the answer is shown (D364, in place of D314's sticky
    row): it stays in view under a long answer and nothing loading above it can move it (F865). The bar keeps the
    page's side padding so the four sit under the exercise's column. In a window too narrow for the card to clear
-   the mole, the card and the bar start to his right, so he never sits on Again. */
+   the radio (D254), the card and the bar start to the radio's right, so the radio never sits on Again. */
 .review-bar { position: relative; flex: none; display: flex; flex-direction: column-reverse; gap: 8px; padding: 10px 24px 13px; background: var(--bg); }
 /* What is under the bar fades into it: the key points and the check's result lie there under a long answer, and a clean
    cut read as the end of the page. */
@@ -2561,8 +2565,10 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
    them must not pull a different point under the pointer. */
 :where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card:has(> .quiz-points) { margin-top: 0; }
 body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
-/* Up to 840px the centred column would run under the mole or the radio, so there the page and the bar stand between them. */
+/* Up to 840px the centred column would run under the radio or the mole, so there the page and the bar stand between them. */
 @media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-inline: 76px; } }
+/* The answer row is wider than the column, so it needs that room in a wider window. */
+@media (max-width: 1111px) { :where(:root:not(.phone)) .answer-bar:not(.quick *) { padding-left: 76px; } }
 .review-rate button { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: none; font: 500 13px/20px var(--font); color: var(--muted); }
 .review-rate button > span { position: absolute; bottom: 0; left: var(--at); transform: translateX(-50%); padding: 0 6px; border-radius: 6px; transition: color var(--t-1) ease; }
 .review-rate button[data-on] { color: var(--text); }
@@ -3561,7 +3567,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .feed-split { flex: 1; min-height: 0; display: flex; }
 .feed-col { flex: none; width: 320px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); /* edge: pane */ }
 .feed-col .list-bar { padding-inline: 16px; }
-.feed-col .list { padding-bottom: var(--mole-room); } /* the corner's button sits under its foot */
+.feed-col .list { padding-bottom: var(--mole-room); } /* the radio sits under its foot (D254) */
 .feed-read { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 /* A narrow list (beside a post, or in a small window) stands each post in two lines, so a long name never squeezes its title. */
 @container (max-width: 560px) {
@@ -3805,11 +3811,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-chip button { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; color: var(--faint); }
 .tutor-chip button:hover, .tutor-chip button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
 .tutor-general { margin: 6px 0 0; font: 600 11px/1.4 var(--label); color: var(--faint); }
-/* The tutor's mole (D492): a round button at the bottom left, where the floating tutor opens.
+/* The tutor's mole (D494, D168): a round button at the bottom right, where the floating tutor opens (Notion AI's bubble).
    Scrolling pages keep --mole-room at their foot so their last line
    can scroll clear of it. */
 .tutor-bubble {
-  position: fixed; left: 16px; bottom: 16px; z-index: 6; /* under the highlight popup (10) and floating panels */
+  position: fixed; right: 16px; bottom: 16px; z-index: 6; /* under the highlight popup (10) and floating panels */
   width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
   background: var(--bg-raised); box-shadow: var(--float);
 }
@@ -3817,10 +3823,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
   .tutor-bubble:hover { background: var(--bg-float); }
 }
 .tutor-bubble:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* The ambience radio (D254): the mole's twin at the bottom right; it opens five pads under the line that says
-   what plays. What holds that side (the docked tutor, a quiz panel) moves it over, as it does the panel's button. */
+/* The ambience radio (D254): the mole's twin at the bottom left; it opens five pads under the line that says
+   what plays. */
 .radio-orb {
-  position: fixed; right: 16px; bottom: 16px; z-index: 6;
+  position: fixed; left: 16px; bottom: 16px; z-index: 6;
   width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
   background: var(--bg-raised); box-shadow: var(--float); color: var(--faint); transition: transform var(--t-2) ease-out;
 }
@@ -3832,20 +3838,20 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-orb svg { display: block; fill: currentColor; }
 .radio-orb.playing, .radio-orb.playing:hover { color: var(--lamp); }
 .radio-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
-:root:not(:has(.review:not([hidden]))) .app.tutoring .radio-orb { right: calc(16px + var(--tutor-w, 0px)); }
-:root:not(:has(.review:not([hidden]))) .app:has(.quiz) .radio-orb { right: calc(424px + var(--tutor-w, 0px)); }
-/* There it stands over the page's own edge, so the source's lines end before it. */
-:root:not(.phone) :is(.app.tutoring .reader, .reader.quizzing) .reader-scroll > .page { margin-right: 52px; }
-/* A source with the sidebar folded: the reading column starts to the mole's right, never under him (F450). */
-:root:not(.phone) .app.collapsed .reader-scroll > .page { margin-left: max(52px, 50% - var(--measure) / 2 - var(--lead)); }
-/* In a narrow window he is smaller there, and so is the room kept for him: beside its note a source had 190 px of text. */
-@media (max-width: 879px) {
-  :root:not(.phone):has(.app.collapsed .reader) .tutor-bubble:not(.review *) { left: 12px; bottom: 12px; scale: 0.7; transform-origin: 0 100%; }
-  :root:not(.phone) .app.collapsed .reader-scroll > .page { margin-left: 16px; }
-  :root:not(.phone) .app.collapsed .reader-scroll > .page:not(.video) { padding-right: 24px; }
-  :root:not(.phone) .app.collapsed .reader-scroll .popup { max-width: calc(100% - 16px); }
+/* A source in a narrow window with the sidebar folded: the reading column starts at the window's edge, so the
+   radio's corner is over the first letters of its lines (F450). There it sits small in the top bar, after Forward. */
+@media (max-width: 1040px) {
+  :root:has(.app.collapsed .reader) .radio-orb { left: 170px; top: calc(var(--bar) - 1px); bottom: auto; transform: scale(0.5); transform-origin: 0 0; background: none; box-shadow: none; }
+  :root:has(.app.collapsed .reader) .radio-orb:hover { background: var(--bg-hover); }
+  .app.collapsed .reader-tools { gap: 3px; } /* room for it at the smallest window */
+  :root:has(.app.collapsed .reader) .radio-orb svg { transform: scale(2); } /* as big as Back and Forward beside it */
+  :root:has(.app.collapsed .reader) .radio-orb:active { transform: scale(0.48); }
 }
-:root:not(.phone) .app.collapsed .side-quest-back { left: 84px; max-width: min(460px, calc(100% - 104px)); }
+/* In a wider one the radio keeps its corner, so the source's lines (narrower beside a quiz panel) and the way back start after it. */
+@media (min-width: 1041px) {
+  :root:not(.phone) .app.collapsed .reader-scroll > .page { margin-left: max(52px, 50% - var(--measure) / 2 - var(--lead)); }
+  .app.collapsed .side-quest-back { left: 84px; max-width: min(460px, calc(100% - 104px)); }
+}
 .popover.radio { width: 300px; padding: 10px; }
 /* The set's display: what is on, for how long, and the sound itself moving. */
 .radio-now { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 12px 14px; border-radius: 10px; background: var(--bg-hover); color: var(--muted); font-size: 13px; font-weight: 500; line-height: 20px; }
@@ -3867,17 +3873,22 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 @keyframes radio-wait { 50% { opacity: 0.4; } }
 .radio-pad.missing { color: color-mix(in srgb, var(--faint) 45%, transparent); }
 @media (prefers-reduced-motion: reduce) { .radio-pad.loading svg { animation: none; } }
+/* A quiz panel holds that corner, so he and his chat stand to its left (the chat as far as the window has room),
+   and the source's lines end before him. */
+:root:not(.phone):not(:has(.review:not([hidden]))):has(.app .quiz) .tutor-bubble { right: 424px; }
+:root:not(.phone):not(:has(.review:not([hidden]))):has(.app .quiz) { --chat-right: min(424px, 100vw - 416px); }
+:root:not(.phone) .reader.quizzing .reader-scroll > .page { margin-right: 52px; }
 /* The lamp sits on the helmet, whose ink is the inverse of the page. */
 .mole { color: var(--text); }
 .tutor-bubble .mole { pointer-events: none; } /* The button alone owns the hit area, even mid-peek. */
 .mole-lamp { fill: light-dark(#ffb224, #b45f00); }
 /* The mole says a reply that landed while the tutor was closed (D159, after Cult UI's speech bubble): its first
-   lines in a raised bubble right of the mole, the tail a stair of 3px steps pointing at it. It grows out of the mole once. */
+   lines in a raised bubble left of the mole, the tail a stair of 3px steps pointing at it. It grows out of the mole once. */
 .mole-says {
-  position: fixed; left: 78px; bottom: 24px; z-index: 6; display: flex; align-items: flex-start; gap: 2px;
+  position: fixed; right: 78px; bottom: 24px; z-index: 6; display: flex; align-items: flex-start; gap: 2px;
   max-width: min(280px, calc(100vw - 112px)); padding: 7px 5px 7px 12px; border-radius: 12px;
   background: var(--bg-raised); box-shadow: var(--float);
-  transform-origin: 0 80%; animation: mole-says var(--t-3) var(--ease-out);
+  transform-origin: 100% 80%; animation: mole-says var(--t-3) var(--ease-out);
 }
 .mole-says-text { flex: 1; min-width: 0; padding: 0; text-align: left; font-size: 13px; line-height: 1.45; color: var(--text-read); overflow-wrap: anywhere; }
 /* The clamp is on the button's text: WebKit draws a clamped <button> whole. */
@@ -3885,10 +3896,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .mole-says-text:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
 .mole-says-x { flex: none; width: 20px; height: 20px; opacity: 0; }
 .mole-says:hover .mole-says-x, .mole-says-x:focus-visible { opacity: 1; }
-.mole-says-tail { position: absolute; left: -9px; bottom: 11px; fill: var(--bg-raised); }
+.mole-says-tail { position: absolute; right: -9px; bottom: 11px; fill: var(--bg-raised); }
 /* A reply waits while he recalls: its words could be the answer. */
 .app:has(.quiz) .mole-says { display: none; }
-@keyframes mole-says { from { opacity: 0; transform: translateX(-6px) scale(0.96); } }
+@keyframes mole-says { from { opacity: 0; transform: translateX(6px) scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .mole-says { animation: none; } }
 .app.tutoring .panel-toggle { right: calc(12px + var(--tutor-w, 0px)); }
 .tutor .ask-input .field { display: block; }
@@ -3954,14 +3965,14 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-mention-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tutor-mention-kind { flex: none; font: 600 11px/1 var(--label); color: var(--faint); }
 .tutor-mention-none { margin: 0; padding: 6px 10px; color: var(--muted); font-size: 13px; }
-/* Floating (Notion AI's default): a card over the bottom left corner, the page unmoved under it. */
+/* Floating (Notion AI's default): a card over the bottom right corner, the page unmoved under it. */
 .tutor.float {
-  position: fixed; left: 16px; bottom: 16px; z-index: 12; width: 400px; max-width: calc(100vw - 32px); height: min(600px, calc(100vh - 80px)); min-width: 0;
+  position: fixed; right: var(--chat-right, 16px); bottom: 16px; z-index: 12; width: 400px; max-width: calc(100vw - 32px); height: min(600px, calc(100vh - 80px)); min-width: 0;
   padding-top: 40px; border-radius: 12px; background: var(--bg-raised); box-shadow: var(--float);
 }
 .tutor.float .tutor-head { top: 8px; right: 8px; }
 /* The mole in Review (D363): his button and his chat sit over the keys bar, and a wide window
-   moves the exercise right of the chat, so nothing he is asking about is covered. */
+   moves the exercise left of the chat, so nothing he is asking about is covered. */
 .review .tutor-bubble { bottom: 54px; }
 .review .review-chat { bottom: 54px; height: min(600px, calc(100vh - 118px)); animation: card-in var(--t-3) var(--ease-out) both; }
 /* Over the ratings bar (D364), which is taller than the keys bar, and over its warning line when it has one. */
@@ -3970,11 +3981,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .review:has(.review-bar .review-guard) :is(.tutor-bubble, .review-chat) { bottom: 145px; }
 .review:has(.review-bar) .review-chat { height: min(600px, calc(100vh - 142px)); }
 .review:has(.review-bar .review-rate) .review-chat { height: min(600px, calc(100vh - 181px)); }
-.review-body { transition: padding-left var(--t-3) var(--ease-out); }
-/* With his chat open the column has only the right of the window, so it ends to the radio's left as well. */
-@media (min-width: 880px) { :root .review:has(.review-chat) :is(.review-body, .review-bar) { padding-left: 432px; padding-right: 76px; } }
-/* The answer row is wider than the column, so it needs the radio's room in a wider window. */
-@media (max-width: 1111px) { :where(:root:not(.phone)) .answer-bar:not(.quick *) { padding-right: 76px; } }
+.review-body { transition: padding-right var(--t-3) var(--ease-out); }
+/* With his chat open the column has only the left of the window, so it starts to the radio's right as well. */
+@media (min-width: 880px) { :root .review:has(.review-chat) :is(.review-body, .review-bar) { padding-right: 432px; padding-left: 76px; } }
 /* A suggested exercise in his bubble is set apart by its label and space, never a frame in a frame. */
 .review-chat .ask-card { padding: 0; border: 0; border-radius: 0; background: none; }
 @media (prefers-reduced-motion: reduce) { .review .review-chat { animation: none; } .review-body { transition: none; } }

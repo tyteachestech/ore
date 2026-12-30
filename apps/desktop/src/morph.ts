@@ -85,7 +85,7 @@ export function morph(change: () => void) {
   const now = new Set(document.querySelectorAll<HTMLElement>(PANES));
   /** Off the edge the pane sits on; the floating tutor shrinks to the mole it came from. */
   const away = (el: Element, box: DOMRect): Keyframe =>
-    el.matches(".float") ? { opacity: 0, transform: "scale(0.96)", transformOrigin: "0% 100%" } : floated && el.matches(".sidebar") ? { opacity: 0, transform: "translateX(-24px)" } : { transform: `translateX(${el.matches(".sidebar") ? -box.right : innerWidth - box.left}px)` };
+    el.matches(".float") ? { opacity: 0, transform: "scale(0.96)", transformOrigin: "100% 100%" } : floated && el.matches(".sidebar") ? { opacity: 0, transform: "translateX(-24px)" } : { transform: `translateX(${el.matches(".sidebar") ? -box.right : innerWidth - box.left}px)` };
   const rest: Keyframe = { opacity: 1, transform: "none" };
 
   for (const el of now) if (!open.has(el)) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));
