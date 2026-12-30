@@ -182,8 +182,16 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
+        const there = now(full);
         onDisk(p, () => writeAtomic(full, bytes));
-        at(p); // Its folder may have been swapped since: then this went into another one.
+        try {
+          at(p);
+        } catch (e) {
+          // Its folder was swapped since, so this went into another one. Left there, it would make that one look alive.
+          if (there) writeAtomic(full, there);
+          else unlinkSync(full);
+          throw e;
+        }
         see(p);
       }),
     remove: (p, before) =>

@@ -1286,7 +1286,7 @@ describe("a library that lost its files", () => {
       expect((await files.list()).filter((p) => p.startsWith("cards/")).map((p) => p.normalize("NFC"))).toEqual(["cards/STRAẞE.md"]);
     });
 
-    test("an exercise written as its folder is swapped is not taken for in", async () => {
+    test("an exercise written as its folder is swapped is not taken for in, nor left in the other one", async () => {
       const lib = await tempLibrary();
       const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
       await Bun.write(join(cards, "c0.md"), "old\n");
@@ -1297,6 +1297,7 @@ describe("a library that lost its files", () => {
         return 4;
       } });
       await expect(files.write("cards/c0.md", enc.encode("new\n"), before)).rejects.toThrow(LIBRARY_GONE);
+      expect(readdirSync(cards)).toEqual([]);
     });
 
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
