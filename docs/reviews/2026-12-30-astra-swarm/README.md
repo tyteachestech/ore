@@ -6,7 +6,7 @@ Tyler, 2026-12-30: swarms of Astra 6.3 agents that find and make improvements, s
 
 Three lead agents run at once, the Mac's limit (`docs/WORKFLOW.md`, "Mac load"). Each lead splits its area among helpers **inside its own process**, so the swarm is wide without more browsers or programs on the Mac.
 
-1. **Hunt** (`hunt/`): eleven areas. In each, two helpers search the same ground without seeing each other's notes. What both find is likely real; how little they overlap says how much is left.
+1. **Hunt** (`hunt/`): ten areas on the Mac, and imports from fresh sites in the cloud (`hunt/imports-prompt.md`), because the testers there have no internet. In each, two helpers search the same ground without seeing each other's notes. What both find is likely real; how little they overlap says how much is left.
 2. **Check** (`check/`): a fresh agent tries to prove each finding wrong. A finding survives only with something that fails today: a red script, a measured number, a pair of shots.
 3. **Fix** (`fix/`): one agent per area, in a worktree of its own, writes the failing test, then the smallest fix. It can't commit.
 4. **Judge** (Claude): reads every line, runs `/code-review`, ships small PRs by theme with `bun run ship --reviewed`, label `swarm:astra`.
@@ -26,6 +26,10 @@ Three lead agents run at once, the Mac's limit (`docs/WORKFLOW.md`, "Mac load").
 | Motion on something that already changes, from the motion tokens | | |
 
 A pitch needs all three: a real screen before and after, every must-have in `what-ore-optimizes-for.md` passed or explained, and the checker unable to name a learner it makes worse. At most three reach him.
+
+## What the testers can reach
+
+Their own worktree to write in, the pages served for them, and nothing else: no internet, none of Tyler's connected accounts, app tools, sign-ins or keys (`codexCommand` in `sweep.ts`). They can still read files on the Mac, so every report is read before it is pushed.
 
 ## Running it
 

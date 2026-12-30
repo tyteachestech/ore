@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { cp } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { CODEX_BARE } from "../../../packages/core/src/ai/adapter";
 import { check, clean, killTree, MAX_TESTERS } from "./mac-load";
 
 /** `from` (a library folder) is copied as the tester's library in place of a seed: an older Ore's library, a real one's copy. */
@@ -31,12 +32,18 @@ export async function copyLibrary(from: string, lib: string) {
 /** How a tester's library is made, as the plan says it: a folder it is copied from, or its seed. */
 export const seedLabel = (t: Tester) => (t.from ? `from ${t.from}` : `seed ${t.seed}${t.scale ? ` ×${t.scale}` : ""}`);
 
-/** The command that starts a tester, before its prompt. `settings` is sweep.json's `codex`. Tyler's own Codex config
- *  stays out: its MCP servers (computer use, Raycast) run outside the sandbox, and testers read strangers' pages. */
+/** What a tester's shell may reach: the pages served for it here and nothing else, with no sign-in or key in sight. */
+const CLOSED = [
+  "web_search=disabled",
+  'features.network_proxy={enabled=true,allow_local_binding=true,domains={"localhost"="allow","127.0.0.1"="allow","::1"="allow"}}',
+  'shell_environment_policy={filters={"*TOKEN*"="exclude","*KEY*"="exclude","*SECRET*"="exclude","CLAUDE*"="exclude"},set={ZDOTDIR="/var/empty"}}',
+];
+
+/** The command that starts a tester, before its prompt. `settings` is sweep.json's `codex`. */
 export function codexCommand(settings: Record<string, string | number | boolean>, root: string): string[] {
   const { model, ...rest } = { model: "gpt-6.3-astra", model_reasoning_effort: "high", ...settings };
-  return ["codex", "exec", "--ignore-user-config", "-m", String(model), ...Object.entries(rest).flatMap(([k, v]) => ["-c", `${k}=${v}`]),
-    "-c", "sandbox_workspace_write.network_access=true", "--sandbox", "workspace-write", "-C", root];
+  const all = [...Object.entries(rest).map(([k, v]) => `${k}=${v}`), ...CLOSED, "sandbox_workspace_write.network_access=true"];
+  return ["codex", "exec", ...CODEX_BARE, "-m", String(model), ...all.flatMap((c) => ["-c", c]), "--sandbox", "workspace-write", "-C", root];
 }
 
 // Ports WebKit refuses to load (the Fetch standard's "bad ports"; 1723 cost sweep 4 a restart of its setup).

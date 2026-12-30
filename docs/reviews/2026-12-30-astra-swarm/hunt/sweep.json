@@ -5,7 +5,6 @@
     { "name": "state", "seed": "none" },
     { "name": "day", "seed": "big" },
     { "name": "parity", "seed": "none" },
-    { "name": "imports", "seed": "none" },
     { "name": "speed", "seed": "big" },
     { "name": "motion", "seed": "seed" },
     { "name": "looks", "seed": "intl" },

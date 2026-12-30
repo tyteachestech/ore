@@ -216,6 +216,19 @@ export function partialReply(json: string): string | null {
  *  Tyler's Mac 21 MCP servers added ~360k input tokens (~$1.45) to each grade. Ore's tasks need none. */
 const CLAUDE_BARE = ["--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""];
 
+/** The same for `codex exec`, where it matters more: his MCP servers and his ChatGPT account's connectors (mail, files,
+ *  the screen) run outside Codex's sandbox, and these calls read text from strangers' pages. Leaving out his config
+ *  drops the servers; the account's apps and Codex's own app tools come on by default and are turned off by name.
+ *  Measured on Tyler's Mac, Codex 0.178.0 (2026-12-30): 1,353 tools listed with his config left out alone, none with these.
+ *  `bun run sweep` starts its testers with the same. */
+export const CODEX_BARE = [
+  "--ignore-user-config",
+  ...["apps", "plugins", "remote_plugin", "plugin_sharing", "computer_use", "browser_use", "browser_use_external", "browser_use_full_cdp_access",
+    "in_app_browser", "in_app_local_automation", "hooks", "memories", "chronicle", "image_generation", "tool_suggest",
+    "skill_mcp_dependency_install", "realtime_conversation", "shell_snapshot"].flatMap((f) => ["-c", `features.${f}=false`]),
+  "-c", "skills.include_instructions=false", "-c", "approval_policy=never", "-c", "allow_login_shell=false",
+];
+
 const SIGN_IN = { claude: "Run `claude` and /login, or pick Codex in Settings → AI.", codex: "Run `codex login`, or pick Claude in Settings → AI." };
 const OTHER = { claude: "Codex", codex: "Claude" };
 /** The next step for a vendor error he can act on: signing in, no connection, out of usage, the vendor's servers
@@ -423,11 +436,19 @@ export function codexWebSeen(stdout: string): WebSeen {
   return seen;
 }
 
-function codexConfiguredModel(): string | undefined {
+/** A setting at the top of his Codex config, which `CODEX_BARE` leaves unread. */
+function codexSetting(key: "model" | "model_reasoning_effort"): string | undefined {
   const p = join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "config.toml");
   if (!existsSync(p)) return undefined;
   const top = readFileSync(p, "utf8").split(/^\[/m)[0]!;
-  return top.match(/^model\s*=\s*"([^"]+)"/m)?.[1];
+  return top.match(new RegExp(`^${key}\\s*=\\s*"([^"]+)"`, "m"))?.[1];
+}
+const codexConfiguredModel = () => codexSetting("model");
+
+/** What every `codex exec` Ore starts begins with: none of his tools, but still the model and effort he set there. */
+function codexBare(model: string | undefined): string[] {
+  const m = model ?? codexConfiguredModel(), effort = codexSetting("model_reasoning_effort");
+  return [...CODEX_BARE, ...(m ? ["-m", m] : []), ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : [])];
 }
 
 /** The thread a `codex exec --json` run started, which `exec resume` picks up. */
@@ -451,7 +472,7 @@ async function runCodex(system: string, message: string, schema: object, task: A
     bin, ...(task.web ? ["--search"] : []), "exec",
     "--json", "--output-schema", schemaPath, "-o", outPath,
     "--skip-git-repo-check", ...(task.session ? [] : ["--ephemeral"]), "-s", "read-only", "-C", task.cwd,
-    ...(model ? ["-m", model] : []),
+    ...codexBare(model),
     // A thread picked up again already holds the instructions (as `runChatTurn` resumes one, D61).
     ...(resume ? ["resume", resume] : []), piped ? "-" : prompt,
   ];
@@ -607,7 +628,7 @@ export async function runChatTurn(lib: Library, a: { prompt: PromptName; system:
   const piped = Buffer.byteLength(message) > ARG_BYTES;
   const cmd = [
     bin, "exec", "--json", "--output-schema", schemaPath, "-o", outPath,
-    "--skip-git-repo-check", "-s", "read-only", "-C", a.cwd, ...(model ? ["-m", model] : []),
+    "--skip-git-repo-check", "-s", "read-only", "-C", a.cwd, ...codexBare(model),
     ...(a.session ? ["resume", a.session] : []), piped ? "-" : message,
   ];
   try {
