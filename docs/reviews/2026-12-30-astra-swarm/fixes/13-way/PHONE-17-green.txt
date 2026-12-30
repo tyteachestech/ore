@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-navigation.test.ts:
+(pass) PHONE-17 Back retraces skill note links and a missing skill leaves the note open [328.22ms]
+
+ 1 pass
+ 1 filtered out
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [2.90s]

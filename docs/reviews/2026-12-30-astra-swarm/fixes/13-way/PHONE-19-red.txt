@@ -1,0 +1,54 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-navigation.test.ts:
+11 | ] as const) test(`PHONE-${id} ${name}`, async () => {
+12 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/phone-navigation.tsx"), id], {
+13 |     env: { ...process.env, VITE_PHONE: "1" }, stdout: "pipe", stderr: "pipe",
+14 |   });
+15 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+16 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 123 |     scroll(230);
++ 124 |     await click(".phone-which button:last-child");
++ 125 |     scroll(1080);
++ 126 |     await act(async () => root.render(null));
++ 127 |     await act(async () => root.render(<HintProvider><PhoneApp /></HintProvider>));
++ 128 |     assert.equal(selected(), "Done");
++                  ^
++ AssertionError: Expected values to be strictly equal:
++ 
++ 'To read' !== 'Done'
++ 
++  generatedMessage: true,
++      actual: "To read",
++    expected: "Done",
++    operator: "strictEqual",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at ~/Developer/ore-swarm-fix-8/apps/desktop/test/fixtures/phone-navigation.tsx:128:12
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 26
+
+      at <anonymous> (~/Developer/ore-swarm-fix-8/apps/desktop/test/phone-navigation.test.ts:16:51)
+(fail) PHONE-19 Sources reopens Done at its own offset and defaults old places to To read [635.56ms]
+
+ 0 pass
+ 4 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [691.00ms]

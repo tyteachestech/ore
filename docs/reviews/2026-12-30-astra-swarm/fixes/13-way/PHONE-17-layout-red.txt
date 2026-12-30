@@ -1,0 +1,14 @@
+Injected apps/desktop/src/phone/PhoneApp.tsx
+Injected apps/desktop/src/Palette.tsx
+Injected apps/desktop/src/phone/drag.ts
+Injected apps/desktop/src/skill/SkillHome.tsx
+Error clearance -24
+AssertionError [ERR_ASSERTION]: Missing-link message must clear the note toolbar
+    at check (~/Developer/ore-swarm-fix-8/codex-out/fix-way/pine-skill-back.cjs:46:240)
+    at async ~/Developer/ore-swarm-fix-8/codex-out/fix-way/pine-skill-back.cjs:63:69 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}

@@ -1,0 +1,51 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-navigation.test.ts:
+13 | ] as const) test(`PHONE-${id} ${name}`, async () => {
+14 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/phone-navigation.tsx"), id], {
+15 |     env: { ...process.env, VITE_PHONE: "1" }, stdout: "pipe", stderr: "pipe",
+16 |   });
+17 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+18 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 176 |       });
++ 177 |     };
++ 178 |     const handle = reader.appendChild(document.createElement("div"));
++ 179 |     handle.className = "grab-edge start";
++ 180 |     await swipe(handle, 24, 185);
++ 181 |     assert.ok(reader.isConnected, "moving the start handle went Back");
++                  ^
++ AssertionError: moving the start handle went Back
++  generatedMessage: false,
++      actual: false,
++    expected: true,
++    operator: "==",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at ~/Developer/ore-swarm-fix-8/apps/desktop/test/fixtures/phone-navigation.tsx:181:12
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 23
+
+      at <anonymous> (~/Developer/ore-swarm-fix-8/apps/desktop/test/phone-navigation.test.ts:18:51)
+(fail) PHONE-24 highlight handles keep their drags while either screen edge still navigates [616.40ms]
+
+ 0 pass
+ 6 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [724.00ms]

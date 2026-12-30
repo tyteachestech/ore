@@ -1,0 +1,54 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-navigation.test.ts:
+12 | ] as const) test(`PHONE-${id} ${name}`, async () => {
+13 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/phone-navigation.tsx"), id], {
+14 |     env: { ...process.env, VITE_PHONE: "1" }, stdout: "pipe", stderr: "pipe",
+15 |   });
+16 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+17 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 148 |     await act(async () => {
++ 149 |       Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")!.set!.call(input, "Botany");
++ 150 |       input.dispatchEvent(new Event("input", { bubbles: true }));
++ 151 |     });
++ 152 |     assert.match(search.textContent!, /Botany guide/);
++ 153 |     assert.match(search.textContent!, /Loading skills/);
++                  ^
++ AssertionError: The input did not match the regular expression /Loading skills/. Input:
++ 
++ 'SearchCancelSourcesBotany guide↵ OpenEsc Clear'
++ 
++  generatedMessage: true,
++      actual: "SearchCancelSourcesBotany guide↵ OpenEsc Clear",
++    expected: /Loading skills/,
++    operator: "match",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at ~/Developer/ore-swarm-fix-8/apps/desktop/test/fixtures/phone-navigation.tsx:153:12
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 26
+
+      at <anonymous> (~/Developer/ore-swarm-fix-8/apps/desktop/test/phone-navigation.test.ts:17:51)
+(fail) PHONE-20 Search keeps sources visible through a skills wait, failure and one retry [784.97ms]
+
+ 0 pass
+ 5 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [891.00ms]

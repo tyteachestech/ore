@@ -1,0 +1,53 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-navigation.test.ts:
+ 7 | ] as const) test(`PHONE-${id} ${name}`, async () => {
+ 8 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/phone-navigation.tsx"), id], {
+ 9 |     env: { ...process.env, VITE_PHONE: "1" }, stdout: "pipe", stderr: "pipe",
+10 |   });
+11 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+12 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 38 |   await act(async () => root.render(<HintProvider><PhoneApp /></HintProvider>));
++ 39 |   if (process.argv[2] === "07") {
++ 40 |     const screen = document.querySelector(".phone-skill")!.closest(".phone-full")!;
++ 41 |     await click(".phone-skill button");
++ 42 |     assert.ok(document.querySelector(".phone-source"));
++ 43 |     assert.equal(page.blocked, true, "the skill must ignore window shortcuts behind the Reader");
++                 ^
++ AssertionError: the skill must ignore window shortcuts behind the Reader
++ 
++ false !== true
++ 
++  generatedMessage: false,
++      actual: false,
++    expected: true,
++    operator: "strictEqual",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at ~/Developer/ore-swarm-fix-8/apps/desktop/test/fixtures/phone-navigation.tsx:43:12
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 26
+
+      at <anonymous> (~/Developer/ore-swarm-fix-8/apps/desktop/test/phone-navigation.test.ts:12:51)
+(fail) PHONE-07 the Reader takes focus and shortcuts away from the skill until Back [259.86ms]
+
+ 0 pass
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [286.00ms]

@@ -1,0 +1,60 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-navigation.test.ts:
+ 8 | ] as const) test(`PHONE-${id} ${name}`, async () => {
+ 9 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/phone-navigation.tsx"), id], {
+10 |     env: { ...process.env, VITE_PHONE: "1" }, stdout: "pipe", stderr: "pipe",
+11 |   });
+12 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+13 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 61 |     assert.equal(page.skill.id, "trees");
++ 62 |     await note();
++ 63 |     await link("fruit");
++ 64 |     assert.equal(page.skill.id, "fruit");
++ 65 |     await back();
++ 66 |     assert.deepEqual([place().skill, place().skillSub], ["trees", "note"]);
++                 ^
++ AssertionError: Expected values to be strictly deep-equal:
++ + actual - expected
++ 
++   [
++ +   null,
++ +   null
++ -   'trees',
++ -   'note'
++   ]
++ 
++  generatedMessage: true,
++      actual: [ null, null ],
++    expected: [ "trees", "note" ],
++    operator: "deepStrictEqual",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at ~/Developer/ore-swarm-fix-8/apps/desktop/test/fixtures/phone-navigation.tsx:66:12
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 32
+
+      at <anonymous> (~/Developer/ore-swarm-fix-8/apps/desktop/test/phone-navigation.test.ts:13:51)
+(fail) PHONE-17 Back retraces skill note links and a missing skill leaves the note open [400.72ms]
+
+ 0 pass
+ 1 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [446.00ms]
