@@ -1,0 +1,82 @@
+{
+  "before": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 10,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:04:09.390Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare an assistant with and without yesterday’s notes",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      },
+      {
+        "ts": "2026-12-31T13:00:29.739Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "I could recall the control case, but not the details of the second project.",
+        "when": "I run tomorrow’s demo",
+        "line": {
+          "text": "Before your next demo, jot down the details you couldn’t recall about the second project. Keep that list for yourself so you can check both answers against it.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  },
+  "saved": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 12,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2027-01-05T13:00:02.920Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Ask it for a direct quotation before trusting a project name",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      },
+      {
+        "ts": "2026-12-31T13:00:29.739Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "I could recall the control case, but not the details of the second project.",
+        "when": "I run tomorrow’s demo",
+        "line": {
+          "text": "Before your next demo, jot down the details you couldn’t recall about the second project. Keep that list for yourself so you can check both answers against it.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      },
+      {
+        "ts": "2027-01-05T13:00:01.811Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "The assistant guessed a plausible name. I checked it against the original notebook.",
+        "when": "I run tomorrow’s demo"
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  }
+}

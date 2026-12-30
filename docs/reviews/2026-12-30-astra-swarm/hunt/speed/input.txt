@@ -1,0 +1,157 @@
+// Browser functions only. Lead loads via page.addInitScript({path:'codex-out/speed/input.txt'}).
+// Call with page.evaluate(trial => speedInput.release(trial), false), etc.
+(() => {
+  const $ = s => document.querySelector(s);
+  const pause = ms => new Promise(done => setTimeout(done, ms));
+  const frame = () => new Promise(done => requestAnimationFrame(done));
+  async function until(check) {
+    const t = performance.now();
+    do {
+      await frame();
+      if (check()) { await pause(0); return performance.now(); }
+    } while (performance.now() < t + 3500);
+    throw Error('Result missing: ' + check);
+  }
+  window.speedInput = {
+    // Run on a fully open iPhone source. Same press and selection as the F2374 guard.
+    async release(trial) {
+      const p = $('.phone-reader .doc .slab:not(.away) p');
+      const t = document.createTreeWalker(p, 4).nextNode();
+      const sel = getSelection();
+      document.dispatchEvent(new Event('touchstart'));
+      sel.setBaseAndExtent(t, 0, t, Math.max(1,t.data.indexOf(' ')));
+      await pause(500);
+      if ($('.touch-highlight') || sel.isCollapsed) throw Error('No stable selection under the press');
+      const end = Object.assign(new Event('touchend'), {touches:[]});
+      const native = window.setTimeout;
+      let deferred = 0;
+      window.setTimeout = function(fn, delay, ...rest) {
+        if (delay === 300) { deferred++; if (trial) delay = 0; }
+        return native.call(window,fn,delay,...rest);
+      };
+      const start = performance.now();
+      try { document.dispatchEvent(end); } finally { window.setTimeout = native; }
+      const ms = await until(() => $('.touch-highlight')?.offsetWidth) - start;
+      if (sel.isCollapsed || deferred !== 1) throw Error('Recheck the selected word or lift timer');
+      sel.removeAllRanges();
+      await until(() => !$('.touch-highlight'));
+      return {trial, ms, deferred};
+    },
+    // Open a skill note on Mac at 1280x800. One warm-up loads the lazy chunk. No drawing is written.
+    async drawing(trial) {
+      if (innerWidth !== 1280 || innerHeight !== 800) throw Error('Check Mac viewport');
+      const elements = Array.from({length:208},(_,i) => {
+        const x = (i%26)*204, y = Math.floor(i/26)*96;
+        return [{id:'b'+i,type:'rectangle',x,y,width:164,height:48},
+          {id:'l'+i,type:'text',x:x+32,y:y+12,width:100,height:25,text:'Concept '+i,fontSize:20,lineHeight:1.25,containerId:'b'+i,textAlign:'center'}];
+      }).flat();
+      const detail = {name:'study',dom:$('.skill-page .ProseMirror'),scene:{elements,files:{}},byKey:true,edit(){}};
+      if (!detail.dom) throw Error('Open a skill first');
+      const event = new CustomEvent('ore:diagram-open',{detail});
+      const min = Math.min, proto = CanvasRenderingContext2D.prototype, native = proto.measureText;
+      let calls = 0, matched = 0, result;
+      proto.measureText = function(t) { calls++; return native.call(this,t); };
+      // In a 48px-high rectangle one line must fit in 42px. Skip only impossible sizes on the same 0.5px grid.
+      Math.min = function(...a) {
+        const original = min(...a);
+        if (a.length !== 3 || a[0] !== 876/5264 || a[1] !== 630/720 || a[2] !== 1.4) return original;
+        matched++;
+        Math.min = min;
+        const want = 13/original;
+        return trial ? 13/(want - Math.ceil((want - 42/1.25)*2)/2) : original;
+      };
+      try {
+        const start = performance.now();
+        window.dispatchEvent(event);
+        const ms = await until(() => $('.focus-art .focus-el')) - start;
+        const svg = $('.focus-art').outerHTML;
+        if (!trial) this.original = svg;
+        if (matched !== 1 || svg !== this.original) throw Error('No exact match to unmodified scene');
+        result = {trial,ms,calls,matched,shapes:document.querySelectorAll('.focus-el').length,bytes:svg.length};
+      } finally { Math.min = min; proto.measureText = native; }
+      $('.focus [aria-label="Back to the note"]').click();
+      await until(() => !$('.focus-art'));
+      return result;
+    },
+    // Run before opening Learning, then type a character at the end and allow the save to settle before leave().
+    note() {
+      const text = Array.from({length:800},(_,i) => 'Idea '+i+' has its own short paragraph about making examples.').join('\n\n')+'\n';
+      window.__ORE_REPLY = {...window.__ORE_REPLY,notes:{dir:'',text}};
+    },
+    async leave(trial) {
+      const e = $('.skill-page .ProseMirror'), h = e.closest('.note-editor');
+      let fiber = h[Object.keys(h).find(k=>k.startsWith('__reactFiber$'))];
+      while(fiber && !fiber.memoizedProps?.pull?.current) fiber = fiber.return;
+      const pull = fiber?.memoizedProps.pull, read = pull?.current;
+      const doc = e.pmViewDesc?.node;
+      if (!read || !doc || doc.childCount !== 800) throw Error('Expected 800 loaded paragraphs and the live note reader');
+      // Simulate remembering the current immutable document's serialized value at autosave.
+      const saved = read();
+      if (saved === window.__ORE_REPLY.notes.text) throw Error('Type one letter at the end first');
+      let reads=0, serializations=0, matrices=0;
+      const counted = () => {
+        reads++;
+        if (trial && e.pmViewDesc?.node === doc) return saved;
+        serializations++;
+        const text = read();
+        if (text !== saved) throw Error('Document unexpectedly changed');
+        return text;
+      };
+      // During passive cleanup the editor checks whether its reader is still installed by identity.
+      let live = read;
+      Object.defineProperty(pull,'current',{configurable:true,enumerable:true,get:()=>e.isConnected && live===read ? counted : live,set:v=>{live=v;}});
+      const home = [...document.querySelectorAll('.sidebar .side-main')].find(b=>b.textContent.trim()==='Home');
+      const native = Array.from;
+      Array.from = function(a,...args) {
+        if (a?.length === 801 && a.constructor === Object) matrices++;
+        return native.call(this,a,...args);
+      };
+      try {
+        const start=performance.now();
+        home.click();
+        const ms=await until(() => $('.home .home-go')?.offsetWidth) - start;
+        return {trial,ms,reads,serializations,matrices};
+      } finally {
+        Array.from = native;
+        Object.defineProperty(pull,'current',{configurable:true,enumerable:true,writable:true,value:live});
+      }
+    },
+    // Mac flat long source, prior to opening. No persistent source edits.
+    book() {
+      const body=Array.from({length:8000},(_,i)=>'Paragraph '+i+'. Explain the cause of this event, and work through an example.').join('\n\n');
+      window.__ORE_EDIT={...window.__ORE_EDIT,show:d=>({...d,body,annotations:[]})};
+    },
+    // After .reader-scroll[data-whole] settles at the top. Alternate between 440 and 660px. Compare stopped offsets.
+    async scroll(trial,y) {
+      const sc = $('.reader-scroll[data-whole]'), doc = $('article.doc');
+      if (!sc || sc.scrollTop===y || !doc.querySelector('.slab.away')) throw Error('Need a ready long book and a new target');
+      const q=doc.querySelectorAll, proto=Element.prototype, box=proto.getBoundingClientRect, set=Storage.prototype.setItem;
+      let reads=0, parked=0, blocks=0, at=0, done=0, stopped='';
+      proto.getBoundingClientRect=function() {
+        reads++;
+        if (this.classList.contains('away')) parked++;
+        return box.call(this);
+      };
+      doc.querySelectorAll=function(s) {
+        if(s!=='p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th') return q.call(this,s);
+        at=performance.now();
+        const nodes=trial?[...q.call(this,'.slab:not(.away)')].flatMap(e=>[...q.call(e,s)]):q.call(this,s);
+        blocks=nodes.length;
+        return nodes;
+      };
+      Storage.prototype.setItem=function(k,v) {
+        if(k.startsWith('ore.stopped.')) { done=performance.now(); stopped=v; }
+        return set.call(this,k,v);
+      };
+      try {
+        const start=performance.now();
+        sc.scrollTop=y;
+        const ms=await until(()=>sc.scrollTop===y)-start;
+        const firstReads=reads;
+        await until(()=>!!done);
+        if(!at) throw Error('Expected noteReached()');
+        return {trial,ms,firstReads,reads,parked,blocks,saveWork:done-at,stopped};
+      } finally { delete doc.querySelectorAll; proto.getBoundingClientRect=box; Storage.prototype.setItem=set; }
+    }
+  };
+})();

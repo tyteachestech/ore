@@ -1,0 +1,43 @@
+{
+  "saved": {
+    "id": "01MBDWEMEXXR6MX46WKYMDW04C",
+    "rev": 2,
+    "item": "01MBDWEMCH2NRNSWPV8F0369KN",
+    "ts": "2027-01-03T13:40:05.338Z",
+    "intent": "apply",
+    "exact": "Ask for a prediction before showing the answer",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 46,
+    "note": "Ask for a prediction before showing the answer",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2027-01-03T13:40:05.338Z",
+        "plan": "Ask for a prediction before showing the answer",
+        "when": "I teach a demo"
+      }
+    ],
+    "when": "I teach a demo",
+    "point": true
+  },
+  "after": {
+    "id": "01MBDWEMEXXR6MX46WKYMDW04C",
+    "rev": 4,
+    "item": "01MBDWEMCH2NRNSWPV8F0369KN",
+    "ts": "2027-01-03T13:40:06.870Z",
+    "intent": "apply",
+    "exact": "Ask for a prediction before showing the answer",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 46,
+    "note": "Ask for a prediction before showing the answer",
+    "status": "open",
+    "uses": [],
+    "when": "I teach a demo",
+    "point": true
+  },
+  "ui": "Logged a use of your try"
+}

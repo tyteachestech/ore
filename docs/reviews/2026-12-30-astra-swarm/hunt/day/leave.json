@@ -1,0 +1,190 @@
+{
+  "before": {
+    "id": "01MB64D0TA712H00D52MSZ3EBD",
+    "rev": 2,
+    "item": "01MB645P7H2S7BGYFSR05ETDJD",
+    "ts": "2026-12-31T13:25:03.096Z",
+    "intent": "card",
+    "marks": [
+      "card"
+    ],
+    "questionStatus": "open",
+    "tryStatus": "open",
+    "exact": "Ask for the exact words",
+    "prefix": "e trial isn’t enough evidence.\n\n",
+    "suffix": " in the source to check the answ",
+    "start": 107,
+    "end": 130,
+    "status": "open"
+  },
+  "undo": {
+    "id": "01MB64D0TA712H00D52MSZ3EBD",
+    "rev": 3,
+    "item": "01MB645P7H2S7BGYFSR05ETDJD",
+    "ts": "2026-12-31T13:25:06.091Z",
+    "intent": "keep",
+    "marks": [],
+    "questionStatus": "open",
+    "tryStatus": "open",
+    "exact": "Ask for the exact words",
+    "prefix": "e trial isn’t enough evidence.\n\n",
+    "suffix": " in the source to check the answ",
+    "start": 107,
+    "end": 130,
+    "status": "open"
+  },
+  "doc": "---\nid: 01MB645P7H2S7BGYFSR05ETDJD\ntype: markdown\ntitle: Retrieval field test B\ncaptured_at: 2026-12-31T13:21:02.705Z\ntext_sha256: 305302ba1a2a3b38f66d42cf42b80fc178b55af70fd245168b864177b03b08e8\nstatus: done\nfinished_at: 2026-12-31T13:25:04.184Z\npinned_at: 2026-12-31T13:25:02.173Z\nopened_at: 2026-12-31T13:23:01.629Z\nskills:\n  - ai\ntopics:\n  - retrieval-evaluation\nprequestions:\n  - q: An AI prompt works well on one project. How would you test whether that success carries over to other projects?\n  - q: What could you ask an AI assistant to include in its answer so you can check it against the original document?\nenriched_at: 2026-12-31T13:21:17.386Z\nai:\n  vendor: codex\n  model: gpt-6.3-astra\n  prompt_version: enrich@20\n---\n# Retrieval field test B\n\nWe used the same prompt with a second project. One trial isn’t enough evidence.\n\nAsk for the exact words in the source to check the answer.\n",
+  "args": [
+    [
+      "recall-part",
+      "ai",
+      "--list"
+    ],
+    [
+      "notes",
+      "--skill=ai"
+    ],
+    [
+      "backlinks",
+      "--skill=ai"
+    ],
+    [
+      "tries",
+      "--skill=ai",
+      "--with-status"
+    ],
+    [
+      "stats",
+      "--skill=ai"
+    ],
+    [
+      "ls",
+      "--cached",
+      "--all"
+    ],
+    [
+      "skills"
+    ],
+    [
+      "settings"
+    ],
+    [
+      "questions",
+      "--skill=ai",
+      "--with-status"
+    ],
+    [
+      "ls",
+      "--all"
+    ],
+    [
+      "show",
+      "01MB645P7H2S7BGYFSR05ETDJD",
+      "--annotations"
+    ],
+    [
+      "opened",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "notes",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "ls",
+      "--ids",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "ls",
+      "--ids",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "backlinks",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "inbox",
+      "--import"
+    ],
+    [
+      "pin",
+      "01MB645P7H2S7BGYFSR05ETDJD",
+      "--at",
+      "2026-12-31T13:25:02.173Z"
+    ],
+    [
+      "ls",
+      "--ids",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "ls",
+      "--ids",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "highlight",
+      "01MB645P7H2S7BGYFSR05ETDJD",
+      "--exact=Ask for the exact words",
+      "--intent",
+      "keep",
+      "--start",
+      "107"
+    ],
+    [
+      "sync",
+      "status"
+    ],
+    [
+      "settings"
+    ],
+    [
+      "annotate",
+      "01MB64D0TA712H00D52MSZ3EBD",
+      "--mark",
+      "card",
+      "--enabled",
+      "true"
+    ],
+    [
+      "status",
+      "01MB645P7H2S7BGYFSR05ETDJD",
+      "done"
+    ],
+    [
+      "ls",
+      "--ids",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "show",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "ls",
+      "--ids",
+      "01MB645P7H2S7BGYFSR05ETDJD"
+    ],
+    [
+      "today"
+    ],
+    [
+      "due",
+      "--skill=habits",
+      "--limit=3"
+    ],
+    [
+      "annotate",
+      "01MB64D0TA712H00D52MSZ3EBD",
+      "--mark",
+      "card",
+      "--enabled",
+      "false"
+    ],
+    [
+      "today"
+    ]
+  ]
+}

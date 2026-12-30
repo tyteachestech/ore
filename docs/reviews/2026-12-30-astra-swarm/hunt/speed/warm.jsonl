@@ -1,0 +1,10 @@
+{"phone":false,"trial":false,"name":"reopen","ms":174,"raf":150,"frames":2,"max":97,"commit":1,"reads":6,"call":4,"resize":1,"log":[["today",120,null,null],["ls --cached --all",122,null,null],["ls --all",122,null,null],["skills",122,null,null]],"i":0}
+{"phone":false,"trial":false,"name":"reopen","ms":170,"raf":150,"frames":2,"max":96,"commit":1,"reads":6,"call":4,"resize":1,"log":[["today",122,null,null],["ls --cached --all",124,null,null],["ls --all",124,null,null],["skills",124,null,null]],"i":1}
+{"phone":false,"trial":false,"name":"reopen","ms":167,"raf":148,"frames":2,"max":95,"commit":1,"reads":6,"call":4,"resize":1,"log":[["today",120,null,null],["ls --cached --all",122,null,null],["ls --all",122,null,null],["skills",122,null,null]],"i":2}
+{"phone":false,"trial":false,"name":"reopen","ms":168,"raf":148,"frames":2,"max":95,"commit":1,"reads":6,"call":4,"resize":1,"log":[["today",119,null,null],["ls --cached --all",121,null,null],["ls --all",121,null,null],["skills",121,null,null]],"i":3}
+{"phone":false,"trial":false,"name":"reopen","ms":171,"raf":151,"frames":2,"max":97,"commit":1,"reads":6,"call":4,"resize":1,"log":[["today",122,null,null],["ls --cached --all",124,null,null],["ls --all",124,null,null],["skills",124,null,null]],"i":4}
+{"phone":true,"trial":false,"name":"reopen","ms":287,"raf":275,"frames":10,"max":121,"commit":1,"reads":0,"call":0,"resize":0,"log":[],"i":0}
+{"phone":true,"trial":false,"name":"reopen","ms":285,"raf":273,"frames":11,"max":119,"commit":1,"reads":0,"call":0,"resize":0,"log":[],"i":1}
+{"phone":true,"trial":false,"name":"reopen","ms":352,"raf":339,"frames":15,"max":117,"commit":1,"reads":0,"call":0,"resize":0,"log":[],"i":2}
+{"phone":true,"trial":false,"name":"reopen","ms":312,"raf":299,"frames":12,"max":129,"commit":1,"reads":0,"call":0,"resize":0,"log":[],"i":3}
+{"phone":true,"trial":false,"name":"reopen","ms":287,"raf":275,"frames":11,"max":115,"commit":1,"reads":0,"call":0,"resize":0,"log":[],"i":4}

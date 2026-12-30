@@ -1,0 +1,70 @@
+{
+  "before": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 1,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-30T18:33:01.899Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare an assistant with and without yesterday’s notes",
+    "status": "open",
+    "when": "I run tomorrow’s demo",
+    "point": true
+  },
+  "yes": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 2,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:00:25.843Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare an assistant with and without yesterday’s notes",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  },
+  "after": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 3,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:00:29.739Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare the same prompt on a different project",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      },
+      {
+        "ts": "2026-12-31T13:00:29.739Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "The assistant remembered the project only with notes.",
+        "when": "I run tomorrow’s demo"
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  }
+}

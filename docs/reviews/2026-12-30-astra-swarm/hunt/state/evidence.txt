@@ -1,0 +1,1674 @@
+
+### state_probe elm-answer
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+After saving ## Openings
+
+- Open with a question.
+After Undo ## Openings
+
+85 |   console.log("After saving", getNotes(lib, ref).text);
+86 |   assert.equal(getNotes(lib, ref).text, before, "The duplicate append must be a no-op");
+87 |   await act(async () => { await undo!(); });
+88 |   const after = getNotes(lib, ref).text;
+89 |   console.log("After Undo", after);
+90 |   assert.equal(after, before, "Undo must keep the line that was already in the note");
+              ^
+AssertionError: Undo must keep the line that was already in the note
++ actual - expected
+
++ '## Openings\n'
+- '## Openings\n\n- Open with a question.'
+                ^
+
+ generatedMessage: false,
+     actual: "## Openings\n",
+   expected: "## Openings\n\n- Open with a question.",
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/elm-answer.ts:90:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-skill undo
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  before: "## Angles\n\n- Sharpen both sides evenly.",
+  after: "## Angles\n",
+}
+107 |     } else {
+108 |       if (!appended || !undo || getNotes(lib, ref).text !== before) throw new Error("Expected an idempotent append and Undo");
+109 |       await act(async () => { await undo!(); });
+110 |       const after = getNotes(lib, ref).text;
+111 |       console.log({ before, after });
+112 |       if (after !== before) throw new Error("Undo of That’s my answer erased a line that was in the note before answering [D472]");
+                                            ^
+error: Undo of That’s my answer erased a line that was in the note before answering [D472]
+      at <repo>/codex-out/state/cedar-skill.ts:112:39
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe elm-use
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  mode: "normal",
+  result: "success",
+  after: {
+    status: "open",
+    plan: "Ask for feedback (normal)",
+    uses: [ "First use" ],
+    last: undefined,
+  },
+  retry: undefined,
+  final: {
+    status: "open",
+    plan: "Ask for feedback (normal)",
+    uses: [ "First use" ],
+    last: undefined,
+  },
+}
+{
+  mode: "late use",
+  result: "success",
+  after: {
+    status: "open",
+    plan: "Ask for specifics",
+    uses: [ "First use", "This use" ],
+    last: undefined,
+  },
+  retry: undefined,
+  final: {
+    status: "open",
+    plan: "Ask for specifics",
+    uses: [ "First use", "This use" ],
+    last: undefined,
+  },
+}
+{
+  mode: "late plan",
+  result: "success",
+  after: {
+    status: "open",
+    plan: "Ask for feedback (late plan)",
+    uses: [ "First use" ],
+    last: undefined,
+  },
+  retry: undefined,
+  final: {
+    status: "open",
+    plan: "Ask for feedback (late plan)",
+    uses: [ "First use" ],
+    last: undefined,
+  },
+}
+{
+  mode: "failed second write",
+  result: "Error: Error: Disk full",
+  after: {
+    status: "done",
+    plan: "Ask for feedback (failed second write)",
+    uses: [ "First use" ],
+    last: "This use",
+  },
+  retry: "success",
+  final: {
+    status: "done",
+    plan: "Ask for feedback (failed second write)",
+    uses: [],
+    last: "First use",
+  },
+}
+67 |       : mode === "late plan" ? final.plan === "New plan from other device"
+68 |       : final.status === "open" && final.plan === before.note && final.uses.join() === "First use";
+69 |     if (!safe) bad.push(mode);
+70 |   }
+71 |   await window.happyDOM.close();
+72 |   assert.deepEqual(bad, [], "Undo lost later work or changed an older use");
+              ^
+AssertionError: Undo lost later work or changed an older use
++ actual - expected
+
++ [
++   'late use',
++   'late plan',
++   'failed second write'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "late use", "late plan", "failed second write" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/elm-use.ts:72:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-uses newer
+{
+  mode: "newer",
+  before: {
+    status: "open",
+    words: [ "Label the right angle." ],
+    plan: "Draw the triangle.",
+  },
+  afterSave: {
+    status: "open",
+    words: [ "Label the right angle.", "Use a longer side.", "Draw a diagram on the board." ],
+    plan: "Label each side.",
+  },
+  failure: "",
+  afterFirstUndo: {
+    status: "open",
+    words: [ "Label the right angle.", "Use a longer side." ],
+    plan: "Draw the triangle.",
+  },
+  after: {
+    status: "open",
+    words: [ "Label the right angle.", "Use a longer side." ],
+    plan: "Draw the triangle.",
+  },
+}
+55 |   const afterFirstUndo = description();
+56 |   if (mode === "failure" && failure && history.canUndo) await reverse();
+57 |   const after = description();
+58 |   console.log({ mode, before, afterSave, failure: String(failure ?? ""), afterFirstUndo, after });
+59 |   if (mode === "newer") {
+60 |     if (!after.words.includes(third) || after.plan !== "Label each side.") throw new Error("Undo erased the other writer’s reflection and plan");
+                                                                                          ^
+error: Undo erased the other writer’s reflection and plan
+      at <repo>/codex-out/state/cedar-uses.ts:60:86
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-uses failure
+{
+  mode: "failure",
+  before: {
+    status: "open",
+    words: [ "Label the right angle." ],
+    plan: "Draw the triangle.",
+  },
+  afterSave: {
+    status: "open",
+    words: [ "Label the right angle.", "Use a longer side." ],
+    plan: "Draw the triangle.",
+  },
+  failure: "Error: Error: Deliberate write failure",
+  afterFirstUndo: {
+    status: "done",
+    words: [ "Label the right angle.", "Use a longer side." ],
+    plan: "Draw the triangle.",
+  },
+  after: {
+    status: "done",
+    words: [ "Label the right angle." ],
+    plan: "Draw the triangle.",
+  },
+}
+57 |   const after = description();
+58 |   console.log({ mode, before, afterSave, failure: String(failure ?? ""), afterFirstUndo, after });
+59 |   if (mode === "newer") {
+60 |     if (!after.words.includes(third) || after.plan !== "Label each side.") throw new Error("Undo erased the other writer’s reflection and plan");
+61 |   } else if (JSON.stringify(after) !== JSON.stringify(before)) {
+62 |     throw new Error("Undo did not restore the earlier try");
+                   ^
+error: Undo did not restore the earlier try
+      at <repo>/codex-out/state/cedar-uses.ts:62:15
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-reader-existing
+{
+  elsewhere: true,
+  events: [ "assumed new" ],
+  step: "Highlighted",
+  before: [ "The other editor's note" ],
+  afterUndo: [],
+}
+{
+  elsewhere: false,
+  events: [ "assumed existing" ],
+  step: null,
+  before: [],
+  afterUndo: [ "plain" ],
+}
+58 |     if (JSON.stringify(before) !== JSON.stringify(fresh)) failures++;
+59 |   } finally {
+60 |     rmSync(dir, { recursive: true, force: true });
+61 |   }
+62 | }
+63 | if (failures) throw Error(failures + " incorrect highlight ownership decisions");
+                         ^
+error: 2 incorrect highlight ownership decisions
+      at <repo>/codex-out/state/birch-reader-existing.ts:63:21
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple-reader-create
+{"mode":"new","crossing":false,"shown":1,"fresh":1,"step":"Highlighted","before":[],"afterUndo":[]}
+{"mode":"new","crossing":true,"shown":1,"fresh":1,"before":[],"afterUndo":[["01MB42TH8HCJJ2Q62KX1FS62NQ","A passage to mark",null]]}
+{"mode":"extend","crossing":false,"shown":1,"fresh":1,"step":"Highlighted","before":[["01MB42TH8KG30RMHCN15M1ZFT1","A passage","original thought"]],"afterUndo":[["01MB42TH8KG30RMHCN15M1ZFT1","A passage","original thought"]]}
+{"mode":"extend","crossing":true,"shown":1,"fresh":1,"step":"Highlighted","before":[["01MB42TH8PJTGB83FYXK3KZ4M3","A passage","original thought"]],"afterUndo":[]}
+{"mode":"point","crossing":false,"shown":1,"fresh":1,"step":"Key point added","before":[],"afterUndo":[]}
+{"mode":"point","crossing":true,"shown":2,"fresh":1,"step":"Key point added","before":[],"afterUndo":[]}
+61 |     return shown === fresh && JSON.stringify(before) === JSON.stringify(afterUndo);
+62 |   } finally { rmSync(dir, {recursive:true,force:true}); }
+63 | }
+64 | const errors: string[] = [];
+65 | for (const m of ["new", "extend", "point"] as const) for (const cross of [false, true]) if (!await trial(m,cross)) errors.push(m + "/" + cross);
+66 | if (errors.length) throw Error("Wrong count or Undo after save in " + errors.join(", "));
+                              ^
+error: Wrong count or Undo after save in new/true, extend/true, point/true
+      at <repo>/codex-out/state/maple-reader-create.ts:66:26
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-reader-remove
+Finish {
+  early: true,
+  countAtFinish: 1,
+  actual: 0,
+}
+Remove and Undo {
+  before: {
+    note: "New correction",
+    marks: [ "card" ],
+  },
+  fresh: {
+    note: "Old note",
+    marks: [],
+  },
+  visible: {
+    note: "Old note",
+    marks: [],
+  },
+  calls: [
+    [ "--status", "deleted" ], [ "--status", "open", "--marks=", "--field", "keep", "--note=Old note" ]
+  ],
+}
+66 |   console.log("Remove and Undo", { before: view(newer), fresh: view(restored), visible: view(hl.find(orig.id)!), calls });
+67 |   if (restored.note !== newer.note || !marksOf(restored).includes("card")) bad++;
+68 | } finally {
+69 |   rmSync(scratch, { recursive: true, force: true });
+70 | }
+71 | if (bad) throw Error(bad + " mismatches with the real library");
+                    ^
+error: 2 mismatches with the real library
+      at <repo>/codex-out/state/birch-reader-remove.ts:71:16
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple-reader-remove
+{"stale":false,"before":{"note":"new thought","marks":["card"]},"deletionReceipt":{"note":"new thought","marks":["card"]},"calls":[["--status","deleted"],["--status","open","--marks=card","--field","keep","--note=new thought"]],"actual":{"note":"new thought","marks":["card"]},"screen":{"note":"new thought","marks":["card"]}}
+{"stale":true,"before":{"note":"new thought","marks":["card"]},"deletionReceipt":{"note":"new thought","marks":["card"]},"calls":[["--status","deleted"],["--status","open","--marks=","--field","keep","--note=original"]],"actual":{"note":"original","marks":[]},"screen":{"note":"original","marks":[]}}
+56 |     const screen = snapshot(hl.find(a.id)!);
+57 |     console.log(JSON.stringify({ stale, before, deletionReceipt, calls, actual, screen }));
+58 |     return JSON.stringify(before) === JSON.stringify(actual) && JSON.stringify(actual) === JSON.stringify(screen);
+59 |   } finally { rmSync(dir, { recursive: true, force: true }); }
+60 | }
+61 | for (const stale of [false,true]) if (!await trial(stale)) throw Error("Undo Remove discarded a newer note and mark");
+                                                                      ^
+error: Undo Remove discarded a newer note and mark
+      at <repo>/codex-out/state/maple-reader-remove.ts:61:66
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe reader-log
+{
+  "remove during merge, then Undo": {
+    "cases": 34,
+    "mismatches": 34,
+    "example": {
+      "commands": [
+        "--field keep --note=my edit --note-was=before",
+        "--status deleted",
+        "--status open --marks= --field keep --note=my edit"
+      ],
+      "messages": [
+        "Highlight note saved",
+        "Highlight removed",
+        "The note changed elsewhere while you typed. Both are kept."
+      ],
+      "screen": "my edit",
+      "disk": "my edit"
+    }
+  },
+  "toggle twice, failed saves 1,2": {
+    "cases": 41,
+    "mismatches": 41,
+    "example": {
+      "commands": [
+        "--mark question --enabled true",
+        "--mark question --enabled false"
+      ],
+      "screen": [
+        "question"
+      ],
+      "disk": []
+    }
+  },
+  "toggle twice, failed saves ": {
+    "cases": 2,
+    "mismatches": 0
+  },
+  "remove after merge, then Undo": {
+    "cases": 30,
+    "mismatches": 0
+  },
+  "toggle twice, failed saves 1": {
+    "cases": 15,
+    "mismatches": 0
+  },
+  "toggle twice, failed saves 2": {
+    "cases": 6,
+    "mismatches": 0
+  }
+}
+89 |       measure("toggle twice, failed saves "+reject.join(","), screen.join()==disk.join(), {commands,screen,disk,undo:history.undoName});
+90 |     }
+91 |   } finally {rmSync(dir,{recursive:true,force:true})}
+92 | }
+93 | console.log(JSON.stringify(Object.fromEntries(results),null,2));
+94 | assert.equal([...results.values()].reduce((n,v)=>n+v.mismatches,0),0,"saved text or marks differ");
+            ^
+AssertionError: saved text or marks differ
+
+75 !== 0
+
+ generatedMessage: false,
+     actual: 75,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/reader-log.ts:94:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe elm-marks
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+Index before the edited text lands 1
+611 |     return () => (cancelAnimationFrame(raf), ro.disconnect(), mo.disconnect());
+612 |   }, [host, parts]);
+613 |   return (
+614 |     <>
+615 |       {at.map(({ i, top, left }) => (
+616 |         <Hint key={i} text={`Write “${parts[i]!.heading}” from memory, then compare`}>
+                                                  ^
+TypeError: undefined is not an object (evaluating 'parts[i].heading')
+      at <anonymous> (<repo>/apps/desktop/src/SkillPage.tsx:616:45)
+      at map (1:11)
+      at RecallMarks (<repo>/apps/desktop/src/SkillPage.tsx:615:11)
+      at react_stack_bottom_frame (<repo>/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:28571:20)
+      at renderWithHooks (<repo>/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:8030:22)
+      at updateFunctionComponent (<repo>/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:10569:19)
+      at runWithFiberInDEV (<repo>/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+      at performUnitOfWork (<repo>/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:19176:22)
+      at workLoopSync (<repo>/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:19004:41)
+      at renderRootSync (<repo>/node_modules/.bun/react-dom@19.3.1+0441d6f8f57aca1e/node_modules/react-dom/cjs/react-dom-client.development.js:18985:11)
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple-reader-draft
+{"field":"keep","slow":false,"shownAfterReopen":"A plus new thought","savedAfterReopen":"A plus new thought"}
+{"field":"keep","slow":true,"shownAfterReopen":"A","savedAfterReopen":"A"}
+{"field":"question","slow":false,"shownAfterReopen":"A plus new thought","savedAfterReopen":"A plus new thought"}
+{"field":"question","slow":true,"shownAfterReopen":"A","savedAfterReopen":"A"}
+{"field":"apply","slow":false,"shownAfterReopen":"A plus new thought","savedAfterReopen":"A plus new thought"}
+{"field":"apply","slow":true,"shownAfterReopen":"A","savedAfterReopen":"A"}
+59 |   console.log(JSON.stringify(result));
+60 |   return result.savedAfterReopen === "A plus new thought" && result.shownAfterReopen === result.savedAfterReopen;
+61 | }
+62 | let failures = 0;
+63 | for (const f of ["keep", "question", "apply"] as const) for (const slow of [false, true]) if (!await trial(f, slow)) failures++;
+64 | if (failures) throw Error("A previous save lost newer typed words in " + failures + " of 6 trials");
+                         ^
+error: A previous save lost newer typed words in 3 of 6 trials
+      at <repo>/codex-out/state/maple-reader-draft.ts:64:21
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine-drafts windows
+{
+  lag: 1,
+  before: "A longer, later explanation in my words",
+  after: undefined,
+  reopened: undefined,
+}
+{
+  lag: 43,
+  before: "A longer, later explanation in my words",
+  after: undefined,
+  reopened: undefined,
+}
+{
+  lag: 119,
+  before: "A longer, later explanation in my words",
+  after: undefined,
+  reopened: undefined,
+}
+{
+  lag: 215,
+  before: "A longer, later explanation in my words",
+  after: undefined,
+  reopened: undefined,
+}
+{
+  lag: 298,
+  before: "A longer, later explanation in my words",
+  after: undefined,
+  reopened: undefined,
+}
+windows: 5/5 newer answers lost
+Exit 1
+
+### state_probe ash-drafts
+Newer drafts lost after confidence-only change: 6 / 6; lost after rating alone: 0 / 6
+49 |     await flushKept();
+50 |     assert.equal(view().open(card)?.text, words);
+51 |   }
+52 | }
+53 | console.log("Newer drafts lost after confidence-only change:", lost, "/ 6; lost after rating alone: 0 / 6");
+54 | assert.equal(lost, 0, "picking confidence without typing in the main window erased the quiz's saved words");
+            ^
+AssertionError: picking confidence without typing in the main window erased the quiz's saved words
+
+6 !== 0
+
+ generatedMessage: false,
+     actual: 6,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-drafts.ts:54:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-skill draft
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  visible: "Try a finer grit on the second pass.",
+  persisted: "[]",
+  reopened: "",
+}
+125 |     await act(async () => answer.setText(more));
+126 |     await act(async () => { hold.resolve(); await sending; await flushKept(); });
+127 |     const visible = answer.text;
+128 |     await open(3);
+129 |     console.log({ visible, persisted: localStorage.getItem("ore.answer-drafts"), reopened: answer.text });
+130 |     if (visible === more && answer.text !== more) throw new Error("A late save of the previous piece discarded the next draft");
+                                                                  ^
+error: A late save of the previous piece discarded the next draft
+      at <repo>/codex-out/state/cedar-skill.ts:130:61
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe elm-add
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+Still in the field after the failure Corrected draft
+Stored [["writing",{"v":{"plan":"Original draft","when":""},"at":1798654743502}]]
+40 |   assert.equal(field().value, "Corrected draft");
+41 |   await close();
+42 |   await flushKept();
+43 |   console.log("Stored", localStorage.getItem("ore.try-add-drafts"));
+44 |   await open();
+45 |   assert.equal(field().value, "Corrected draft", "Reopening Add must keep the latest words");
+              ^
+AssertionError: Reopening Add must keep the latest words
++ actual - expected
+
++ 'Original draft'
+- 'Corrected draft'
+
+ generatedMessage: false,
+     actual: "Original draft",
+   expected: "Corrected draft",
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/elm-add.ts:45:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-skill add
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  visible: "Sharpen both sides evenly. Alternate every pass.",
+  persisted: "[[\"cooking\",{\"v\":{\"plan\":\"Sharpen both sides evenly.\",\"when\":\"\"},\"at\":1798654744018}]]",
+  reopened: "Sharpen both sides evenly.",
+}
+174 |     await act(async () => { await flushKept(); });
+175 |     const visible = field().value;
+176 |     await open(2);
+177 |     console.log({ visible, persisted: localStorage.getItem("ore.try-add-drafts"), reopened: field().value });
+178 |     if (visible !== revised) throw new Error("Unable to revise the new plan");
+179 |     if (field().value !== visible) throw new Error("A failed Add replaced the revised plan with the earlier draft");
+                                                   ^
+error: A failed Add replaced the revised plan with the earlier draft
+      at <repo>/codex-out/state/cedar-skill.ts:179:46
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-skill goal
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  revised: "Cook two courses in 30 minutes",
+  visible: "Cook a hot dinner",
+  notices: [ "Goal for Cooking", "Error: Simulated write failure" ],
+}
+149 |     const revised = "Cook two courses in 30 minutes";
+150 |     await type(revised);
+151 |     if (field().value !== revised) throw new Error("Could not edit goal");
+152 |     await act(async () => { hold.resolve(); });
+153 |     console.log({ revised, visible: field()?.value, notices });
+154 |     if (field()?.value !== revised) throw new Error("The first goal’s failure discarded the next edit");
+                                                    ^
+error: The first goal’s failure discarded the next edit
+      at <repo>/codex-out/state/cedar-skill.ts:154:47
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine failed-redo
+failed-redo {
+  events: [ "rate A=3", "undo Rating: Temporary disk error", "rate A=3 (no session argument)" ],
+  memory: [ "B", "C" ],
+  fresh: [ "B", "C" ],
+  reviewed: 1,
+  log: [
+    [ "A", 3, undefined ], [ "A", 3, undefined ]
+  ],
+}
+failed-redo: 5/5 disagreements
+Exit 1
+
+### state_probe pine failed-undo
+failed-undo {
+  events: [ "rate A=3", "rate B=3", "undo Rating: Temporary disk error", "undo A" ],
+  memory: [ "C" ],
+  fresh: [ "A", "C" ],
+  reviewed: 2,
+  log: [
+    [ "B", 3, undefined ]
+  ],
+}
+failed-undo: 5/5 disagreements
+Exit 1
+
+### state_probe ash-review failed
+failed 6/6 {
+  attemptedUndo: [ "B", "A" ],
+  ratedOnDisk: [ "B" ],
+  sessionRated: 2,
+  sessionWaiting: 1,
+  freshWaiting: 2,
+}
+276 |   for (let i = 0; i < 6; i++) trials.push(await trial(name, i));
+277 |   const wrong = trials.filter(Boolean);
+278 |   console.log(name, wrong.length + "/" + trials.length, wrong[0] ?? "OK");
+279 |   if (wrong.length) failures.push(name);
+280 | }
+281 | assert.deepEqual(failures, [], "session disagrees with the review log or the fresh queue");
+             ^
+AssertionError: session disagrees with the review log or the fresh queue
++ actual - expected
+
++ [
++   'failed'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "failed" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-review.ts:281:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine mixed
+mixed {
+  events: [ "rate A=1", "rate B=2", "undo B", "undo A", "rate A=4", "undo A" ],
+  memory: [ "A", "B", "C" ],
+  fresh: [ "A", "B", "C" ],
+  reviewed: 0,
+  log: [],
+}
+mixed {
+  events: [ "rate A=1", "undo A", "rate A=1", "undo A", "rate A=1", "rate B=4", "undo B" ],
+  memory: [ "A", "B", "C", "D", "E", "F" ],
+  fresh: [ "A", "B", "C", "D", "E", "F" ],
+  reviewed: 1,
+  log: [
+    [ "A", 1, undefined ]
+  ],
+}
+mixed {
+  events: [ "rate A=1", "undo A", "rate A=1", "undo A", "rate A=2", "undo Rating: Temporary disk error",
+    "undo Rating: Temporary disk error"
+  ],
+  memory: [ "B", "C", "D", "E" ],
+  fresh: [ "B", "C", "D", "E" ],
+  reviewed: 1,
+  log: [
+    [ "A", 2, undefined ]
+  ],
+}
+mixed: 2/5 disagreements
+Exit 1
+
+### state_probe store-files
+Timed-out wait allowed read, then follower called once after settlement.
+Rename 0/80 wrong {}
+Filing 12/12 wrong {"i":0,"when":2,"outcomes":[false,true],"calls":[["--skills",""],["--skills","y"],["--skills","","--cards={}"]],"before":["y","y"],"correct":"x,y","after":["",""],"restored":"x","bad":true}
+102 |     for(let i=0;i<(filing?12:80);i++) samples.push(await trial(filing,i));
+103 |     const bad=samples.filter(s=>s.bad);
+104 |     console.log(filing?"Filing":"Rename",bad.length+"/"+samples.length,"wrong",JSON.stringify(bad[0]??{}));
+105 |     errors+=bad.length;
+106 |   }
+107 |   assert.equal(errors,0,"wrong saved fields or Undo");
+               ^
+AssertionError: wrong saved fields or Undo
+
+12 !== 0
+
+ generatedMessage: false,
+     actual: 12,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/store-files.ts:107:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-actions filing
+filing both failed 0/8 wrong {}
+filing first failed, second saved and undone 8/8 wrong {"bad":true,"action":"filing","saved":[false,true],"calls":[["edit","a","--skills",""],["edit","a","--skills","y"],["edit","a","--skills",""]],"beforeUndo":{"visible":{"status":"reading","title":"Original","skills":["y"],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["y"],"pinned":false,"archived":false}},"end":{"visible":{"status":"reading","title":"Original","skills":[],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":[],"pinned":false,"archived":false},"canUndo":false},"expected":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}}
+89 |     const bad = samples.filter(s => s.bad);
+90 |     count += bad.length;
+91 |     console.log(mode, failSecond ? "both failed" : "first failed, second saved and undone", bad.length + "/8 wrong", JSON.stringify(bad[0] ?? {}));
+92 |   }
+93 | }
+94 | if (count) throw Error(count + " runs did not return to the saved original");
+                      ^
+error: 8 runs did not return to the saved original
+      at <repo>/codex-out/state/birch-actions.ts:94:18
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple skills
+skills {"bad":true,"ok":[false,true],"writes":["edit a --skills x","edit a --skills x,y","edit a --skills x"],"beforeUndo":{"shown":{"pinned":false,"archived":false,"status":"reading","skills":["x","y"]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":["x","y"]},"undo":"Filed “A” under y"},"after":{"shown":{"pinned":false,"archived":false,"status":"reading","skills":["x"]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":["x"]}},"expectedSkills":[]}
+skills {
+  "refused/saved": {
+    trials: 11,
+    bad: 11,
+  },
+  "saved/saved": {
+    trials: 11,
+    bad: 0,
+  },
+  "refused/refused": {
+    trials: 8,
+    bad: 0,
+  },
+  "saved/refused": {
+    trials: 2,
+    bad: 0,
+  },
+}
+93 |     failures++;
+94 |   }
+95 |   counts.set(key, rows);
+96 | }
+97 | console.log(mode, Object.fromEntries(counts));
+98 | if (failures) throw Error(mode + " disagrees with a fresh read or the saved changes after Undo in " + failures + "/32 trials");
+                         ^
+error: skills disagrees with a fresh read or the saved changes after Undo in 11/32 trials
+      at <repo>/codex-out/state/maple.ts:98:21
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine undo
+undo {
+  events: [ "rate A=3", "other window B=3", "undo A" ],
+  memory: [ "A", "B", "C" ],
+  fresh: [ "A", "C" ],
+  reviewed: 0,
+  log: [
+    [ "B", 3, undefined ]
+  ],
+}
+undo: 5/5 disagreements
+Exit 1
+
+### state_probe ash-review undo
+undo 6/6 {
+  initial: 3,
+  shownAfterUndo: 3,
+  fresh: 2,
+  alreadyPassedBackInQueue: true,
+}
+276 |   for (let i = 0; i < 6; i++) trials.push(await trial(name, i));
+277 |   const wrong = trials.filter(Boolean);
+278 |   console.log(name, wrong.length + "/" + trials.length, wrong[0] ?? "OK");
+279 |   if (wrong.length) failures.push(name);
+280 | }
+281 | assert.deepEqual(failures, [], "session disagrees with the review log or the fresh queue");
+             ^
+AssertionError: session disagrees with the review log or the fresh queue
++ actual - expected
+
++ [
++   'undo'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "undo" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-review.ts:281:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine miss
+miss {
+  events: [ "other window A=1", "retry in memory=false, on disk=true", "rate A=1" ],
+  memory: [ "A", "B", "C" ],
+  fresh: [ "B", "C" ],
+  reviewed: 1,
+  log: [
+    [ "A", 1, undefined ], [ "A", 1, undefined ]
+  ],
+}
+miss: 5/5 disagreements
+Exit 1
+
+### state_probe ash-review retry
+retry 6/6 {
+  beforeSecondMiss: {
+    onScreen: false,
+    onDisk: true,
+  },
+  ratings: [ 1, 1 ],
+  thirdTurnQueued: true,
+  freshHasIt: false,
+}
+276 |   for (let i = 0; i < 6; i++) trials.push(await trial(name, i));
+277 |   const wrong = trials.filter(Boolean);
+278 |   console.log(name, wrong.length + "/" + trials.length, wrong[0] ?? "OK");
+279 |   if (wrong.length) failures.push(name);
+280 | }
+281 | assert.deepEqual(failures, [], "session disagrees with the review log or the fresh queue");
+             ^
+AssertionError: session disagrees with the review log or the fresh queue
++ actual - expected
+
++ [
++   'retry'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "retry" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-review.ts:281:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine toast
+toast {
+  events: [ "rate A=3", "undo A", "rate A=3", "rate B=3", "undo A" ],
+  memory: [ "C" ],
+  fresh: [ "A", "C" ],
+  reviewed: 2,
+  log: [
+    [ "B", 3, undefined ]
+  ],
+}
+toast: 5/5 disagreements
+Exit 1
+
+### state_probe pine toast-redo
+toast-redo {
+  events: [ "rate A=3", "rate B=3", "undo B", "undo A", "rate B=3 (no session argument)" ],
+  memory: [ "A", "B", "C" ],
+  fresh: [ "A", "C" ],
+  reviewed: 0,
+  log: [
+    [ "B", 3, undefined ]
+  ],
+}
+toast-redo: 5/5 disagreements
+Exit 1
+
+### state_probe pine reopened
+reopened {
+  events: [ "rate A=3", "undo A", "rate A=3 (no session argument)" ],
+  memory: [ "A", "B", "C" ],
+  fresh: [ "B", "C" ],
+  reviewed: 0,
+  log: [
+    [ "A", 3, undefined ]
+  ],
+}
+reopened: 5/5 disagreements
+Exit 1
+
+### state_probe pine delayed
+delayed {
+  events: [ "rate A=3", "undo A" ],
+  memory: [ "B", "C" ],
+  fresh: [ "A", "B", "C" ],
+  reviewed: 0,
+  log: [],
+}
+delayed: 5/5 disagreements
+Exit 1
+
+### state_probe ash-review retire
+retire 6/6 {
+  original: "draft",
+  sessionView: "draft",
+  file: "live",
+  fresh: "live",
+  reviewsLeft: 0,
+}
+276 |   for (let i = 0; i < 6; i++) trials.push(await trial(name, i));
+277 |   const wrong = trials.filter(Boolean);
+278 |   console.log(name, wrong.length + "/" + trials.length, wrong[0] ?? "OK");
+279 |   if (wrong.length) failures.push(name);
+280 | }
+281 | assert.deepEqual(failures, [], "session disagrees with the review log or the fresh queue");
+             ^
+AssertionError: session disagrees with the review log or the fresh queue
++ actual - expected
+
++ [
++   'retire'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "retire" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-review.ts:281:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe ash-review close
+close 6/6 {
+  mounted: false,
+  openOnDisk: true,
+  hasEndReceipt: false,
+}
+276 |   for (let i = 0; i < 6; i++) trials.push(await trial(name, i));
+277 |   const wrong = trials.filter(Boolean);
+278 |   console.log(name, wrong.length + "/" + trials.length, wrong[0] ?? "OK");
+279 |   if (wrong.length) failures.push(name);
+280 | }
+281 | assert.deepEqual(failures, [], "session disagrees with the review log or the fresh queue");
+             ^
+AssertionError: session disagrees with the review log or the fresh queue
++ actual - expected
+
++ [
++   'close'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "close" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-review.ts:281:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine grade
+grade {
+  events: [ "rate A=3", "undo A", "late grade: that rating is no longer in the library",
+    "rate A=3"
+  ],
+  memory: [ "B", "C" ],
+  fresh: [ "B", "C" ],
+  reviewed: 1,
+  log: [
+    [ "A", 3, undefined ]
+  ],
+}
+grade: 5/5 disagreements
+Exit 1
+
+### state_probe ash-review grade
+grade 6/6 {
+  gradeErrors: [ "Error: that rating is no longer in the library" ],
+  expectedGrade: 2,
+  gradeOnDisk: null,
+}
+276 |   for (let i = 0; i < 6; i++) trials.push(await trial(name, i));
+277 |   const wrong = trials.filter(Boolean);
+278 |   console.log(name, wrong.length + "/" + trials.length, wrong[0] ?? "OK");
+279 |   if (wrong.length) failures.push(name);
+280 | }
+281 | assert.deepEqual(failures, [], "session disagrees with the review log or the fresh queue");
+             ^
+AssertionError: session disagrees with the review log or the fresh queue
++ actual - expected
+
++ [
++   'grade'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "grade" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-review.ts:281:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple pin
+pin {"bad":true,"ok":[false,false],"writes":["pin a --at 2026-12-30T18:19:16.058Z","pin a --undo"],"beforeUndo":{"shown":{"pinned":true,"archived":false,"status":"reading","skills":[]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":[]}},"after":{"shown":{"pinned":true,"archived":false,"status":"reading","skills":[]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":[]}}}
+pin {
+  "refused/refused": {
+    trials: 8,
+    bad: 8,
+  },
+  "refused/saved": {
+    trials: 9,
+    bad: 0,
+  },
+  "saved/saved": {
+    trials: 8,
+    bad: 0,
+  },
+  "saved/refused": {
+    trials: 7,
+    bad: 0,
+  },
+}
+93 |     failures++;
+94 |   }
+95 |   counts.set(key, rows);
+96 | }
+97 | console.log(mode, Object.fromEntries(counts));
+98 | if (failures) throw Error(mode + " disagrees with a fresh read or the saved changes after Undo in " + failures + "/32 trials");
+                         ^
+error: pin disagrees with a fresh read or the saved changes after Undo in 8/32 trials
+      at <repo>/codex-out/state/maple.ts:98:21
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple status
+status {"bad":true,"ok":[false,false],"writes":["status a done","status a reading"],"beforeUndo":{"shown":{"pinned":false,"archived":false,"status":"done","skills":[]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":[]}},"after":{"shown":{"pinned":false,"archived":false,"status":"done","skills":[]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":[]}}}
+status {
+  "refused/refused": {
+    trials: 8,
+    bad: 8,
+  },
+  "refused/saved": {
+    trials: 9,
+    bad: 0,
+  },
+  "saved/saved": {
+    trials: 8,
+    bad: 0,
+  },
+  "saved/refused": {
+    trials: 7,
+    bad: 0,
+  },
+}
+93 |     failures++;
+94 |   }
+95 |   counts.set(key, rows);
+96 | }
+97 | console.log(mode, Object.fromEntries(counts));
+98 | if (failures) throw Error(mode + " disagrees with a fresh read or the saved changes after Undo in " + failures + "/32 trials");
+                         ^
+error: status disagrees with a fresh read or the saved changes after Undo in 8/32 trials
+      at <repo>/codex-out/state/maple.ts:98:21
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple archive
+archive {"bad":true,"ok":[false,false],"writes":["archive a","archive a --undo"],"beforeUndo":{"shown":{"pinned":false,"archived":true,"status":"reading","skills":[]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":[]}},"after":{"shown":{"pinned":false,"archived":true,"status":"reading","skills":[]},"fresh":{"pinned":false,"archived":false,"status":"reading","skills":[]}}}
+archive {
+  "refused/refused": {
+    trials: 8,
+    bad: 8,
+  },
+  "refused/saved": {
+    trials: 9,
+    bad: 0,
+  },
+  "saved/saved": {
+    trials: 8,
+    bad: 0,
+  },
+  "saved/refused": {
+    trials: 7,
+    bad: 0,
+  },
+}
+93 |     failures++;
+94 |   }
+95 |   counts.set(key, rows);
+96 | }
+97 | console.log(mode, Object.fromEntries(counts));
+98 | if (failures) throw Error(mode + " disagrees with a fresh read or the saved changes after Undo in " + failures + "/32 trials");
+                         ^
+error: archive disagrees with a fresh read or the saved changes after Undo in 8/32 trials
+      at <repo>/codex-out/state/maple.ts:98:21
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-actions pin
+pin both failed 8/8 wrong {"bad":true,"action":"pin","saved":[false,false],"calls":[["pin","a","--at","2026-12-30T18:19:17.246Z"],["pin","a","--undo"]],"beforeUndo":{"visible":{"status":"reading","title":"Original","skills":["x"],"pinned":true,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}},"end":{"visible":{"status":"reading","title":"Original","skills":["x"],"pinned":true,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false},"canUndo":false},"expected":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}}
+pin first failed, second saved and undone 8/8 wrong {"bad":true,"action":"pin","saved":[false,true],"calls":[["pin","a","--at","2026-12-30T18:19:17.249Z"],["pin","a","--undo"],["pin","a","--at","2026-12-30T18:19:17.249Z"]],"beforeUndo":{"visible":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}},"end":{"visible":{"status":"reading","title":"Original","skills":["x"],"pinned":true,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":true,"archived":false},"canUndo":false},"expected":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}}
+89 |     const bad = samples.filter(s => s.bad);
+90 |     count += bad.length;
+91 |     console.log(mode, failSecond ? "both failed" : "first failed, second saved and undone", bad.length + "/8 wrong", JSON.stringify(bad[0] ?? {}));
+92 |   }
+93 | }
+94 | if (count) throw Error(count + " runs did not return to the saved original");
+                      ^
+error: 16 runs did not return to the saved original
+      at <repo>/codex-out/state/birch-actions.ts:94:18
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-actions status
+status both failed 8/8 wrong {"bad":true,"action":"status","saved":[false,false],"calls":[["status","a","done"],["status","a","reading"]],"beforeUndo":{"visible":{"status":"done","title":"Original","skills":["x"],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}},"end":{"visible":{"status":"done","title":"Original","skills":["x"],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false},"canUndo":false},"expected":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}}
+status first failed, second saved and undone 8/8 wrong {"bad":true,"action":"status","saved":[false,true],"calls":[["status","a","done"],["status","a","reading"],["status","a","done"]],"beforeUndo":{"visible":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}},"end":{"visible":{"status":"done","title":"Original","skills":["x"],"pinned":false,"archived":false},"fresh":{"status":"done","title":"Original","skills":["x"],"pinned":false,"archived":false},"canUndo":false},"expected":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}}
+89 |     const bad = samples.filter(s => s.bad);
+90 |     count += bad.length;
+91 |     console.log(mode, failSecond ? "both failed" : "first failed, second saved and undone", bad.length + "/8 wrong", JSON.stringify(bad[0] ?? {}));
+92 |   }
+93 | }
+94 | if (count) throw Error(count + " runs did not return to the saved original");
+                      ^
+error: 16 runs did not return to the saved original
+      at <repo>/codex-out/state/birch-actions.ts:94:18
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-actions archive
+archive both failed 8/8 wrong {"bad":true,"action":"archive","saved":[false,false],"calls":[["edit","a","--title","Never saved"],["archive","a"]],"beforeUndo":{"visible":{"status":"reading","title":"Never saved","skills":["x"],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}},"end":{"visible":{"status":"reading","title":"Never saved","skills":["x"],"pinned":false,"archived":false},"fresh":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false},"canUndo":false},"expected":{"status":"reading","title":"Original","skills":["x"],"pinned":false,"archived":false}}
+89 |     const bad = samples.filter(s => s.bad);
+90 |     count += bad.length;
+91 |     console.log(mode, failSecond ? "both failed" : "first failed, second saved and undone", bad.length + "/8 wrong", JSON.stringify(bad[0] ?? {}));
+92 |   }
+93 | }
+94 | if (count) throw Error(count + " runs did not return to the saved original");
+                      ^
+error: 8 runs did not return to the saved original
+      at <repo>/codex-out/state/birch-actions.ts:94:18
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-reader-edits
+mark both save, Undo 0/8 wrong {}
+mark first refused, Undo 8/8 wrong {"bad":true,"events":["--mark question --enabled true","Refused 1","--mark question --enabled false","--mark question --enabled true"],"landed":{"visible":false,"fresh":false},"end":{"visible":true,"fresh":true},"expected":false}
+mark second refused 0/8 wrong {}
+mark both refused 8/8 wrong {"bad":true,"events":["--mark card --enabled true","Refused 1","--mark card --enabled false","Refused 2"],"landed":{"visible":true,"fresh":false},"end":{"visible":true,"fresh":false},"expected":false}
+note both save, Undo 0/8 wrong {}
+note first refused, Undo 8/8 wrong {"bad":true,"events":["--field keep --note=First --note-was=Original","Refused 1","--field keep --note=Second --note-was=First","The note changed elsewhere while you typed. Both are kept.","Error: Left as it is: the note was changed since"],"landed":{"visible":"Original\n\nSecond","fresh":"Original\n\nSecond"},"end":{"visible":"Original\n\nSecond","fresh":"Original\n\nSecond"},"expected":"Original"}
+note second refused 0/8 wrong {}
+note both refused 8/8 wrong {"bad":true,"events":["--field keep --note=First --note-was=Original","Refused 1","--field keep --note=Second --note-was=First","Refused 2 Your note is kept: open the highlight to save it again."],"landed":{"visible":"First","fresh":"Original"},"end":{"visible":"First","fresh":"Original"},"expected":"Original"}
+75 |   for (let i = 0; i < 8; i++) rows.push(await trial(kind, failed));
+76 |   const bad = rows.filter(x => x.bad);
+77 |   n += bad.length;
+78 |   console.log(kind, ["both save, Undo", "first refused, Undo", "second refused", "both refused"][failed], bad.length + "/8 wrong", JSON.stringify(bad[0] ?? {}));
+79 | }
+80 | if (n) throw Error(n + " wrong mark or note results");
+                  ^
+error: 32 wrong mark or note results
+      at <repo>/codex-out/state/birch-reader-edits.ts:80:14
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple-reader-changes
+{
+  mode: "remove",
+  shown: [ 1, 1 ],
+  fresh: [ 0, 0 ],
+}
+{
+  mode: "undo",
+  shown: [ 0, 0 ],
+  fresh: [ 1, 1 ],
+}
+{
+  "remove ": {
+    trials: 1,
+    bad: 1,
+  },
+  "undo ": {
+    trials: 1,
+    bad: 1,
+  },
+  "toggle saved/saved": {
+    trials: 5,
+    bad: 0,
+  },
+  "toggle refused/saved": {
+    trials: 8,
+    bad: 0,
+  },
+  "toggle saved/refused": {
+    trials: 7,
+    bad: 0,
+  },
+  "toggle refused/refused": {
+    trials: 12,
+    bad: 12,
+  },
+}
+68 |   const res = results[key] ??= {trials:0,bad:0};
+69 |   res.trials++;
+70 |   if (!await trial(mode, i < 2 ? "question" : MARKS[random(3)]!, fail)) res.bad++;
+71 | }
+72 | console.log(results);
+73 | if (Object.values(results).some(s=>s.bad)) throw Error("Reader disagreed with fresh marks or Finish counted before saves landed");
+                                                      ^
+error: Reader disagreed with fresh marks or Finish counted before saves landed
+      at <repo>/codex-out/state/maple-reader-changes.ts:73:50
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe maple-reader-refused
+{"field":"keep","failFirst":false,"before":{"disk":"first","screen":"first","draft":{"note":"second","was":"first"}},"after":{"disk":"second","screen":"second"},"message":"write refused Your note is kept: open the highlight to save it again."}
+{"field":"keep","failFirst":true,"before":{"disk":"","screen":"first","draft":{"note":"second","was":"first"}},"after":{"disk":"","screen":""},"message":"write refused Your note is kept: open the highlight to save it again."}
+{"field":"question","failFirst":false,"before":{"disk":"first","screen":"first","draft":{"note":"second","was":"first"}},"after":{"disk":"second","screen":"second"},"message":"write refused Your question is kept: open the highlight to save it again."}
+{"field":"question","failFirst":true,"before":{"disk":"","screen":"first","draft":{"note":"second","was":"first"}},"after":{"disk":"","screen":""},"message":"write refused Your question is kept: open the highlight to save it again."}
+{"field":"apply","failFirst":false,"before":{"disk":"first","screen":"first","draft":{"note":"second","was":"first"}},"after":{"disk":"second","screen":"second"},"message":"write refused Your plan is kept: open the highlight to save it again."}
+{"field":"apply","failFirst":true,"before":{"disk":"","screen":"first","draft":{"note":"second","was":"first"}},"after":{"disk":"","screen":""},"message":"write refused Your plan is kept: open the highlight to save it again."}
+47 |   console.log(JSON.stringify({ field,failFirst,before,after,message:messages.at(-1) }));
+48 |   return after.disk === "second" && after.screen === "second";
+49 | }
+50 | let failed = 0;
+51 | for (const field of ["keep","question","apply"] as const) for (const fail of [false,true]) if (!await trial(field,fail)) failed++;
+52 | if (failed) throw Error("Lost the last draft on reopening after refused writes in " + failed + "/6 trials");
+                       ^
+error: Lost the last draft on reopening after refused writes in 3/6 trials
+      at <repo>/codex-out/state/maple-reader-refused.ts:52:19
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe birch-reader-row
+pin saved then undone {
+  reader: {
+    pinned: true,
+    status: "done",
+  },
+  sources: {
+    pinned: false,
+    status: "done",
+  },
+  fresh: {
+    pinned: false,
+    status: "done",
+  },
+  checks: 2,
+}
+pin failed {
+  reader: {
+    pinned: true,
+    status: "done",
+  },
+  sources: {
+    pinned: false,
+    status: "done",
+  },
+  fresh: {
+    pinned: false,
+    status: "done",
+  },
+  checks: 0,
+}
+status saved then undone {
+  reader: {
+    pinned: false,
+    status: "reading",
+  },
+  sources: {
+    pinned: false,
+    status: "done",
+  },
+  fresh: {
+    pinned: false,
+    status: "done",
+  },
+  checks: 2,
+}
+status failed {
+  reader: {
+    pinned: false,
+    status: "reading",
+  },
+  sources: {
+    pinned: false,
+    status: "done",
+  },
+  fresh: {
+    pinned: false,
+    status: "done",
+  },
+  checks: 0,
+}
+67 |   const fresh = visible(read());
+68 |   console.log(action, fail ? "failed" : "saved then undone", { reader: visible(doc!), sources: visible(rows[0]!), fresh, checks });
+69 |   if (JSON.stringify(visible(doc!)) !== JSON.stringify(fresh)) failures++;
+70 |   leave();
+71 | }
+72 | if (failures) throw Error(failures + " stale Reader menus");
+                         ^
+error: 4 stale Reader menus
+      at <repo>/codex-out/state/birch-reader-row.ts:72:21
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-sections
+{
+  seen: [ 0, 0, 0, 0 ],
+  disk: [
+    [ "A square has four sides." ], [ "A square has four sides." ], [ "A square has four sides." ], [ "A square has four sides." ]
+  ],
+  expectedSecond: [ "A triangle has three sides." ],
+}
+24 |     const p = parts[next]!;
+25 |     await recallPart({ root }, ref.skill, p.heading, p.lines.join(" "), next, { lines: p.lines, left_out: [] });
+26 |   }
+27 |   const disk = readPartRecalls({ root }, ref.skill).map((r) => r.lines);
+28 |   console.log({ seen, disk, expectedSecond: fresh()[1]!.lines });
+29 |   if (seen[0] !== 0 || seen[1] !== 1) throw new Error("Ten minutes repeated a part before the untouched one with the same heading [D442]");
+                                                     ^
+error: Ten minutes repeated a part before the untouched one with the same heading [D442]
+      at <repo>/codex-out/state/cedar-sections.ts:29:49
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe elm-ten
+Actually recalled [ "Ask a question." ] Next chosen [ "Ask a question." ]
+21 |   // Self-marking, as on iPhone. Supplying [] skips the AI entirely.
+22 |   await recallPart(lib, skill, "Examples", "Ask a question.", 0, []);
+23 |   const saved = readPartRecalls(lib, skill);
+24 |   assert.deepEqual(saved.map(s => s.lines), [["Ask a question."]]);
+25 |   console.log("Actually recalled", saved[0]!.lines, "Next chosen", noteParts(getNotes(lib, { skill }).text)[next()!]!.lines);
+26 |   assert.equal(next(), 1, "Ten minutes must choose the part that has never been recalled");
+              ^
+AssertionError: Ten minutes must choose the part that has never been recalled
+
+0 !== 1
+
+ generatedMessage: false,
+     actual: 0,
+   expected: 1,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/elm-ten.ts:26:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-skill recall
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  disk: 1,
+  visible: 0,
+}
+187 |       await ore("recall-part", ref.skill, "--part=Angles", "--at=1", "--text=" + words, "--left-out=" + JSON.stringify(marks));
+188 |       root.render(h(Probe));
+189 |     });
+190 |     const disk = readPartRecalls(lib, ref.skill);
+191 |     console.log({ disk: disk.length, visible: history.size });
+192 |     if (disk.length !== 1 || history.get("Angles")?.id !== disk[0]!.id) throw new Error("Recall menu misses the recall just saved");
+                                                                                        ^
+error: Recall menu misses the recall just saved
+      at <repo>/codex-out/state/cedar-skill.ts:192:83
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe elm-recall
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  shown: "1 line came · Dec 30",
+  expected: "2 lines came · Dec 30",
+  afterLeavingAndReturning: "2 lines came · Dec 30",
+}
+56 |   const shown = slot.textContent;
+57 |   const expected = cameWords(readPartRecalls(lib, skill).at(-1));
+58 |   await render("new-visit");
+59 |   console.log({ shown, expected, afterLeavingAndReturning: slot.textContent });
+60 |   assert.equal(slot.textContent, expected);
+61 |   assert.equal(shown, expected, "The open note must show this recall, not the preceding one");
+              ^
+AssertionError: The open note must show this recall, not the preceding one
++ actual - expected
+
++ '1 line came · Dec 30'
+- '2 lines came · Dec 30'
+
+ generatedMessage: false,
+     actual: "1 line came · Dec 30",
+   expected: "2 lines came · Dec 30",
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/elm-recall.ts:61:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe elm-read
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+After reading A on the other device {
+  home: "A",
+  skill: "B",
+}
+22 |   const shown = () => ({ home: continueReading(items)[0]?.id, skill: readOn(inListOrder(items))?.id });
+23 |   assert.deepEqual(shown(), { home: "B", skill: "B" });
+24 |   // The first article stayed open on the other device. Read further in it after B.
+25 |   takePlaces([{ id: "A", at: at(22), pos: 0.6, place: "para:0.5" }]);
+26 |   console.log("After reading A on the other device", shown());
+27 |   assert.deepEqual(shown(), { home: "A", skill: "A" });
+              ^
+AssertionError: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    home: 'A',
++   skill: 'B'
+-   skill: 'A'
+  }
+
+ generatedMessage: true,
+     actual: {
+  home: "A",
+  skill: "B",
+},
+   expected: {
+  home: "A",
+  skill: "A",
+},
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/elm-read.ts:27:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-reading
+{
+  fresh: [
+    {
+      id: "A",
+      pos: 0.3,
+      at: "2026-12-30T09:05:00.001Z",
+      place: "paragraph:0.3",
+    }
+  ],
+  mac: "A",
+  phone: "A",
+  skill: "C",
+}
+{
+  trials: 30,
+  homeMismatch: 0,
+  mismatch: 14,
+}
+37 |       if (!mismatch) console.log({ fresh, mac, phone, skill });
+38 |       mismatch++;
+39 |     }
+40 |   }
+41 |   console.log({ trials: 30, homeMismatch, mismatch });
+42 |   if (homeMismatch || mismatch) throw new Error("Read on disagrees with the latest saved reading place");
+                                               ^
+error: Read on disagrees with the latest saved reading place
+      at <repo>/codex-out/state/cedar-reading.ts:42:43
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe elm-fan
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  calls: [ "today", "due --skill=writing --limit=3", "today", "today" ],
+  shown: [ "First question?", "Second question?" ],
+  due: [ "Second question?" ],
+}
+48 |   queue.shift(); // one exercise reviewed; another is still due for this skill
+49 |   await render(1);
+50 |   await act(async () => { wakeOpenScreens(); });
+51 |   const shown = await preview();
+52 |   console.log({ calls, shown, due: queue.map(q => q.question) });
+53 |   assert.deepEqual(shown, queue.map(q => q.question), "Home's preview must match what is still due after Review");
+              ^
+AssertionError: Home's preview must match what is still due after Review
++ actual - expected
+
+  [
++   'First question?',
+    'Second question?'
+  ]
+
+ generatedMessage: false,
+     actual: [ "First question?", "Second question?" ],
+   expected: [ "Second question?" ],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/elm-fan.ts:53:10
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe ash-review limit
+Undo limit {
+  rated: 50,
+  rows: 0,
+  offered: false,
+}
+Undo limit {
+  rated: 51,
+  rows: 1,
+  offered: true,
+}
+Undo limit {
+  rated: 50,
+  rows: 0,
+  offered: false,
+}
+Undo limit {
+  rated: 51,
+  rows: 1,
+  offered: true,
+}
+Undo limit {
+  rated: 50,
+  rows: 0,
+  offered: false,
+}
+Undo limit {
+  rated: 51,
+  rows: 1,
+  offered: true,
+}
+limit 3/6 {
+  rated: 51,
+  rows: 1,
+  offered: true,
+  canUndo: false,
+  undoRequests: 50,
+}
+276 |   for (let i = 0; i < 6; i++) trials.push(await trial(name, i));
+277 |   const wrong = trials.filter(Boolean);
+278 |   console.log(name, wrong.length + "/" + trials.length, wrong[0] ?? "OK");
+279 |   if (wrong.length) failures.push(name);
+280 | }
+281 | assert.deepEqual(failures, [], "session disagrees with the review log or the fresh queue");
+             ^
+AssertionError: session disagrees with the review log or the fresh queue
++ actual - expected
+
++ [
++   'limit'
++ ]
+- []
+
+ generatedMessage: false,
+     actual: [ "limit" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/state/ash-review.ts:281:8
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe cedar-skill unheaded
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  attempted: true,
+  appended: false,
+  before: "A little pressure goes a long way.",
+  after: "A little pressure goes a long way.",
+}
+101 |     await act(async () => { await settleNote("--skill=cooking"); });
+102 |     if (mode === "unheaded") {
+103 |       const after = getNotes(lib, ref).text;
+104 |       console.log({ attempted, appended, before, after });
+105 |       if (!attempted || !undo) throw new Error("No saved answer");
+106 |       if (!after.includes(words)) throw new Error("That’s my answer skipped the loaded skill note without headings [D472]");
+                                                  ^
+error: That’s my answer skipped the loaded skill note without headings [D472]
+      at <repo>/codex-out/state/cedar-skill.ts:106:45
+
+Bun v1.4.4 (macOS arm64)
+Exit 1
+
+### state_probe pine-drafts age
+age {
+  offered: {
+    text: "A first guess",
+    conf: 1,
+    at: 1796126400000,
+  },
+  latest: "A longer, later explanation in my words",
+  latestRetained: false,
+}
+Exit 1
+
+### state_probe home-plan
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  matched: 33,
+  replies: 97,
+  refused: 4,
+}
+Exit 0
+
+### state_probe cedar-uses control
+{
+  mode: "control",
+  before: {
+    status: "open",
+    words: [ "Label the right angle." ],
+    plan: "Draw the triangle.",
+  },
+  afterSave: {
+    status: "open",
+    words: [ "Label the right angle.", "Use a longer side." ],
+    plan: "Draw the triangle.",
+  },
+  failure: "",
+  afterFirstUndo: {
+    status: "open",
+    words: [ "Label the right angle." ],
+    plan: "Draw the triangle.",
+  },
+  after: {
+    status: "open",
+    words: [ "Label the right angle." ],
+    plan: "Draw the triangle.",
+  },
+}
+Exit 0

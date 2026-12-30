@@ -1,0 +1,41 @@
+{
+  "after": "Leave\nEsc\nExercise 1. Give an example of context windows?\nAI\nLearning\n\nGive an example of context windows?\n\nYour earlier answer was set aside.\nRestore\nHow sure are you?\nGuess\nThink so\nSure\nHint\n⌘'\nNo idea\n⌘⌫\nLater\n⌘L\nCheck\n⌘↵",
+  "screen": "Held 2 months\nLeave\nEsc\nExercise 2. Give an example of context windows?\nAI\n\nGive an example of context windows?\n\nHow sure are you?\nGuess\nThink so\nSure\nHint\n⌘'\nNo idea\n⌘⌫\nLater\n⌘L\nCheck\n⌘↵",
+  "calls": [
+    [
+      "due",
+      "--review",
+      "--start",
+      "--with-today",
+      "--with-first"
+    ],
+    [
+      "session",
+      "start"
+    ],
+    [
+      "due",
+      "--review",
+      "--start",
+      "--with-today",
+      "--with-first"
+    ],
+    [
+      "session",
+      "start"
+    ],
+    [
+      "session",
+      "end",
+      "01MBDW3KKQC71WMEYJXSHTCJ7Q"
+    ],
+    [
+      "review",
+      "01MB41Z8JZ16G4RFXK42T8VVGD",
+      "--rating=3",
+      "--answer=The simplest version is often good enough, and complexity should be earned.",
+      "--elapsed-ms=129741",
+      "--session=01MBDW7CHP4R85ET2345TG6W5G"
+    ]
+  ]
+}

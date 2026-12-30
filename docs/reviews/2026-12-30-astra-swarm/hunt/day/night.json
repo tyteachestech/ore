@@ -1,0 +1,43 @@
+{
+  "id": "01MB41Z8KCVN6PBQ4780JGR29P",
+  "label": "today",
+  "loading": {
+    "1": "2027-01-06T04:59:01.533Z",
+    "2": "2027-01-13T04:59:01.533Z",
+    "3": "2027-01-17T04:59:01.533Z",
+    "4": "2027-01-26T04:59:01.533Z"
+  },
+  "actual": {
+    "ts": "2027-01-05T05:01:03.214Z",
+    "card": "01MB41Z8KCVN6PBQ4780JGR29P",
+    "session": "01MBJ3E21VAMY8GJK8EBD4P7V8",
+    "confidence": 1,
+    "rating": 1,
+    "elapsed_ms": 121417,
+    "state_before": {
+      "due": "2026-09-13T17:06:38.787Z",
+      "stability": 3.11692658,
+      "difficulty": 9.01425391,
+      "elapsed_days": 22,
+      "scheduled_days": 2,
+      "reps": 7,
+      "lapses": 2,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-09-11T17:06:38.787Z"
+    },
+    "state_after": {
+      "due": "2027-01-06T05:01:03.214Z",
+      "stability": 1.18299883,
+      "difficulty": 9.66122033,
+      "elapsed_days": 116,
+      "scheduled_days": 1,
+      "reps": 8,
+      "lapses": 3,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2027-01-05T05:01:03.214Z"
+    },
+    "tz": -300
+  }
+}

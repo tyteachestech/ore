@@ -1,0 +1,183 @@
+{
+  "pre": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 4,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:00:38.279Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare the same prompt on a different project",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      },
+      {
+        "ts": "2026-12-31T13:00:29.739Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "The assistant remembered the project only with notes.",
+        "when": "I run tomorrow’s demo",
+        "line": {
+          "text": "A different project lets you check whether the assistant still needs yesterday’s notes to remember it. Use the same prompt in two fresh chats, one with the notes and one without.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  },
+  "before": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 5,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:02:01.481Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare the same prompt on a different project",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      },
+      {
+        "ts": "2026-12-31T13:00:29.739Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "The assistant remembered the project only with notes.",
+        "when": "I run tomorrow’s demo",
+        "line": {
+          "text": "A different project lets you check whether the assistant still needs yesterday’s notes to remember it. Use the same prompt in two fresh chats, one with the notes and one without.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      },
+      {
+        "ts": "2026-12-31T13:02:01.481Z",
+        "plan": "Compare the same prompt on a different project",
+        "reflection": "I could recall the control case, but not the details of the second project.",
+        "when": "I run tomorrow’s demo"
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  },
+  "failed": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 6,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:02:02.576Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare the same prompt on a different project",
+    "status": "done",
+    "reflection": "I could recall the control case, but not the details of the second project.",
+    "done_at": "2026-12-31T13:02:01.481Z",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      },
+      {
+        "ts": "2026-12-31T13:00:29.739Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "The assistant remembered the project only with notes.",
+        "when": "I run tomorrow’s demo",
+        "line": {
+          "text": "A different project lets you check whether the assistant still needs yesterday’s notes to remember it. Use the same prompt in two fresh chats, one with the notes and one without.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  },
+  "retried": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 8,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:02:03.574Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare an assistant with and without yesterday’s notes",
+    "status": "done",
+    "reflection": "The assistant remembered the project only with notes.",
+    "done_at": "2026-12-31T13:00:29.739Z",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      }
+    ],
+    "line": {
+      "text": "A different project lets you check whether the assistant still needs yesterday’s notes to remember it. Use the same prompt in two fresh chats, one with the notes and one without.",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.3-astra",
+        "prompt_version": "try-line@2"
+      }
+    },
+    "when": "I run tomorrow’s demo",
+    "point": true
+  },
+  "redo": {
+    "id": "01MB43M7PBJ0RQ7K8PMM3NWF41",
+    "rev": 9,
+    "item": "01MB43M7NVWSX1X7DM30ASGMQ2",
+    "ts": "2026-12-31T13:02:04.155Z",
+    "intent": "apply",
+    "exact": "Compare an assistant with and without yesterday’s notes",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 55,
+    "note": "Compare an assistant with and without yesterday’s notes",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2026-12-31T13:00:25.843Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "when": "I run tomorrow’s demo"
+      },
+      {
+        "ts": "2026-12-31T13:00:29.739Z",
+        "plan": "Compare an assistant with and without yesterday’s notes",
+        "reflection": "I could recall the control case, but not the details of the second project.",
+        "when": "I run tomorrow’s demo"
+      }
+    ],
+    "when": "I run tomorrow’s demo",
+    "point": true
+  }
+}

@@ -1,0 +1,1732 @@
+Scratch probes on 653fec9c3b5aa4ce750bd2292a9836477d166c9b
+
+### answers.ts
+10 canned draft and grade cases with malformed replies and simulated outages, 10 ratings and session end saved
+answers.ts -> 0
+
+### ash-layout.ts
+{
+  ids: [ "ai", "learning", "teaching", "storytelling-writing", "creator-business" ],
+  layout: [ "ai", "learning", "storytelling-writing", "creator-business", "teaching" ],
+  moved: "teaching",
+  actual: [ "ai", "learning", "teaching", "storytelling-writing", "creator-business", "teaching" ],
+  versions: [
+    {
+      id: "teaching",
+      name: "New name 0",
+      priority: "P1",
+      hook: "Explaining ideas so they land",
+    }, {
+      id: "teaching",
+      name: "Teaching",
+      priority: "P1",
+      hook: "Explaining ideas so they land",
+    }
+  ],
+  conflict: true,
+}
+{
+  runs: 12,
+  invalid: 0,
+  duplicates: 12,
+}
+40 |       if(!invalid++) console.log({ids,layout,moved,invalid:String(e),text:readFileSync(file,"utf8")});
+41 |     }
+42 |   }
+43 | } finally {rmSync(lib.root,{recursive:true,force:true});}
+44 | console.log({runs:12,invalid,duplicates});
+45 | assert.equal(duplicates+invalid,0,"Every original skill must still appear exactly once");
+            ^
+AssertionError: Every original skill must still appear exactly once
+
+12 !== 0
+
+ generatedMessage: false,
+     actual: 12,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/ash-layout.ts:45:8
+
+Bun v1.4.4 (macOS arm64)
+ash-layout.ts -> 1
+
+### ash-parts.ts
+{
+  "skills.yaml": 11,
+  "items/2026/lesson-1/source.mp4.part": 3392,
+  "items/2026/lesson-0/doc.md": 19,
+  "items/2026/lesson-0/incoming-audiobook-01.mp3.part": 1509,
+  "items/2026/lesson-2/doc.md": 19,
+  "items/2026/lesson-2/incoming-audiobook-01.mp3.part": 3807,
+  "items/2026/lesson-5/source.mp4.part": 2932,
+  "items/2026/lesson-4/doc.md": 19,
+  "items/2026/lesson-4/incoming-audiobook-01.mp3.part": 1001,
+  "items/2026/lesson-3/source.mp4.part": 3570,
+}
+34 |     if(i%2===0) writeFileSync(join(folder,"doc.md"),"The completed book.");
+35 |   }
+36 |   await sync({keys,remote,state:emptyState(),files:folderFiles({root})});
+37 |   console.log(sent);
+38 |   assert.equal(Object.keys(sent).filter(p=>p.endsWith(".tmp")).length,0);
+39 |   assert.equal(Object.keys(sent).filter(p=>p.endsWith(".part")).length,0,"Unfinished source and recording copies should never be uploaded");
+              ^
+AssertionError: Unfinished source and recording copies should never be uploaded
+
+6 !== 0
+
+ generatedMessage: false,
+     actual: 6,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/ash-parts.ts:39:10
+
+Bun v1.4.4 (macOS arm64)
+ash-parts.ts -> 1
+
+### ash-rename.ts
+{
+  first: "Mac",
+  draft: "My example number 473",
+  seen: [
+    {
+      note: "",
+      mark: false,
+    }, {
+      note: "",
+      mark: false,
+    }
+  ],
+  warnings: [],
+  oldFolder: [ "notes.md", "annotations.iphone.jsonl" ],
+  newFolder: [ "doc.md" ],
+  newName: "renamed-56",
+}
+{
+  first: "phone",
+  draft: "My example number 179",
+  seen: [
+    {
+      note: "",
+      mark: false,
+    }, {
+      note: "",
+      mark: false,
+    }
+  ],
+  warnings: [],
+  oldFolder: [ "notes.md", "annotations.iphone.jsonl" ],
+  newFolder: [ "doc.md" ],
+  newName: "renamed-498",
+}
+{
+  first: "Mac",
+  draft: "My example number 157",
+  seen: [
+    {
+      note: "",
+      mark: false,
+    }, {
+      note: "",
+      mark: false,
+    }
+  ],
+  warnings: [],
+  oldFolder: [ "notes.md", "annotations.iphone.jsonl" ],
+  newFolder: [ "doc.md" ],
+  newName: "renamed-332",
+}
+{
+  first: "phone",
+  draft: "My example number 359",
+  seen: [
+    {
+      note: "",
+      mark: false,
+    }, {
+      note: "",
+      mark: false,
+    }
+  ],
+  warnings: [],
+  oldFolder: [ "notes.md", "annotations.iphone.jsonl" ],
+  newFolder: [ "doc.md" ],
+  newName: "renamed-486",
+}
+65 |     if(seen.some(v=>v.note!==draft||!v.mark) && !warnings.length) failures++;
+66 |   }
+67 | } finally {
+68 |   rmSync(dir,{recursive:true,force:true});
+69 | }
+70 | assert.equal(failures,0,"A Finder rename left fresh notes and highlights invisible on both devices");
+            ^
+AssertionError: A Finder rename left fresh notes and highlights invisible on both devices
+
+4 !== 0
+
+ generatedMessage: false,
+     actual: 4,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/ash-rename.ts:70:8
+
+Bun v1.4.4 (macOS arm64)
+ash-rename.ts -> 1
+
+### ash-restore.ts
+{
+  count: 5,
+  saving: 1,
+  after: "past 1",
+  reported: true,
+  lists: 6,
+}
+{
+  count: 6,
+  saving: 4,
+  after: "past 4",
+  reported: true,
+  lists: 7,
+}
+{
+  count: 4,
+  saving: 2,
+  after: "past 2",
+  reported: true,
+  lists: 5,
+}
+{
+  count: 6,
+  saving: 2,
+  after: "past 2",
+  reported: true,
+  lists: 7,
+}
+{
+  count: 4,
+  saving: 3,
+  after: "past 3",
+  reported: true,
+  lists: 5,
+}
+{
+  count: 6,
+  saving: 2,
+  after: "past 2",
+  reported: true,
+  lists: 7,
+}
+66 |   }
+67 | } finally {
+68 |   globalThis.fetch = native;
+69 |   rmSync(parent, {recursive:true, force:true});
+70 | }
+71 | if (lost) throw new Error("restore --deleted overwrote " + lost + "/6 new local drafts");
+                         ^
+error: restore --deleted overwrote 6/6 new local drafts
+      at <repo>/codex-out/data/ash-restore.ts:71:21
+
+Bun v1.4.4 (macOS arm64)
+ash-restore.ts -> 1
+
+### ash-sync.ts checks
+{
+  mode: "checks",
+  runs: 12,
+  failures: 0,
+}
+ash-sync.ts checks -> 0
+
+### ash-sync.ts reply
+{
+  expected: "We learn by recalling 3679\nFirst insight 498\nSecond insight 7657",
+  mac: "We learn by recalling 3679\nFirst insight 498\nSecond insight 7657\nFirst insight 498",
+  phone: "We learn by recalling 3679\nFirst insight 498\nSecond insight 7657\nFirst insight 498",
+}
+{
+  expected: "We learn by recalling 2077\nFirst insight 6648\nSecond insight 8599",
+  mac: "We learn by recalling 2077\nFirst insight 6648\nSecond insight 8599\nFirst insight 6648",
+  phone: "We learn by recalling 2077\nFirst insight 6648\nSecond insight 8599\nFirst insight 6648",
+}
+{
+  mode: "reply",
+  runs: 12,
+  failures: 12,
+}
+ 99 |     await sync(mac.d);
+100 |     assert.equal(mac.read(),phoneText);
+101 |   } else throw new Error("unknown mode");
+102 | }
+103 | console.log({mode,runs,failures});
+104 | assert.equal(failures,0);
+             ^
+AssertionError: Expected values to be strictly equal:
+
+12 !== 0
+
+ generatedMessage: true,
+     actual: 12,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/ash-sync.ts:104:8
+
+Bun v1.4.4 (macOS arm64)
+ash-sync.ts reply -> 1
+
+### ash-sync.ts stale
+{
+  deleted: true,
+  listedAsDeleted: false,
+  reported: "skills/lesson-56/notes.md",
+  expected: "We learn by recalling 3679",
+  mac: null,
+  phone: null,
+}
+{
+  deleted: false,
+  listedAsDeleted: false,
+  reported: "items/2026/lesson-657/notes.md",
+  expected: "We learn by recalling 7332",
+  mac: "replacement",
+  phone: "replacement",
+}
+{
+  mode: "stale",
+  runs: 12,
+  failures: 12,
+}
+ 99 |     await sync(mac.d);
+100 |     assert.equal(mac.read(),phoneText);
+101 |   } else throw new Error("unknown mode");
+102 | }
+103 | console.log({mode,runs,failures});
+104 | assert.equal(failures,0);
+             ^
+AssertionError: Expected values to be strictly equal:
+
+12 !== 0
+
+ generatedMessage: true,
+     actual: 12,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/ash-sync.ts:104:8
+
+Bun v1.4.4 (macOS arm64)
+ash-sync.ts stale -> 1
+
+### beech-anchors.ts
+new selection {
+  original: "evaporation",
+  fresh: "condensation",
+  displayed: {
+    start: 32,
+    end: 43,
+    method: "exact",
+  },
+  distinctIds: false,
+  marks: [
+    [ "condensation", "Second note" ]
+  ],
+}
+new selection {
+  original: "atoms",
+  fresh: "cells",
+  displayed: {
+    start: 25,
+    end: 30,
+    method: "exact",
+  },
+  distinctIds: false,
+  marks: [
+    [ "atoms", "Second note" ]
+  ],
+}
+repair {
+  writesWhileLocked: 1,
+  revisions: [
+    [ 1, 9, "First note" ], [ 2, 21, "First note" ], [ 2, 9, "Second note" ]
+  ],
+}
+{
+  seed: 1389,
+  lost: 12,
+  totalSelections: 12,
+  competing: 6,
+  totalRepairs: 6,
+}
+beech-anchors.ts -> 1
+
+### beech-filing.ts
+{"action":"accept-topic","failure":"frontmatter: missing closing ---","changed":["skills","source","exercise","exercise","exercise"],"state":{"skills":["reading","practice"],"suggestion":null,"archived":false,"topic":["reading"],"exercises":[["reading","practice"],["reading","practice"],["reading","practice"]]},"retry":"01MB4282621FGTHTD4N6QJAJ4B has no suggested skill"}
+{"action":"accept-exercise","failure":"“01MB42827HGMTJ6XXXY6KS56TY.md” is in iCloud. Download it in Finder, then try again.","changed":["skills","source","exercise"],"state":{"skills":["reading","practice"],"suggestion":null,"archived":false,"topic":["reading"],"exercises":[["reading","practice"],["reading"],["reading"],["reading"],["reading"]]},"retry":"01MB42827FG4MQ9DG10YZ4DSGD has no suggested skill"}
+{"action":"delete","failure":"“skills.yaml” is in iCloud. Download it in Finder, then try again.","changed":["source","topic","exercise","exercise","exercise","exercise","exercise"],"state":{"skills":["reading"],"suggestion":{"name":"Practice"},"archived":true,"topic":[],"exercises":[[],[],[],[],[]]},"retry":{"undoItems":0,"restoredSourceSkills":[],"stillArchived":true}}
+Seed 24823, failed saves with partial changes /5 {
+  "accept-topic": 5,
+  "accept-exercise": 5,
+  delete: 5,
+}
+beech-filing.ts -> 1
+
+### birch-pair.ts
+{
+  kind: "control",
+  n: 24,
+  broken: 0,
+  wrongLabel: 0,
+  expectedExample: undefined,
+  foundExample: undefined,
+}
+{
+  kind: "stale",
+  n: 24,
+  broken: 24,
+  wrongLabel: 12,
+  expectedExample: "What I learned 49163.",
+  foundExample: "What I learned 49163.\nFirst thought, 39478.",
+}
+{
+  kind: "lost",
+  n: 24,
+  broken: 24,
+  wrongLabel: 0,
+  expectedExample: "What I learned 64769.\nFirst thought, 65308.\nSecond thought, 94392.",
+  foundExample: "What I learned 64769.\nFirst thought, 65308.\nSecond thought, 94392.\nFirst thought, 65308.",
+}
+{
+  kind: "undo",
+  n: 24,
+  broken: 24,
+  wrongLabel: 0,
+  expectedExample: "What I learned 60328.",
+  foundExample: "What I learned 60328.\nFirst thought, 52631.",
+}
+93 |     }
+94 |   }
+95 |   console.log({kind,n,broken,wrongLabel,expectedExample,foundExample});
+96 |   if (broken) failures.push(kind);
+97 | }
+98 | assert.deepEqual(failures,[]);
+            ^
+AssertionError: Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   'stale',
++   'lost',
++   'undo'
++ ]
+- []
+
+ generatedMessage: true,
+     actual: [ "stale", "lost", "undo" ],
+   expected: [],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/birch-pair.ts:98:8
+
+Bun v1.4.4 (macOS arm64)
+birch-pair.ts -> 1
+
+### birch-restore.ts
+{
+  seed: 20261230,
+  recreated: 6,
+  overwritten: 6,
+  restored: 11,
+  lists: 12,
+  downloads: 11,
+  firstOverwritten: "items/lesson-1/notes.md",
+}
+55 |   const read = (p: string) => readFileSync(join(root, p), "utf8");
+56 |   assert.equal(read(paths.at(-1)!), fresh);
+57 |   assert.equal(read(paths[0]!), "Old words from the server.");
+58 |   const lost = [...notes].filter(p => read(p) !== fresh);
+59 |   console.log({seed:20261230, recreated:notes.size, overwritten:lost.length, restored:restored.length, lists, downloads, firstOverwritten:lost[0]});
+60 |   assert.equal(lost.length, 0, "--deleted must never overwrite a file recreated while other downloads run");
+              ^
+AssertionError: --deleted must never overwrite a file recreated while other downloads run
+
+6 !== 0
+
+ generatedMessage: false,
+     actual: 6,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/birch-restore.ts:60:10
+
+Bun v1.4.4 (macOS arm64)
+birch-restore.ts -> 1
+
+### cedar-queue.ts
+D21 second miss across midnight asked again on closing the session 12 /12 {
+  zone: "America/Los_Angeles",
+  day: 16,
+  minBefore: 1,
+  minAfter: 3,
+  secondDue: "2028-01-17T08:03:00.000Z",
+  receiptCaughtUp: true,
+  homeCaughtUp: false,
+  homeMet: false,
+  thirdTry: true,
+}
+D69 D165 calibration {
+  facts: 20,
+  explains: 20,
+  onlyFacts: [ 20, 1 ],
+  mixed: [ 40, 0.5 ],
+  expectedMixed: [ 20, 0 ],
+  aiOverrodeLearner: 0,
+}
+Bad review timestamps blocking the library or going unnamed 4 /4 {"badMonth":"13","home":"RangeError: Invalid Date","review":"RangeError: Invalid Date","named":false,"issues":[{"level":"error","path":".index/library.sqlite","message":"the search index couldn't be updated: Invalid Date (ore reindex builds it again)"}]}
+cedar-queue.ts -> 1
+
+### cedar-receipts.ts
+D483 false retry comparisons or missed real comparisons 6 / 6 {
+  days: 283,
+  minutesToRetry: 11,
+  relearn: true,
+  skillPair: false,
+  endPair: "Recall takes effort after a delay.",
+  eligibleNextWeekPair: false,
+}
+D467 forecasts disagreeing with merged schedule 6 / 6 {
+  gap: 12,
+  macSaved: "2028-01-14T17:00:00.000Z",
+  ahead: "2028-01-14T17:00:00.000Z",
+  queue: "2028-02-01T17:00:00.000Z",
+  dueOnShownDate: false,
+}
+cedar-receipts.ts -> 1
+
+### cedar-replay.ts
+D480 unchanged log after a trip {
+  a: 2028-01-11T03:11:00.000Z,
+  b: 2028-01-11T13:30:00.000Z,
+  evidence: [
+    {
+      zone: "America/New_York",
+      home: 8,
+      skill: 8,
+      recorded: 8,
+    }, {
+      zone: "Europe/London",
+      home: 0,
+      skill: 0,
+      recorded: 8,
+    }, {
+      zone: "Asia/Kolkata",
+      home: 0,
+      skill: 0,
+      recorded: 8,
+    }, {
+      zone: "America/New_York",
+      home: 8,
+      skill: 8,
+      recorded: 8,
+    }
+  ],
+}
+56 days including a 16-day break; order, exact rating, session, retry set and FSRS replay held {
+  sessions: 36,
+  ratings: 256,
+  failedChecks: 43,
+  backlog: 14,
+  mixed: 27,
+  returns: 1,
+  seen: 54,
+  total: 54,
+  replays: 324,
+}
+cedar-replay.ts -> 1
+
+### cedar-retries.ts
+D480 proof inside 6 h of a miss after passing the retry before midnight 6 /6 {
+  miss: 2028-01-15T04:19:00.000Z,
+  retry: 2028-01-15T04:24:00.000Z,
+  due: "2028-01-16T04:24:00.000Z",
+  thirdAnswer: 2028-01-15T06:18:00.000Z,
+  minutesSinceMiss: 119,
+  home: 1,
+  skill: 1,
+  session: 1,
+}
+D144 multiple misses on restart, gap > 3 9 /9 [
+  {
+    misses: 2,
+    gaps: [ 3, 4 ],
+    restart: "DDRDRDDDDDDD",
+  }, {
+    misses: 3,
+    gaps: [ 3, 4, 5 ],
+    restart: "DRDRDRDDDDDDDD",
+  }, {
+    misses: 4,
+    gaps: [ 3, 4, 5, 6 ],
+    restart: "RDRDRDRDDDDDDDDD",
+  }
+]
+cedar-retries.ts -> 1
+
+### devices.ts
+{
+  cleanMerges: 16,
+  pauseResume: 16,
+  drops: 11,
+  folderLoss: 6,
+  accountSwitch: 6,
+  unexpectedUploads: 0,
+  calls: 165,
+  wrong: 0,
+  leak: 0,
+}
+devices.ts -> 0
+
+### drafts.ts
+{
+  recovered: 50,
+  firstWriteFailed: 34,
+}
+drafts.ts -> 0
+
+### elm-answer.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  kind: "edit",
+  result: [ "Test before class" ],
+  expected: [ "Test after class" ],
+  errors: [ "Error: Error: no contribution at 2026-12-30T18:08:58.135Z" ],
+  nextUndo: "Changed your answer",
+}
+{
+  kind: "add",
+  result: [ "Test after class" ],
+  expected: [],
+  errors: [ "Error: Error: no contribution at 2026-12-30T18:08:58.152Z" ],
+  nextUndo: "Added to your answer",
+}
+{
+  kind: "external",
+  result: [ "Test after class" ],
+  expected: [ "Test after lunch" ],
+  errors: [],
+  nextUndo: undefined,
+}
+{
+  totals: {
+    edit: 5,
+    add: 4,
+    external: 3,
+  },
+  bad: {
+    edit: 5,
+    add: 4,
+    external: 3,
+  },
+}
+79 |     }
+80 |     await act(async () => { root.unmount(); });
+81 |   }
+82 | } finally { await w.happyDOM.close(); }
+83 | console.log({totals,bad});
+84 | assert.deepEqual(bad,{edit:0,add:0,external:0},"Undo must follow a piece through restoration and respect another writer's later edit");
+            ^
+AssertionError: Undo must follow a piece through restoration and respect another writer's later edit
++ actual - expected
+
+  {
++   add: 4,
++   edit: 5,
++   external: 3
+-   add: 0,
+-   edit: 0,
+-   external: 0
+  }
+
+ generatedMessage: false,
+     actual: {
+  edit: 5,
+  add: 4,
+  external: 3,
+},
+   expected: {
+  edit: 0,
+  add: 0,
+  external: 0,
+},
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/elm-answer.ts:84:8
+
+Bun v1.4.4 (macOS arm64)
+elm-answer.ts -> 1
+
+### elm-history.ts
+Undo refused but Redo logged an extra answer [ "Four", "Other window", "Four" ]
+resurrected {
+  nextUndo: "Pinned B",
+  nextRedo: "Archived A",
+}
+wrongNewest {
+  nextUndo: "Archived A",
+  nextRedo: undefined,
+}
+{
+  total: {
+    duplicated: 8,
+    wrongNewest: 9,
+    resurrected: 7,
+  },
+  bad: {
+    duplicated: 8,
+    wrongNewest: 9,
+    resurrected: 7,
+  },
+}
+65 |       if (!bad[kind]++) console.log(kind, { nextUndo: h.undoName, nextRedo: h.redoName });
+66 |     }
+67 |   }
+68 | }
+69 | console.log({total, bad});
+70 | assert.deepEqual(bad, { duplicated: 0, wrongNewest: 0, resurrected: 0 });
+            ^
+AssertionError: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
++   duplicated: 8,
++   resurrected: 7,
++   wrongNewest: 9
+-   duplicated: 0,
+-   resurrected: 0,
+-   wrongNewest: 0
+  }
+
+ generatedMessage: true,
+     actual: {
+  duplicated: 8,
+  wrongNewest: 9,
+  resurrected: 7,
+},
+   expected: {
+  duplicated: 0,
+  wrongNewest: 0,
+  resurrected: 0,
+},
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/elm-history.ts:70:8
+
+Bun v1.4.4 (macOS arm64)
+elm-history.ts -> 1
+
+### elm-notes.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+{
+  kind: "merge",
+  before: "## Recall\n\n- Spaced retrieval beats restudy.\n\n## Example\n\nA classroom 0\n\nAnother window's lesson 0",
+  after: "## Recall\n\n- Retrieval beats restudy.\n\n## Example\n\nA classroom 0",
+}
+{
+  kind: "duplicate",
+  before: "## Recall\n\n- Retrieval beats restudy.\n\n## Example\n\nA classroom 5",
+  after: "## Recall\n\n\n## Example\n\nA classroom 5",
+}
+{
+  totals: {
+    merge: 9,
+    duplicate: 3,
+  },
+  lost: {
+    merge: 9,
+    duplicate: 3,
+  },
+}
+82 |       if (!lost[kind]++) console.log({kind,before,after});
+83 |     }
+84 |   }
+85 | } finally { await w.happyDOM.close(); }
+86 | console.log({totals,lost});
+87 | assert.deepEqual(lost, { merge:0, duplicate:0 }, "Undo must leave another writer's save and preexisting lines intact");
+            ^
+AssertionError: Undo must leave another writer's save and preexisting lines intact
++ actual - expected
+
+  {
++   duplicate: 3,
++   merge: 9
+-   duplicate: 0,
+-   merge: 0
+  }
+
+ generatedMessage: false,
+     actual: {
+  merge: 9,
+  duplicate: 3,
+},
+   expected: {
+  merge: 0,
+  duplicate: 0,
+},
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/elm-notes.ts:87:8
+
+Bun v1.4.4 (macOS arm64)
+elm-notes.ts -> 1
+
+### elm-tries.ts
+{
+  "later plan": {
+    "total": 7,
+    "failed": 7,
+    "example": {
+      "before": [
+        "Demonstrate with two students",
+        [
+          {
+            "ts": "2026-12-30T18:08:58.901Z",
+            "plan": "Ask a student first"
+          }
+        ]
+      ],
+      "after": [
+        "Ask a student first",
+        []
+      ]
+    }
+  },
+  "no other write": {
+    "total": 5,
+    "failed": 0
+  },
+  "later use": {
+    "total": 7,
+    "failed": 7,
+    "example": {
+      "before": [
+        "Demonstrate with two students",
+        [
+          {
+            "ts": "2026-12-30T18:08:58.911Z",
+            "plan": "Ask a student first"
+          },
+          {
+            "ts": "2026-12-30T18:08:58.913Z",
+            "plan": "Ask a student first",
+            "reflection": "The students spoke up"
+          }
+        ]
+      ],
+      "after": [
+        "Ask a student first",
+        [
+          {
+            "ts": "2026-12-30T18:08:58.911Z",
+            "plan": "Ask a student first"
+          }
+        ]
+      ]
+    }
+  },
+  "later plan on initially blank try": {
+    "total": 5,
+    "failed": 5,
+    "example": {
+      "before": [
+        "Demonstrate with two students",
+        [
+          {
+            "ts": "2026-12-30T18:08:58.935Z"
+          }
+        ]
+      ],
+      "after": [
+        null,
+        [
+          {
+            "ts": "2026-12-30T18:08:58.935Z"
+          }
+        ]
+      ]
+    }
+  }
+}
+54 |     r.failed++;
+55 |     r.example ??= { before: [before.note, before.uses], after: [after.note, after.uses] };
+56 |   }
+57 | }
+58 | console.log(JSON.stringify(results, null, 2));
+59 | assert.equal(Object.values(results).reduce((sum,r) => sum + r.failed, 0), 0, "Undo must preserve another window's later plan and use");
+            ^
+AssertionError: Undo must preserve another window's later plan and use
+
+19 !== 0
+
+ generatedMessage: false,
+     actual: 19,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/elm-tries.ts:59:8
+
+Bun v1.4.4 (macOS arm64)
+elm-tries.ts -> 1
+
+### maple-cuts.ts
+{
+  mode: "repeat",
+  count: 4,
+  at: 110,
+  error: "Error: That text is already back, or the source changed since.",
+  remaining: 0,
+}
+{
+  mode: "broken",
+  error: "EEXIST",
+  remaining: 0,
+  stillInBody: false,
+}
+{
+  seed: 122630,
+  attemptsPerCase: 8,
+  control: 8,
+  rejected: 8,
+  failedButDeleted: 8,
+}
+51 |     assert(intact());
+52 |     if(mode==="control")control++;
+53 |   }
+54 | }
+55 | console.log({seed:122630,attemptsPerCase:8,control,rejected,failedButDeleted});
+56 | assert.deepEqual({control,rejected,failedButDeleted},{control:8,rejected:0,failedButDeleted:0});
+            ^
+AssertionError: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    control: 8,
++   failedButDeleted: 8,
++   rejected: 8
+-   failedButDeleted: 0,
+-   rejected: 0
+  }
+
+ generatedMessage: true,
+     actual: {
+  control: 8,
+  rejected: 8,
+  failedButDeleted: 8,
+},
+   expected: {
+  control: 8,
+  rejected: 0,
+  failedButDeleted: 0,
+},
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/maple-cuts.ts:56:8
+
+Bun v1.4.4 (macOS arm64)
+maple-cuts.ts -> 1
+
+### maple-rating.ts
+normal {
+  calls: [ "--rating=4 --answer=My answer 2087367454 --elapsed-ms=2 --session=S1", "--undo=2026-12-30T18:08:59.447Z",
+    "--grade=2026-12-30T18:08:59.447Z --ai-rating=1 --ai-by=claude m grade@5", "--rating=4 --answer=My answer 2087367454 --elapsed-ms=2 --ai-rating=1 --ai-by=claude m grade@5"
+  ],
+  errors: [],
+  log: [
+    [ "My answer 2087367454", 4, 1 ]
+  ],
+}
+stale {
+  calls: [ "--rating=3 --answer=My answer 2729390080 --elapsed-ms=1 --session=S1", "--undo=2026-12-30T18:08:59.470Z",
+    "--rating=3 --answer=My answer 2729390080 --elapsed-ms=1"
+  ],
+  errors: [ "Error: it was rated again after that" ],
+  log: [
+    [ "My answer 2729390080", 3, undefined ], [ "Later in another window", 1, undefined ], [ "My answer 2729390080", 3, undefined ]
+  ],
+}
+late {
+  calls: [ "--rating=3 --answer=My answer 574019890 --elapsed-ms=1 --session=S1", "--undo=2026-12-30T18:08:59.492Z",
+    "--rating=3 --answer=My answer 574019890 --elapsed-ms=1", "--grade=2026-12-30T18:08:59.492Z --ai-rating=1 --ai-by=claude m grade@5"
+  ],
+  errors: [],
+  log: [
+    [ "My answer 574019890", 3, undefined ]
+  ],
+}
+{
+  seed: 123404,
+  attemptsPerCase: 6,
+  stats: {
+    control: 6,
+    duplicateRating: 6,
+    lostGrade: 6,
+  },
+}
+100 |     assert.equal(log[0]!.rating,mine);
+101 |     if (log[0]!.ai_rating!==1) stats.lostGrade++;
+102 |   }
+103 | }
+104 | console.log({seed:123404,attemptsPerCase:6,stats});
+105 | assert.deepEqual(stats,{control:6,duplicateRating:0,lostGrade:0});
+             ^
+AssertionError: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    control: 6,
++   duplicateRating: 6,
++   lostGrade: 6
+-   duplicateRating: 0,
+-   lostGrade: 0
+  }
+
+ generatedMessage: true,
+     actual: {
+  control: 6,
+  duplicateRating: 6,
+  lostGrade: 6,
+},
+   expected: {
+  control: 6,
+  duplicateRating: 0,
+  lostGrade: 0,
+},
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/maple-rating.ts:105:8
+
+Bun v1.4.4 (macOS arm64)
+maple-rating.ts -> 1
+
+### maple-uses.ts
+{
+  b: "none",
+  savedAt: "2026-12-30T18:08:59.888Z",
+  mine: "Window A 2612682735",
+  theirs: "Window B 3312848002",
+  remaining: [ "Earlier use 0" ],
+  plan: "Open with a question 2254561781",
+  status: "open",
+}
+{
+  b: "reflection",
+  savedAt: "2026-12-30T18:08:59.897Z",
+  mine: "Window A 2207364822",
+  theirs: "Window B 3566501949",
+  remaining: [ "Earlier use 0", "Earlier use 1", "Earlier use 2", "Window A 2207364822" ],
+  plan: "Lead with data",
+  status: "open",
+}
+{
+  b: "plan",
+  savedAt: "2026-12-30T18:08:59.909Z",
+  mine: "Window A 3567386817",
+  theirs: "Window B 2815353644",
+  remaining: [ "Earlier use 0", "Earlier use 1", "Earlier use 2" ],
+  plan: "Open with a question 2210839927",
+  status: "open",
+}
+{
+  b: "retry",
+  savedAt: "2026-12-30T18:08:59.918Z",
+  mine: "Window A 1374728992",
+  theirs: "Window B 3408317439",
+  remaining: [ "Earlier use 0", "Earlier use 1" ],
+  plan: "Open with a question 237498686",
+  status: "done",
+}
+{
+  seed: 20261230,
+  attemptsPerCase: 8,
+  counts: {
+    control: 8,
+    lostReflection: 8,
+    lostPlan: 8,
+    wrongRetry: 8,
+  },
+}
+51 |     if (b === "retry" && (now.status !== "open" || now.uses!.length !== prev)) counts.wrongRetry++;
+52 |     if (!i) console.log({b, savedAt, mine, theirs, remaining:now.uses?.map(r=>r.reflection), plan:now.note, status:now.status});
+53 |   }
+54 | }
+55 | console.log({seed:20261230, attemptsPerCase:8, counts});
+56 | assert.deepEqual(counts, {control:8, lostReflection:0, lostPlan:0, wrongRetry:0});
+            ^
+AssertionError: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    control: 8,
++   lostPlan: 8,
++   lostReflection: 8,
++   wrongRetry: 8
+-   lostPlan: 0,
+-   lostReflection: 0,
+-   wrongRetry: 0
+  }
+
+ generatedMessage: true,
+     actual: {
+  control: 8,
+  lostReflection: 8,
+  lostPlan: 8,
+  wrongRetry: 8,
+},
+   expected: {
+  control: 8,
+  lostReflection: 0,
+  lostPlan: 0,
+  wrongRetry: 0,
+},
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/maple-uses.ts:56:8
+
+Bun v1.4.4 (macOS arm64)
+maple-uses.ts -> 1
+
+### material.ts
+{
+  snapshots: 5,
+  whole: 16,
+  refusedWithNextStep: 16,
+}
+material.ts -> 0
+
+### oak-ahead.ts
+{
+  gap: 4,
+  before: [ "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19",
+    "2027-09-23", "2027-09-23"
+  ],
+  endScreen: [ "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19",
+    "2027-09-23", "2027-09-23"
+  ],
+  mergedQueue: [ "2027-09-29", "2027-09-29", "2027-09-29", "2027-09-29", "2027-10-06", "2027-10-06",
+    "2027-10-08", "2027-10-18"
+  ],
+}
+47 |     for (const row of index.cards()) assert.deepEqual(replay(all.filter(r => r.card === row.id).reverse(), row.retention), row.fsrs);
+48 |   } finally { index.close(); }
+49 |   assert.equal(after.length, ids.length);
+50 |   const byDay = (xs: Array<string | null>) => xs.map(x => localDay(x!));
+51 |   console.log({ gap, before: byDay(before), endScreen: byDay(ahead), mergedQueue: byDay(after) });
+52 |   assert.deepEqual(byDay(ahead), byDay(after), "D467: the end should show the queue's actual calendar dates after both logs arrive");
+              ^
+AssertionError: D467: the end should show the queue's actual calendar dates after both logs arrive
++ actual - expected
+
+  [
++   '2027-09-19',
++   '2027-09-19',
++   '2027-09-19',
++   '2027-09-19',
++   '2027-09-19',
++   '2027-09-19',
++   '2027-09-23',
++   '2027-09-23'
+-   '2027-09-29',
+-   '2027-09-29',
+-   '2027-09-29',
+-   '2027-09-29',
+-   '2027-10-06',
+-   '2027-10-06',
+-   '2027-10-08',
+-   '2027-10-18'
+  ]
+
+ generatedMessage: false,
+     actual: [ "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-19", "2027-09-23",
+  "2027-09-23"
+],
+   expected: [ "2027-09-29", "2027-09-29", "2027-09-29", "2027-09-29", "2027-10-06", "2027-10-06", "2027-10-08",
+  "2027-10-18"
+],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/oak-ahead.ts:52:10
+
+Bun v1.4.4 (macOS arm64)
+oak-ahead.ts -> 1
+
+### oak-comparison.ts
+{
+  split: false,
+  oldDays: 198,
+  retryMinutes: 4,
+  endShows: null,
+  skillShows: null,
+}
+{
+  split: true,
+  oldDays: 243,
+  retryMinutes: 9,
+  endShows: "I just saw the answer",
+  skillShows: null,
+}
+{
+  split: false,
+  oldDays: 212,
+  retryMinutes: 6,
+  endShows: null,
+  skillShows: null,
+}
+{
+  split: true,
+  oldDays: 201,
+  retryMinutes: 7,
+  endShows: "I just saw the answer",
+  skillShows: null,
+}
+{
+  split: false,
+  oldDays: 258,
+  retryMinutes: 12,
+  endShows: null,
+  skillShows: null,
+}
+{
+  split: true,
+  oldDays: 223,
+  retryMinutes: 5,
+  endShows: "I just saw the answer",
+  skillShows: null,
+}
+{
+  split: false,
+  oldDays: 192,
+  retryMinutes: 10,
+  endShows: null,
+  skillShows: null,
+}
+{
+  split: true,
+  oldDays: 261,
+  retryMinutes: 7,
+  endShows: "I just saw the answer",
+  skillShows: null,
+}
+40 |     if (!split) assert.equal(end.then_now, undefined);
+41 |     if (end.then_now) leaked++;
+42 |     console.log({ split, oldDays, retryMinutes: retry, endShows: end.then_now?.now ?? null, skillShows: skill.then_now?.now ?? null });
+43 |   } finally { rmSync(root, { recursive: true, force: true }); }
+44 | }
+45 | assert.equal(leaked, 0, "D483: a relearn pass does not prove six months of recall across sessions");
+            ^
+AssertionError: D483: a relearn pass does not prove six months of recall across sessions
+
+4 !== 0
+
+ generatedMessage: false,
+     actual: 4,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/oak-comparison.ts:45:8
+
+Bun v1.4.4 (macOS arm64)
+oak-comparison.ts -> 1
+
+### oak-damaged.ts
+{
+  edited: false,
+  answer: "21",
+  failed: [],
+  receipt: true,
+}
+{
+  edited: true,
+  answer: 4,
+  failed: [ "skill: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)",
+    "end: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)"
+  ],
+  receipt: false,
+}
+{
+  edited: true,
+  answer: 67,
+  failed: [ "skill: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)",
+    "end: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)"
+  ],
+  receipt: false,
+}
+{
+  edited: true,
+  answer: 62,
+  failed: [ "skill: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)",
+    "end: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)"
+  ],
+  receipt: false,
+}
+{
+  edited: true,
+  answer: 81,
+  failed: [ "skill: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)",
+    "end: TypeError: r.answer?.trim is not a function. (In 'r.answer?.trim()', 'r.answer?.trim' is undefined)"
+  ],
+  receipt: false,
+}
+39 |     console.log({ edited: i > 0, answer: line.answer, failed, receipt });
+40 |     if (i === 0) assert.ok(!failed.length && receipt);
+41 |     if (failed.length || !receipt) errors++;
+42 |   } finally { rmSync(root, { recursive: true, force: true }); }
+43 | }
+44 | assert.equal(errors, 0, "An old non-text answer cannot block saving an unrelated session end");
+            ^
+AssertionError: An old non-text answer cannot block saving an unrelated session end
+
+4 !== 0
+
+ generatedMessage: false,
+     actual: 4,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/oak-damaged.ts:44:8
+
+Bun v1.4.4 (macOS arm64)
+oak-damaged.ts -> 1
+
+### oak-date.ts
+{
+  date: "2026-14-05T17:00:00.000Z",
+  read: 1,
+  failures: [ "Home: RangeError: Invalid Date", "Review: RangeError: Invalid Date" ],
+  named: false,
+  issues: [
+    {
+      level: "error",
+      path: ".index/library.sqlite",
+      message: "the search index couldn't be updated: Invalid Date (ore reindex builds it again)",
+    }
+  ],
+}
+{
+  date: "2026-19-05T17:00:00.000Z",
+  read: 1,
+  failures: [ "Home: RangeError: Invalid Date", "Review: RangeError: Invalid Date" ],
+  named: false,
+  issues: undefined,
+}
+{
+  date: "2026-14-05T17:00:00.000Z",
+  read: 1,
+  failures: [ "Home: RangeError: Invalid Date", "Review: RangeError: Invalid Date" ],
+  named: false,
+  issues: undefined,
+}
+{
+  date: "2026-17-05T17:00:00.000Z",
+  read: 1,
+  failures: [ "Home: RangeError: Invalid Date", "Review: RangeError: Invalid Date" ],
+  named: false,
+  issues: undefined,
+}
+{
+  date: "2026-14-05T17:00:00.000Z",
+  read: 1,
+  failures: [ "Home: RangeError: Invalid Date", "Review: RangeError: Invalid Date" ],
+  named: false,
+  issues: undefined,
+}
+37 |     console.log({ date: line.ts, read: readReviews(lib).length, failures, named, issues: i ? undefined : report.issues });
+38 |     if (failures.length || !named) blocked++;
+39 |   }
+40 |   writeFileSync(log, raw);
+41 |   assert.ok(reviewOpening(lib, at, { start: true, skills: ["habits"] }).queue.some(x => x.id === fresh));
+42 |   assert.equal(blocked, 0, "A date typo must leave the rest of Review available and name the damaged line");
+              ^
+AssertionError: A date typo must leave the rest of Review available and name the damaged line
+
+5 !== 0
+
+ generatedMessage: false,
+     actual: 5,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/oak-date.ts:42:10
+
+Bun v1.4.4 (macOS arm64)
+oak-date.ts -> 1
+
+### oak-midnight.ts
+{
+  crosses: true,
+  miss: -5,
+  retry: 5,
+  receiptCaughtUp: true,
+  homeDue: 1,
+  extraRetry: true,
+  fsrsDue: "2027-08-04T04:05:00.000Z",
+}
+{
+  crosses: false,
+  miss: -5,
+  retry: 3,
+  receiptCaughtUp: true,
+  homeDue: 0,
+  extraRetry: false,
+  fsrsDue: "2027-08-05T16:03:00.000Z",
+}
+{
+  crosses: true,
+  miss: -5,
+  retry: 3,
+  receiptCaughtUp: true,
+  homeDue: 1,
+  extraRetry: true,
+  fsrsDue: "2027-08-06T04:03:00.000Z",
+}
+{
+  crosses: false,
+  miss: -5,
+  retry: 1,
+  receiptCaughtUp: true,
+  homeDue: 0,
+  extraRetry: false,
+  fsrsDue: "2027-08-07T16:01:00.000Z",
+}
+{
+  crosses: true,
+  miss: -7,
+  retry: 1,
+  receiptCaughtUp: true,
+  homeDue: 1,
+  extraRetry: true,
+  fsrsDue: "2027-08-08T04:01:00.000Z",
+}
+{
+  crosses: false,
+  miss: -5,
+  retry: 1,
+  receiptCaughtUp: true,
+  homeDue: 0,
+  extraRetry: false,
+  fsrsDue: "2027-08-09T16:01:00.000Z",
+}
+{
+  crosses: true,
+  miss: -5,
+  retry: 5,
+  receiptCaughtUp: true,
+  homeDue: 1,
+  extraRetry: true,
+  fsrsDue: "2027-08-10T04:05:00.000Z",
+}
+{
+  crosses: false,
+  miss: -7,
+  retry: 1,
+  receiptCaughtUp: true,
+  homeDue: 0,
+  extraRetry: false,
+  fsrsDue: "2027-08-11T16:01:00.000Z",
+}
+37 |     if (!crosses) assert.equal(home.due, 0);
+38 |     if (next.queue[0]?.relearn) extra++;
+39 |     console.log({ crosses, miss, retry, receiptCaughtUp: end.caught_up, homeDue: home.due, extraRetry: !!next.queue[0]?.relearn, fsrsDue: repeated.due_next });
+40 |   } finally { rmSync(root, { recursive: true, force: true }); }
+41 | }
+42 | assert.equal(extra, 0, "D21: ending the session must not turn a missed retry into a new miss");
+            ^
+AssertionError: D21: ending the session must not turn a missed retry into a new miss
+
+4 !== 0
+
+ generatedMessage: false,
+     actual: 4,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/oak-midnight.ts:42:8
+
+Bun v1.4.4 (macOS arm64)
+oak-midnight.ts -> 1
+
+### oak-proof.ts
+{
+  misses: 4,
+  hardRetries: 4,
+  dueAfterMidnight: 4,
+  receipt: 4,
+  skill: 4,
+  home: 4,
+}
+31 |   for (const [i, x] of due.entries()) await recordReview(lib, x.id, { rating: 3, session: next.id, now: at(10 + i * 2 + pick(2)) });
+32 |   const receipt = await endSession(lib, at(21), "check", next.id);
+33 |   const skill = skillReport(lib, "learning", at(23))!.shown.explained;
+34 |   const home = today(lib, at(23)).skills.find(x => x.skill === "learning")!.shown.explained;
+35 |   console.log({ misses: ids.length, hardRetries: retries.length, dueAfterMidnight: due.length, receipt: receipt.explained, skill, home });
+36 |   assert.deepEqual([receipt.explained, skill, home], [0,0,0], "D480: nothing within six hours of a miss proves a delayed explanation");
+              ^
+AssertionError: D480: nothing within six hours of a miss proves a delayed explanation
++ actual - expected
+
+  [
++   4,
++   4,
++   4
+-   0,
+-   0,
+-   0
+  ]
+
+ generatedMessage: false,
+     actual: [ 4, 4, 4 ],
+   expected: [ 0, 0, 0 ],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/oak-proof.ts:36:10
+
+Bun v1.4.4 (macOS arm64)
+oak-proof.ts -> 1
+
+### oak-travel.ts
+{
+  logOffsets: [ -300 ],
+  earned: 5,
+  zones: [ "America/New_York", "Europe/London", "America/New_York" ],
+  counts: [ 5, 0, 5 ],
+}
+35 |     const home = today(lib, after).skills.find(x => x.skill === "learning")!.shown.explained;
+36 |     assert.equal(home, skill);
+37 |     return home;
+38 |   });
+39 |   console.log({ logOffsets: [...new Set(readReviews(lib).map(r => r.tz))], earned: end.explained, zones, counts });
+40 |   assert.deepEqual(counts, zones.map(() => end.explained), "D478/D480: travelling must not remove explanations previously earned");
+              ^
+AssertionError: D478/D480: travelling must not remove explanations previously earned
++ actual - expected
+
+  [
+    5,
++   0,
+    5,
+-   5
+  ]
+
+ generatedMessage: false,
+     actual: [ 5, 0, 5 ],
+   expected: [ 5, 5, 5 ],
+   operator: "deepStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/oak-travel.ts:40:10
+
+Bun v1.4.4 (macOS arm64)
+oak-travel.ts -> 1
+
+### oak-weeks.ts
+{
+  days: 28,
+  gapDays: 16,
+  zones: 4,
+  exercises: 60,
+  written: 329,
+  retries: 43,
+  openings: 26,
+  mixes: 8,
+  grades: 64,
+  undos: 14,
+}
+oak-weeks.ts -> 0
+
+### opening.ts
+{
+  sources: 600,
+  exercises: 2400,
+  unfiled: 307,
+  unfiledTries: 98,
+  opening: {
+    files: 0,
+    reads: 0,
+    bytes: 0,
+  },
+  today: {
+    files: 600,
+    reads: 802,
+    bytes: 214398,
+  },
+  skipUnfiledInShownTries: {
+    files: 293,
+    reads: 397,
+    bytes: 106128,
+  },
+  sameData: true,
+}
+52 |  };
+53 |  const b=measure(()=>today(lib,now));
+54 |  LibraryIndex.prototype.items=items;
+55 |  assert.deepEqual(a.data,b.data);
+56 |  console.log({sources:n,exercises:4*n,unfiled,unfiledTries,opening:start.cost,today:a.cost,skipUnfiledInShownTries:b.cost,sameData:true});
+57 |  assert.equal(a.cost.reads,b.cost.reads,"unfiled sources should not be scanned to group uses by skill");
+             ^
+AssertionError: unfiled sources should not be scanned to group uses by skill
+
+802 !== 397
+
+ generatedMessage: false,
+     actual: 802,
+   expected: 397,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/opening.ts:57:9
+
+Bun v1.4.4 (macOS arm64)
+opening.ts -> 1
+
+### pine-files.ts
+delete 8 of 8 failed [{"skill":"drawing","error":"Error: “skills.yaml” is in iCloud. Download it in Finder, then try again.","onFailure":["source","exercise","topic"],"retryItems":0,"afterUndo":[],"archived":true},{"skill":"reading","error":"Error: “skills.yaml” is in iCloud. Download it in Finder, then try again.","onFailure":["source","exercise","topic"],"retryItems":0,"afterUndo":[],"archived":true}]
+accept 8 of 8 failed [{"error":"Error: frontmatter: missing closing ---","onFailure":["skills","source","exercise"],"retry":"Error: 01MB428CVBYNX229X09VWMQDAQ has no suggested skill"},{"error":"Error: frontmatter: missing closing ---","onFailure":["skills","source","exercise"],"retry":"Error: 01MB428CVJPFD9ETVJ91ME4MRX has no suggested skill"}]
+manual 8 of 8 failed [{"extra":"Chapter 4","action":"file","lost":["exercise","topic"]},{"extra":"Chapter 14","action":"edit","lost":["exercise"]}]
+two 0 of 8 failed []
+pine-files.ts -> 1
+
+### pine-highlight.ts
+selection 8 of 8 failed [{"newQuote":"Drawing","returned":"Spacing","visible":[["Spacing","Add this to lesson two"]]},{"newQuote":"Drawing","returned":"Spacing","visible":[["Spacing","Add this to lesson two"]]}]
+same 8 of 8 failed [{"returned":"Spacing","visible":[["Spacing",61],["Spacing",61]]},{"returned":"Spacing","visible":[["Spacing",61],["Spacing",61]]}]
+doctor 8 of 8 failed [{"underLock":2,"revs":[1,2,2],"latestStart":13,"actualStart":61,"hashMarkedCurrent":true},{"underLock":2,"revs":[1,2,2],"latestStart":13,"actualStart":61,"hashMarkedCurrent":true}]
+pine-highlight.ts -> 1
+
+### pine-paste.ts
+serial 0 of 6 failed [] {
+  intact: 6,
+  refused: 6,
+}
+overlapping 6 of 6 failed [{"title":"Field trial 69","files":2,"filings":[["math"],["science"]]}] {
+  intact: 6,
+  refused: 6,
+}
+pine-paste.ts -> 1
+
+### pine-skill-notes.ts
+eviction 8 of 8 failed [{"skill":"drawing","newId":"drawing","inherited":"Notes for Drawing"}]
+lostSkills 8 of 8 failed [{"skill":"drawing","error":" (run `ore init`, or set ORE_LIBRARY)","existingNote":"Notes for Drawing"}]
+duplicate 8 of 8 failed [{"skill":"drawing","before":["Original aim","New aim"],"after":["New aim"]}]
+control 0 of 8 failed []
+pine-skill-notes.ts -> 1
+
+### pine-tries.ts
+erase 8 of 8 failed [{"other":"Sketch 5 gestures","plan":"","uses":[{"ts":"2026-12-28T11:01:02.010Z"}]}]
+newUse 8 of 8 failed [{"other":"Sketch 4 gestures","plan":"","uses":[{"ts":"2026-12-28T11:01:02.010Z"}]}]
+newPlan 8 of 8 failed [{"other":"Sketch 4 gestures","plan":"","uses":[]}]
+nonempty 0 of 8 failed []
+pine-tries.ts -> 1
+
+### places.ts
+{
+  latestPlaceHeld: 30,
+  retained: 100,
+}
+places.ts -> 0
+
+### saves.ts
+{
+  interrupted: 8,
+  oldOrNewAndRetry: 8,
+  unreported: 8,
+}
+38 |    const result=await withLock(paths.lock(lib),()=>({committed:snap(),paused:historyPaused(lib)}));
+39 |    assert.equal(getNotes(lib,id).text,external);
+40 |    if(!result.committed && !result.paused) unreported++;
+41 |    assert(snap(),"The changes were still pending, with no other edit");
+42 |  }
+43 |  console.log({interrupted,oldOrNewAndRetry:8,unreported});assert.equal(unreported,0);
+                                                                      ^
+AssertionError: Expected values to be strictly equal:
+
+8 !== 0
+
+ generatedMessage: true,
+     actual: 8,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/saves.ts:43:66
+
+Bun v1.4.4 (macOS arm64)
+saves.ts -> 1
+
+### startup.ts
+{
+  reinitializedWithNoteOnly: 6,
+  protectedWithSource: 6,
+}
+29 |     }
+30 |   }
+31 |  }finally{rmSync(root,{recursive:true,force:true})}
+32 | }
+33 | console.log({reinitializedWithNoteOnly:emptied,protectedWithSource:refused});
+34 | assert.equal(emptied,0);
+            ^
+AssertionError: Expected values to be strictly equal:
+
+6 !== 0
+
+ generatedMessage: true,
+     actual: 6,
+   expected: 0,
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at <repo>/codex-out/data/startup.ts:34:8
+
+Bun v1.4.4 (macOS arm64)
+startup.ts -> 1

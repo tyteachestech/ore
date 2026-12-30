@@ -1,0 +1,4 @@
+{"phone":false,"trial":false,"name":"noteDrag","ms":17,"raf":14,"frames":1,"max":14,"commit":2,"reads":4800,"call":0,"resize":0,"log":[],"i":0}
+{"phone":false,"trial":false,"name":"noteEdge10","ms":165,"gaps":[14,19,14,19,15,18,16,17,16,17],"by":1,"frames":10,"commit":9,"reads":24090,"call":0,"resize":0,"y":143,"line":"618.6875px","i":0}
+{"phone":true,"trial":false,"name":"longKey","ms":16,"raf":13,"frames":1,"max":13,"commit":0,"reads":61,"call":0,"resize":0,"log":[],"i":0}
+{"phone":true,"trial":false,"name":"noteLeave","ms":403,"raf":402,"frames":20,"max":59,"commit":4,"reads":3,"call":0,"resize":0,"log":[],"serial":10,"pulls":10,"mats":10,"prior":{"serial":2,"pulls":2,"mats":3},"i":0}

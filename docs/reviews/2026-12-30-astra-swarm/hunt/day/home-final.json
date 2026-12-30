@@ -1,0 +1,595 @@
+{
+  "snap": {
+    "ring": "9 of 10 minutes today",
+    "week": [
+      "Today",
+      "9 of 10 minutes today",
+      "1 of 7 days met this week, 1 part done"
+    ],
+    "reading": [
+      {
+        "name": "Retrieval-augmented generation, explained\n2 min left\nexample.com\nSam Okafor\nAI",
+        "pos": null,
+        "id": "01MB41Z84M08B5VPGTRDBMM5EK"
+      },
+      {
+        "name": "Why implementation intentions matters more than you think\n2 min left\nSam Okafor\nSelf-Regulation & Motivation",
+        "pos": null,
+        "id": "01MB41Z8FQQDN022J9FTFVTZJD"
+      },
+      {
+        "name": "Agent memory | Full lecture\nNew\n2 min\nJ. Chen\nAI",
+        "pos": null,
+        "id": "01MB41Z865BPYSM369QTJXSHEH"
+      },
+      {
+        "name": "What I learned about one-time vs subscription\nNew\n1 min\nexample.com\nLena Fischer",
+        "pos": null,
+        "id": "01MB41Z8BPDR86MR8M4VK42Y1J"
+      },
+      {
+        "name": "What I learned about sponsorship rates\nNew\n1 min\nMaya Patel\nCreator Business",
+        "pos": null,
+        "id": "01MB41Z8BTS048V1XXNNBZQRC9"
+      }
+    ],
+    "proofs": [
+      [
+        "ai",
+        "Used 1"
+      ],
+      [
+        "learning",
+        "Used 1"
+      ],
+      [
+        "teaching",
+        "Used 1"
+      ],
+      [
+        "creator-business",
+        null
+      ],
+      [
+        "storytelling-writing",
+        null
+      ],
+      [
+        "creativity",
+        null
+      ],
+      [
+        "distributed-systems",
+        null
+      ],
+      [
+        "habits",
+        null
+      ],
+      [
+        "focus-attention",
+        null
+      ],
+      [
+        "self-regulation-motivation",
+        null
+      ],
+      [
+        "spanish",
+        null
+      ],
+      [
+        "piano",
+        null
+      ],
+      [
+        "personal-finance",
+        null
+      ],
+      [
+        "stoicism",
+        null
+      ]
+    ]
+  },
+  "shown": [
+    "Learning\n44 exercises ready",
+    "AI\n40 exercises ready",
+    "Teaching\n13 exercises ready",
+    "Creator Business\n25 exercises ready",
+    "Storytelling & Writing\n10 exercises ready",
+    "Creativity\n6 exercises ready",
+    "Spanish\n12 exercises ready",
+    "Distributed Systems\n12 exercises ready",
+    "Personal Finance\n10 exercises ready",
+    "Habits\n8 exercises ready",
+    "Focus & Attention\n6 exercises ready",
+    "Stoicism\n6 exercises ready",
+    "Self-Regulation & Motivation\n5 exercises ready",
+    "Piano\n4 exercises ready"
+  ],
+  "today": {
+    "goal_minutes": 10,
+    "weekdays_only": false,
+    "new_per_day": 10,
+    "remix": true,
+    "ask_plans": true,
+    "plan": "",
+    "reminder": "",
+    "goal_ms": 600000,
+    "counts": true,
+    "active_ms": 579984,
+    "met": false,
+    "returning": false,
+    "due": 159,
+    "new_waiting": 79,
+    "exercises": 323,
+    "caught_up": false,
+    "no_skill_due": 0,
+    "new_today": 0,
+    "estimate_ms": 3740000,
+    "slice_ms": 20016,
+    "week": [
+      {
+        "date": "2027-01-04",
+        "status": "met",
+        "active_ms": 610638
+      },
+      {
+        "date": "2027-01-05",
+        "status": "short",
+        "active_ms": 579984
+      },
+      {
+        "date": "2027-01-06",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2027-01-07",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2027-01-08",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2027-01-09",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2027-01-10",
+        "status": "open",
+        "active_ms": 0
+      }
+    ],
+    "days_met": 2,
+    "away": false,
+    "skills": [
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 1,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "ai",
+        "due": 40,
+        "solid": 26,
+        "growing": 24,
+        "ready": 14,
+        "ready_today": 14,
+        "new": 15,
+        "win_back": 7,
+        "mended": 4,
+        "polished": 0,
+        "depth": 1445,
+        "peak": 26,
+        "level": 2,
+        "next_level_at": 45
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 1,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "learning",
+        "due": 44,
+        "solid": 31,
+        "growing": 29,
+        "ready": 17,
+        "ready_today": 16,
+        "new": 41,
+        "win_back": 7,
+        "mended": 3,
+        "polished": 0,
+        "depth": 2184,
+        "peak": 31,
+        "level": 2,
+        "next_level_at": 45
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 1,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "teaching",
+        "due": 13,
+        "solid": 10,
+        "growing": 12,
+        "ready": 5,
+        "ready_today": 5,
+        "new": 12,
+        "win_back": 3,
+        "mended": 0,
+        "polished": 0,
+        "depth": 1454,
+        "peak": 11,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "storytelling-writing",
+        "due": 10,
+        "solid": 8,
+        "growing": 8,
+        "ready": 3,
+        "ready_today": 3,
+        "new": 8,
+        "win_back": 4,
+        "mended": 0,
+        "polished": 0,
+        "depth": 940,
+        "peak": 9,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "creator-business",
+        "due": 25,
+        "solid": 13,
+        "growing": 20,
+        "ready": 14,
+        "ready_today": 10,
+        "new": 8,
+        "win_back": 8,
+        "mended": 0,
+        "polished": 0,
+        "depth": 948,
+        "peak": 14,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "creativity",
+        "due": 6,
+        "solid": 4,
+        "growing": 4,
+        "ready": 2,
+        "ready_today": 2,
+        "new": 3,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 341,
+        "peak": 4,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "habits",
+        "due": 8,
+        "solid": 4,
+        "growing": 6,
+        "ready": 3,
+        "ready_today": 3,
+        "new": 1,
+        "win_back": 4,
+        "mended": 0,
+        "polished": 0,
+        "depth": 627,
+        "peak": 7,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "focus-attention",
+        "due": 6,
+        "solid": 9,
+        "growing": 3,
+        "ready": 1,
+        "ready_today": 1,
+        "new": 10,
+        "win_back": 2,
+        "mended": 4,
+        "polished": 0,
+        "depth": 777,
+        "peak": 9,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "self-regulation-motivation",
+        "due": 5,
+        "solid": 3,
+        "growing": 5,
+        "ready": 3,
+        "ready_today": 2,
+        "new": 3,
+        "win_back": 2,
+        "mended": 0,
+        "polished": 0,
+        "depth": 274,
+        "peak": 4,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "spanish",
+        "due": 12,
+        "solid": 10,
+        "growing": 12,
+        "ready": 8,
+        "ready_today": 5,
+        "new": 11,
+        "win_back": 7,
+        "mended": 1,
+        "polished": 0,
+        "depth": 1313,
+        "peak": 11,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "piano",
+        "due": 4,
+        "solid": 2,
+        "growing": 3,
+        "ready": 1,
+        "ready_today": 1,
+        "new": 3,
+        "win_back": 1,
+        "mended": 0,
+        "polished": 0,
+        "depth": 213,
+        "peak": 3,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "distributed-systems",
+        "due": 12,
+        "solid": 6,
+        "growing": 12,
+        "ready": 6,
+        "ready_today": 6,
+        "new": 5,
+        "win_back": 1,
+        "mended": 0,
+        "polished": 0,
+        "depth": 589,
+        "peak": 6,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "personal-finance",
+        "due": 10,
+        "solid": 8,
+        "growing": 8,
+        "ready": 5,
+        "ready_today": 5,
+        "new": 4,
+        "win_back": 3,
+        "mended": 2,
+        "polished": 0,
+        "depth": 551,
+        "peak": 8,
+        "level": 1,
+        "next_level_at": 20
+      },
+      {
+        "shown": {
+          "explained": 0,
+          "applied": 0,
+          "used": 0,
+          "habit": 0,
+          "history": []
+        },
+        "skill": "stoicism",
+        "due": 6,
+        "solid": 5,
+        "growing": 4,
+        "ready": 1,
+        "ready_today": 1,
+        "new": 5,
+        "win_back": 2,
+        "mended": 1,
+        "polished": 0,
+        "depth": 424,
+        "peak": 5,
+        "level": 1,
+        "next_level_at": 20
+      }
+    ],
+    "review_skills": [
+      {
+        "id": "ai",
+        "name": "AI",
+        "priority": "P1",
+        "icon": "mc:ai",
+        "color": "purple"
+      },
+      {
+        "id": "learning",
+        "name": "Learning",
+        "priority": "P1",
+        "icon": "mc:brain",
+        "color": "pink"
+      },
+      {
+        "id": "teaching",
+        "name": "Teaching",
+        "priority": "P1",
+        "icon": "mc:black_board",
+        "color": "blue"
+      },
+      {
+        "id": "storytelling-writing",
+        "name": "Storytelling & Writing",
+        "priority": "P2",
+        "icon": "mc:pen_2"
+      },
+      {
+        "id": "creator-business",
+        "name": "Creator Business",
+        "priority": "P2",
+        "icon": "mc:briefcase",
+        "color": "orange"
+      },
+      {
+        "id": "creativity",
+        "name": "Creativity",
+        "priority": "P2",
+        "icon": "mc:palette",
+        "color": "yellow"
+      },
+      {
+        "id": "habits",
+        "name": "Habits",
+        "priority": "P3",
+        "icon": "mc:leaf",
+        "color": "green"
+      },
+      {
+        "id": "focus-attention",
+        "name": "Focus & Attention",
+        "priority": "P3",
+        "icon": "mc:target",
+        "color": "red"
+      },
+      {
+        "id": "self-regulation-motivation",
+        "name": "Self-Regulation & Motivation",
+        "priority": "P3",
+        "icon": "mc:battery_2"
+      },
+      {
+        "id": "spanish",
+        "name": "Spanish",
+        "priority": "P3",
+        "icon": "mc:translate",
+        "color": "red"
+      },
+      {
+        "id": "piano",
+        "name": "Piano",
+        "priority": "P3",
+        "icon": "mc:music",
+        "color": "gray"
+      },
+      {
+        "id": "distributed-systems",
+        "name": "Distributed Systems",
+        "priority": "P3",
+        "icon": "mc:server",
+        "color": "teal"
+      },
+      {
+        "id": "personal-finance",
+        "name": "Personal Finance",
+        "priority": "P3",
+        "icon": "mc:coin",
+        "color": "green"
+      },
+      {
+        "id": "stoicism",
+        "name": "Stoicism",
+        "priority": "P3",
+        "icon": "mc:bank",
+        "color": "gray"
+      }
+    ],
+    "unreadable": []
+  }
+}

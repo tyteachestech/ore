@@ -1,0 +1,20 @@
+{"phone":true,"trial":false,"name":"newSelection","ms":314,"raf":313,"frames":20,"max":19,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":0}
+{"phone":true,"trial":false,"name":"keepTap","ms":35,"raf":29,"frames":1,"max":29,"commit":6,"reads":44,"call":1,"resize":6,"log":[["run",17,null,null],["highlight",null,18,null]],"i":0}
+{"phone":true,"trial":false,"name":"newSelection","ms":312,"raf":311,"frames":20,"max":18,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":1}
+{"phone":true,"trial":false,"name":"keepTap","ms":17,"raf":15,"frames":1,"max":15,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":1}
+{"phone":true,"trial":false,"name":"newSelection","ms":314,"raf":313,"frames":20,"max":19,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":2}
+{"phone":true,"trial":false,"name":"keepTap","ms":16,"raf":14,"frames":1,"max":14,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":2}
+{"phone":true,"trial":false,"name":"newSelection","ms":315,"raf":314,"frames":20,"max":19,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":3}
+{"phone":true,"trial":false,"name":"keepTap","ms":18,"raf":15,"frames":1,"max":15,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":3}
+{"phone":true,"trial":false,"name":"newSelection","ms":310,"raf":309,"frames":20,"max":18,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":4}
+{"phone":true,"trial":false,"name":"keepTap","ms":17,"raf":15,"frames":1,"max":15,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":4}
+{"phone":true,"trial":true,"name":"newSelection","ms":8,"raf":7,"frames":2,"max":6,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":0}
+{"phone":true,"trial":true,"name":"keepTap","ms":32,"raf":26,"frames":1,"max":26,"commit":6,"reads":44,"call":1,"resize":6,"log":[["run",16,null,null],["highlight",null,17,null]],"i":0}
+{"phone":true,"trial":true,"name":"newSelection","ms":11,"raf":10,"frames":2,"max":9,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":1}
+{"phone":true,"trial":true,"name":"keepTap","ms":17,"raf":15,"frames":1,"max":15,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":1}
+{"phone":true,"trial":true,"name":"newSelection","ms":15,"raf":14,"frames":2,"max":14,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":2}
+{"phone":true,"trial":true,"name":"keepTap","ms":18,"raf":15,"frames":1,"max":15,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":2}
+{"phone":true,"trial":true,"name":"newSelection","ms":7,"raf":6,"frames":2,"max":6,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":3}
+{"phone":true,"trial":true,"name":"keepTap","ms":16,"raf":14,"frames":1,"max":14,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":3}
+{"phone":true,"trial":true,"name":"newSelection","ms":13,"raf":12,"frames":2,"max":11,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"words":"The simplest","timers":1,"i":4}
+{"phone":true,"trial":true,"name":"keepTap","ms":17,"raf":15,"frames":1,"max":15,"commit":3,"reads":28,"call":0,"resize":4,"log":[],"i":4}

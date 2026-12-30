@@ -1,0 +1,75 @@
+{"phone":true,"trial":false,"name":"highlight","ms":319,"raf":317,"frames":20,"max":19,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":0}
+{"phone":true,"trial":false,"name":"highlight","ms":318,"raf":316,"frames":20,"max":19,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":1}
+{"phone":true,"trial":false,"name":"highlight","ms":314,"raf":313,"frames":20,"max":21,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":2}
+{"phone":true,"trial":false,"name":"highlight","ms":320,"raf":318,"frames":20,"max":18,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":3}
+{"phone":true,"trial":false,"name":"highlight","ms":317,"raf":313,"frames":20,"max":19,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":4}
+{"phone":true,"trial":true,"name":"highlight","ms":11,"raf":9,"frames":2,"max":7,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":0}
+{"phone":true,"trial":true,"name":"highlight","ms":18,"raf":17,"frames":2,"max":14,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":1}
+{"phone":true,"trial":true,"name":"highlight","ms":9,"raf":8,"frames":2,"max":7,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":2}
+{"phone":true,"trial":true,"name":"highlight","ms":15,"raf":13,"frames":2,"max":13,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":3}
+{"phone":true,"trial":true,"name":"highlight","ms":15,"raf":13,"frames":2,"max":12,"commit":2,"reads":6,"call":0,"resize":0,"log":[],"sel":"The key","timers":1,"i":4}
+{"phone":false,"trial":false,"name":"highlight","ms":18,"raf":13,"frames":1,"max":13,"commit":3,"reads":29,"call":0,"resize":6,"log":[],"sel":"The key","timers":0,"i":0}
+{"phone":false,"trial":false,"name":"highlight","ms":22,"raf":17,"frames":1,"max":17,"commit":3,"reads":29,"call":0,"resize":6,"log":[],"sel":"The key","timers":0,"i":1}
+{"phone":false,"trial":false,"name":"highlight","ms":22,"raf":18,"frames":1,"max":18,"commit":3,"reads":29,"call":0,"resize":6,"log":[],"sel":"The key","timers":0,"i":2}
+{"phone":false,"trial":false,"name":"highlight","ms":18,"raf":14,"frames":1,"max":14,"commit":3,"reads":29,"call":0,"resize":6,"log":[],"sel":"The key","timers":0,"i":3}
+{"phone":false,"trial":false,"name":"highlight","ms":17,"raf":14,"frames":1,"max":14,"commit":3,"reads":29,"call":0,"resize":6,"log":[],"sel":"The key","timers":0,"i":4}
+{"phone":false,"trial":false,"name":"scroll","ms":14,"raf":10,"frames":1,"max":10,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":0}
+{"phone":false,"trial":false,"name":"savePosition","ms":34,"stopped":"863","blocks":9000,"commit":2,"reads":9008,"call":0,"resize":0,"i":0}
+{"phone":false,"trial":false,"name":"scroll","ms":2,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":1}
+{"phone":false,"trial":false,"name":"savePosition","ms":33,"stopped":"1017","blocks":9000,"commit":1,"reads":9006,"call":0,"resize":0,"i":1}
+{"phone":false,"trial":false,"name":"scroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":2}
+{"phone":false,"trial":false,"name":"savePosition","ms":34,"stopped":"1171","blocks":9000,"commit":1,"reads":9004,"call":0,"resize":0,"i":2}
+{"phone":false,"trial":false,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":45,"call":0,"resize":0,"log":[],"i":3}
+{"phone":false,"trial":false,"name":"savePosition","ms":30,"stopped":"1248","blocks":9000,"commit":2,"reads":9003,"call":0,"resize":0,"i":3}
+{"phone":false,"trial":false,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":45,"call":0,"resize":0,"log":[],"i":4}
+{"phone":false,"trial":false,"name":"savePosition","ms":23,"stopped":"1416","blocks":9000,"commit":1,"reads":9000,"call":0,"resize":0,"i":4}
+{"phone":false,"trial":false,"name":"deepScroll","ms":8,"raf":3,"frames":1,"max":5,"commit":0,"reads":847,"call":0,"resize":0,"log":[],"gaps":[10,16,17,17,16,17,16,17,19,15],"series":{"commit":11,"reads":7648,"call":1,"resize":0},"heading":"Chapter 802","i":0}
+{"phone":false,"trial":false,"name":"deepScroll","ms":7,"raf":2,"frames":1,"max":5,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[13,16,18,16,16,17,17,17,16,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"heading":"Chapter 802","i":1}
+{"phone":false,"trial":false,"name":"deepScroll","ms":5,"raf":1,"frames":1,"max":4,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[4,17,18,17,16,17,16,18,16,17],"series":{"commit":11,"reads":7656,"call":0,"resize":0},"heading":"Chapter 802","i":2}
+{"phone":false,"trial":false,"name":"deepScroll","ms":5,"raf":1,"frames":1,"max":4,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[3,18,15,18,17,16,17,17,16,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"heading":"Chapter 802","i":3}
+{"phone":false,"trial":false,"name":"deepScroll","ms":5,"raf":1,"frames":1,"max":4,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[15,15,16,18,16,16,17,17,16,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"heading":"Chapter 802","i":4}
+{"phone":true,"trial":false,"name":"scroll","ms":2,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":0}
+{"phone":true,"trial":false,"name":"savePosition","ms":20,"stopped":"863","blocks":9000,"commit":1,"reads":9008,"call":0,"resize":0,"i":0}
+{"phone":true,"trial":false,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":1}
+{"phone":true,"trial":false,"name":"savePosition","ms":20,"stopped":"1017","blocks":9000,"commit":1,"reads":9006,"call":0,"resize":0,"i":1}
+{"phone":true,"trial":false,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":2}
+{"phone":true,"trial":false,"name":"savePosition","ms":20,"stopped":"1171","blocks":9000,"commit":1,"reads":9004,"call":0,"resize":0,"i":2}
+{"phone":true,"trial":false,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":3}
+{"phone":true,"trial":false,"name":"savePosition","ms":20,"stopped":"1248","blocks":9000,"commit":1,"reads":9003,"call":0,"resize":0,"i":3}
+{"phone":true,"trial":false,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":45,"call":0,"resize":0,"log":[],"i":4}
+{"phone":true,"trial":false,"name":"savePosition","ms":21,"stopped":"1339","blocks":9000,"commit":1,"reads":9001,"call":0,"resize":0,"i":4}
+{"phone":true,"trial":false,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":847,"call":0,"resize":0,"log":[],"gaps":[14,16,17,16,17,15,19,16,17,16],"series":{"commit":10,"reads":7654,"call":0,"resize":0},"i":0}
+{"phone":true,"trial":false,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[8,17,16,17,17,16,17,17,16,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":1}
+{"phone":true,"trial":false,"name":"deepScroll","ms":2,"raf":1,"frames":1,"max":1,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[8,18,17,15,19,16,17,16,17,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":2}
+{"phone":true,"trial":false,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[9,17,17,16,17,17,16,17,17,16],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":3}
+{"phone":true,"trial":false,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[8,19,15,17,17,16,17,17,16,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":4}
+{"phone":true,"trial":true,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":0}
+{"phone":true,"trial":true,"name":"savePosition","ms":1,"stopped":"863","blocks":171,"commit":1,"reads":179,"call":0,"resize":0,"i":0}
+{"phone":true,"trial":true,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":1}
+{"phone":true,"trial":true,"name":"savePosition","ms":0,"stopped":"1017","blocks":171,"commit":1,"reads":177,"call":0,"resize":0,"i":1}
+{"phone":true,"trial":true,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":2}
+{"phone":true,"trial":true,"name":"savePosition","ms":0,"stopped":"1171","blocks":171,"commit":1,"reads":175,"call":0,"resize":0,"i":2}
+{"phone":true,"trial":true,"name":"scroll","ms":2,"raf":1,"frames":1,"max":1,"commit":0,"reads":44,"call":0,"resize":0,"log":[],"i":3}
+{"phone":true,"trial":true,"name":"savePosition","ms":0,"stopped":"1248","blocks":171,"commit":1,"reads":174,"call":0,"resize":0,"i":3}
+{"phone":true,"trial":true,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":45,"call":0,"resize":0,"log":[],"i":4}
+{"phone":true,"trial":true,"name":"savePosition","ms":1,"stopped":"1339","blocks":171,"commit":1,"reads":172,"call":0,"resize":0,"i":4}
+{"phone":true,"trial":true,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":847,"call":0,"resize":0,"log":[],"gaps":[7,18,16,17,15,18,17,16,17,17],"series":{"commit":10,"reads":7654,"call":0,"resize":0},"i":0}
+{"phone":true,"trial":true,"name":"deepScroll","ms":2,"raf":1,"frames":1,"max":1,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[10,17,16,17,17,16,17,17,17,16],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":1}
+{"phone":true,"trial":true,"name":"deepScroll","ms":2,"raf":1,"frames":1,"max":1,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[11,17,16,17,16,17,17,17,16,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":2}
+{"phone":true,"trial":true,"name":"deepScroll","ms":2,"raf":0,"frames":1,"max":2,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[9,17,16,19,16,17,16,17,17,17],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":3}
+{"phone":true,"trial":true,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[10,17,16,17,17,17,16,17,17,15],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"i":4}
+{"phone":false,"trial":true,"name":"scroll","ms":13,"raf":8,"frames":1,"max":8,"commit":0,"reads":70,"call":0,"resize":0,"log":[],"i":0}
+{"phone":false,"trial":true,"name":"savePosition","ms":0,"stopped":"863","blocks":171,"commit":3,"reads":183,"call":0,"resize":0,"i":0}
+{"phone":false,"trial":true,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":45,"call":0,"resize":0,"log":[],"i":1}
+{"phone":false,"trial":true,"name":"savePosition","ms":0,"stopped":"1017","blocks":171,"commit":1,"reads":177,"call":2,"resize":0,"i":1}
+{"phone":false,"trial":true,"name":"scroll","ms":1,"raf":0,"frames":1,"max":1,"commit":0,"reads":45,"call":0,"resize":0,"log":[],"i":2}
+{"phone":false,"trial":true,"name":"savePosition","ms":0,"stopped":"1171","blocks":171,"commit":1,"reads":175,"call":0,"resize":0,"i":2}
+{"phone":false,"trial":true,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":46,"call":0,"resize":0,"log":[],"i":3}
+{"phone":false,"trial":true,"name":"savePosition","ms":0,"stopped":"1248","blocks":171,"commit":2,"reads":174,"call":0,"resize":0,"i":3}
+{"phone":false,"trial":true,"name":"scroll","ms":1,"raf":1,"frames":1,"max":1,"commit":0,"reads":46,"call":0,"resize":0,"log":[],"i":4}
+{"phone":false,"trial":true,"name":"savePosition","ms":0,"stopped":"1416","blocks":171,"commit":1,"reads":171,"call":0,"resize":0,"i":4}
+{"phone":false,"trial":true,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":847,"call":0,"resize":0,"log":[],"gaps":[17,16,17,17,16,17,16,17,17,17],"series":{"commit":11,"reads":7649,"call":0,"resize":0},"heading":"Chapter 802","i":0}
+{"phone":false,"trial":true,"name":"deepScroll","ms":2,"raf":0,"frames":1,"max":2,"commit":0,"reads":848,"call":0,"resize":0,"log":[],"gaps":[11,16,17,16,17,17,17,16,17,16],"series":{"commit":10,"reads":7656,"call":0,"resize":0},"heading":"Chapter 802","i":1}
+{"phone":false,"trial":true,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":847,"call":0,"resize":0,"log":[],"gaps":[9,15,19,16,18,15,17,16,17,17],"series":{"commit":10,"reads":7646,"call":0,"resize":0},"heading":"Chapter 802","i":2}
+{"phone":false,"trial":true,"name":"deepScroll","ms":2,"raf":0,"frames":1,"max":2,"commit":0,"reads":847,"call":0,"resize":0,"log":[],"gaps":[10,17,17,16,17,17,16,17,17,16],"series":{"commit":10,"reads":7646,"call":0,"resize":0},"heading":"Chapter 802","i":3}
+{"phone":false,"trial":true,"name":"deepScroll","ms":3,"raf":1,"frames":1,"max":2,"commit":0,"reads":847,"call":0,"resize":0,"log":[],"gaps":[10,17,16,17,17,16,18,16,16,17],"series":{"commit":10,"reads":7646,"call":0,"resize":0},"heading":"Chapter 802","i":4}

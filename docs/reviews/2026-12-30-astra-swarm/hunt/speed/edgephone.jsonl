@@ -1,0 +1,5 @@
+{"phone":true,"trial":false,"name":"edge","ms":15,"raf":14,"frames":2,"max":13,"commit":3,"reads":8,"call":0,"resize":3,"log":[],"word":"version","result":"The simplest version"}
+{"phone":true,"trial":false,"name":"edge","ms":10,"raf":9,"frames":2,"max":8,"commit":3,"reads":8,"call":0,"resize":3,"log":[],"word":"often","result":"The simplest version is often"}
+{"phone":true,"trial":false,"name":"edge","ms":10,"raf":9,"frames":1,"max":9,"commit":3,"reads":8,"call":0,"resize":3,"log":[],"word":"good","result":"The simplest version is often good"}
+{"phone":true,"trial":false,"name":"edge","ms":11,"raf":10,"frames":1,"max":10,"commit":3,"reads":8,"call":0,"resize":3,"log":[],"word":"enough","result":"The simplest version is often good enough"}
+{"phone":true,"trial":false,"name":"edge","ms":9,"raf":8,"frames":2,"max":8,"commit":3,"reads":8,"call":0,"resize":3,"log":[],"word":"complexity","result":"The simplest version is often good enough, and complexity"}

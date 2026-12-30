@@ -1,0 +1,6 @@
+{"phone":false,"trial":false,"name":"edge","ms":17,"raf":16,"frames":2,"max":15,"commit":3,"reads":9,"call":0,"resize":3,"log":[],"word":"version"}
+{"phone":false,"trial":false,"name":"edge","ms":8,"raf":7,"frames":2,"max":6,"commit":3,"reads":9,"call":0,"resize":3,"log":[],"word":"is"}
+{"phone":false,"trial":false,"name":"edge","ms":12,"raf":10,"frames":1,"max":10,"commit":3,"reads":9,"call":0,"resize":3,"log":[],"word":"often"}
+{"phone":false,"trial":false,"name":"edge","ms":7,"raf":6,"frames":1,"max":6,"commit":3,"reads":9,"call":0,"resize":3,"log":[],"word":"good"}
+{"phone":false,"trial":false,"name":"edge","ms":9,"raf":8,"frames":2,"max":7,"commit":3,"reads":9,"call":0,"resize":3,"log":[],"word":"enough"}
+{"phone":true,"trial":false,"name":"edge","ms":12,"raf":11,"frames":2,"max":10,"commit":3,"reads":8,"call":0,"resize":3,"log":[],"word":"version"}

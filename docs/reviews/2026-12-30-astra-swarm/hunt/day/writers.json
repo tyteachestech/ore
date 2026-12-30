@@ -1,0 +1,142 @@
+{
+  "orig": {
+    "id": "01MBDWEMEXXR6MX46WKYMDW04C",
+    "rev": 7,
+    "item": "01MBDWEMCH2NRNSWPV8F0369KN",
+    "ts": "2027-01-04T12:55:14.403Z",
+    "intent": "apply",
+    "exact": "Ask for a prediction before showing the answer",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 46,
+    "note": "Ask for a prediction before showing the answer",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2027-01-04T12:55:01.628Z",
+        "plan": "Ask for a prediction before showing the answer",
+        "reflection": "The room predicted a shorter answer. Instead it was longer.",
+        "when": "I teach a demo",
+        "line": {
+          "text": "You know the room expected a shorter answer. Next time you teach one-on-one, ask what led to the prediction before you show the answer.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      }
+    ],
+    "when": "I teach a demo",
+    "point": true
+  },
+  "saved": {
+    "id": "01MBDWEMEXXR6MX46WKYMDW04C",
+    "rev": 8,
+    "item": "01MBDWEMCH2NRNSWPV8F0369KN",
+    "ts": "2027-01-04T12:58:01.602Z",
+    "intent": "apply",
+    "exact": "Ask for a prediction before showing the answer",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 46,
+    "note": "Ask for a prediction before showing the answer",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2027-01-04T12:55:01.628Z",
+        "plan": "Ask for a prediction before showing the answer",
+        "reflection": "The room predicted a shorter answer. Instead it was longer.",
+        "when": "I teach a demo",
+        "line": {
+          "text": "You know the room expected a shorter answer. Next time you teach one-on-one, ask what led to the prediction before you show the answer.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      },
+      {
+        "ts": "2027-01-04T12:58:01.602Z",
+        "plan": "Ask for a prediction before showing the answer",
+        "reflection": "This time they predicted two sentences before the slide.",
+        "when": "I teach a demo"
+      }
+    ],
+    "when": "I teach a demo",
+    "point": true
+  },
+  "edited": {
+    "id": "01MBDWEMEXXR6MX46WKYMDW04C",
+    "rev": 9,
+    "item": "01MBDWEMCH2NRNSWPV8F0369KN",
+    "ts": "2027-01-04T12:58:04.353Z",
+    "intent": "apply",
+    "exact": "Ask for a prediction before showing the answer",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 46,
+    "note": "Ask for an estimate in words before revealing the duration",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2027-01-04T12:55:01.628Z",
+        "plan": "Ask for a prediction before showing the answer",
+        "reflection": "The room predicted a shorter answer. Instead it was longer.",
+        "when": "I teach a demo",
+        "line": {
+          "text": "You know the room expected a shorter answer. Next time you teach one-on-one, ask what led to the prediction before you show the answer.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      },
+      {
+        "ts": "2027-01-04T12:58:01.602Z",
+        "plan": "Ask for a prediction before showing the answer",
+        "reflection": "This time they predicted two sentences before the slide.",
+        "when": "I teach a demo"
+      }
+    ],
+    "when": "I teach a demo",
+    "point": true
+  },
+  "after": {
+    "id": "01MBDWEMEXXR6MX46WKYMDW04C",
+    "rev": 11,
+    "item": "01MBDWEMCH2NRNSWPV8F0369KN",
+    "ts": "2027-01-04T12:58:06.010Z",
+    "intent": "apply",
+    "exact": "Ask for a prediction before showing the answer",
+    "prefix": "",
+    "suffix": "\n",
+    "start": 0,
+    "end": 46,
+    "note": "Ask for a prediction before showing the answer",
+    "status": "open",
+    "uses": [
+      {
+        "ts": "2027-01-04T12:55:01.628Z",
+        "plan": "Ask for a prediction before showing the answer",
+        "reflection": "The room predicted a shorter answer. Instead it was longer.",
+        "when": "I teach a demo",
+        "line": {
+          "text": "You know the room expected a shorter answer. Next time you teach one-on-one, ask what led to the prediction before you show the answer.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.3-astra",
+            "prompt_version": "try-line@2"
+          }
+        }
+      }
+    ],
+    "when": "I teach a demo",
+    "point": true
+  }
+}

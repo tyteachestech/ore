@@ -1,0 +1,22 @@
+{
+  "id": "01MB41Z8JZ16G4RFXK42T8VVGD",
+  "after": "Did it come up?\n\nCompare an assistant with and without yesterday’s notes\n\nI run tomorrow’s demo\n\nYes, I used it\nNot yet\nDon’t ask me these",
+  "calls": [
+    [
+      "due",
+      "--review",
+      "--start",
+      "--with-today",
+      "--with-first"
+    ],
+    [
+      "session",
+      "start"
+    ],
+    [
+      "session",
+      "end",
+      "01MBDVW9C6V2Y139F1GZENY4TA"
+    ]
+  ]
+}

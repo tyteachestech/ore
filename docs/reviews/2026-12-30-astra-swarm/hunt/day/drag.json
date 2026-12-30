@@ -1,0 +1,17 @@
+{
+  "before": "The simplest version",
+  "kept": [
+    "One common mistake is to measure progress by time spent rather than by what you can recall.",
+    "The simplest version is often good enough, and complexity should be earned."
+  ],
+  "quote": "The simplest version",
+  "args": [
+    "tutor",
+    "What does this recommendation mean for a first prototype? Give one brief example.",
+    "--item=01MB41Z84M08B5VPGTRDBMM5EK",
+    "--read-to=1127",
+    "--selected=The simplest version",
+    "--chat=myiqdwtl-1",
+    "--stream=myiqdwtl-1"
+  ]
+}

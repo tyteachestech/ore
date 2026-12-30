@@ -1,0 +1,3 @@
+require('./walk.cjs')(1,'13:33',async({p,key,type,q,t,b,wait,now,jump,shot,text,dump,controls,save,idle,log,req,lib,out})=>{
+await b('AI').click();await idle();await dump(680);await t("Tries").click();await b("Add something to try").click();await p.getByLabel("I’ll…",{exact:true}).fill("Compare an assistant with and without yesterday’s notes");await p.getByLabel("When…",{exact:true}).fill("I run tomorrow’s demo");await key("Enter");await idle();log((await text()).slice(-590));if(await b("Try this now").count()){await b("Try this now").click();await idle()};await shot('plan');log((await text()).slice(-460));await t("Note").click();await wait(350);log(await q('[contenteditable=true]').evaluateAll(xs=>xs.map(x=>x.outerHTML.slice(0,135))))
+},'light')

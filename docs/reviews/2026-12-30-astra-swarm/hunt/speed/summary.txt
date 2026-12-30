@@ -1,0 +1,145 @@
+Mac article stock 95 (90–115) 4/7/74/10 skips=0
+Mac article trial 108 (91–111) 3/7/74/10 skips=1
+Mac confirm stock 142 (141–143) 4/7/6/0 
+Mac confirm trial 89 (87–90) 2/7/6/0 
+Mac deepScroll stock 5 (5–8) 0/0/848/0 heading=Chapter 802 series=7656/10
+Mac deepScroll trial 3 (2–3) 0/0/847/0 heading=Chapter 802 series=7646/10
+Mac diagramKey stock 15 (4–59) 0/1/2/0 
+Mac diagramOpen stock 84 (81–104) 0/2/8/1 textCalls=66616
+Mac diagramOpen trial 41 (39–48) 0/2/8/1 textCalls=16817
+Mac diagramPan stock 10 (9–11) 0/1/1/0 
+Mac diagramPan trial 15 (10–20) 0/1/1/0 
+Mac done stock 19 (15–22) 3/3/2/0 requests=2
+Mac done trial 18 (16–21) 2/3/2/0 requests=2
+Mac dragBox stock 15 (6–19) 0/1/3/0 widths=208
+Mac dragBox trial 16 (6–16) 0/1/3/0 widths=0
+Mac edge stock 9 (7–17) 0/3/9/3 
+Mac end stock 262 (258–272) 4/5/10/2 
+Mac end trial 267 (255–272) 4/4/10/2 
+Mac filterKey stock 24 (21–27) 0/2/97/0 n=105 readPos=96
+Mac filterKey trial 19 (16–21) 0/2/97/0 n=105 readPos=0
+Mac filterPaste stock 227 (226–229) 2/3/93/0 n=92 readPos=92
+Mac filterPaste trial 107 (106–109) 1/3/93/0 n=92 readPos=92
+Mac highlight stock 15 (12–21) 1/3/34/7 timers=0
+Mac home stock 55 (42–63) 1/3/0/0 
+Mac home trial 44 (38–60) 1/3/0/0 
+Mac key stock 86 (85–90) 2/5/11/0 minR=4.116666666666667,4.116666666666667,4.183333333333334,4.166666666666667,3.9
+Mac keyNext stock 88 (86–90) 2/4/12/0 
+Mac launch stock 221 (217–226) 4/6/15/1 
+Mac longKey stock 3 (3–16) 0/0/76/0 
+Mac longKey trial 10 (3–12) 0/0/76/0 
+Mac markKey stock 6 (4–17) 0/1/6/1 
+Mac next stock 159 (158–170) 2/5/22/0 
+Mac next trial 123 (119–124) 2/4/18/0 
+Mac noteDrag stock 20 (20–22) 0/1/4800/0 
+Mac noteDrag trial 14 (13–24) 0/1/3204/0 
+Mac noteEdge10 stock 165 (164–166) 0/10/24090/0 
+Mac noteEdge10 trial 166 (162–167) 0/10/8130/0 
+Mac noteKey stock 4 (2–8) 0/0/76/0 
+Mac noteKey trial 6 (3–16) 0/0/76/0 
+Mac noteLeave stock 105 (95–123) 1/3/0/0 serial=8 mats=8 pulls=8
+Mac noteLeave trial 63 (44–65) 1/3/0/0 serial=0 mats=0 pulls=8
+Mac outline trial 1 (0–1) 0/0/55/0 heading=Chapter 802 series=519/0
+Mac palette stock 22 (22–24) 0/2/6/2 readPos=0
+Mac palette trial 21 (20–22) 0/2/6/2 readPos=0
+Mac passage stock 77 (68–90) 1/4/14/1 
+Mac passage trial 29 (18–31) 0/3/14/1 
+Mac paste stock 237 (231–240) 1/6/22/4 n=20 visible=13
+Mac paste trial 89 (81–91) 1/6/22/4 n=20 visible=13
+Mac picker stock 42 (34–52) 2/2/8/1 
+Mac pointer gate 165 (162–166) 2/5/19/0 minR=3,3,3,3,3
+Mac pointer stock 166 (161–168) 2/5/19/0 minR=3,3,3,3,3
+Mac pointer trial 116 (115–129) 2/5/15/0 minR=3,3,3,3,3
+Mac reopen stock 170 (167–174) 4/1/6/1 
+Mac reveal stock 15 (14–16) 1/3/14/1 
+Mac reveal trial 16 (14–17) 0/3/14/1 
+Mac savePosition stock 33 (23–34) 0/1/9004/0 blocks=9000 stopped=863,1017,1171,1248,1416
+Mac savePosition trial 0 (0–0) 0/1/175/0 blocks=171 stopped=863,1017,1171,1248,1416
+Mac scroll stock 2 (1–14) 0/0/44/0 
+Mac scroll trial 1 (1–13) 0/0/46/0 
+Mac searchKey stock 9 (8–9) 0/3/6/2 
+Mac searchKey trial 9 (8–10) 0/3/6/2 
+Mac skill stock 123 (101–130) 7/10/34/5 skips=0 scans=0
+Mac skill trial 107 (100–118) 7/10/34/5 skips=1 scans=0
+Mac sources stock 51 (43–61) 0/3/42/0 
+Mac sources trial 48 (43–61) 0/3/42/0 
+Mac undo stock 129 (127–131) 3/7/4/0 
+Mac undo trial 65 (64–76) 2/4/4/0 
+Phone allMatches both 87 (77–104) 1/8/45/6 n=189
+Phone allMatches stage 244 (233–252) 1/8/45/6 n=189
+Phone allMatches stock 226 (219–256) 1/6/22/4 n=189
+Phone article stock 89 (86–95) 10/7/74/8 skips=0
+Phone article trial 80 (77–88) 5/7/74/8 skips=1
+Phone confirm stock 59 (57–59) 6/7/10/0 
+Phone deepScroll stock 3 (2–3) 0/0/848/0 series=7656/10
+Phone deepScroll trial 2 (2–3) 0/0/848/0 series=7656/10
+Phone diagramOpen stock 34 (33–36) 0/3/10/1 textCalls=0
+Phone diagramOpen trial 51 (41–56) 0/2/10/1 textCalls=0
+Phone diagramPan stock 11 (10–12) 0/1/0/0 
+Phone diagramPan trial 19 (14–23) 0/1/0/0 
+Phone edge stock 10 (9–15) 0/3/8/3 
+Phone end stock 40 (39–41) 3/4/12/2 
+Phone firstMatches both 27 (23–52) 1/6/22/4 n=16 visible=7
+Phone firstMatches stage 177 (173–201) 1/6/22/4 n=16 visible=7
+Phone firstMatches stock 226 (219–256) 1/6/22/4 n=189 visible=7
+Phone highlight stock 318 (314–320) 0/2/6/0 timers=1
+Phone highlight trial 15 (9–18) 0/2/6/0 timers=1
+Phone home stock 57 (39–64) 2/3/0/0 
+Phone home trial 59 (38–62) 2/3/0/0 
+Phone keepTap stock 32 (31–34) 1/6/44/6 
+Phone keepTap trial 32 (31–32) 1/6/44/6 
+Phone keyNext stock 25 (25–27) 2/4/2/0 
+Phone launch stock 521 (513–523) 11/3/0/0 
+Phone longKey stock 4 (3–16) 0/0/71/0 
+Phone longKey trial 3 (3–8) 0/0/71/0 
+Phone markKey stock 8 (6–16) 0/2/5/1 
+Phone moveUp stock 3 (2–4) 0/1/47/0 
+Phone moveUp trial 3 (2–4) 0/1/47/0 
+Phone newSelection stock 315 (311–316) 0/2/6/0 timers=1
+Phone newSelection trial 14 (7–15) 0/2/6/0 timers=1
+Phone next stock 164 (164–172) 2/4/20/0 
+Phone noteKey stock 6 (3–15) 0/0/71/0 
+Phone noteKey trial 7 (6–14) 0/0/71/0 
+Phone noteLeave stock 404 (398–444) 0/4/3/0 serial=10 mats=10 pulls=10
+Phone noteLeave trial 327 (322–331) 0/4/3/0 serial=0 mats=0 pulls=10
+Phone outline trial 1 (1–1) 0/0/55/0 series=519/10
+Phone palette stock 35 (27–40) 0/2/9/2 readPos=426
+Phone palette trial 23 (23–24) 0/2/9/2 readPos=0
+Phone passage stock 27 (25–28) 1/3/18/1 
+Phone paste stage 184 (174–210) 1/6/22/4 n=16 visible=7
+Phone paste stock 257 (231–258) 1/6/22/4 n=189 visible=7
+Phone paste trial 102 (86–135) 1/6/22/4 n=189 visible=7
+Phone picker stock 40 (39–49) 0/2/11/1 
+Phone pointer stock 174 (171–177) 2/4/19/0 minR=3,3,3,3,3
+Phone pointer trial 120 (119–136) 2/4/13/0 minR=3,3,3,3,3
+Phone reducedJump stock 343 (339–349) 4/7/50/4 timers=1
+Phone reducedJump trial 40 (36–41) 2/3/42/4 timers=1
+Phone reopen stock 287 (285–352) 0/1/0/0 
+Phone reveal stock 17 (16–17) 1/3/18/1 
+Phone savePosition stock 20 (20–21) 0/1/9004/0 blocks=9000 stopped=863,1017,1171,1248,1339
+Phone savePosition trial 0 (0–1) 0/1/175/0 blocks=171 stopped=863,1017,1171,1248,1339
+Phone scroll stock 1 (1–2) 0/0/44/0 
+Phone scroll trial 1 (1–2) 0/0/44/0 
+Phone searchKey stock 20 (18–27) 1/5/9/2 
+Phone searchKey trial 22 (13–33) 1/5/9/2 
+Phone skill stock 82 (61–100) 12/4/25/3 skips=0 scans=4
+Phone skill trial 79 (62–84) 12/4/25/3 skips=0,1 scans=1
+Phone skills stock 12 (9–18) 0/2/0/0 
+Phone skills trial 16 (11–21) 0/2/0/0 
+Phone sources stock 46 (38–51) 0/2/0/0 
+Phone sources trial 49 (34–53) 0/2/0/0 
+Phone undo stock 25 (25–31) 3/6/2/0 
+Mac saved offset [ true, true, true, true, true ]
+Mac ordered paste [ true, true, true, true, true ]
+Mac stock article tails [ 6, 6, 6, 6, 6 ]
+Mac trial article tails [ 3, 3, 3, 3, 3 ]
+Phone saved offset [ true, true, true, true, true ]
+Phone ordered paste [ true, true, true, true, true ]
+Phone stage [ true, true, true, true, true ]
+Phone stock article tails [ 10, 10, 10, 10, 10 ]
+Phone trial article tails [ 5, 5, 5, 5, 5 ]
+Phone stage order [ true, true, true, true, true ]
+Phone stage top [ true, true, true, true, true ]
+Phone both order [ true, true, true, true, true ]
+Phone both top [ true, true, true, true, true ]
+Checked 131 rows, 655 observations and ten finding-specific checks.
