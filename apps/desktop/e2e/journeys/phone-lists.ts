@@ -1220,6 +1220,7 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
       <button id="sw-unnamed" style="position:absolute;left:100px;top:400px;width:60px;height:60px"></button>
       <button id="sw-dead" style="position:absolute;left:100px;top:500px;width:60px;height:60px">dead</button>
       <button id="sw-lift" style="position:absolute;left:200px;top:500px;width:60px;height:60px">lift</button>
+      <button id="sw-menu" aria-haspopup="menu" aria-expanded="false" onpointerdown="this.setAttribute('aria-expanded', 'true')" style="position:absolute;left:200px;top:400px;width:60px;height:60px">menu</button>
       <div id="sw-page" tabindex="-1" style="position:absolute;inset:0;z-index:-1"></div>
       </div>`;
     host.querySelector<HTMLElement>("#sw-zoom")!.style.setProperty("font-size", "12px", "important");
@@ -1234,9 +1235,12 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
   await page.evaluate(() => addEventListener("click", (e) => (e.preventDefault(), e.stopPropagation()), { capture: true, once: true }));
   await tap(page, page.locator("#sw-lift"));
   await Bun.sleep(1300);
+  // A menu opens as the button goes down, so nothing is left to change once it comes up (F-new-sweep-menu-press).
+  await tap(page, page.locator("#sw-menu"));
+  await Bun.sleep(1300);
   const seen = await page.evaluate(async () => {
     const w = window as unknown as { __controlsCheck: () => Promise<string[]>; __controls: Map<string, string> };
-    const found = (await w.__controlsCheck()).filter((f) => /“(x|zoom|hidden|dead|lift)”|button in page|div in page/.test(f));
+    const found = (await w.__controlsCheck()).filter((f) => /“(x|zoom|hidden|dead|lift|menu)”|button in page|div in page/.test(f));
     document.querySelector<HTMLElement>(".phone-app button")?.focus(); // focus goes back to the app before its holder leaves
     document.querySelector("#sw-host")!.remove();
     delete document.documentElement.dataset.keys;
@@ -1247,6 +1251,8 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
     if (!seen.some((f) => f.startsWith(rule + ":") && f.includes(what))) throw new Error(`the sweep did not report the ${rule} (${what}); it saw: ${seen.join(" | ") || "nothing"}`);
   const lift = seen.find((f) => f.includes("“lift”"));
   if (lift) throw new Error(`the sweep called the lift after a hold a press: ${lift}`);
+  const menu = seen.find((f) => f.includes("“menu”"));
+  if (menu) throw new Error(`the sweep called a menu that opened on the way down a dead press: ${menu}`);
 }, "phone");
 
 journey("every-control sweep: a control cut by the side of the screen only for a moment (a slide's last frames) is no finding, under a faked clock and at the last check too; one left cut is (F951)", async (page) => {
