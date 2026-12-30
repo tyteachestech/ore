@@ -1,9 +1,28 @@
 {
-  "codex": { "model": "gpt-6.3-astra", "model_reasoning_effort": "xhigh", "features.multi_agent_v2.max_concurrent_threads_per_session": 7 },
+  "codex": {
+    "model": "gpt-6.3-astra",
+    "model_reasoning_effort": "xhigh",
+    "features.multi_agent_v2.max_concurrent_threads_per_session": 7,
+    "service_tier": "fast"
+  },
   "testers": [
-    { "name": "checker-seed", "seed": "seed" },
-    { "name": "checker-big", "seed": "big" },
-    { "name": "checker-intl", "seed": "intl" }
+    {
+      "name": "checker-seed",
+      "seed": "seed"
+    },
+    {
+      "name": "checker-big",
+      "seed": "big"
+    },
+    {
+      "name": "checker-intl",
+      "seed": "intl"
+    }
   ],
-  "bridge": { "ORE_MOCK_REAL_AI": "1", "ORE_MOCK_ENRICH": "1", "ORE_AI": "codex", "ORE_BRIDGE_PAGE_CLOCK": "1" }
+  "bridge": {
+    "ORE_MOCK_REAL_AI": "1",
+    "ORE_MOCK_ENRICH": "1",
+    "ORE_AI": "codex",
+    "ORE_BRIDGE_PAGE_CLOCK": "1"
+  }
 }
