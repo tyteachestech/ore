@@ -328,6 +328,20 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   }
 }
 
+/** The version of a file this device sent without hearing back, if the server took it and keeps it still. */
+async function answered(d: Device, id: string, version: number, unsure: (string | null)[]): Promise<SyncedFile | null> {
+  try {
+    const old = (await d.remote.versions?.())?.find((v) => v.id === id && v.version === version);
+    const sealed = old && (await d.remote.blob(old.blob));
+    if (!sealed || !unsure.includes(await hashOf(sealed))) return null;
+    const { path, bytes } = await open(d.keys, id, sealed);
+    return { path, version, blob: old.blob, hash: await hashOf(bytes) };
+  } catch (e) {
+    if (e instanceof SyncError && e.status === 404) return null;
+    throw e;
+  }
+}
+
 async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolean> {
   let was = d.state.files[entry.id];
   if (was && was.version >= entry.version) return true;
@@ -363,6 +377,11 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
   // Each sealed file differs, even of the same words. Deletes are all alike: another device's, made before this one was
   // answered, brings the file back once rather than lose one he put back.
   if (was?.unsure && entry.version === was.version + 1 && was.unsure.includes(sealed ? await hashOf(sealed) : null)) return (accept(next), true);
+  // Another device has built on it since: what changed here is weighed against that version, not the one before.
+  if (was?.unsure && entry.version > was.version + 1) {
+    const mine = await answered(d, entry.id, was.version + 1, was.unsure);
+    if (mine) accept(mine);
+  }
   // A delete of a file this device never had: kept, so its next version here is made from this one.
   if (!path) return (accept(next), true);
   const local = await d.files.read(path).catch((e) => {
@@ -385,8 +404,9 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     if (pending.next.version === entry.version) return true;
   }
   // The words this device last synced, sent again (below, or by another device): no news to what changed here since.
-  // Gone from here, it is a delete against another device's file, which comes back as after any edit.
-  if (was && local && was.hash !== null && was.hash === sent) return (accept(next), true);
+  // Gone from here, his delete stands against the very next version. After more, the file was perhaps deleted and put
+  // back there, and it comes back as after any edit.
+  if (was && (local || entry.version === was.version + 1) && was.hash !== null && was.hash === sent) return (accept(next), true);
   const localHash = local ? await hashOf(local) : null;
   if (localHash !== theirHash && localHash !== (was?.hash ?? null)) {
     // Changed here too: merge from the version both started from, which the server still keeps.
@@ -457,7 +477,9 @@ async function push(d: Device, result: Result, saveSoon: () => void): Promise<bo
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id)).map(([id]) => id);
   let again = false;
-  for (const id of [...gone, ...here.keys()]) {
+  // One whose last send failed goes last: failing again (a big file on a slow line), it holds back nothing else.
+  const late = (id: string) => Number(!!d.state.files[id]?.unsure);
+  for (const id of [...gone, ...[...here.keys()].sort((a, b) => late(a) - late(b))]) {
     if (heldBack(result).ids.has(id)) continue;
     const path = here.get(id);
     let bytes: Uint8Array | null = null;

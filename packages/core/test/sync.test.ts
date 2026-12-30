@@ -711,6 +711,53 @@ describe("devices in step", () => {
     expect(phone!.text()).toEqual(start);
   });
 
+  test("an edit whose answer was lost, undone here after another device edited another line, stays undone", async () => {
+    const server = standIn();
+    const path = "items/2026/a/notes.md";
+    const [mac, phone] = await devices(2, server.remote, [{ "skills.yaml": "skills: []\n", [path]: "one\n\ntwo\n\nthree\n" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set(path, enc.encode("ONE\n\ntwo\n\nthree\n"));
+    const dropped: Remote = { ...server.remote, put: async (...a) => {
+      await server.remote.put(...a);
+      throw new Error("the line dropped");
+    } };
+    await expect(sync({ ...mac!.d, remote: dropped })).rejects.toThrow("the line dropped");
+    mac!.map.set(path, enc.encode("one\n\ntwo\n\nthree\n"));
+    await sync(phone!.d);
+    phone!.map.set(path, enc.encode("ONE\n\ntwo\n\nthree more\n"));
+    await sync(phone!.d);
+    expect((await sync(mac!.d)).conflicts).toEqual([]);
+    await sync(phone!.d);
+    expect(mac!.text()[path]).toBe("one\n\ntwo\n\nthree more\n");
+    expect(phone!.text()).toEqual(mac!.text());
+  });
+
+  test("an edit that never reached the server, undone, neither brings back a file deleted elsewhere nor holds back the rest", async () => {
+    const server = standIn();
+    const path = "items/2026/a/notes.md";
+    const [mac, phone] = await devices(2, server.remote, [{ "skills.yaml": "skills: []\n", [path]: "his words\n" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    const id = Object.entries(mac!.d.state.files).find(([, f]) => f.path === path)![0];
+    const failing: Remote = { ...server.remote, put: async (...a) => {
+      if (a[0] === id) throw new Error("the line dropped");
+      return server.remote.put(...a);
+    } };
+    mac!.map.set(path, enc.encode("a slip\n"));
+    await expect(sync({ ...mac!.d, remote: failing })).rejects.toThrow("the line dropped");
+    mac!.map.set(path, enc.encode("his words\n"));
+    mac!.map.set("items/2026/b/doc.md", enc.encode("b\n"));
+    await expect(sync({ ...mac!.d, remote: failing })).rejects.toThrow("the line dropped");
+    expect([...server.head.values()].filter((e) => e.blob)).toHaveLength(3);
+    phone!.map.delete(path);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(Object.keys(mac!.text())).toEqual(["items/2026/b/doc.md", "skills.yaml"]);
+    expect(phone!.text()).toEqual(mac!.text());
+  });
+
   test("a delete the server refused, then undone, isn't mistaken for the same delete made on another device since", async () => {
     const server = standIn();
     const path = "items/2026/a/notes.md";
