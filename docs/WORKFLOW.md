@@ -1,6 +1,6 @@
 # Merging changes and updating Ore
 
-A merge updates the source checkout only. The everyday Mac app changes only on a deliberate promotion or rollback. The iPhone app changes only when Tyler asks for an install (D433).
+A merge updates the source checkout. The everyday Mac app and the iPhone's follow by themselves once master is green and Tyler is away from the Mac (D433).
 
 ## Merge as you go
 - **Standing approval.** Tyler lets a thread merge its own PR once CI is green, without his review. Flag anything risky first, such as a change to the library's file format.
@@ -35,10 +35,15 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 ## Development and Nightly
 - **Disposable everything.** Use a worktree and a disposable library. `bun run app:build` builds a Mac bundle in the Cargo target.
 - **Nightly for checks.** [Ore Nightly](guides/nightly.md) has its own bundle id, build folder and scratch library; its result leaves the everyday app alone.
-- **Pulls, commits and merges never touch either device.** Pause pulls while Tyler or a tester is using the checkout.
+- **Pulls, commits and merges install nothing themselves.** Only the job below does. Pause pulls while Tyler or a tester is using the checkout.
 
 ## Promote, roll back, publish
-- **Promote the Mac build.** From a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked, run `bun run app:promote "$(git rev-parse HEAD)"`. Quit Ore and keep the Nightly window visible and uncovered while it measures. `--check` verifies without installing.
+- **The Mac and the iPhone follow master.** A launchd job (`apps/desktop/scripts/auto-update.ts`) looks every 5 minutes. When a merge has changed the app, it takes the newest green commit that holds the change. Once the Mac is unlocked with its display on, untouched for 3 minutes, quiet and playing nothing, it closes Ore, runs `app:promote` and opens Ore again.
+  - `bun run auto-update status` says what the last pass did or waits for; the log is `~/Library/Caches/ore/auto-update.log`. `install` turns it on, `uninstall` off.
+  - The iPhone's needs no unlocked Mac, only one he is away from, with the phone in reach and Ore not running there. It keeps no way back.
+  - Its last 3 Mac installs can be undone; it removes the older copies it made (134 MB each), never one from an install by hand.
+  - `app:rollback` pauses it. Fix master first, then `bun run auto-update install`.
+- **Promote the Mac build by hand.** From a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked, run `bun run app:promote "$(git rev-parse HEAD)"`. Quit Ore and keep the Nightly window visible and uncovered while it measures. `--check` verifies without installing.
   - It takes any commit of master whose full `test.yml` and `bench.yml` runs there are green, unless the installed build is newer. A merge whose test run was cancelled for a newer one can't be installed: take the next one that is green. Merges can go on meanwhile.
   - It builds from a fresh clone and runs the bundle, release and speed checks.
   - It swaps the app atomically, keeping the old one for `bun run app:rollback <sha>`.
@@ -47,7 +52,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 - **Publish Ore Cloud.** Merging doesn't change the live service. Actions → cloud-deploy → Run workflow, with the full master SHA, only when publishing is intended ([deploy guide](../packages/cloud/README.md#deploy)). First recheck that the clients already in use support the change. It needs that commit's test, bench and cloud image runs: start the bench or image workflow on master yourself if the commit didn't.
 - **The iPhone.**
   - Use the Simulator for testing.
-  - `bun run phone:install --install` in `~/Developer/ore` on master, when Tyler asks (D433, amended 2026-12-16; no way back is kept).
+  - `bun run phone:install --install` in `~/Developer/ore` on master, by hand, when Tyler asks for one now (D433; no way back is kept).
   - `--status` only reads the phone's build number.
 
 ## What the iPhone holds: look, don't ask

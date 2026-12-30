@@ -782,6 +782,11 @@ fn main() {
                 if matches!(w.theme(), Ok(tauri::Theme::Light)) {
                     let _ = w.set_background_color(Some(tauri::webview::Color(241, 241, 243, 255)));
                 }
+                // The speed check of app:promote: a window that starts behind another gets no frames to time.
+                #[cfg(feature = "webdriver")]
+                if env::var_os("ORE_NIGHTLY_ON_TOP").is_some() {
+                    let _ = w.set_always_on_top(true);
+                }
             }
             Ok(app.asset_protocol_scope().allow_directory(library(), true)?)
         })

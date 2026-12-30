@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Reads the paired iPhone's build, builds locally, or installs that build when Tyler asks for one (D433, amended).
+// Reads the paired iPhone's build, builds locally, or installs that build: by hand, or from auto-update.ts (D433).
 // A build number can match another branch's commit count. It cannot prove what's safe to restore, and no way back is kept.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -62,10 +62,16 @@ function installedVersion(udid: string): string | undefined {
   return r.result.apps[0]?.bundleVersion;
 }
 
+const OPEN = "Ore is open on the iPhone.";
+/** Whether Ore runs on the phone, from `devicectl device info processes`. In the background counts: it may be playing a
+ *  lecture, and an install closes it. */
+export const runsThere = (json: { result: { runningProcesses: { executable?: string }[] } }) => json.result.runningProcesses.some((p) => p.executable?.endsWith("/Ore.app/Ore"));
+const isOpen = (udid: string) => runsThere(devicectl(["device", "info", "processes", "--device", udid]));
+
 /** What one run does. An install is never the default: it replaces the app on his phone, so it is asked for by name. */
-export function mode(args: string[]): "status" | "build" | "install" {
-  const m = args.length === 1 ? ({ "--status": "status", "--build-only": "build", "--install": "install" } as const)[args[0]!] : undefined;
-  if (!m) throw new Error("Say which: --status reads the phone's build, --build-only builds locally, --install builds and puts it on the paired iPhone (only when Tyler asks for it).");
+export function mode(args: string[]): "status" | "build" | "install" | "install-if-closed" {
+  const m = args.length === 1 ? ({ "--status": "status", "--build-only": "build", "--install": "install", "--install-if-closed": "install-if-closed" } as const)[args[0]!] : undefined;
+  if (!m) throw new Error("Say which: --status reads the phone's build, --build-only builds locally, --install builds and puts it on the paired iPhone, --install-if-closed only while Ore isn't open there.");
   return m;
 }
 
@@ -75,15 +81,16 @@ function main() {
     const iphone = pickIphone(devicectl(["list", "devices"]));
     if (!iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
     console.log(describe(installedVersion(iphone.udid), Number(sh(["git", "rev-list", "--count", "HEAD"]))));
+    if (isOpen(iphone.udid)) console.log(OPEN);
     return;
   }
   // Found before the build, so a missing phone costs seconds and not a whole build.
-  const iphone = what === "install" ? pickIphone(devicectl(["list", "devices"])) : undefined;
-  if (what === "install" && !iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
+  const iphone = what === "build" ? undefined : pickIphone(devicectl(["list", "devices"]));
+  if (what !== "build" && !iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
 
   const why = check(true);
   if (why) throw new Error(why);
-  const build = Number(sh(["git", "rev-list", "--count", "HEAD"]));
+  const build = Number(sh(["git", "rev-list", "--count", "HEAD"])), head = sh(["git", "rev-parse", "HEAD"]);
   // A development fixture must never be baked into a signed archive.
   delete process.env.ORE_PHONE_LIBRARY;
   const stamp = inputsStamp((f) => readFileSync(join(phone, f), "utf8"), (d) => readdirSync(join(phone, d)));
@@ -96,6 +103,9 @@ function main() {
   }
   sh(["bun", "run", "tauri", "ios", "build", "--debug", "--build-number", String(build)], phone, true);
   if (!iphone) return console.log(`Built ${build} locally. The iPhone has not changed.`);
+  // A pull while it built would have mixed two versions under one number.
+  if (sh(["git", "rev-parse", "HEAD"]) !== head) throw new Error("The checkout changed while the app was built. The iPhone has not changed.");
+  if (what === "install-if-closed" && isOpen(iphone.udid)) throw new Error(`${OPEN} It has not changed.`);
   sh(["xcrun", "devicectl", "device", "install", "app", "--device", iphone.udid, join(gen, "build/arm64/Ore.ipa")], phone, true);
   console.log(describe(installedVersion(iphone.udid), build));
 }

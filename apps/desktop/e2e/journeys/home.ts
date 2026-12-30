@@ -30,7 +30,7 @@ journey("Home: a failed Skills read keeps Today's choices for Choose skills and 
   await page.locator(".toast").filter({ hasText: "Skills are downloading." }).waitFor();
   await page.locator(".home-path").waitFor();
   const start = page.getByRole("button", { name: "Choose skills" });
-  const available = await start.waitFor().then(() => true, () => false); // it shows once the question stands
+  const available = await start.isVisible();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await page.keyboard.press("Meta+r");
   await until("⌘R offered a choice or began Review", async () => await pick.isVisible() || await page.locator(".review").isVisible());
@@ -129,6 +129,18 @@ journey("Home: the path starts with the question his session opens with, and one
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
+journey("Home: the first question comes with its skill's name, also while the skills are still being read", async (page) => {
+  // The name came a moment after the question and pushed Start review down, under a pointer on its way to it.
+  await page.addInitScript('window.__ORE_HOLD = { skills: Array(8).fill("manual") }; localStorage.removeItem("ore.skills.last")');
+  try {
+    await page.reload();
+    await page.locator(".home-ask").waitFor();
+    if (!await page.locator('.home-step[data-step="review"] .home-sub').count()) throw new Error("the question stands without its skill");
+  } finally {
+    await page.evaluate('window.__ORE_HOLD = {}; window.__ORE_RELEASE("skills")');
+  }
+});
+
 journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {
   await page.locator(".home-read").first().waitFor();
   const look = await page.evaluate(() => {
@@ -163,30 +175,6 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   if (accessible !== '- heading "9 of 10 minutes today" [level=1]') throw new Error(`Expected one spoken goal, got ${accessible}`);
 });
 
-journey("Home: a question of four lines, read late, moves no button from under the pointer (F-new-home-late-question)", async (page) => {
-  let release = () => {};
-  const held = new Promise<void>((r) => (release = r));
-  await page.route(/\/ore$/, async (route) => {
-    const { args } = route.request().postDataJSON() as { args: string[] };
-    if (args[0] !== "due" || !args.includes("--review")) return route.fallback();
-    await held;
-    const response = await route.fetch();
-    const json = await response.json();
-    await route.fulfill({ response, json: { ...json, first: { ...json.first, question: "Why does testing yourself help you remember more than reading the same page again? ".repeat(4) } } });
-  });
-  await page.reload();
-  await page.locator(".home-title.waits").waitFor({ state: "attached" });
-  await page.locator(".home-read").waitFor();
-  const go = page.getByRole("button", { name: "Start review" });
-  const before = (await go.isVisible()) ? await go.boundingBox() : null;
-  release();
-  await page.locator(".home-ask").waitFor();
-  await go.waitFor();
-  const after = await go.boundingBox();
-  if (before && Math.abs(before.y - after!.y) > 1) throw new Error(`Start review moved ${after!.y - before.y} px when the question came in`);
-  await until("focus on Start review", () => page.evaluate(() => document.activeElement?.matches(".home-go") ?? false));
-});
-
 journey("Home: a source whose doc.md can't be read gets one quiet line that shows it in Finder; gone, the line goes (files-10)", async (page) => {
   const items = (await ore("ls")) as { dir: string }[];
   // A folder of its own, so no other journey's source is touched; cut-off frontmatter, as a crash mid-write leaves.
@@ -196,8 +184,14 @@ journey("Home: a source whose doc.md can't be read gets one quiet line that show
   try {
     // A day not begun: the path is chosen with this file in the library, and the line stands under all of it.
     await page.evaluate(() => addEventListener("pagehide", () => localStorage.removeItem("ore.path")));
+    // The question can take four lines, so the line waits for it: it left the pointer before its hint opened.
+    await page.addInitScript("window.__ORE_SLOW = { due: new Promise((ok) => (window.__DUE = ok)) }");
     await page.reload();
     const line = page.getByRole("button", { name: "1 source couldn’t be read" });
+    await page.locator(".home-title.waits").waitFor({ state: "attached" });
+    await page.locator(".home-read").waitFor();
+    if (await line.count()) throw new Error("the line stands before the question that will push it down");
+    await page.evaluate("window.__DUE()");
     await line.waitFor();
     await page.locator(".home-read").waitFor({ timeout: 2000 });
     await line.hover();
