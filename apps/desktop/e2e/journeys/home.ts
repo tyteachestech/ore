@@ -140,16 +140,34 @@ journey("Home: a question read while he holds a button down waits for the press,
 });
 
 journey("Home: at launch the buttons stand where they will before the sources are read", async (page) => {
-  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual") }');
-  await page.reload();
   const choose = page.getByRole("button", { name: "Choose skills" });
-  await page.locator(".home-ask").waitFor();
-  if (await page.locator(".jump-row").count()) throw new Error("the sources were there already, so this proves nothing");
-  const before = (await choose.boundingBox())!;
-  await page.evaluate('window.__ORE_HOLD = {}; window.__ORE_RELEASE("ls")');
-  await page.locator(".jump-row").first().waitFor();
-  const after = (await choose.boundingBox())!;
-  if (Math.abs(before.x - after.x) > 1 || Math.abs(before.y - after.y) > 1) throw new Error(`Choose skills moved as the sources came: ${JSON.stringify({ before, after })}`);
+  const jump = page.locator(".jump-row");
+  // With sources beside today's path, and with none: every source put away.
+  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual") }');
+  const launch = async (alone: boolean) => {
+    await page.reload();
+    await page.locator(".home-ask").waitFor();
+    if (await jump.count()) throw new Error("the sources were there already, so this proves nothing");
+    const before = (await choose.boundingBox())!;
+    await page.evaluate('window.__ORE_HOLD = {}; window.__ORE_RELEASE("ls")');
+    if (!alone) await jump.first().waitFor();
+    else await until("the sources are read", () => page.evaluate(() => (window as unknown as { __ORE_LOG: string[] }).__ORE_LOG.some((l) => l.startsWith("ls --all"))));
+    await page.waitForTimeout(100);
+    const after = (await choose.boundingBox())!;
+    return { before, after, moved: Math.abs(before.x - after.x) > 1 || Math.abs(before.y - after.y) > 1 };
+  };
+  const beside = await launch(false);
+  if (beside.moved) throw new Error(`Choose skills moved as the sources came: ${JSON.stringify(beside)}`);
+  // Its list, whether the bare one or the one with what couldn't be read, or null for none kept yet.
+  await page.addInitScript(() => {
+    type List = { status: string }[];
+    const put = (l: List) => l.map((i) => ({ ...i, status: "archived" }));
+    (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = { ls: (a: List | { items: List } | null) => (Array.isArray(a) ? put(a) : a && { ...a, items: put(a.items) }) };
+  });
+  await launch(true); // the first launch without any learns it
+  const alone = await launch(true);
+  if (await jump.count()) throw new Error("a source stands beside the path, so this proves nothing");
+  if (alone.moved) throw new Error(`Choose skills moved with no source beside it: ${JSON.stringify(alone)}`);
 });
 
 journey("Home: the path starts with the question his session opens with, and one button, and a press on it opens Review on that very question", async (page) => {

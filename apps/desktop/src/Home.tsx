@@ -104,6 +104,8 @@ export function rowLine(item: Pick<Item, "words" | "type" | "video" | "status" |
 
 /** The room today's question and the line under it took, in px, for the next launch to hold while it is read. */
 const ROOM = "ore.today-room";
+/** Whether the last launch had sources beside today's path ("" for none): the next one stands it there at once. */
+const BESIDE = "ore.today-beside";
 
 /** Back restores the step that led away from Home (Finder). */
 let focusOnBack: string | null = null;
@@ -415,7 +417,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const on = today ? steps.find((s) => !s.done)?.kind : undefined;
   // Until the sources are read the path already stands where it will: moved over as they came, Start review went from
   // under the press on it.
-  const beside = !PHONE && steps.length > 0 && (jump.length > 0 || (!itemsReady && !pathLate));
+  const beside = !PHONE && steps.length > 0 && (jump.length > 0 || (!itemsReady && load(BESIDE) !== ""));
+  useEffect(() => { if (itemsReady && today) save(BESIDE, jump.length ? "1" : ""); }, [itemsReady, !!today, !jump.length]);
   /** How full the way on from a step is: whole once it is done, and the review's by its minutes. */
   const state = (kind: (typeof steps)[number]["kind"]) => {
     const done = !!steps.find((s) => s.kind === kind)?.done;
