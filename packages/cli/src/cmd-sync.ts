@@ -86,6 +86,8 @@ export const syncCommands: Record<string, Command> = {
       const r = await syncNow(openLibrary(), undefined, said.length ? { folders, back: flags["put-back"] !== undefined } : undefined);
       if (r.emptied) {
         const names = r.emptied.map((e) => e.folder).join(",");
+        // Folders gone at once were lost or deleted together: one answer covers them, and one for a part does nothing.
+        if (said.length) throw new Error(`Nothing was put back or deleted: more folders are empty than you named. Give all of them at once: ${names}`);
         return { data: r, text: `${emptiedText(r.emptied)}
 To put them back: ore sync --put-back ${names}
 To delete them everywhere: ore sync --emptied ${names}` };

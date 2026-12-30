@@ -186,6 +186,9 @@ test("ore sync stops at a folder found empty and says how to go on; --put-back b
   await b.ore("sync");
   expect(existsSync(b.file("cards/c0.md"))).toBe(true);
   for (const wrong of [["--put-back", "Cards"], ["--put-back", ""], ["--put-back", "cards", "--emptied", "cards"]]) await expect(a.ore("sync", ...wrong)).rejects.toThrow("Give --put-back or --emptied");
+  renameSync(a.file("items/2026"), a.file(".ore/2026"));
+  await expect(a.ore("sync", "--put-back", "cards")).rejects.toThrow("Give all of them at once: items,cards");
+  renameSync(a.file(".ore/2026"), a.file("items/2026"));
   expect((await a.ore("sync", "--put-back", "cards")).changed).toBe(12);
   expect(await Bun.file(a.file("cards/c3.md")).text()).toBe("question: 3\n");
   rmSync(a.file("cards"), { recursive: true });
