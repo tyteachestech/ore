@@ -1,17 +1,17 @@
 import { SkillThenNow } from "../SkillThenNow";
-// The Mac's skill page. The note is a set of spreads: its words in a column to read, its drawings at the page's width
-// with every label readable, and what belongs to a line (its source, his question, his try) beside that line. A click on
-// a drawing steps into it. Reading, questions and tries are tabs over the same page, and the note keeps its place under
-// them, so Esc is always back to the line he left.
+// The Mac's skill page. It opens on its overview (SkillHome.tsx), and the note, the reading, the questions and the tries
+// each open from there in full: Esc is always back to it. The note is a set of spreads: its words in a column to read, its
+// drawings at the page's width with every label readable, and what belongs to a line (its source, his question, his try)
+// beside that line. A click on a drawing steps into it. The note stays laid out under the rest, so it keeps its place.
 import * as Tabs from "@radix-ui/react-tabs";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DIAGRAM_OPEN, type DiagramOpened, type NoteEditorHandle } from "../editor/NoteEditor";
 import { FindBar, onceFound } from "../Find";
 import { useTries, type Sub } from "../Forge";
 import { HeadSearch } from "../HeadSearch";
 import { toOpenTab } from "../HeadTabs";
 import { escTaken, Hint } from "../Hint";
-import { Archive, BookOpen, NoteIcon, Plus, Question as QuestionIcon, TryIcon, type Icon } from "../icons";
+import { Pickaxe, ArrowLeft, Archive, Plus } from "../icons";
 import { ImportanceIcon, levelOf } from "../importance";
 import { is, isNotes } from "../keys";
 import { MoreButton } from "../Menu";
@@ -23,28 +23,30 @@ import { SkillName } from "../Skills";
 import { focusQuietly, load, save, usable } from "../util";
 import { noteParts } from "../../../../packages/core/src/note-parts";
 import { citesOf, headingsOf, Margin, plain, wordsOf } from "./Margin";
-import { QuestionsView } from "./QuestionsView";
-import { dropHeld, useHeld } from "../PartRecall";
+import { questionActions, QuestionsView } from "./QuestionsView";
+import { dropHeld, hold, useHeld } from "../PartRecall";
 import { keepListScroll } from "../list-scroll";
 import { useSkillRecall } from "./recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./RecallMenu";
 import { questionOpened, wantedQuestion } from "./open-question";
-import { Strip } from "./Strip";
-import { TriesView } from "./TriesView";
+import { SkillHome, useSkillOpening } from "./SkillHome";
+import { TriesView, tryActions } from "./TriesView";
 
 import "./skill.css";
 
 const DiagramFocus = lazy(() => import("./DiagramFocus"));
 
-type View = "note" | "read" | "questions" | "tries";
-const VIEWS: [View, string, Icon][] = [["note", "Note", NoteIcon], ["read", "Reading", BookOpen], ["questions", "Questions", QuestionIcon], ["tries", "Tries", TryIcon]];
+type View = "home" | "note" | "read" | "questions" | "tries";
+const NAMES = { home: "", note: "Note", read: "Reading", questions: "Questions", tries: "Tries" } satisfies Record<View, string>;
 /** The room a drawing needs beside its text: under this the page is one column of text with drawings across it. */
 const WIDE = 1320, TEXT = 480, GAP = 48;
 
-/** The tab and question a skill's page is on outlive it while he is in a source, so Back returns to them; this lets go. */
+/** What a skill's page shows, and its question, outlive it while he is in a source, so Back returns to them; this lets go. */
 export const forgetView = (skill: string | null) => (dropHeld(`tab ${skill}`), dropHeld(`question ${skill}`));
+/** It opens on its note: for a link that quotes a line of it. */
+export const openOnNote = (skill: string) => hold(`tab ${skill}`, "note");
 
-export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, sub, onSub }: Props) {
+export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, sub, onSub, sourceMenu, onRename, drop }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined, skill.color);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -58,10 +60,12 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
 
-  const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, "note");
-  const view: View = sub ? "tries" : tab;
+  const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, "home");
+  const first = useSkillOpening(skill, blocked);
+  const view: View = sub ? "tries" : tab, home = view === "home";
   const [question, setQuestion] = useHeld<string | null>(`question ${skill.id}`, null);
   const [asking, setAsking] = useState(false);
+  const [since] = useState(() => Date.now());
   const [searching, setSearching] = useState(false);
 
   const page = useRef<HTMLDivElement>(null);
@@ -69,7 +73,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const sheet = useRef<HTMLElement>(null);
   const editor = useRef<NoteEditorHandle>(null);
 
-  /** Another tab. The note stays laid out under it, so it is where he left it when he is back. */
+  /** Another of its pages. The note stays laid out under it, so it is where he left it when he is back. */
   const show = (v: View) => {
     if (v !== "read") (search.set(""), setSearching(false));
     if (v === "tries") return void (sub || onSub("forge"));
@@ -85,7 +89,19 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     const first = el.scrollTop > 0 && [...ed.querySelectorAll<HTMLElement>(":scope > :is(p, h1, h2, h3, h4)")].find((b) => b.getBoundingClientRect().top >= top);
     if (first) window.getSelection()?.collapse(first, 0);
   };
+  /** Back on the overview, at the name he left it by. */
+  const toHome = () => {
+    show("home");
+    requestAnimationFrame(() => {
+      const from = page.current?.querySelector<HTMLElement>(`.sh-name[data-to="${NAMES[view]}"]`) ?? page.current?.querySelector<HTMLElement>(".sh-ask");
+      if (!from) return;
+      focusQuietly(from);
+      from.scrollIntoView({ block: "nearest" });
+    });
+  };
   const toNote = () => (show("note"), requestAnimationFrame(enterNote));
+  /** The note opened to read: the arrow keys scroll it, and N or a click is the way into its text. */
+  const readNote = () => (show("note"), requestAnimationFrame(() => scroller.current?.focus({ preventScroll: true })));
   const openQuestion = useCallback((id: string) => (setAsking(false), setQuestion(id), setTab("questions")), []);
   useEffect(() => {
     const id = wantedQuestion(skill.id);
@@ -208,11 +224,13 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
 
   // Recall, its recap, Ten minutes and the Dig, in the note's place.
   const openAt = onOpenAt ?? ((id: string) => onOpenSource(id));
+  /** Where the recall that is on was started: it takes that page's place, and waits there if he goes to another. */
+  const [recallOn, setRecallOn] = useHeld<"home" | "note">(`recall on ${skill.id}`, "note");
   const recall = useSkillRecall({
-    skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, toPart, onStart: () => show("note"), onNote: toNote,
+    skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, home: recallOn === "home" ? page : undefined, toPart, onStart: () => (setRecallOn(home ? "home" : "note"), home || show("note")), onNote: toNote,
     tenButton: () => page.current?.querySelector<HTMLElement>(".desk-recall") ?? null, onOpenSource, onOpenAt: openAt, onPassage: onQuestion, onReviewSkill,
   });
-  const inFocus = view === "note" && !!recall.view;
+  const inFocus = view === recallOn && !!recall.view;
   const onNote = view === "note" && !recall.view;
 
   // Find on the page (⌘F), and a ⌘K match in the note.
@@ -227,6 +245,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     });
   }, [loaded, findInNote, view]);
 
+  const inPane = () => [".sh-ask", ".list", ".desk-row[aria-current]", "textarea, button:not([tabindex='-1'])"].map((s) => pane.current?.querySelector<HTMLElement>(s)).find(Boolean);
   const toList = (s: Tab) => (show("read"), sources?.go(s, true));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -238,28 +257,30 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         // Between the bar and what is under it: Tab in the note indents, so it is the way out of it.
         e.preventDefault();
         const bar = page.current?.querySelector<HTMLElement>(".desk-bar");
-        if (!bar?.contains(document.activeElement)) bar?.querySelector<HTMLElement>(".desk-tabs [aria-selected='true']")?.focus();
+        if (!bar?.contains(document.activeElement)) bar?.querySelector<HTMLElement>(".desk-home, .skill-name button")?.focus();
         else if (onNote) enterNote();
-        else [".list", ".desk-row[aria-current]", "textarea, button:not([tabindex='-1'])"].map((s) => pane.current?.querySelector<HTMLElement>(s)).find(Boolean)?.focus({ preventScroll: true });
+        else inPane()?.focus({ preventScroll: true });
       }
       else if (is(e, "filter")) (e.preventDefault(), setFind((f) => ({ ...f, open: true, focus: f.focus + 1, note: false })));
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   });
-  // Esc on any other tab is back on the note, once what is open in it has had the key.
-  useEffect(() => {
-    if (view === "note") return;
+  // Esc on any of its pages is back on the overview, once what is open there has had the key. In the note's text Esc
+  // selects the block, then lets go of the text, as in the reader: the next one leaves. With the layout: an Esc in the
+  // moment a recall is back on screen is the recall's.
+  useLayoutEffect(() => {
+    if (home) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || blocked || escTaken(e)) return;
+      if (e.key !== "Escape" || e.defaultPrevented || blocked || inFocus || escTaken(e)) return; // a recall has its own Esc
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='menu'], [role='dialog']") || document.querySelector("[data-radix-popper-content-wrapper]")) return;
       e.preventDefault();
-      toNote();
+      toHome();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-  // A tab opens at its top; the sources, where he left them.
+  // Each opens at its top; the sources, where he left them.
   const pane = useRef<HTMLDivElement>(null);
   const status = sources?.status ?? "toread";
   useLayoutEffect(() => {
@@ -269,9 +290,21 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     el.scrollTo({ top: 0 });
   }, [view, status, question, sub, inFocus]);
 
+  /** A question's source, at its passage or at one that answers it. */
+  const fromQuestion = (id: string, at?: string) => (at?.startsWith("q:") ? openAt(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id));
   const lists: [string, string][] = [["toread", "To read"], ["done", "Done"], ...(sources?.archived || status === "archived" ? [["archived", "Archived"] as [string, string]] : [])];
   const empty = loaded && !text.trim();
   const openPart = opened ? partOf(opened.dom) : -1;
+
+  /** The parts, the Dig and the ten minutes, behind one Recall; none when there is nothing to recall yet. */
+  const recallMenu = (trigger?: ReactNode) => !canRecall(skill, parts, drawings, recall.onTen, !!text.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0) ? null : (
+    <RecallMenu
+      skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start} trigger={trigger}
+      onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
+      onWhole={skill.goal ? () => recall.whole("goal") : undefined}
+      onTen={recall.onTen}
+    />
+  );
 
   return (
     <div className="skill-page desk" data-color={skill.color} data-view={view} ref={page}>
@@ -281,7 +314,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           query={find.query} onQuery={(query) => setFind((f) => ({ ...f, query }))} focus={find.focus}
           onClose={() => {
             setFind((f) => ({ ...f, open: false }));
-            const to = [sheet.current?.querySelector<HTMLElement>("[contenteditable='true']"), pane.current?.querySelector<HTMLElement>(".list"), pane.current?.querySelector<HTMLElement>(".desk-row[aria-current]"), page.current?.querySelector<HTMLElement>(".desk-tabs [aria-selected='true']")].find(usable);
+            const to = [sheet.current?.querySelector<HTMLElement>("[contenteditable='true']"), pane.current?.querySelector<HTMLElement>(".list"), pane.current?.querySelector<HTMLElement>(".desk-row[aria-current]"), page.current?.querySelector<HTMLElement>(".sh-ask, .desk-home")].find(usable);
             if (to) focusQuietly(to);
           }}
         />
@@ -297,34 +330,23 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           )}
           <span className="fold-fill" />
           {onNote && parts.length > 1 && <Contents parts={parts.map((p) => ({ depth: p.depth, text: plain(p.heading) }))} part={part} onPick={toPart} />}
-          <Hint text={`Add a source to ${skill.name}`} keys="add">
+          {!home && <Hint text={`Add a source to ${skill.name}`} keys="add">
             <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
-          </Hint>
-          {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen, !!text.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0) ? (
+          </Hint>}
+          {!skill.archived && loaded && !inFocus && !home && (recallMenu() ?? (
             <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
-          ) : (
-            <RecallMenu
-              skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start}
-              onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
-              onWhole={skill.goal ? () => recall.whole("goal") : undefined}
-              onTen={recall.onTen}
-            />
           ))}
         </div>
         {/* What the skill is for, straight under its name; the icon stands beside the two. */}
         <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-nav" data-tauri-drag-region>
-          <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
-            <Tabs.List className="side-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
-              {VIEWS.map(([id, name, Mark]) => <Tabs.Trigger key={id} value={id}><Mark size={15} aria-hidden="true" />{name}</Tabs.Trigger>)}
-            </Tabs.List>
-          </Tabs.Root>
-          {stats && <StrengthLine s={stats} />}
+          {!home && <button className="desk-home" onClick={toHome}><ArrowLeft size={15} aria-hidden="true" />Overview</button>}
+          {stats && home && <StrengthLine s={stats} />}
         </div>
       </header>
       <div className="desk-body">
         <div
-          className="desk-note" ref={scroller} data-away={!onNote || undefined} inert={!onNote} data-beside={beside || undefined}
+          className="desk-note" ref={scroller} tabIndex={-1} data-away={!onNote || undefined} inert={!onNote} data-beside={beside || undefined}
           onScroll={(e) => {
             if (e.target !== e.currentTarget) return;
             spy();
@@ -334,25 +356,28 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           onMouseDown={clickBelow(editor)}
         >
           <div className="desk-sheet">
-            <div onMouseDown={(e) => e.stopPropagation()}>
-              <Strip
-                toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
-                onRead={onOpenSource} onReading={() => show("read")} onAdd={onAddSource} onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion}
-                onQuestions={() => show("questions")} onAsk={() => (setAsking(true), show("questions"))}
-              />
-            </div>
             <section className="skill-note" data-tone="note" ref={sheet} data-wide={beside > 0 || undefined}>
               <SkillThenNow pair={stats?.then_now} />
               <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={empty ? "Start writing. Type / for blocks and drawings." : "Type / for blocks, [[ to link."} />
               <LinkedFrom target={ref} onOpen={onOpen} />
-              {!skill.archived && <RecallMarks host={sheet} parts={parts} onRecall={recall.start} last={(i) => cameWords(recalls.get(parts[i]?.heading ?? ""))} />}
+              {!skill.archived && <RecallMarks host={sheet} parts={parts} onRecall={recall.start} last={(i) => cameWords(recalls?.get(parts[i]?.heading ?? ""))} />}
               <Margin host={sheet} parts={parts} text={text} tries={tries.ts ?? NONE} questions={qs.qs ?? NONE} onSource={onOpenSource} onTry={openTry} onQuestion={openQuestion} />
             </section>
           </div>
         </div>
         {!onNote && (
           <div className="desk-pane" ref={pane} data-pane={inFocus ? "recall" : view}>
-            {inFocus ? <div className="desk-recalling">{recall.view}</div> : view === "read" ? (
+            {inFocus ? <div className="desk-recalling">{recall.view}</div> : home ? (
+              <SkillHome
+                skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? parts : null} written={!empty} since={since} recalls={recalls} blocked={blocked}
+                failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
+                onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => toList(status as Tab)} onAdd={onAddSource}
+                onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (setAsking(true), show("questions"))}
+                onNote={readNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename} drop={drop}
+                recallMenu={!skill.archived && loaded && recallMenu(<Hint text="Recall from memory"><button className="icon-btn desk-recall" aria-label="Recall"><Pickaxe size={16} aria-hidden="true" /></button></Hint>)}
+                menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
+              />
+            ) : view === "read" ? (
               <div className="desk-reading">
                 <div className="desk-reading-head">
                   <Tabs.Root value={status} onValueChange={(v) => sources?.go(v as Tab, false)}>
@@ -370,11 +395,11 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
               <QuestionsView
                 skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={setQuestion} asking={asking} onAsking={setAsking}
-                onSource={(id, at) => (at?.startsWith("q:") ? openAt(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))}
+                onSource={fromQuestion}
                 onPart={toPart} onReview={onReview} onAdded={onAdded}
               />
             ) : (
-              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toNote} onReview={onReview} />
+              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toHome} onReview={onReview} />
             )}
           </div>
         )}

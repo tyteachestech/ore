@@ -208,7 +208,7 @@ journey("phone: a link typed into Add a link and left with a tap outside is ther
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await skillSheet(page, "Reading");
-  await tap(page, page.getByRole("button", { name: "Add a source to Learning" }));
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Add a source to Learning" }));
   const there = await page.locator(".add-link .field").inputValue();
   if (there) throw new Error(`a link typed on Today came back on a skill's page, to be filed there: "${there}"`);
   await page.keyboard.press("Escape");

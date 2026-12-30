@@ -1,0 +1,102 @@
+/* A skill's overview, Mac and iPhone (SkillHome.tsx). One level of boxes: the try and the note are panels, the rest lies on the page. */
+.desk-pane[data-pane="home"] { padding: 14px var(--edge) var(--mole-room); }
+.sh { max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 40px; align-items: start; }
+.sh-lead { padding: 14px 0 4px; min-height: 152px; /* its usual height, so nothing under it moves as it comes */ }
+.sh-lead .home-title { font-size: 30px; line-height: 38px; letter-spacing: -0.02em; text-wrap: balance; max-width: 500px; }
+.sh-lead > p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.sh-lead > .desk-pic { width: 200px; border-radius: 10px; margin-bottom: 16px; }
+.sh-lead .home-acts { margin-top: 20px; }
+.sh b { unicode-bidi: plaintext; } /* a name in Arabic or Hebrew reads its own way */
+.sh-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-bottom: 8px; }
+.sh-head h2 { margin: 0; font: inherit; }
+.sh-name { display: flex; align-items: center; gap: 8px; height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; font-size: 14px; font-weight: 600; color: var(--text); }
+.sh-name > svg:first-child { color: var(--muted); }
+.sh-name > svg:last-child { color: var(--faint); }
+.sh-name:hover { background: var(--bg-hover); }
+/* Tries: the sentence he set himself, on its own panel. */
+.sh-try { padding: 12px 18px 18px; border-radius: 16px; background: var(--bg-raised); }
+.sh-plan { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; align-items: start; }
+.sh-does { min-width: 0; max-width: 100%; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 14px; line-height: 20px; color: var(--muted); }
+.sh-does > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sh-does b { font-size: 17px; line-height: 23px; font-weight: 600; color: var(--text); }
+.sh-plan p { margin: 8px 0 0; font-size: 13px; line-height: 19px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.skill-page .sh-steps { margin: 12px 0 0; }
+.sh-steps li { white-space: nowrap; }
+/* Reading: covers. */
+.sh-read { grid-column: 1 / -1; }
+.sh-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.sh-cover { display: flex; flex-direction: column; min-width: 0; text-align: left; border-radius: 10px; }
+.sh-cover .desk-pic { width: 100%; border-radius: 10px; margin-bottom: 10px; }
+.sh-cover:hover .s, .sh-part:hover b { color: var(--text); }
+.sh-cover .row-rename { width: 100%; height: 32px; padding: 0 8px; }
+.sh :is(button.sh-cover, .sh-does, .sh-open, .sh-part):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.sh-cover .t, .sh-open .t { font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sh-cover .s, .sh-open .s { margin-top: 2px; font-size: 13px; line-height: 17px; color: var(--muted); }
+/* Questions: each with what answers it. */
+.sh-asked { display: flex; align-items: center; gap: 14px; min-height: 52px; margin: 0 -10px; padding: 6px 10px; border-radius: 10px; }
+.sh-asked:hover { background: var(--bg-hover); }
+.sh-open { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.sh-from { display: flex; gap: 4px; }
+.sh-from .desk-pic { width: 48px; border-radius: 4px; }
+/* The note: its page with the words hidden. */
+.sh-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 10px; border-radius: 12px; background: var(--bg-raised); }
+.sh-part { min-width: 0; overflow-wrap: anywhere; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 10px; border-radius: 8px; text-align: left; }
+.sh-part b { max-width: 100%; font-size: 13px; line-height: 18px; font-weight: 600; margin: 1px 0 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sh-part:is(:hover, :focus-visible, [data-next]) b { max-width: calc(100% - 64px); }
+.sh-part i { height: 5px; border-radius: 2px; background: color-mix(in srgb, var(--skill) calc(var(--ink) * 72%), var(--track)); }
+.sh-part > span, .sh-part i { transition: opacity var(--t-1) var(--ease-out), background-color var(--t-moment) var(--ease-out); }
+.sh-part > span { position: absolute; right: 6px; top: 5px; opacity: 0; padding: 0 10px; line-height: 26px; border-radius: 8px; background: var(--bg-active); font-size: 13px; font-weight: 500; }
+.sh-part:hover, .sh-part:focus-visible { background: var(--bg-hover); }
+.sh-part:is(:hover, :focus-visible, [data-next]) > span { opacity: 1; }
+:root .sh-verb { flex: none; height: 30px; padding: 0 12px; border-radius: 8px; font: 500 13px var(--font); background: var(--bg-active); }
+.sh-first { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-left: -10px; padding: 0 10px; border-radius: 10px; font-size: 14px; color: var(--muted); }
+.sh-first:hover { background: var(--bg-hover); color: var(--text); }
+@container desk-bar (max-width: 1000px) { .desk[data-view="home"] .desk-bar .shown-counts { display: grid; grid-template-columns: auto auto; gap: 2px 14px; } }
+.desk[data-view="home"] .desk-bar { grid-template-columns: auto minmax(0, 1fr) auto; }
+.desk[data-view="home"] .desk-bar .desk-nav { grid-column: 3; grid-row: 1 / 3; margin: 0; }
+/* One column: the note's page last, covers three across. */
+@container desk-pane (max-width: 1000px) { .sh-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sh-cover:nth-child(n + 5) { display: none; } .sh { gap: 26px 28px; } .sh-lead .home-title { font-size: 28px; line-height: 35px; } }
+@container desk-pane (max-width: 700px) { .sh { grid-template-columns: minmax(0, 1fr); } .sh-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sh-cover:nth-child(n + 4) { display: none; } }
+.desk-home { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
+.desk-home:hover { background: var(--bg-hover); color: var(--text); }
+/* iPhone */
+.phone .skill-page.pocket .skill-shown { flex-wrap: nowrap; justify-content: space-between; gap: 16px; }
+.phone .skill-page.pocket .shown-counts { display: grid; grid-template-columns: auto auto; gap: 0 14px; }
+.phone .skill-page.pocket .shown-count { white-space: nowrap; }
+.phone .skill-page.pocket .shown-line { width: 116px; height: 24px; }
+.phone .sh-lead { padding: 4px 0 0; }
+.phone .sh-lead .home-acts { flex-wrap: nowrap; }
+.phone .sh-lead .home-acts > .home-go { flex: 1; }
+.phone .sh-ask { min-height: 44px; }
+.phone .sh-does { min-height: 44px; justify-content: center; font-size: 15px; line-height: 20px; }
+.phone .sh-plan p { font-size: 15px; line-height: 21px; }
+.phone .sh-from .desk-pic { width: 56px; }
+.phone .sh-page { padding: 6px; }
+.phone .sh-from button { min-height: 44px; display: grid; align-items: center; }
+.phone .sh-part { min-height: 64px; }
+.phone .sh-part[data-next] b { max-width: 100%; }
+.phone .sh-part[data-next] > span { position: static; line-height: 32px; margin-top: 4px; font-size: 15px; }
+.phone .sh { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.phone .sh-head { min-height: 44px; margin-bottom: 4px; }
+.phone .sh-name { font-size: 18px; height: 44px; }
+.phone .sh-head .icon-btn { width: 44px; height: 44px; }
+.phone .sh-verb { min-height: 44px; font-size: 15px; }
+.phone .sh-first { min-height: 48px; font-size: 16px; }
+.phone .sh-lead .home-title { font-size: 26px; line-height: 32px; }
+.phone .sh-lead .home-go { min-height: 48px; }
+.phone .sh-shelf { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }
+.phone .sh-cover { flex: 0 0 68%; scroll-snap-align: start; }
+.phone .sh-cover .t, .phone .sh-open .t { font-size: 16px; line-height: 21px; }
+.phone .sh-cover .s, .phone .sh-open .s { font-size: 14px; line-height: 19px; }
+.phone .sh-plan { grid-template-columns: 44px minmax(0, 1fr); }
+.phone .sh-part b { font-size: 15px; line-height: 20px; }
+.skill-page .home-acts > button { height: 36px; border-radius: 10px; font-size: 14px; }
+.skill-page .home-acts .home-go { padding-inline: 16px; }
+.phone .skill-page .home-acts > button { min-height: 44px; }
+.skill-page .sh-verb { display: inline-flex; align-items: center; justify-content: center; line-height: 1; min-height: 0; padding-block: 0; }
+.phone .skill-page .sh-verb { min-height: 44px; }
+.desk-bar .desk-home { padding-right: 10px; }
+.sh-cell { display: grid; min-width: 0; }
+.phone .sh-open .t { -webkit-line-clamp: 3; }
+.phone .sh-open { min-height: 44px; }
+.phone .sh-cover .row-rename { height: 44px; }

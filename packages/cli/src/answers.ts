@@ -137,6 +137,9 @@ export function touches(args: readonly string[]): string[] {
       return sub === "add" || sub === "arrange" ? ["skills"] : [];
     case "goal":
       return ["today"];
+    // A part of a skill's note recalled: how fresh each part is, on the skill page. Its reads write nothing.
+    case "recall-part":
+      return has("--list") || has("--missed") ? [] : ["recalls"];
     // What the Feed shows (apps/desktop/src/feed-actions.ts): a feed unfollowed, arranged or muted, a post marked,
     // opened, closed or kept as a source, whichever screen did it (the Reader beside the Feed keeps the post it shows).
     // Reading the posts, a check of the sites (`--refresh`, the Feed's own read) and finding a feed touch nothing; nor

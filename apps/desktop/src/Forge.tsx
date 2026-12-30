@@ -21,7 +21,7 @@ import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding
 // goal. One try at a time per skill, picked by him; nothing is dated, counted or owed (D23).
 
 /** Where the skill page is: itself, its Forge, or one try's page. */
-export type Sub = null | "forge" | `try:${string}`;
+export type Sub = null | /** The iPhone: its note, over its overview. */ "note" | "forge" | `try:${string}`;
 
 /** What he'll do, in his words (core's `triedText`; a listed try's `note` is its plan). */
 export const planOf = (t: Try): string => triedText({ intent: "apply", marks: t.marks ?? ["apply"], note: t.passage_note, plan: t.note, when: t.when });

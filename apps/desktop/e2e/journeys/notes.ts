@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, editorAwake, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until, chatMode } from "../harness";
+import { AGENTS, editorAwake, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until, chatMode, skillTab } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -58,6 +58,7 @@ journey("notes: a click on the empty space under a note puts the caret on a new 
   await until("the caret is in the first line", () => pm.evaluate((el) => !!el.firstElementChild?.contains(getSelection()!.anchorNode)));
   if ((await pm.evaluate((el) => el.childElementCount)) !== blocks) throw new Error("a press beside a line added a line at the end");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   await page.locator(".skill-note .ProseMirror").waitFor();
   // The note is the page (D437): at the page's end, the space under the note's last line.
   await page.locator(".desk-note").evaluate((el) => void (el.scrollTop = el.scrollHeight));
@@ -72,6 +73,7 @@ journey("notes: a click on the empty space under a note puts the caret on a new 
 journey("notes: the selection bar's Turn into opens its list and turns the paragraph into a heading (WebKit)", async (page) => {
   // Codex UX sweep 15: the list's focus counted as leaving the note, so the bar and its list closed at once.
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   const pm = page.locator(".skill-note .ProseMirror");
   await pm.waitFor();
   await pm.click();
@@ -123,6 +125,7 @@ journey("note: a toggle he closed is still closed after a reload, and open again
   const skillToggle = page.locator(".skill-note .note-editor .toggle");
   const openSkill = async () => {
     await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
+    await skillTab(page, "Note");
     await skillToggle.waitFor();
     await page.waitForTimeout(300);
   };
@@ -506,6 +509,7 @@ journey("note tables: / makes one, Tab adds a row, the column grip deletes a col
 
 journey("skill note: Esc selects the block, a second Esc leaves the note so the page's keys work", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   const pm = page.locator(".skill-note .note-editor .ProseMirror");
   await pm.click();
   await page.keyboard.press("ControlOrMeta+End");
@@ -549,6 +553,7 @@ journey("Linked from: a linking skill renamed from the sidebar shows its new nam
   await ore(["notes", "--skill=habits", `--set=${was}\n\nSee [Learning](ore:skill/learning) for the plan${", and the day it starts".repeat(12)}.`]);
   try {
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await skillTab(page, "Note");
     const from = page.locator(".linked-from .backlink .from");
     const named = async (name: string) => (await from.allInnerTexts()).some((t) => t.startsWith(`${name} notes`));
     await from.filter({ hasText: /^Habits notes/ }).waitFor();
@@ -583,14 +588,15 @@ journey("skill note: coming back to a long note puts it where he left it", async
   const was = (await ore(["notes", "--skill=learning"])).text;
   await ore(["notes", "--skill=learning", `--set=${Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long note.`).join("\n\n")}`]);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   await page.locator(".skill-note .ProseMirror").waitFor();
-  // The note is the page (D437): the page is what scrolls.
   const col = page.locator(".desk-note");
   await page.getByText("Line 80 of a long note.").waitFor();
   await col.evaluate((el) => (el.scrollTop = 900));
   await page.waitForTimeout(100);
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   await page.getByText("Line 80 of a long note.").waitFor();
   await until("the note is where he left it", async () => Math.abs((await col.evaluate((el) => el.scrollTop)) - 900) <= 1);
   await ore(["notes", "--skill=learning", `--set=${was}`]);

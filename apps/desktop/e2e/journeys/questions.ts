@@ -585,7 +585,7 @@ journey("adding a research result again can be undone and retried from the quest
   }
 });
 
-journey("skill page: an answer goes into the note under its part, one ⌘Z takes back both, and Not yet on a try goes back to the note (D472)", async (page) => {
+journey("skill page: an answer goes into the note under its part, one ⌘Z takes back both, and Not yet on a try goes back to the overview", async (page) => {
   const k = (await ore("skills", "add", "Sharpening")) as { id: string };
   const note = async () => ((await ore("notes", `--skill=${k.id}`)) as { text: string }).text;
   try {
@@ -611,7 +611,7 @@ journey("skill page: an answer goes into the note under its part, one ⌘Z takes
     if (!(await note()).includes("Twenty degrees")) throw new Error("Undo took more than the answer's line");
     await skillTab(page, "Tries");
     await page.getByRole("button", { name: "Not yet" }).click();
-    await until("Not yet goes back to the note", () => page.locator(".desk-tabs [role=tab]", { hasText: "Note" }).evaluate((t) => t.getAttribute("aria-selected") === "true"));
+    await page.locator(".sh-ask").waitFor();
     const tries = (await ore("tries", `--skill=${k.id}`)) as { uses?: unknown[] }[];
     if (JSON.stringify(tries).includes('"reflection"')) throw new Error("Not yet recorded a use");
   } finally {

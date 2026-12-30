@@ -15,7 +15,7 @@ import { askable, markAsked, useAskable, useAsksPlans } from "../try-asked";
 import type { Notify } from "../util";
 import type { noteParts } from "../../../../packages/core/src/note-parts";
 
-export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, notify, host, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
+export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
   skill: Skill;
   notes: ReturnType<typeof useNotes>;
   parts: ReturnType<typeof noteParts>;
@@ -25,8 +25,10 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   notify: Notify;
   /** The note, where each part's Recall is. */
   host: RefObject<HTMLElement | null>;
+  /** The page, while its overview is what a recall covers: one started there ends there, on its part of the note. */
+  home?: RefObject<HTMLElement | null>;
   toPart: (i: number) => void;
-  /** Before one starts: the page shows its note. */
+  /** Before one starts from the note: the page shows its note. */
   onStart?: () => void;
   /** After a recap closes, on a page with a keyboard: the caret back in the note. */
   onNote?: () => void;
@@ -78,20 +80,25 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   /** Whatever was on ends, and a new run starts. */
   const fresh = () => (dropHeld(`${skill.id} `), setPartAt(null), setRecap(false), setRun(newRun()), onStart?.());
   const start = (i: number) => (fresh(), setPartAt(i));
+  /** On the overview: the part itself, else the thing to do next. */
+  const homeSpot = (i?: number) => (i === undefined ? null : home?.current?.querySelector<HTMLElement>(`.sh-part[data-part="${i}"]`)) ?? home?.current?.querySelector<HTMLElement>(".sh-ask");
   const endRecall = (i: number) => {
     leavePart(i);
     setPartAt(null);
-    // Back beside the part he recalled, once the note is drawn again (its editor is made over some frames): its Recall
-    // knows which drawn heading is that part.
+    backTo(i);
+  };
+  /** Back beside the part he recalled, once the note is drawn again (its editor is made over some frames): its Recall
+   *  knows which drawn heading is that part. */
+  const backTo = (i: number) => {
     let n = 0;
     const back = () => {
-      const mark = host.current?.querySelector<HTMLElement>(`.part-recall-mark[data-part="${i}"]`);
+      const mark = home ? homeSpot(i) : host.current?.querySelector<HTMLElement>(`.part-recall-mark[data-part="${i}"]`);
       mark?.scrollIntoView({ block: "center" });
       mark?.focus({ preventScroll: true });
       // Asked again while the page behind the iPhone's sheet is still out of reach: that drops the focus (F2366).
       if (mark && document.activeElement === mark) return;
       if (++n < 120) requestAnimationFrame(back);
-      else if (!mark) toPart(i);
+      else if (!mark && !home) toPart(i);
     };
     requestAnimationFrame(back);
   };
@@ -139,17 +146,21 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const openAt = onOpenAt ?? ((id: string) => onOpenSource(id));
   /** Leaves the recap (of Ten minutes, or of a recall) for the Dig, Review or a source. */
   const recapOf = (leave: () => void) => ({
-    skill, run, readNext,
+    skill, run, readNext, overview: !!home,
     onDig: skill.goal ? () => (leave(), setRecalling("goal")) : undefined,
     onReview: onReviewSkill && (() => (leave(), onReviewSkill())),
     onOpenSource: (id: string) => (leave(), onOpenSource(id)),
   });
   const recallOf = (i: number) => ({
-    skill, part: parts[i]!.heading, lines: parts[i]!.lines, at: i, blocked,
+    skill, part: parts[i]!.heading, lines: parts[i]!.lines, at: i, blocked, overview: !!home,
     add: (t: string, h: string, at?: number) => notes.append(t, h, at),
     onRun: setRun, onOpenAt: openAt,
   });
-  const closeRecap = () => (setRecap(false), onNote?.());
+  const closeRecap = () => {
+    setRecap(false);
+    if (home) requestAnimationFrame(() => homeSpot()?.focus({ preventScroll: true }));
+    else onNote?.();
+  };
   const view = ten ? (
     <>
       <TenStrip skill={skill} ten={ten} at={ten.at === "recall" && reading ? "read" : ten.at} onStep={tenTo} onStop={stopTen} />

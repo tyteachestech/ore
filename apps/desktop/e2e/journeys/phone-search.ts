@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "playwright";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { atRest, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { atRest, journey, keyboardUp, PHONE_LIB, phoneNote, phoneSource, phoneWith, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 journey("phone: in Settings each picked choice sits inside its frame, in the Mac's order (F377)", async (page) => {
   await phoneTab(page, "Today");
@@ -377,8 +377,8 @@ journey("phone search: words pasted in and found in a source's text select the f
 journey("phone: a skill note's line comes up above the keyboard when the note's bar opens after it (F3233)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "AI" }).first());
+  await phoneNote(page);
   const note = page.locator(".phone-skill .ProseMirror");
-  await note.waitFor();
   // A busy phone: the bar, and the room it gives the page, come after the keyboard's own resize.
   await page.evaluate(() => {
     const real = window.setTimeout;
