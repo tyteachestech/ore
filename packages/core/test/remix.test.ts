@@ -199,7 +199,7 @@ describe("card remixing (D66)", () => {
     expect(variantProblem(c, { ...ok, question: `${CONCEPT.question} Think of a video.` }, [])).toContain("repeats");
   });
 
-  test("F-new-blank-version: a version written with a blank question is written again, and one saved blank never comes to Review", async () => {
+  test("F3311: a version written with a blank question is written again, and one saved blank never comes to Review", async () => {
     const lib = await tempLibrary();
     const c = await concept(lib);
     const id = c.meta.id;

@@ -57,7 +57,7 @@ describe("ask-your-library eval", () => {
     expect(found).toBeGreaterThanOrEqual(27); // a short question out of context ("When was the colony destroyed?") can miss
   });
 
-  test("F-new-ask-eval-number: a citation's number, or a number the reply denies, is no answer", () => {
+  test("F3316: a citation's number, or a number the reply denies, is no answer", () => {
     const all = loadAskCases();
     const score = (id: string, answer: string) => {
       const c = [...all.cases, ...all.hard, ...all.absent].find((x) => x.id === id)!;

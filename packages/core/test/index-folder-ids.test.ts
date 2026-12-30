@@ -203,7 +203,7 @@ test("a folded search gives a source one place, its best match and how many it h
   expect(new Set(passages).size).toBe(30);
 });
 
-for (const first of ["search", "Review"]) test(`F-new-moved-doc-reused-folder: a source moved by hand out of a renamed folder keeps its hits when another takes that folder (${first} first)`, async () => {
+for (const first of ["search", "Review"]) test(`F3310: a source moved by hand out of a renamed folder keeps its hits when another takes that folder (${first} first)`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "markdown", title: "Axolotl notes", body: "Gills outside." });
   const b = await createItem(lib, { type: "markdown", title: "Bonobo notes", body: "Close cousins." });

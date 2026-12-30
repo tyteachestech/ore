@@ -182,7 +182,7 @@ test("an exercise rated just after midnight on the 25-hour day the clocks go bac
 });
 
 // He answers on the due day but before its hour, or the evening before; then he travels and looks at the number.
-test("F-new-retention-clock: whether an answer counts toward retention is settled on the clock it was given on, wherever it is read", () => {
+test("F3312: whether an answer counts toward retention is settled on the clock it was given on, wherever it is read", () => {
   const pair = (tz: string, first: string, minutesEarly: number, zone = true) => {
     const start = at(tz, `2026-01-20T${first}:00`);
     const second = new Date(Date.parse(rate([[start, 3]]).state.due) - minutesEarly * 60_000);

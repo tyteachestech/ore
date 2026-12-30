@@ -1655,7 +1655,7 @@ describe("import coverage: web pages", () => {
     }
   });
 
-  test("F-new-article-breaks-off: a page that stops partway, or an HTTP/2 stream the site resets, offers the browser and is never saved half-read", async () => {
+  test("F3314: a page that stops partway, or an HTTP/2 stream the site resets, offers the browser and is never saved half-read", async () => {
     const lib = await tempLibrary();
     const url = "https://workshop.example.org/paper-folding";
     const half = `<html><head><title>Folds</title></head><body><article>${"<p>Fold the two corners together and mark the centre with a light pinch.</p>".repeat(20)}`;
@@ -1681,7 +1681,7 @@ describe("import coverage: web pages", () => {
     expect(listItems(lib)).toHaveLength(0);
   });
 
-  test("F-new-add-feed-wait: a feed named by nothing but its own text is refused as a feed, which is what makes Add follow it", async () => {
+  test("F3315: a feed named by nothing but its own text is refused as a feed, which is what makes Add follow it", async () => {
     for (const xml of ['<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Notes</atom:title></atom:feed>', '<?xml version="1.0"?><?xml-stylesheet href="s.xsl"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"></rdf:RDF>']) {
       globalThis.fetch = (async () => new Response(xml, { headers: { "content-type": "application/xml" } })) as unknown as typeof fetch;
       await expect(addSource(await tempLibrary(), "https://streams.example.org/latest")).rejects.toThrow(FEED_REFUSAL);
@@ -4852,7 +4852,7 @@ describe("import coverage: EPUB", () => {
     expect(item.body.match(/Simple advice is surprisingly/gi)?.length).toBe(1); // the paragraph's own, not the quote
   });
 
-  test("F-new-marked-quotes: a quote the book marks as a pull quote is taken out of the word it splits however short, after an accent and as a <q>, in order", async () => {
+  test("F3313: a quote the book marks as a pull quote is taken out of the word it splits however short, after an accent and as a <q>, in order", async () => {
     const lib = await tempLibrary();
     const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
     const epub = zipSync({
