@@ -2719,6 +2719,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         const r = ranges.current.get(tmp);
         // Grown or moved on another screen since this one drew it, it is where the library had it.
         const drawn = annOf(ann.id);
+        const newer = drawn && drawn.rev > ann.rev && rangeOfAnn(drawn);
+        if (newer) { // read again since the save, it keeps the place it has now; Undo's is found from its words
+          ranges.current.delete(tmp);
+          ranges.current.set(ann.id, newer);
+          moveRange = () => (ranges.current.delete(ann.id), setRepaint((n) => n + 1));
+          return;
+        }
         const old = (was && !(drawn?.exact === was.exact && drawn.start === was.start) && rangeOfAnn(was)) || ranges.current.get(ann.id);
         ranges.current.delete(tmp);
         if (r) ranges.current.set(ann.id, r);
@@ -3149,6 +3156,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           // One entry: either id can match a stand-in and its saved copy, and only one is this highlight on screen.
           if (was) setAnns((l) => { const i = l.findIndex((a) => id && isAnn(a, id)); return i < 0 ? l : l.map((a, k) => (k === i ? { ...was, id: a.id } : a)); });
           throw e;
+        }
+        const from = was && markText(was, "question"), added = !!was && !hasMark(was, "question");
+        if (was && from !== undefined && (added || from !== question)) {
+          const s = hl.spanStep(id, was, was, undefined, added ? "question" : undefined, from !== question ? { from, to: question } : undefined);
+          p.notify("Question saved", "quiet", s.remove, s.bring);
         }
         return id;
       }

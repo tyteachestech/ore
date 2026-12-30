@@ -589,6 +589,7 @@ journey("explain: a term he looked up stays a plain highlight marked looked up, 
 
 journey("explain: a reworded question whose save fails is saved by the next ↵, unchanged", async (page) => {
   const questions = async () => ((await ore("questions")) as { note?: string }[]).map((a) => a.note);
+  const before = await questions();
   await openSource(page, AGENTS);
   await explain(page, "synthesise");
   await page.getByRole("dialog", { name: "Explain synthesise" }).getByRole("button", { name: "Learn this" }).click();
@@ -609,6 +610,11 @@ journey("explain: a reworded question whose save fails is saved by the next ↵,
   await page.evaluate(() => (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck());
   await learn.getByRole("button", { name: "Later" }).click();
   await learn.waitFor({ state: "detached" });
+  // ⌘Z takes back the rewording first, then the question.
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z brings back the question as it was first asked", async () => !(await questions()).includes(reworded) && (await questions()).length === before.length + 1);
+  await page.keyboard.press("Meta+z");
+  await until("the next ⌘Z takes the question away", async () => (await questions()).length === before.length);
 });
 
 journey("explain: Earlier says what the source said before, and its section goes to where the term first came up", async (page) => {

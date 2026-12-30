@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, unhold, until } from "../harness";
+import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, unhold, until, awayAndBack } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
   await openSource(page, TESTING);
@@ -607,6 +607,33 @@ journey("highlight: a drag over words highlighted on another screen covers both,
     await page.keyboard.press("Meta+z");
     await until("the first passage alone is painted", async () => (await kept()).includes("the text feels familiar") && !(await kept()).some((t) => t.includes("and familiarity")));
   } finally {
+    await settled(page);
+    await ore("annotate", theirs.id, "--status", "deleted");
+  }
+});
+
+journey("highlight: one grown again on another screen while a drag over it saves is painted over all its words", async (page) => {
+  await openSource(page, TESTING);
+  const kept = () => page.evaluate(() => [...(CSS.highlights.get("hl-keep") ?? [])].map((r) => r.toString()));
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const theirs = (await ore("highlight", id, "--exact", "the text feels", "--intent", "keep")) as { id: string };
+  const now = async () => ((await ore("show", id)) as { annotations: { id: string; exact: string }[] }).annotations.find((a) => a.id === theirs.id)?.exact;
+  const slow = (s: Record<string, number>) => page.evaluate((s) => void ((window as unknown as { __ORE_SLOW: object }).__ORE_SLOW = s), s);
+  try {
+    await slow({ highlight: 30_000 });
+    await select(page, "feels familiar");
+    await until("the drag is in the library, its answer still out", async () => (await now()) === "the text feels familiar");
+    await ore("annotate", theirs.id, "--exact", "the text feels familiar, and familiarity");
+    await awayAndBack(page);
+    await until("this screen has read the longer passage", async () => (await kept()).includes("the text feels familiar, and familiarity"));
+    await slow({});
+    await release(page, "highlight");
+    await settled(page);
+    const painted = await kept();
+    if (!painted.includes("the text feels familiar, and familiarity")) throw new Error(`painted ${JSON.stringify(painted)}`);
+  } finally {
+    await slow({});
+    await release(page, "highlight");
     await settled(page);
     await ore("annotate", theirs.id, "--status", "deleted");
   }
