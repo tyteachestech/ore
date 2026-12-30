@@ -18,7 +18,7 @@ function app(origin: string | null, saved = Promise.resolve()) {
     wakeOpenScreens: () => reads++,
     setReviewing: (value: typeof reviewing) => reviewing = value,
     open: (id: string) => openId = id, setOpenId: (id: string | null) => openId = id,
-    backTo, searched: { current: null }, confirmed: true, skills: [], items: [],
+    backTo, searched: { current: null }, confirmed: true, skills: [], items: [], archived: [],
     setSearching: noop, setSide: noop, setNoting: noop, setJumpTo: noop, setReviewOver: noop,
     notify: noop, planReminders: noop, setTick: noop, setFinishing: noop, setRecorded: noop,
     noting: false, side: "note", finishing: false, jumpTo: undefined, actions: {}, targets: [], openLink: noop,

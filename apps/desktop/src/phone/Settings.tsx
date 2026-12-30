@@ -9,7 +9,8 @@ import { AppearanceRow, CloudAccount, goalOptions, Group, newOptions, PlanField,
 import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
 import { change, valueChange } from "../change";
 import { ore, opt } from "../ore";
-import { errorText, type Notify } from "../util";
+import { errorText, inOrder, type Notify } from "../util";
+import { useLate, Working } from "../Working";
 import { allowReminders, planReminders } from "./reminder";
 
 type Review = import("../../../../packages/cli/src/answers").ReviewSettings;
@@ -70,11 +71,21 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sounds = useSounds(), voice = useVoice();
-  useEffect(() => {
-    ore<{ review: Review }>("settings").then((d) => setReview(d.review), (e) => setError(errorText(e)));
-  }, [reload]);
   const now = useRef(review);
   now.current = review;
+  const [tries, setTries] = useState(0);
+  const slow = useLate(!review && !error, 500);
+  useEffect(() => {
+    let live = true;
+    const before = now.current;
+    setError(null);
+    // Read behind earlier goal saves. A new read or a local edit supersedes this one.
+    inOrder("goal", () => ore<{ review: Review }>("settings")).then(
+      (d) => { if (live && now.current === before) setReview((now.current = d.review)); },
+      (e) => { if (live && now.current === before) setError(errorText(e)); },
+    );
+    return () => { live = false; };
+  }, [reload, tries]);
 
   /** At once, put back if the write fails; on the history so Undo takes it back. */
   const set = <K extends Key>(key: K, value: Review[K]): Promise<boolean> => {
@@ -147,7 +158,9 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
         <p className="settings-none" role="status">No settings found</p>
       ))}
       <div hidden={searching} inert={switching}>
-      {error && <p className="phone-error">{error}</p>}
+      {error ? (
+        <button className="phone-back phone-error" onClick={() => setTries((n) => n + 1)}>{error} · Try again</button>
+      ) : !review && slow && <p className="phone-empty"><Working label="Loading your settings…" /></p>}
       {review && (
         <>
           <Group title="Daily goal">

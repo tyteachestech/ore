@@ -1018,11 +1018,11 @@ function LibraryApp() {
   }, [openId, notify, refresh]);
   /** A feed followed from the Feed's sheet: said by name, with Undo to unfollow it. What it holds is not said as on
    *  the Mac: its posts are in the list behind the toast, and the phone's toast has two short lines. */
-  const followed = (r: Followed, link: string) => {
+  const followed = (r: Followed, link: string, skill?: string) => {
     setFeedTick((n) => n + 1);
     if (r.already) return void notify(`Already following ${r.feed.title}`, "info");
     const again = () => setFeedTick((n) => n + 1);
-    notify(r.found.posts ? `Following ${r.feed.title}` : `Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(again), () => ore("feed", "follow", link).then(again));
+    notify(r.found.posts ? `Following ${r.feed.title}` : `Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(again), () => ore("feed", "follow", link, ...(skill ? ["--skill", skill] : [])).then(again));
   };
   // What a note's [[ link and the keyboard bar's link button pick from, and where a tapped link goes (as on the Mac).
   const targets: LinkTarget[] = useMemo(
@@ -1289,6 +1289,7 @@ function LibraryApp() {
             onCloseSide={() => setNoting(false)}
             onToggleSide={() => setNoting((v) => !v)}
             renameSource={0}
+            known={items?.find((i) => i.id === openId && !i.preview) ?? archived?.find((i) => i.id === openId && !i.preview)}
             priority={items?.find((i) => i.id === openId)?.priority}
             onImportance={(item, p) => void setImportance(item, p)}
             actionsRef={actions}
@@ -1731,7 +1732,7 @@ function LibraryApp() {
       )}
       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
-      {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added}
+      {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added} onFollowed={followed}
         onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (
         <SkillEditor

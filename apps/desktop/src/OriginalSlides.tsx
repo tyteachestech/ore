@@ -9,7 +9,7 @@ import { Working } from "./Working";
  *  beside the text Ore read from it. `slide` is the slide being read and the tab follows it; ‹ › look at another,
  *  until the reading moves to a new slide (as the PDF's pages do, D202). Drawn by Dice UI's `pptx` (Apache-2.0),
  *  read-only, and loaded only when the tab opens: it is a chunk of its own. */
-export default function OriginalSlides({ file, slide }: { file: string; slide: number }) {
+export default function OriginalSlides({ file, slide, canOpen }: { file: string; slide: number; canOpen: boolean }) {
   const store = useCreatePresentationStore();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -26,13 +26,13 @@ export default function OriginalSlides({ file, slide }: { file: string; slide: n
   return (
     <div className="original">
       <Presentation.Provider store={store}>
-        <Deck slide={slide} failed={failed} />
+        <Deck slide={slide} failed={failed} canOpen={canOpen} />
       </Presentation.Provider>
     </div>
   );
 }
 
-function Deck({ slide, failed }: { slide: number; failed: boolean }) {
+function Deck({ slide, failed, canOpen }: { slide: number; failed: boolean; canOpen: boolean }) {
   const { presentation, status } = usePresentation();
   const { index, total, goToIndex } = useSlide();
   /** A slide he turned to himself; the reading's slide takes over again when it changes. */
@@ -43,7 +43,7 @@ function Deck({ slide, failed }: { slide: number; failed: boolean }) {
     if (total && index !== shown - 1) goToIndex(shown - 1);
   }, [shown, total, index, goToIndex]);
 
-  if (failed || status === "error") return <p className="loading">This deck’s slides can’t be shown here. Open the original from ⋯ to see them.</p>;
+  if (failed || status === "error") return <p className="loading">This deck’s slides can’t be shown here. {canOpen ? "Open the original from ⋯ to see them." : "On your Mac, choose Open original."}</p>;
   if (!presentation) return <p className="loading"><Working label="Opening the original…" /></p>;
   return (
     <>
