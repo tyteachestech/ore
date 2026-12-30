@@ -1153,7 +1153,7 @@ async function pdfMeta(doc: PdfDocument): Promise<{ title?: string; author?: str
   // Printed to a file from Word or PowerPoint: a name in one word is the login of whoever printed it, unless page 1 says it too ("UNICEF").
   // So is one in small letters whatever made the file ("ongardie", on the Raft paper by Diego Ongaro).
   const login = (/^Microsoft \w+ - /.test(info.Title ?? "") ? /^[\w.\\@-]+$/ : /^[a-z][a-z\d_-]+$/).test(author) &&
-    !(await doc.getPage(1).then((p) => p.getTextContent()).catch(() => null))?.items.some((i) => "str" in i && i.str.split(/[^\p{L}\p{N}]+/u).includes(author));
+    !(await doc.getPage(1).then((p) => p.getTextContent()).catch(() => null))?.items.some((i) => "str" in i && ` ${i.str.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, " ")} `.includes(` ${author.toLowerCase()} `));
   return { title: visible(info.Title ?? "").trim() || undefined, author: login ? undefined : authorList([visible(author).replace(/\s+/g, " ")], { field: true }) };
 }
 

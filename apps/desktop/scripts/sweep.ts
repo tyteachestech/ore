@@ -85,7 +85,7 @@ export function portFree(p: number): boolean {
       Bun.serve({ port: p, hostname, fetch: () => new Response() }).stop(true);
       return true;
     } catch (e) {
-      return (e as { code?: string }).code === "EAFNOSUPPORT"; // a machine without IPv6
+      return /^(?:EAFNOSUPPORT|EADDRNOTAVAIL)$/.test((e as { code?: string }).code ?? ""); // a machine without IPv6, or with it off
     }
   });
 }
@@ -197,7 +197,7 @@ async function main() {
     for (const k of Object.keys(process.env)) if (/^ORE_(MOCK_|AI|BRIDGE_)/.test(k)) delete process.env[k];
     const bridge = start(["bun", `${mock}/bridge.ts`], `bridge-${t.name}.log`, { env: { ...bridgeEnv, PORT: String(p.bridge), ORE_LIBRARY: lib } });
     // One page per tester from one checkout, which Vite refuses without --bypass-lock.
-    const phone = start(["bunx", "vite", "--port", String(p.phone), "--strictPort", "--bypass-lock"], `phone-${t.name}.log`, { cwd: join(root, "apps/desktop"), env: { ORE_PHONE: "1", ORE_PHONE_LIBRARY: `${lib}-phone` } });
+    const phone = start(["bunx", "vite", "--port", String(p.phone), "--strictPort", "--bypass-lock"], `phone-${t.name}.log`, { cwd: join(root, "apps/desktop"), env: { ORE_PHONE: "1", ORE_PHONE_LIBRARY: `${lib}-phone`, ORE_PHONE_CACHE: `node_modules/.vite-phone-${t.name}` } });
     try {
       await up(`http://localhost:${p.mac}/`);
       await up(`http://localhost:${p.phone}/src/main.tsx`);
