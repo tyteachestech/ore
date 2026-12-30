@@ -198,7 +198,7 @@ export class ReviewSession<S> {
   /** The length, in ms of active review, at which this session ends itself; 0 for one that flows on. The mole's
    *  two minutes after days away (D365). */
   short = 0;
-  /** The exercise it opens with, when the screen that started it already asked one. */
+  /** The exercise it opens with: one the screen that started it already asked, or one he broke off in the middle of today. */
   first: string | undefined;
   /** Active time rated in this session, whatever day it fell on: `activeMs` starts again at midnight. */
   private ratedMs = 0;

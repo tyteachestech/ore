@@ -34,6 +34,8 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
 
   return {
     answers, set,
+    /** The exercise he broke off in the middle of today, the last one: a session opens on it. */
+    newest: () => store.rows().findLast(([, d, at]) => d.text.trim() && Date.now() - at <= DRAFT_MS)?.[0],
     /** The exercise comes on screen: its draft, unless it was typed for another question. */
     open(c: Asked) {
       const saved = store.get(c.id);
