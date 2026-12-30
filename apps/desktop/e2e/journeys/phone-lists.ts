@@ -584,7 +584,8 @@ journey("phone: a double tap on an open picture zooms it, and keeps it open (Pho
   await page.touchscreen.tap(195, 422);
   await page.waitForTimeout(80);
   await page.touchscreen.tap(195, 422);
-  await until("a second double tap zooms back out", async () => (await scale()) < 1.05);
+  // All the way out: a tap in the zoom's last frames only stops it, as a finger on a glide does (F-new-zoom-out-tap).
+  await until("a second double tap zooms back out", async () => (await scale()) === 1);
   await page.touchscreen.tap(195, 422);
   await view.waitFor({ state: "detached" });
   // Quick taps meant for the paragraph beside it: the ones after the tap that opened it neither zoom nor close it.
