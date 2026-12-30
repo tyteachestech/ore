@@ -1,6 +1,6 @@
 # Ore desktop app: UI rules
 
-Read with the root `AGENTS.md`. What a screen is for comes first: `docs/design/what-ore-optimizes-for.md`, and a new or redesigned screen answers its "Judge a design" questions in the PR. These apply to every change to the app's screens, Mac and iPhone (`src/phone`). How to look at a change, and why each rule exists: `docs/guides/ui-checks.md`.
+Read with the root `AGENTS.md`. What a screen is for comes first: `docs/design/what-ore-optimizes-for.md`, and a new or redesigned screen checks its "Must-haves" in the PR (pass, fail or n/a, with proof). These apply to every change to the app's screens, Mac and iPhone (`src/phone`). How to look at a change, and why each rule exists: `docs/guides/ui-checks.md`.
 
 ## UI quality bar
 - **Match the best app that already does it** (Notion, Raindrop, Linear, Raycast, ChatGPT). Name the app and how it behaves there. Before building toward it, audit its behaviour into a tested checklist (`test/notion-parity.test.ts` is the model). Ask Tyler only about clashes with Markdown or the purpose rule, in one list.
