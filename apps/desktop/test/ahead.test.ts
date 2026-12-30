@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { askAhead, orAhead, dropAhead } from "../src/ahead";
+import { askAhead, orAhead, dropAhead, keepOpening, keptOpening } from "../src/ahead";
 import { ore } from "../src/ore";
 import { wakeOpenScreens } from "../src/util";
 
@@ -33,6 +33,33 @@ test("a read asked ahead answers the same command once, while it is fresh", asyn
   await new Promise((r) => setTimeout(r, 0));
   refuse = false;
   expect(await due()).toBe("read 7");
+});
+
+// F-new-home-waits-question
+test("the question Home asks is kept through a quit for two days, and its read still starts the review", async () => {
+  const kept = new Map<string, string>(), before = (g as { localStorage?: unknown }).localStorage;
+  (g as { localStorage?: unknown }).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+  try {
+    expect(keptOpening()).toBeUndefined();
+    setSystemTime(new Date(2026, 11, 23, 22));
+    const o = { id: "a", question: "What is a?", skill: "one", at: Date.now() };
+    keepOpening(o);
+    setSystemTime(new Date(2026, 11, 24, 8));
+    expect(keptOpening()).toEqual(o);
+    // Kept again on each launch, it still ends two days after he was first asked.
+    keepOpening(keptOpening());
+    setSystemTime(new Date(2026, 11, 26, 8));
+    expect(keptOpening()).toBeUndefined();
+    setSystemTime(new Date(2026, 11, 24, 8));
+    keepOpening(null);
+    expect(keptOpening()).toBeUndefined();
+    for (const [k] of kept) kept.set(k, "{");
+    expect(keptOpening()).toBeUndefined();
+  } finally {
+    (g as { localStorage?: unknown }).localStorage = before;
+  }
+  askAhead("due", "--review", "--open-on=a");
+  expect(await due()).toBe("read 1");
 });
 
 // F2328

@@ -1,5 +1,5 @@
 import { allAsked, draftAgain, isDrafting } from "./drafting";
-import { dropAhead, orAhead } from "./ahead";
+import { dropAhead, keepOpening, orAhead } from "./ahead";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
@@ -280,6 +280,8 @@ export class ReviewSession<S> {
     const args = pickArgs(this.pick, this.source);
     const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
     dropAhead();
+    // He may answer Home's question here and quit: the next launch doesn't open on it.
+    keepOpening(null);
     opening.catch(() => {});
     void (async () => {
       try {

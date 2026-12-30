@@ -76,6 +76,14 @@ describe("the CLI as an agent drives it", () => {
     expect(first).toEqual({ ...ordinary, history: { ...ordinary.history, next: expect.any(Object) } });
     const empty = await ore(lib.root, [...args, "--limit", "0", "--review", "--with-today", "--with-first"]);
     expect(JSON.parse(empty.out)).toEqual({ today: start.today, queue: [] });
+    // Home stays on the question it asks while it is due, its words read again.
+    const last = start.queue.at(-1)!;
+    const on = JSON.parse((await ore(lib.root, [...args, "--review", "--with-today", "--with-first", "--open-on", last.id])).out);
+    expect(start.queue.length).toBeGreaterThan(1);
+    expect(on.queue).toEqual([last, ...start.queue.slice(0, -1)]);
+    expect(on.first.id).toBe(last.id);
+    const gone = JSON.parse((await ore(lib.root, [...args, "--review", "--with-today", "--with-first", "--open-on", "c_gone"])).out);
+    expect(gone.queue).toEqual(start.queue);
     const missing = await ore(lib.root, [...args, "--with-first"]);
     expect(missing.err).toContain("--with-first needs --with-today");
     const other = await ore(lib.root, ["due", "--skill", "other", "--review", "--with-today", "--json"]);

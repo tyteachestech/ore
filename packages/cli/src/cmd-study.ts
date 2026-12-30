@@ -200,8 +200,8 @@ export const studyCommands: Record<string, Command> = {
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review [--with-today [--with-first]]]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session; --with-today includes the day's starting progress alongside that queue, --with-first also asks for the first exercise as card show --review would return it",
-    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" }, "with-today": { type: "boolean" }, "with-first": { type: "boolean" } },
+    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review [--with-today [--with-first [--open-on card]]]]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session; --with-today includes the day's starting progress alongside that queue, --with-first also asks for the first exercise as card show --review would return it, --open-on puts that card first while it is still in the queue",
+    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" }, "with-today": { type: "boolean" }, "with-first": { type: "boolean" }, "open-on": { type: "string" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
@@ -212,9 +212,13 @@ export const studyCommands: Record<string, Command> = {
       const limit = int(f.limit, "limit");
       if (limit !== undefined && limit < 0) throw new Error("--limit must be 0 or more"); // slice(0, -1) would drop the last
       if (f["with-first"] && !f["with-today"]) throw new Error("--with-first needs --with-today");
+      if (f["open-on"] && !f["with-first"]) throw new Error("--open-on needs --with-first");
       if (f["with-today"]) {
         if (!f.review || !f.json) throw new Error("--with-today needs --review --json");
-        return { data: openingJson(reviewOpening(lib, new Date(), opts), limit, f["with-first"] ? lib : undefined) };
+        const opening = reviewOpening(lib, new Date(), opts);
+        const at = opening.queue.findIndex((e) => e.id === f["open-on"]);
+        if (at > 0) opening.queue.unshift(...opening.queue.splice(at, 1));
+        return { data: openingJson(opening, limit, f["with-first"] ? lib : undefined) };
       }
       const all = dueQueue(lib, new Date(), opts);
       const q = all.slice(0, limit);

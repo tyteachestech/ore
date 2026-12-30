@@ -1,3 +1,4 @@
+import { $ } from "bun";
 import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, pictureOpen, phoneSource, phoneWith, press, readToday, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
@@ -41,18 +42,27 @@ journey("phone: Today's buttons come with its question, so none moves under a fi
 }, "phone");
 
 journey("phone: Ore opens again on the question it closed with, so Start review is there before the queue is read", async (page) => {
-  const words = await page.locator(".home-ask").innerText();
+  // Another exercise leads the queue by now: his question stays while it is due, in its words as they are now.
+  const cli = join(import.meta.dir, "../../../../packages/cli/src/ore.ts");
+  const due = JSON.parse(await $`bun ${cli} due --start --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB }).text()) as { id: string; question: string }[];
+  const his = due.at(-1)!;
+  await page.locator(".home-ask").waitFor();
   await page.addInitScript("window.__ORE_SLOW = { due: new Promise((ok) => (window.__DUE = ok)) }");
+  await page.evaluate((id) => localStorage.setItem("ore.today-first", JSON.stringify({ id, question: "As it was worded before?", at: Date.now() })), his.id);
   await page.reload();
   await page.locator(".home-go").waitFor();
   await atRest(page.locator(".home-go"));
-  const look = () => page.evaluate(() => { const go = document.querySelector<HTMLElement>(".home-go")!; return [go.checkVisibility({ opacityProperty: true }) && getComputedStyle(go).pointerEvents !== "none", go.getBoundingClientRect().top, document.querySelector<HTMLElement>(".home-ask")?.innerText]; });
+  const look = () => page.evaluate(() => { const go = document.querySelector<HTMLElement>(".home-go")!; return { ready: go.checkVisibility({ opacityProperty: true }) && getComputedStyle(go).pointerEvents !== "none", asks: document.querySelector<HTMLElement>(".home-ask")?.innerText }; });
   const before = await look();
-  if (!before[0] || before[2] !== words) throw new Error(`before the queue is read, Home shows ${JSON.stringify(before)}, not Start review under "${words}"`);
+  if (!before.ready || before.asks !== "As it was worded before?") throw new Error(`before the queue is read, Home shows ${JSON.stringify(before)}`);
   await page.evaluate(() => (window as unknown as { __DUE: () => void }).__DUE());
-  await page.waitForTimeout(600);
-  const after = await look();
-  if (JSON.stringify(after) !== JSON.stringify(before)) throw new Error(`Home changed once the queue was read: ${JSON.stringify(before)}, then ${JSON.stringify(after)}`);
+  await until(`Home still asks "${his.question}"`, async () => (await look()).asks === his.question);
+  // Once a review is open he may answer it there and quit.
+  await tap(page, page.locator(".home-ask"));
+  await page.locator(".review-q").waitFor();
+  const q = await page.locator(".review-q").innerText();
+  if (!q.includes(his.question)) throw new Error(`Review opened on "${q}", not his question`);
+  if (await page.evaluate(() => localStorage.getItem("ore.today-first"))) throw new Error("the question is still kept with its review open");
 }, "phone");
 
 journey("phone: Today's Start review is as wide as its step, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
