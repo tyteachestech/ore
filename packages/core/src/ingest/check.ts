@@ -18,7 +18,7 @@ export const unreachable = (host: string) => (e: unknown): never => {
  *  a page that answered with a refusal. */
 export const unanswered = (host: string) => (e: unknown): never => {
   const said = e instanceof Error ? `${(e as { code?: string }).code ?? ""} ${e.name} ${e.message}` : "";
-  const hungUp = /ECONNRESET|socket connection was closed|stream error/i.test(said);
+  const hungUp = /ECONNRESET|socket connection was closed|stream error|HTTP\/?2/i.test(said);
   if (!hungUp && !/TimeoutError|timed? ?out/i.test(said)) return unreachable(host)(e);
   throw Object.assign(new Error(`${host} ${hungUp ? "hung up on Ore" : "didn’t answer Ore"}: some sites only answer a web browser. Open the page in your browser and ${FROM_TAB}, or paste its text here instead.`), { name: "Unanswered" });
 };

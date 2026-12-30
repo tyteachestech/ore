@@ -1,7 +1,7 @@
 import type * as Binding from "@open-spaced-repetition/binding";
 
 import { writeAtomic } from "./fsutil.ts";
-import { nowIso } from "./ids.ts";
+import { dayNumber, nowIso } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { readReviews, type Review } from "./reviews.ts";
 
@@ -16,9 +16,6 @@ async function binding(): Promise<typeof Binding> {
 }
 
 export const MIN_REVIEWS_TO_OPTIMIZE = 1000;
-
-/** The day a moment falls on, numbered, on a clock `tz` minutes ahead of UTC (this computer's when a review saved none). */
-const dayNumber = (iso: string, tz = -new Date(iso).getTimezoneOffset()) => Math.floor((Date.parse(iso) + tz * 60_000) / 86_400_000);
 
 // One training item per review after a card's first: the history up to and
 // including it, with whole-day gaps (fsrs-rs convention), counted on the clock the later review was made on,

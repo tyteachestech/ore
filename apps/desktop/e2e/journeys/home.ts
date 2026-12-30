@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, inLibrary, journey, LIB, ore, oreCalls, readToday, reveal, startReview, TESTING, textFile, until } from "../harness";
+import { AGENTS, awayAndBack, hold, inLibrary, isHeld, journey, LIB, ore, oreCalls, readToday, reveal, startReview, TESTING, textFile, unhold, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
   // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
@@ -98,14 +98,46 @@ journey("Home: missing due skills leave focus on the first thing to read", async
   try {
     // Without the numbers saved last time (#918), which open Home on Start review: when that goes, focus lands on the
     // first row (F401). Cleared as the page loads: cleared before it, a read still on its way saved them again (CI on #928).
-    await page.addInitScript('localStorage.removeItem("ore.today")');
+    // Nor with this morning's path kept: his questions, plans or sources read late, the sources beside the path are there first, and don't take it.
+    await page.addInitScript('localStorage.removeItem("ore.today"); localStorage.removeItem("ore.path"); if (sessionStorage.late) window.__ORE_SLOW = { [sessionStorage.late]: 1500 }');
+    for (const late of ["", "questions", "tries", "ls"]) {
+      await page.evaluate((l) => (sessionStorage.late = l), late);
+      await page.reload();
+      await until("something on Home has focus", () => page.evaluate(() => !!document.activeElement?.closest(".home")));
+      const on = await page.evaluate(() => (document.activeElement!.matches(".home-read .home-open") ? "" : document.activeElement!.closest("section")?.className ?? "no section"));
+      if (on) throw new Error(`with ${late || "nothing"} read late, focus is not on today's reading but in ${on}`);
+    }
+    // One that can't be read at all: the focus goes to a source he can open, not nowhere.
+    await page.evaluate(() => (sessionStorage.late = ""));
+    await page.addInitScript('window.__ORE_FAIL = { "ls --all": "The library is busy." }');
     await page.reload();
-    const first = page.locator(".home-read .home-open").first();
-    await until("the first row has focus", () => first.evaluate((el) => el === document.activeElement));
+    await until("with the sources unread, a source from last time has focus", () => page.evaluate(() => !!document.activeElement?.closest(".home-source, .home-thing")));
   } finally {
     await page.unroute(path);
   }
 }, "webkit");
+
+journey("Home: a question read while he holds a button down waits for the press, which still does what he pressed", async (page) => {
+  await page.locator(".home-ask").waitFor();
+  const before = await page.locator(".home-ask").innerText();
+  const long = "What would you say to someone who has only ever read about this and wants to try it this week, with little time, no teacher, and a boss who doubts it?";
+  await page.evaluate((q) => {
+    const w = window as unknown as { __ORE_EDIT?: object };
+    w.__ORE_EDIT = { due: (a: { first?: { question: string } }) => (a.first ? { ...a, first: { ...a.first, question: q } } : a) };
+  }, long);
+  await hold(page, "due");
+  await awayAndBack(page);
+  await until("the question is being read again", () => isHeld(page, "due"));
+  const button = (await page.getByRole("button", { name: "Choose skills" }).boundingBox())!;
+  await page.mouse.move(button.x + button.width / 2, button.y + 6);
+  await page.mouse.down();
+  await unhold(page, "due");
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await page.getByRole("dialog", { name: "What to review" }).waitFor();
+  await page.keyboard.press("Escape");
+  await until("the question read meanwhile is there now", async () => (await page.locator(".home-ask").innerText()) !== before);
+});
 
 journey("Home: the path starts with the question his session opens with, and one button, and a press on it opens Review on that very question", async (page) => {
   const ask = page.locator(".home-ask");

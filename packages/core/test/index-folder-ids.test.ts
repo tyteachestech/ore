@@ -202,3 +202,26 @@ test("a folded search gives a source one place, its best match and how many it h
   expect(passages).toHaveLength(30);
   expect(new Set(passages).size).toBe(30);
 });
+
+for (const first of ["search", "Review"]) test(`F3310: a source moved by hand out of a renamed folder keeps its hits when another takes that folder (${first} first)`, async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Axolotl notes", body: "Gills outside." });
+  const b = await createItem(lib, { type: "markdown", title: "Bonobo notes", body: "Close cousins." });
+  const c = await createItem(await tempLibrary(), { type: "markdown", title: "Cassowary notes", body: "Big birds." });
+  // B's folder was renamed in Finder before Ore last read the library.
+  const renamed = join(dirname(b.dir), "Renamed in Finder");
+  renameSync(b.dir, renamed);
+  writeFileSync(join(renamed, "notes.md"), "Bonobo grooming.");
+  const found = (word: string) => search(lib, word).map((h) => [h.kind, h.item ?? h.ref]).sort();
+  expect(found("Bonobo")).toEqual([["item", b.meta.id], ["notes", b.meta.id]]);
+  // B's doc.md and note go into A's folder, and a third document takes the folder they left.
+  renameSync(join(renamed, "doc.md"), a.docPath);
+  renameSync(join(renamed, "notes.md"), join(a.dir, "notes.md"));
+  copyFileSync(c.docPath, join(renamed, "doc.md"));
+  writeFileSync(join(renamed, "notes.md"), "Cassowary casque.");
+  if (first === "Review") dueQueue(lib);
+  expect(found("Bonobo")).toEqual([["item", b.meta.id], ["notes", b.meta.id]]);
+  expect(found("Cassowary")).toEqual([["item", c.meta.id], ["notes", c.meta.id]]);
+  expect(found("Axolotl")).toEqual([]);
+  expect(queued(lib).sort()).toEqual([b.meta.id, c.meta.id].sort());
+});

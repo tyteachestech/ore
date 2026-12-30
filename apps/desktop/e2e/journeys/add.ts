@@ -235,7 +235,8 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
 
 journey("add box: a feed's own link followed by ↵ at once follows it, without waiting for the preview", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
-  const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Quick Notes</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/a.html</link><pubDate>${day}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  // It answers only what asks for a feed: adding it fails with other words than "that's a feed", and it is followed still.
+  const server = Bun.serve({ port: 0, fetch: (r) => !/rss/.test(r.headers.get("accept") ?? "") ? new Response("no", { status: 406 }) : new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Quick Notes</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/a.html</link><pubDate>${day}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
   const feed = `http://localhost:${server.port}/feed.xml`;
   try {
     await page.getByRole("button", { name: "+ Add" }).click();
@@ -254,6 +255,29 @@ journey("add box: a feed's own link followed by ↵ at once follows it, without 
   } finally {
     await ore("feed", "unfollow", feed).catch(() => {});
     server.stop(true);
+  }
+});
+
+journey("add box: a link that fails says why at once, though the look for a feed on its site hasn't answered", async (page) => {
+  const failed = "The site could not send the page. Paste its text instead.";
+  const looked = Promise.withResolvers<void>();
+  await page.route("**/ore", async (r) => {
+    const [cmd, action] = r.request().postDataJSON().args;
+    if (cmd === "feed" && action === "find") await looked.promise;
+    else if (cmd !== "add" && cmd !== "peek") return r.continue();
+    return r.fulfill({ status: 500, json: failed });
+  });
+  await page.getByRole("button", { name: "+ Add" }).click();
+  const field = page.getByLabel("Link, file path or text");
+  try {
+    await field.fill("https://reading.test/unfinished");
+    await field.press("Enter");
+    await until("the box says why", () => page.locator("#add-error").filter({ hasText: failed }).isVisible());
+    if (!await field.isEditable()) throw new Error("the link can't be fixed while the feed is looked for");
+  } finally {
+    looked.resolve();
+    await field.fill("");
+    await page.keyboard.press("Escape");
   }
 });
 

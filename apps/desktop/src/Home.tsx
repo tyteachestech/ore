@@ -26,6 +26,7 @@ import { Roll } from "./Roll";
 import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
 import { SkillDrops, useSkillDrag } from "./SkillDrops";
+import { letGo } from "./drag";
 import { TitleField } from "./TitleField";
 import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
@@ -182,7 +183,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const refresh = useCallback((retry = false) => {
     const read = todayReads.begin(["today"]);
     const load = () => ore<Today>("today");
-    (retry ? rereadLocal().then(load) : load()).then(
+    (retry ? rereadLocal().then(load) : load()).finally(letGo).then(
       (t) => {
         if (!read.lands()) return;
         rememberToday(t);
@@ -300,6 +301,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const recent = continueReading(items, now);
   // Last time's skills will do: a read of them that fails never leaves him with nothing to read.
   const ready = !!open && itemsReady && (!skillsLoading || skills.length > 0);
+  // One of them can't be read, or takes this long: the focus goes to what there is.
+  const pathLate = useLate(!ready, 3000);
   const { path, kept: keep } = todaysPath({
     items, skills, kept, readTo, movedAt, leftAt, now, questions: open?.questions ?? [], tries: open?.tries ?? [], ready,
     // An archived skill's sources wait off Home too (D173).
@@ -382,6 +385,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     const row = backTo.current && root.current?.querySelector<HTMLElement>(`${backTo.current} .home-open`);
     // Wait for the skills before deciding where to land when Today already knows review is due.
     if (!row && today?.due && !canStart && skillsLoading && !error) return;
+    // Until his questions and plans are read, his own next step may not show, and focus would land on a source beside it.
+    if (!row && !ready && !pathLate && !error && !root.current?.querySelector(".home-go")) return;
     // The step he is on, else the first one he can move through with the arrows (F401).
     const el = row || root.current?.querySelector<HTMLElement>(".home-go") || root.current?.querySelector<HTMLElement>(".home-open") || root.current?.querySelector<HTMLElement>("button:not([disabled]), a[href]");
     if (el) {
