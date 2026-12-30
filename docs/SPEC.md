@@ -322,7 +322,7 @@ Coverage per content type, what each keeps and misses, and the plan (D96): `docs
 5. (Removed by D104; rebuild later.) Raycast extension `apps/raycast`: commands Capture as Keep, Capture as Card and Capture as Question (the selection, optional note; Research removed by D91), Add Link (frontmost browser URL or clipboard), Review Due (opens the skill flow instruction or shows the queue). Reuse patterns from `~/Desktop/projects/raycast-personal/extensions/webpage-to-markdown` and `fetch-youtube-transcript`.
 
 ## 8. v1 (Tauri app) outline
-First build (D29): `apps/desktop`. Sources list (To read, Done, filter by skill; D28), add source, reader with highlights (marks 1–4, notes; D118, D127), prequestion attempts, finish step (closed-book re-ask + free recall + AI feedback). Calls `ore … --json` (D30). Full outline:
+First build (D29): `apps/desktop`. Sources list (To read, Done, filter by skill; D28), add source, reader with highlights (marks 1–3, notes; D118, D127), prequestion attempts, finish step (closed-book re-ask + free recall + AI feedback). Calls `ore … --json` (D30). Full outline:
 Window: To read / Done tabs over the sources list, sidebar (skills; Library, Review), command palette (⌘K), reader (D27), review screen (D21), capture panel on global hotkey (URL / clipboard / selection via Swift Accessibility helper / drop). Stats per skill. Dark default, optional light reading surface.
 
 Reader rendering: react-markdown with GFM; raw HTML never renders. Images in `assets/` load from the source's folder through the asset protocol; `$$…$$` renders with KaTeX (remark-math, rehype-katex, HTML output) and stays out of the highlight skeleton and read-aloud, so a highlight across a formula still anchors (D96).

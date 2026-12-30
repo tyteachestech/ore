@@ -292,7 +292,7 @@ journey("highlight popup open: typing writes the note, and no letter runs a shor
   const opened = ((await page.evaluate(() => (window as any).__calls)) as string[]).filter((c) => c.includes("opener"));
   if (opened.length) throw new Error(`O opened the original: ${opened}`);
   if (!(await popup.isVisible())) throw new Error("a letter closed the popup");
-  // Once the note has words, a digit is text even if focus went back to the page (D133: 1–4 set the type only while it is empty).
+  // Once the note has words, a digit is text even if focus went back to the page (D133: 0–3 set the type only while it is empty).
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("2");
   const after = await note.inputValue();
@@ -1114,11 +1114,11 @@ journey("highlight: three marks on one passage keep their own words in the popup
   const plan = popup.getByRole("textbox", { name: "Plan", exact: true });
   await select(page, phrase);
   await popup.waitFor();
-  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  for (const key of ["1", "2", "3"]) await page.keyboard.press(key);
   await until("all three marks are on", async () => (await marks.count()) === 3);
-  await page.keyboard.press("1");
+  await page.keyboard.press("0");
   await until("one plain highlight, with a note field", async () => !(await marks.count()) && (await note.isVisible()) && !(await question.count()) && !(await plan.count()));
-  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  for (const key of ["1", "2", "3"]) await page.keyboard.press(key);
   await page.keyboard.type("Edit my next demo");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.type("Which mistake?");
