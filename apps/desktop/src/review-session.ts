@@ -599,7 +599,7 @@ export class ReviewSession<S> {
       if (this.reading && at >= 0) this.aways.set(id, { entry: this.queue![at]!, at });
       // What this session retires and brings back itself is not in there: it moves its own queue. One he rated before
       // he retired it in the passage is looked at too, so taking back that rating doesn't bring it back.
-      if (!this.aways.has(id) && !(this.reading && this.undos.some((u) => u.card === id))) continue;
+      if (!this.aways.has(id) && !this.retired.has(id) && !(this.reading && this.undos.some((u) => u.card === id))) continue;
       if (!this.reading) this.recheck(id);
       else if (!this.crossed.includes(id)) this.crossed.push(id);
     }
@@ -988,6 +988,8 @@ export class ReviewSession<S> {
       }
       this.done = last.done;
       this.undos = this.undos.slice(0, -1);
+      const away = this.aways.get(last.card);
+      if (away) away.answered = this.undos.some((u) => u.card === last.card);
       if (last.answered) this.restore = { id: last.card, ...last.answered };
       this.setQueue(last.queue.filter((e) => !this.retired.has(e.id) && (e.id === last.card || !this.passed.has(e.id))));
     } catch (e) {

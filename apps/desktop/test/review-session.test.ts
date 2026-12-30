@@ -1859,6 +1859,36 @@ test("a rating taken back never brings an exercise retired in the passage since"
   expect(t.ids()).toEqual(["b", "c"]);
 });
 
+test("one rated, retired in the passage and brought back returns with its rating taken back, in either order", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  for (const first of ["rating", "retire"]) {
+    const rig: { retired: string[] } = { retired: [] };
+    const t = await open(rig);
+    const write = async (sub: string) => {
+      rig.retired = sub === "retire" ? ["a"] : [];
+      await store.writing(touches(["card", sub, "a"]), Promise.resolve());
+    };
+    const visit = async (...subs: string[]) => {
+      t.s.aside(true);
+      for (const sub of subs) await write(sub);
+      t.s.aside(false);
+      await tick();
+    };
+    if (first === "rating") await visit("retire", "restore"); // followed since before it was rated
+    await t.rate("a");
+    await visit("retire");
+    const back = async () => (await write("restore"), tick());
+    if (first === "retire") await back();
+    await t.steps[0]!.undo!();
+    if (first === "rating") {
+      expect(t.ids()).toEqual(["b", "c"]);
+      await back();
+    }
+    expect(t.ids()!.toSorted()).toEqual(["a", "b", "c"]);
+  }
+});
+
 test("an Undo in the passage's wake never puts an exercise in twice, and a failed read asks again", async () => {
   const { touches } = await import("../../../packages/cli/src/answers");
   const { store } = await import("../src/store");
