@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, jest, test } from "bun:test";
 import * as fc from "fast-check";
-import { Away, BlockedPath, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
@@ -1359,12 +1359,21 @@ describe("a library that lost its files", () => {
       expect(step).toBeGreaterThan(5);
     });
 
-    test("an exercise beside its iCloud stand-in is never written over", async () => {
-      const lib = await tempLibrary();
-      await Bun.write(join(lib.root, "cards/c0.md"), "here\n");
-      await Bun.write(join(lib.root, "cards/.c0.md.icloud"), "");
-      await expect(folderFiles(lib, ["cards/c0.md"]).write("cards/c0.md", enc.encode("new\n"), enc.encode("here\n"))).rejects.toBeInstanceOf(BlockedPath);
-      expect(await Bun.file(join(lib.root, "cards/c0.md")).text()).toBe("here\n");
+    test("a file beside its iCloud stand-in waits, says so and is never written over, while the rest syncs", async () => {
+      const { phone, lib, run } = await linkedFolder();
+      const text = "data:image/jpeg;base64,/9j/4AAQ";
+      await Bun.write(join(lib.root, "items/s0/cover.jpg"), text);
+      for (const stand of ["cards/s0/.doc.md.icloud", "items/s0/.cover.jpg.icloud"]) await Bun.write(join(lib.root, stand), "");
+      phone.map.set("cards/s0/doc.md", enc.encode("from the phone\n"));
+      phone.map.set("cards/s1/doc.md", enc.encode("from the phone\n"));
+      await sync(phone.d);
+      await Bun.write(join(lib.root, "items/s1/doc.md"), "from the Mac\n");
+      expect((await run()).refused).toContain("cards/s0/doc.md");
+      await sync(phone.d);
+      expect(await Bun.file(join(lib.root, "cards/s0/doc.md")).text()).toBe("cards 0\n");
+      expect(await Bun.file(join(lib.root, "items/s0/cover.jpg")).text()).toBe(text);
+      expect(await Bun.file(join(lib.root, "cards/s1/doc.md")).text()).toBe("from the phone\n");
+      expect(phone.text()["items/s1/doc.md"]).toBe("from the Mac\n");
     });
 
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {

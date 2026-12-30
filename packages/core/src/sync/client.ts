@@ -462,7 +462,13 @@ async function push(d: Device, result: Result, saveSoon: () => void): Promise<bo
     // A picture here as text (one an iPhone sent so): healed in place, then sent as its bytes.
     const clean = bytes && path ? pictureBytes(path, bytes) : bytes;
     if (clean !== bytes) {
-      if (!(await put(d, path!, clean, bytes, result))) continue;
+      const healed = await put(d, path!, clean, bytes, result).catch((e) => {
+        if (!(e instanceof BlockedPath)) throw e;
+        heldBack(result).problem ??= e.message;
+        result.pending = true;
+        return false;
+      });
+      if (!healed) continue;
       bytes = clean;
     }
     const hash = bytes ? await hashOf(bytes) : null;

@@ -137,6 +137,10 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
     return full;
   };
+  // Finder can leave a stand-in beside a readable file. Which of them is his is not known: this file waits.
+  const alone = (p: string) => {
+    if (existsSync(standIn(join(lib.root, p)))) throw new BlockedPath(`Ore Sync is waiting for “${p}”. Download it in Finder, then try again.`);
+  };
   const walk = (dir: string, out: string[]) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, e.name);
@@ -171,6 +175,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   return {
     keep: async (p, bytes) => {
       at(p);
+      alone(p);
       onDisk(p, () => writeAtomic(join(aside, p), bytes));
     },
     async list() {
@@ -207,8 +212,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
           made(p); // Known while it is still empty.
           onDisk(p, () => writeFileSync(staged, bytes));
           unchanged(p, before);
-          // Finder can leave a stand-in beside a readable file. Which of them is his is not known: this file waits.
-          if (existsSync(standIn(full))) throw new BlockedPath(`Ore Sync is waiting for “${p}”. Download it in Finder, then try again.`);
+          alone(p);
           onDisk(p, () => renameSync(staged, full));
         } finally {
           rmSync(staged, { force: true });
