@@ -26,7 +26,7 @@ A personal reading-to-memory loop over plain files Tyler owns. The library files
 
 - Surfaces: Home with the daily goal and Start review (D58), the review mode (D59), the sources list, skill pages and ⌘K palette (Operate), and the reader with its prequestion strip, highlight popup and finish quiz (Read).
 - Used alongside the `/ore` Claude Code skill.
-- Keyboard first: ⌘K palette, ⌘N add, ⌘O open file, ⌘R review, ⌘0 Home, ⌘1–3 lists, 1–4 highlight marks, ⇧⌘↵ finish, Esc back.
+- Keyboard first: ⌘K palette, ⌘N add, ⌘O open file, ⌘R review, ⌘0 Home, ⌘1–3 lists, 1–3 highlight marks (0 clears them), ⇧⌘↵ finish, Esc back.
 
 ## Capabilities and Constraints
 
