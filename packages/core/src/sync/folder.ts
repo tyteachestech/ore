@@ -61,6 +61,9 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   // place has the name only.
   const began = new Map<string, string>();
   for (const top of OWN) if (top !== SETTINGS && existsSync(join(lib.root, top))) began.set(top, identity(join(lib.root, top)));
+  // Where the disk reads Cards/ and cards/ as one folder, as a Mac's does, a path under either is in the main one.
+  const folds = [...began.keys()].some((top) => existsSync(join(lib.root, top.toUpperCase())));
+  const topOf = (p: string) => (folds ? p.split("/")[0]!.toLowerCase() : p.split("/")[0]!);
   const offloaded = dataless(lib.root, "sync");
   if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
   const away = (path: string) => {
@@ -70,12 +73,12 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   };
   // Asked of a file's own folder and the settings before every read and write, so a pull never makes a lost folder again
   // and its files then pass for deleted, and of all of them before sync looks for deletes.
-  const had = new Set(known.map((p) => p.split("/")[0]!));
+  const had = new Set(known.map(topOf));
   // A file read or written now is known from now on: a first pull that finds the same file here takes it without a write.
   const seen = new Set(known);
   const see = (p: string) => {
     seen.add(p);
-    const top = p.split("/")[0]!;
+    const top = topOf(p);
     had.add(top);
     // One this sync made itself.
     if (OWN.includes(top) && top !== SETTINGS && !began.has(top)) began.set(top, identity(join(lib.root, top)));
@@ -85,11 +88,11 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       if (!OWN.includes(top)) continue;
       const full = join(lib.root, top);
       const here = existsSync(full);
-      if (here ? began.has(top) && began.get(top) !== identity(full) : had.has(top) && !away(top) && !existsSync(standIn(full))) throw new Error(LIBRARY_GONE);
+      if (here ? began.has(top) && began.get(top) !== identity(full) : (had.has(top) || began.has(top)) && !away(top) && !existsSync(standIn(full))) throw new Error(LIBRARY_GONE);
     }
   };
   const at = (p: string) => {
-    whole(["skills.yaml", p.split("/")[0]!]);
+    whole([SETTINGS, topOf(p)]);
     const full = join(lib.root, p);
     // Judged as the disk will read it (`a/../.git` is `.git`), not as it was spelled.
     const rel = relative(lib.root, full).split(sep).join("/");

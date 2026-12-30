@@ -1191,6 +1191,41 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
+    test("a folder standing empty that goes during the very first pull is not made again, so nothing in it passes for deleted once it is back", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "cards/c0.md": "question: 0\n" }]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
+      const remote = { ...server.remote, changes: async (since: number) => {
+        renameSync(cards, away);
+        return server.remote.changes(since);
+      } };
+      const progress = (done: number, of: number) => {
+        if (done === of) (rmSync(cards, { recursive: true, force: true }), renameSync(away, cards));
+      };
+      const first = await sync({ keys: phone!.d.keys, remote, files: folderFiles(lib), state: emptyState(), progress }).catch((e: Error) => e.message);
+      expect(deletes(server)).toBe(0);
+      expect(first).toBe(LIBRARY_GONE);
+    });
+
+    // Only a disk that reads Cards/ and cards/ as one folder, as a Mac's does.
+    test.skipIf(process.platform !== "darwin")("an exercise coming in under Cards/ is not written into another folder standing in for cards/", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "Cards/new.md": "question: new\n" }]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const cards = join(lib.root, "cards");
+      const remote = { ...server.remote, changes: async (since: number) => {
+        renameSync(cards, join(lib.root, ".ore/moved"));
+        mkdirSync(cards);
+        return server.remote.changes(since);
+      } };
+      await expect(sync({ keys: phone!.d.keys, remote, files: folderFiles(lib), state: emptyState() })).rejects.toThrow(LIBRARY_GONE);
+      expect(readdirSync(cards)).toEqual([]);
+      expect(deletes(server)).toBe(0);
+    });
+
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
