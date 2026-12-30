@@ -962,7 +962,13 @@ function names(document: Document, url: string) {
   // A book's name over one of its chapters, leading to the book's first page.
   const at = URL.parse(url);
   const book = !at || /\/(?:index\.\w+)?$/.test(at.pathname) ? [] : [...document.querySelectorAll("h1")].filter((h) => [...h.querySelectorAll("a[href]")].some((a) => URL.parse(a.getAttribute("href")!, url)?.href === new URL("./", at).href)).map((h) => h.textContent ?? "");
-  const texts = (tag: string) => [...document.querySelectorAll(tag)].map((h) => h.textContent ?? "");
+  // Without what the page hides in a heading: a button's words in Google's docs ("Web Vitals Stay organized with collections…").
+  const texts = (tag: string) => [...document.querySelectorAll(tag)].map((h) => {
+    if (!h.querySelector("[hidden]")) return h.textContent ?? "";
+    const shown = h.cloneNode(true) as Element;
+    for (const e of shown.querySelectorAll("[hidden]")) e.remove();
+    return shown.textContent ?? "";
+  });
   const headlines: string[] = [];
   for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
     try {
@@ -1576,6 +1582,33 @@ function lastSections(doc: Document) {
       if (!top || h.tagName <= top) top = heads[i + 1] && heads[i + 1]!.tagName > h.tagName && !SITES_OWN.test(h.textContent!.trim()) ? h.tagName : "";
       if (top) h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
     }
+  }
+}
+
+/** The works an article names at its end: the extractor took a list of them for the site's links to more pages (Econlib's
+ *  "Further Reading"). A work opens with its author or title in plain words and one of them has a year; the site's cards for
+ *  its other pages open with the link or all lead there. */
+function worksNamed(doc: Document, url: string) {
+  for (const h of doc.querySelectorAll("h2, h3, h4")) {
+    if (!/^\s*(?:further reading|references|(?:selected )?bibliography|works cited|sources)\s*:?\s*$/i.test(h.textContent ?? "")) continue;
+    const works: Element[] = [];
+    for (let e = h.nextElementSibling; e && !(/^H[1-6]$/.test(e.tagName) && e.tagName <= h.tagName); e = e.nextElementSibling) {
+      const parts = [e, ...e.querySelectorAll("*")].filter((x) => /^(?:LI|P|DIV|DD)$/.test(x.tagName) && !x.querySelector("li, p, div, dd"));
+      works.push(...parts.filter((x) => x.textContent!.trim()));
+    }
+    const opens = (e: Element) => {
+      const a = e.querySelector("a[href]");
+      const text = e.textContent!;
+      return ((a ? text.slice(0, text.indexOf(a.textContent!)) : text).match(/\p{L}{2,}/gu) ?? []).length >= 2;
+    };
+    const own = (e: Element) => [...e.querySelectorAll("a[href]")].some((a) => URL.parse(a.getAttribute("href")!, url)?.host === URL.parse(url)?.host);
+    if (!works.length || works.every(own) || !works.every(opens) || !works.some((e) => /\b(?:1[5-9]|20)\d\d\b/.test(e.textContent!) && !/©/.test(e.textContent!))) continue;
+    h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
+    // The line on the author goes with all that follows it, so a list in its own box goes in front.
+    const box = h.parentElement!;
+    let before = box.previousElementSibling;
+    while (before && !before.textContent!.trim()) before = before.previousElementSibling;
+    if (box.firstElementChild === h && /^about the authors?$/i.test(before?.querySelector("h2, h3, h4")?.textContent?.trim() ?? "")) before!.before(box);
   }
 }
 
@@ -2748,6 +2781,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell; LibreTexts' number for the page ("Page ID 4520").
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, #pageNumberHolder, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // The year in a copyright line is not the page's date.
+    for (const t of document.querySelectorAll("time")) if (/^\s*\d{4}\s*$/.test(t.textContent ?? "") && /(?:©|\bcopyright\b)[^\p{L}]*$/iu.test(t.previousSibling?.textContent ?? "")) t.replaceWith(t.textContent ?? "");
     // A Tumblr post's list of who liked and shared it.
     for (const e of document.querySelectorAll('ol.notes > li.note[class*="tumblelog_"]')) e.remove();
     // A pop-up the page keeps hidden until a click: the extractor took MIT OpenCourseWare's notice for a short page's hidden text.
@@ -2872,7 +2907,10 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     }
     const { places, heads } = linkedPlaces(document as unknown as Document);
     // Its id may hold a word of a site's box too ("representation.metadata"); the links to it are read by now.
-    for (const s of document.querySelectorAll(".section-content[id]")) if (IN_PARTS.test(s.textContent ?? "")) s.removeAttribute("id");
+    // So may one made from its heading: Sphinx's `handling-errors-for-yield-fixture` read as an error message.
+    const letters = (t: string | null | undefined) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const slug = (s: Element) => /(?:^|-)errors?(?:-|$)/.test(s.id) && letters(s.id) === letters(s.querySelector("h2, h3, h4, h5, h6, summary")?.textContent);
+    for (const s of document.querySelectorAll(".section-content[id]")) if (IN_PARTS.test(s.textContent ?? "") || slug(s)) s.removeAttribute("id");
     // A paper's title with its footnote on it ("ReasonersThanks: Work done while at…") stood under the title again.
     for (const n of document.querySelectorAll(".ltx_title_document .ltx_pubnotes, .ltx_title_document .ltx_note")) n.remove();
     paperFront(document as unknown as Document);
@@ -2928,6 +2966,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       if (links.length > 2 && Array.from(links).reduce((n, a) => n + letters(a), 0) * 2 < letters(list)) (links[0]!.closest("sup") ?? links[0]!).before(Object.assign(document.createElement("code"), { textContent: POINT }));
     }
     lastSections(document as unknown as Document);
+    worksNamed(document as unknown as Document, url);
     // A figure's picture in a span (OpenStax, arXiv): the extractor sets its description under it as a caption, a line the page doesn't show.
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });
