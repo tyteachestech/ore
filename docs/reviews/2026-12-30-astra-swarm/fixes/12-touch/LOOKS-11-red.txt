@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+23 | });
+24 | 
+25 | test("Reading and Questions leave three whole buttons below the grabber before search opens", () => {
+26 |   const top = css.match(/\.phone-skill-sheet \.sheet-top:has\(\.sheet-head > \.icon-btn\) \{([^}]+)\}/)?.[1] ?? "";
+27 |   const title = css.match(/\.phone-skill-sheet \.sheet-head h2:has\(\+ \.icon-btn\) \{([^}]+)\}/)?.[1] ?? "";
+28 |   expect(top).toContain("padding-top: 38px");
+                   ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "padding-top: 38px"
+Received: ""
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:28:15)
+(fail) Reading and Questions leave three whole buttons below the grabber before search opens [0.46ms]
+
+ 0 pass
+ 2 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [43.00ms]

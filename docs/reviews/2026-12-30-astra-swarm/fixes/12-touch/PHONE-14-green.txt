@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+(pass) Reader leaves the selection and its actions clear of the toast stack, including with audio [0.37ms]
+
+ 1 pass
+ 7 filtered out
+ 0 fail
+ 4 expect() calls
+Ran 1 test across 1 file. [44.00ms]

@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+100 |   expect(Number(gap)).toBeGreaterThan((44 - 24) / 2);
+101 | });
+102 | 
+103 | test("By feed gives the long-press heading a 44pt target in the space above its name", () => {
+104 |   const target = css.match(/\.phone \.phone-feed section > h2\[tabindex\] \{([^}]+)\}/)?.[1] ?? "";
+105 |   expect(target).toContain("min-height: 44px");
+                       ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "min-height: 44px"
+Received: ""
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:105:18)
+(fail) By feed gives the long-press heading a 44pt target in the space above its name [0.35ms]
+
+ 0 pass
+ 11 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [88.00ms]

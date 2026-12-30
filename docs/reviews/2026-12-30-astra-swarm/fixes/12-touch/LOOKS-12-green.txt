@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+(pass) Review passage arrows take 44pt taps clear of the Open in source target [0.32ms]
+
+ 1 pass
+ 10 filtered out
+ 0 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [36.00ms]

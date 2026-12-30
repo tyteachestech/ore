@@ -1,0 +1,351 @@
+diff --git a/apps/desktop/e2e/controls.ts b/apps/desktop/e2e/controls.ts
+index 2315a5d84..1d4b8028d 100644
+--- a/apps/desktop/e2e/controls.ts
++++ b/apps/desktop/e2e/controls.ts
+@@ -347,7 +347,8 @@ export function sweep(phone: boolean) {
+     // page still laid out (clientWidth) and scrolling 390 wide (F1349). A page that really scrolls
+     // sideways is laid out at the screen's width and holds more: so only then.
+     if (phone && document.documentElement.clientWidth <= innerWidth && document.documentElement.scrollWidth > innerWidth + 1) add("off screen", document.documentElement, `the page is ${document.documentElement.scrollWidth} px wide on a ${innerWidth} px screen`);
+-    for (const el of document.querySelectorAll(CONTROLS)) {
++    // A feed heading takes a long press. Check its touch area without expecting a tap to act.
++    for (const el of document.querySelectorAll(`${CONTROLS}, .phone-feed section > h2[tabindex]`)) {
+       if (!live(el) || moving(el)) continue;
+       // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
+       // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F2849).
+diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
+index d9fbc563e..e0c84d795 100644
+--- a/apps/desktop/src/Reader.tsx
++++ b/apps/desktop/src/Reader.tsx
+@@ -4109,8 +4109,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+     const end = rects.at(-1);
+     // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
+     if (!first || !end || end.bottom > window.innerHeight) return;
++    // A message such as “Added” sits above the bar. Older toasts peek out above the newest.
++    let top = bar.getBoundingClientRect().top;
++    for (const toast of document.querySelectorAll(".toasts .toast")) top = Math.min(top, toast.getBoundingClientRect().top);
+     const by = Math.min(
+-      end.bottom + HANDLE - bar.getBoundingClientRect().top,
++      end.bottom + HANDLE - top,
+       scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+       // A tall selection keeps its start on screen.
+       first.top - scroller.getBoundingClientRect().top - HANDLE,
+diff --git a/apps/desktop/src/home.css b/apps/desktop/src/home.css
+index 3690a5133..236328b8d 100644
+--- a/apps/desktop/src/home.css
++++ b/apps/desktop/src/home.css
+@@ -83,6 +83,7 @@
+ .phone .home-step:is(.home-read, .home-thing):active > .home-node { background: var(--bg-active); }
+ .phone .home-error .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
+ .phone .home-source { -webkit-touch-callout: none; }
++.phone .home-source .row-rename { min-width: 0; width: calc(100% + 10px); height: 44px; }
+ @media (prefers-reduced-motion: reduce) { .home-ask { animation: none; } .home-step::after { transition: none; } }
+ 
+ /* Jump back in: the sources to go back to, each with its picture. The third column is its pin's, and its ⋯'s on hover. */
+diff --git a/apps/desktop/src/skill/skill-home.css b/apps/desktop/src/skill/skill-home.css
+index 6150a94c7..17a7eee3f 100644
+--- a/apps/desktop/src/skill/skill-home.css
++++ b/apps/desktop/src/skill/skill-home.css
+@@ -60,13 +60,12 @@
+ .desk-home { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
+ .desk-home:hover { background: var(--bg-hover); color: var(--text); }
+ /* iPhone */
+-.phone .skill-page.pocket .skill-shown { flex-wrap: nowrap; justify-content: space-between; gap: 16px; }
++.phone .skill-page.pocket .skill-shown { justify-content: space-between; gap: 16px; }
+ .phone .skill-page.pocket .shown-counts { display: grid; grid-template-columns: auto auto; gap: 0 14px; }
+-.phone .skill-page.pocket .shown-count { white-space: nowrap; }
++.phone .skill-page.pocket .shown-count { text-wrap: balance; }
+ .phone .skill-page.pocket .shown-line { width: 116px; height: 24px; }
+ .phone .sh-lead { padding: 4px 0 0; }
+-.phone .sh-lead .home-acts { flex-wrap: nowrap; }
+-.phone .sh-lead .home-acts > .home-go { flex: 1; }
++.phone .sh-lead .home-acts > .home-go { flex: 1 1 auto; }
+ .phone .sh-ask { min-height: 44px; }
+ .phone .sh-does { min-height: 44px; justify-content: center; font-size: 15px; line-height: 20px; }
+ .phone .sh-plan p { font-size: 15px; line-height: 21px; }
+@@ -82,7 +81,7 @@
+ .phone .sh-head .icon-btn { width: 44px; height: 44px; }
+ .phone .sh-verb { min-height: 44px; font-size: 15px; }
+ .phone .sh-first { min-height: 48px; font-size: 16px; }
+-.phone .sh-lead .home-title { font-size: 26px; line-height: 32px; }
++.phone .sh-lead .home-title { font-size: 26px; line-height: 1.23; }
+ .phone .sh-lead .home-go { min-height: 48px; }
+ .phone .sh-shelf { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }
+ .phone .sh-cover { flex: 0 0 68%; scroll-snap-align: start; }
+@@ -92,9 +91,9 @@
+ .phone .sh-part b { font-size: 15px; line-height: 20px; }
+ .skill-page .home-acts > button { height: 36px; border-radius: 10px; font-size: 14px; }
+ .skill-page .home-acts .home-go { padding-inline: 16px; }
+-.phone .skill-page .home-acts > button { min-height: 44px; }
++.phone .skill-page .home-acts > button { height: auto; min-height: 44px; }
+ .skill-page .sh-verb { display: inline-flex; align-items: center; justify-content: center; line-height: 1; min-height: 0; padding-block: 0; }
+-.phone .skill-page .sh-verb { min-height: 44px; }
++.phone .skill-page .sh-verb { height: auto; min-height: 44px; }
+ .desk-bar .desk-home { padding-right: 10px; }
+ .sh-cell { display: grid; min-width: 0; }
+ .phone .sh-open .t { -webkit-line-clamp: 3; }
+diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
+index 9533788f3..81eb49981 100644
+--- a/apps/desktop/src/styles.css
++++ b/apps/desktop/src/styles.css
+@@ -2131,6 +2131,9 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
+ .quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-float); }
+ /* With the keyboard up the room is the field's. */
+ .phone .quiz:has(:is(input, textarea):focus) .quiz-foot { position: static; }
++/* After a failed save, “Mark done without saving” may need its own line above Continue. */
++.phone .quiz-q.recall ~ .quiz-foot { flex-wrap: wrap; }
++.phone .quiz-q.recall ~ .quiz-foot .quiz-ghost { height: auto; white-space: normal; }
+ .quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: var(--on-hue); }
+ .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
+ /* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
+@@ -2345,7 +2348,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
+ .pick-row[aria-checked="false"] .pick-icon { opacity: 0.55; }
+ .pick-box {
+   flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+-  border: 1.5px solid color-mix(in srgb, var(--muted) 45%, var(--bg)); /* edge: check */
++  border: 1.5px solid var(--faint); /* edge: check */
+ }
+ .pick-row[aria-checked="true"] .pick-box { border-color: transparent; }
+ .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
+@@ -3136,7 +3139,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+ .phone-sources li { position: relative; overflow: hidden; contain: content; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+ /* A source being renamed in place: the row's own shape, the title a field (Finder's Rename). */
+ .phone-sources .phone-row-rename { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; }
+-.phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
++.phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 44px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
+ .phone-sources li button[hidden] { display: none; }
+ /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
+ .phone .phone-skills button { -webkit-touch-callout: none; }
+@@ -3170,9 +3173,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+ .phone-full .review-keys { display: none; }
+ /* iPhone: the highlight types for a touch selection (Reader.tsx), bottom centre, clear of iOS's Copy bar and the collected pill. */
+ .touch-highlight { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
+-/* Four actions inside 393 pt: each shares the width, with the label small enough to keep its icon. */
+-.touch-highlight { max-width: calc(100vw - 16px); }
+-.touch-highlight button { display: inline-flex; flex: 1 1 0; min-width: 0; justify-content: center; align-items: center; gap: 4px; height: 44px; padding: 0 8px; color: var(--text); font: 500 13px var(--font); white-space: nowrap; }
++/* Share the spare width after the labels. Insets, gaps, padding and four icons take 130pt.
++   The four labels together need up to 17em in Bold Text. */
++.touch-highlight { width: calc(100vw - 16px); }
++.touch-highlight button { display: inline-flex; flex: 1 1 auto; min-width: 0; justify-content: center; align-items: center; gap: 2px; height: 44px; padding: 0 2px; color: var(--text); font-weight: 500; font-size: min(calc(13px * var(--type, 1)), calc((100vw - 130px) / 17)); white-space: nowrap; }
++.touch-highlight button svg { flex: none; }
+ .touch-highlight button { border-radius: 8px; }
+ .touch-highlight button:active { background: var(--bg-active); }
+ .touch-highlight .keep svg { color: var(--keep-solid); }
+@@ -3211,6 +3216,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+ .phone .phone-sources h2 { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
+ .phone .phone-sources li button { min-height: 60px; font-size: 17px; gap: 12px; }
+ .phone :is(.home, .empty-start, .review-pick) .pill-btn.home-go { height: 52px; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
++.phone .empty-start .pill-btn.home-go { min-height: 52px; height: auto; line-height: 1.25; padding-block: 8px; }
+ /* Finish comes straight after the text; the room that lets the end scroll clear of the bars goes under Finish
+    (the text's own room is taken off below, after the rules that set it). */
+ .phone .phone-finish { padding: 32px 0 calc(56px + var(--tools-lift) + var(--audio-bar)); }
+@@ -3315,6 +3321,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+   .phone .review-card > .review-foot button { padding-inline: 8px; }
+   .phone .quiz-sure button { padding-inline: 4px; }
+ }
++/* The caption's tap area reaches 10pt above it. Leave the whole Next passage button clear. */
++.phone .review-quotes button { width: 44px; height: 44px; }
++.phone .review-quotes + figcaption { margin-top: 14px; }
+ /* Open in source keeps its small look and reaches 44 pt with an unseen margin, as a skill page's controls do. */
+ .phone .review-passage figcaption button { position: relative; }
+ .phone .review-passage figcaption button::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: max(44px, 100%); transform: translateY(-50%); }
+@@ -3492,6 +3501,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+    raised, even during Find. Keep the toast clear of both. The note page has neither. */
+ .phone .phone-app:has(.phone-source .reader:is(.bars-hidden, .dragging):not(.noting) .player.audio) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--audio-bar)); }
+ .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) :is(.phone-tools, .player.audio)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--tools-lift) + var(--audio-bar)); }
++/* The selection bar sits 76pt up and is 48pt tall. Leave 12pt above it, or more for audio. */
++.phone .phone-app:has(.phone-source .reader .reader-pane:not([inert]) .touch-highlight) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + max(136px, 12px + var(--tools-lift) + var(--audio-bar))); }
+ .phone .toasts[data-over-chip] { translate: 0 calc(-52px - var(--tools-lift)); }
+ /* On a tab the pick bar and any toasts leave the tab buttons clear. On a pushed list they
+    move back down to the safe area. The toast stack always stays above a pick in progress. */
+@@ -4091,6 +4102,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
+ /* An iPhone's head bar is narrow: the words take a second line, never an ellipsis. */
+ .phone .review-moment { gap: 8px; height: 44px; margin-right: -14px; padding: 0 12px; }
+ .phone .moment-why { white-space: normal; line-height: 16px; }
++/* When he asks for the total, let it grow below the controls, below the line too on a small phone. */
++.phone .review-head:has(.moment-more[aria-expanded="true"]) { height: auto; min-height: 52px; align-items: flex-start; }
++.phone .review-moment:has(.moment-more[aria-expanded="true"]) { height: auto; min-height: 44px; padding-block: 4px; flex-wrap: wrap; row-gap: 2px; border-radius: 14px; }
++.phone .review-moment:has(.moment-more[aria-expanded="true"]) .moment-why { flex: 1 1 min-content; overflow-wrap: break-word; }
+ .quick .quick-ring { order: -1; }
+ /* At the top, over the centred exercise: the answer's controls and the ratings are the foot (D414), and there it lay
+    over the last key point as he compared. */
+@@ -4364,6 +4379,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
+ .phone-feed-none { margin: 0; min-height: 44px; display: flex; align-items: center; color: var(--faint); font-size: 15px; }
+ /* By feed: a feed's name takes a long press for its menu. */
+ .phone-feed section > h2 { outline: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
++.phone .phone-feed section > h2[tabindex] { min-height: 44px; display: flex; align-items: flex-end; margin-top: 10px; }
+ /* A feed's muted words: Add's sheet, with the words under its field. */
+ .mute-sheet h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .mute-sheet .pick-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
+@@ -4477,7 +4493,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
+   transition: top var(--t-3) var(--ease-out), left var(--t-3) var(--ease-out), right var(--t-3) var(--ease-out), bottom var(--t-3) var(--ease-out), border-radius var(--t-3) var(--ease-out);
+   animation: sheet-up var(--t-4) var(--ease-out);
+ }
+-.phone-sheet-layer[data-large] .phone-sheet { left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top) + 10px); border-radius: 38px 38px 0 0; background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
++.phone-sheet-layer[data-large] .phone-sheet { left: 0; right: 0; bottom: 0; margin-bottom: var(--keyboard, 0px); top: calc(env(safe-area-inset-top) + 10px); border-radius: 38px 38px 0 0; background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+ /* Toasts rise over the skill page's floating toolbar while it is the screen on top. */
+ .phone .phone-app:has(.phone-skill-tools):not(:has([inert] .phone-skill-tools)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); }
+ @media (prefers-reduced-transparency: reduce) { .phone-sheet, .phone-skill-tools { background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@@ -4537,6 +4553,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
+ 
+ .phone .phone-skill .warm-start { min-height: 44px; padding: 0 16px; }
+ .phone .sheet-head :is(.icon-btn, .head-search > button) { width: 44px; height: 44px; }
++/* Closed search in Reading and Questions: at larger text keep the row below the 44pt grab (ordinary text stays
++   as it was). The medium sheet's insets, padding, gaps and three buttons take 196pt. Bold “Questions” needs just over 5em. */
++.phone-skill-sheet .sheet-top:has(.sheet-head > .icon-btn) { padding-top: clamp(14px, calc(14px + (var(--type, 1) - 1) * 240px), 38px); }
++.phone-skill-sheet .sheet-head > .icon-btn { flex: none; }
++.phone-skill-sheet .sheet-head h2:has(+ .icon-btn) { min-width: 0; font-size: min(calc(22px * var(--type, 1)), calc((100vw - 196px) / 5.25)); line-height: 1.2; }
+ /* A skill sheet's search field, open, is a 44 pt field across the head where the title was, in Sources as in Questions
+    (F2290: it was the Mac's 26px field squeezed beside the title, under the grab's reach). */
+ .phone .phone-skill-sheet .head-search:has(input) { height: 44px; }
+diff --git a/apps/desktop/test/phone-layout.test.ts b/apps/desktop/test/phone-layout.test.ts
+new file mode 100644
+index 000000000..1e6a8506f
+--- /dev/null
++++ b/apps/desktop/test/phone-layout.test.ts
+@@ -0,0 +1,108 @@
++import { expect, test } from "bun:test";
++import { readFileSync } from "node:fs";
++
++const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
++
++test("Free recall can wrap Mark done without saving above Continue on a narrow phone", () => {
++  expect(css.match(/\.phone \.quiz-q\.recall ~ \.quiz-foot \{([^}]+)\}/)?.[1]).toContain("flex-wrap: wrap");
++  const skip = css.match(/\.phone \.quiz-q\.recall ~ \.quiz-foot \.quiz-ghost \{([^}]+)\}/)?.[1];
++  expect(skip).toContain("height: auto");
++  expect(skip).toContain("white-space: normal");
++});
++
++test("Rename stays inside Today and Sources and the field itself takes a 44pt tap", () => {
++  const home = readFileSync(new URL("../src/home.css", import.meta.url), "utf8");
++  const today = home.match(/\.phone \.home-source \.row-rename \{([^}]+)\}/)?.[1] ?? "";
++  const sources = css.match(/\.phone-sources \.phone-row-rename input \{([^}]+)\}/)?.[1] ?? "";
++  for (const field of [today, sources]) {
++    expect(field).toContain("min-width: 0");
++    expect(field).toContain("height: 44px");
++  }
++  expect(today).toContain("width: calc(100% + 10px)");
++  expect(sources).toContain("margin-left: -6px");
++});
++
++test("Reading and Questions leave three whole buttons below the grabber before search opens", () => {
++  const top = css.match(/\.phone-skill-sheet \.sheet-top:has\(\.sheet-head > \.icon-btn\) \{([^}]+)\}/)?.[1] ?? "";
++  const title = css.match(/\.phone-skill-sheet \.sheet-head h2:has\(\+ \.icon-btn\) \{([^}]+)\}/)?.[1] ?? "";
++  expect(top).toContain("padding-top: clamp(14px, calc(14px + (var(--type, 1) - 1) * 240px), 38px)");
++  expect(title).toContain("min-width: 0");
++  expect(title).toContain("min(calc(22px * var(--type, 1)), calc((100vw - 196px) / 5.25))");
++  expect(css).toMatch(/\.phone-skill-sheet \.sheet-head > \.icon-btn \{ flex: none;/);
++});
++
++const overview = readFileSync(new URL("../src/skill/skill-home.css", import.meta.url), "utf8");
++
++test("Skill overview uses the phone type transform and makes room for scaled actions", async () => {
++  const vite = readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8");
++  expect(vite.match(/name: "dynamic-type"[\s\S]*?\.test\(id\)/)?.[0] ?? "").toContain("skill\\/skill-home");
++  const { scaleFontSizes, boldFontWeights } = await import("../src/phone/dynamic-type");
++  const scaled = scaleFontSizes(boldFontWeights(overview));
++  expect(scaled).toMatch(/\.phone \.sh-name \{[^}]*18px \* var\(--type/);
++  expect(scaled).toMatch(/\.sh-cover \.t, \.sh-open \.t \{[^}]*500 \+ var\(--bold/);
++  expect(overview).not.toMatch(/\.phone \.sh-lead \.home-acts \{[^}]*nowrap/);
++  expect(overview).toMatch(/\.phone \.skill-page \.home-acts > button \{[^}]*height: auto/);
++});
++
++test("Skill history can move below the counts and long count labels can wrap", () => {
++  expect(css).toMatch(/\.skill-shown \{[^}]*flex-wrap: wrap/);
++  expect(overview).not.toMatch(/\.pocket \.skill-shown \{[^}]*nowrap/);
++  expect(overview).not.toMatch(/\.pocket \.shown-count \{[^}]*nowrap/);
++  expect(overview).toMatch(/\.pocket \.shown-line \{ width: 116px; height: 24px/);
++});
++
++test("The expanded memory estimate grows with its header and keeps Undo at the top", () => {
++  const head = css.match(/\.phone \.review-head:has\(\.moment-more\[aria-expanded="true"\]\) \{([^}]+)\}/)?.[1] ?? "";
++  const chip = css.match(/\.phone \.review-moment:has\(\.moment-more\[aria-expanded="true"\]\) \{([^}]+)\}/)?.[1] ?? "";
++  expect(head).toContain("height: auto");
++  expect(head).toContain("align-items: flex-start");
++  expect(chip).toContain("height: auto");
++  expect(chip).toContain("min-height: 44px");
++});
++
++test("Reader leaves the selection and its actions clear of the toast stack, including with audio", () => {
++  const lift = css.match(/\.touch-highlight\) \.toasts \{([^}]+)\}/)?.[1] ?? "";
++  expect(lift).toContain("env(safe-area-inset-bottom");
++  expect(lift).toContain("max(136px, 12px + var(--tools-lift) + var(--audio-bar))");
++  const reader = readFileSync(new URL("../src/Reader.tsx", import.meta.url), "utf8");
++  const clearance = reader.slice(reader.indexOf("const touchBar"), reader.indexOf("}, [touchSel, barShown]"));
++  expect(clearance).toContain(".toasts .toast");
++  expect(clearance).toContain("toast.getBoundingClientRect().top");
++});
++
++test("Highlight actions keep their icons and fit their labels on small phones", () => {
++  const bar = css.match(/\.touch-highlight \{ width: ([^;]+);/)?.[1];
++  expect(bar).toBe("calc(100vw - 16px)");
++  const actions = css.match(/\.touch-highlight button \{ display: ([^}]+)/)?.[1] ?? "";
++  expect(actions).toContain("min(calc(13px * var(--type, 1))");
++  expect(css).toMatch(/\.touch-highlight button svg \{ flex: none; \}/);
++});
++
++test("A large phone sheet gives Recall and Questions the keyboard inset without shrinking the scrim", () => {
++  const sheet = css.match(/\.phone-sheet-layer\[data-large\] \.phone-sheet \{([^}]+)\}/)?.[1] ?? "";
++  expect(sheet).toContain("margin-bottom: var(--keyboard, 0px)");
++  expect(sheet).toContain("top: calc(env(safe-area-inset-top) + 10px)");
++  expect(css.match(/\.phone-sheet-layer \{([^}]+)\}/)?.[1]).toContain("inset: 0");
++});
++
++test("Add your first source keeps its 52pt minimum and can fit a second line", () => {
++  const action = css.match(/\.phone \.empty-start \.pill-btn\.home-go \{([^}]+)\}/)?.[1] ?? "";
++  expect(action).toContain("min-height: 52px");
++  expect(action).toContain("height: auto");
++  expect(action).toContain("padding-block: 8px");
++});
++
++test("Review passage arrows take 44pt taps clear of the Open in source target", () => {
++  const arrows = css.match(/\.phone \.review-quotes button \{([^}]+)\}/)?.[1] ?? "";
++  expect(arrows).toContain("width: 44px");
++  expect(arrows).toContain("height: 44px");
++  const gap = css.match(/\.phone \.review-quotes \+ figcaption \{ margin-top: (\d+)px/)?.[1];
++  expect(Number(gap)).toBeGreaterThan((44 - 24) / 2);
++});
++
++test("By feed gives the long-press heading a 44pt target in the space above its name", () => {
++  const target = css.match(/\.phone \.phone-feed section > h2\[tabindex\] \{([^}]+)\}/)?.[1] ?? "";
++  expect(target).toContain("min-height: 44px");
++  expect(target).toContain("align-items: flex-end");
++  expect(target).toContain("margin-top: 10px");
++});
+diff --git a/apps/desktop/test/readability.test.ts b/apps/desktop/test/readability.test.ts
+index 28429c0ad..2c1e94ffe 100644
+--- a/apps/desktop/test/readability.test.ts
++++ b/apps/desktop/test/readability.test.ts
+@@ -204,3 +204,20 @@ test("the quiet words on a picked menu row and a picked Settings result keep the
+   d.body.append(muted);
+   for (const e of [d.querySelector(".sub")!, d.querySelector("small")!]) expect(w.getComputedStyle(e).color).toBe(w.getComputedStyle(muted).color);
+ });
++
++test("An empty review picker box has 3:1 contrast on both themes and devices", () => {
++  // happy-dom drops fractional borders. Resolve the border ink as text on the same panel.
++  const border = css.match(/\.pick-box \{[^}]*border: [\d.]+px solid (var\(--[\w-]+\));/)?.[1];
++  expect(border).toBeDefined();
++  for (const phone of [false, true]) {
++    const w = screen(undefined, phone);
++    const d = w.document;
++    d.body.innerHTML = `<div class="panel review-pick" style="color: ${border}"></div>`;
++    for (const theme of ["light", "dark"]) {
++      d.documentElement.dataset.theme = theme;
++      const panel = w.getComputedStyle(d.querySelector(".review-pick")!);
++      expect(contrast(panel.color, panel.backgroundColor)).toBeGreaterThanOrEqual(3);
++    }
++    w.close();
++  }
++});
+diff --git a/apps/desktop/vite.config.ts b/apps/desktop/vite.config.ts
+index fe1fc210a..b0d6f4529 100644
+--- a/apps/desktop/vite.config.ts
++++ b/apps/desktop/vite.config.ts
+@@ -77,7 +77,7 @@ const dynamicType: Plugin = {
+   name: "dynamic-type",
+   enforce: "pre",
+   transform(code, id) {
+-    if (!/src\/(styles|retro)\.css($|\?)/.test(id)) return;
++    if (!/src\/(styles|retro|skill\/skill-home)\.css($|\?)/.test(id)) return;
+     return { code: scaleFontSizes(boldFontWeights(code)), map: null };
+   },
+ };

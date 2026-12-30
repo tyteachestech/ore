@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+92 |   expect(action).toContain("padding-block: 8px");
+93 | });
+94 | 
+95 | test("Review passage arrows take 44pt taps clear of the Open in source target", () => {
+96 |   const arrows = css.match(/\.phone \.review-quotes button \{([^}]+)\}/)?.[1] ?? "";
+97 |   expect(arrows).toContain("width: 44px");
+                      ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "width: 44px"
+Received: ""
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:97:18)
+(fail) Review passage arrows take 44pt taps clear of the Open in source target [0.34ms]
+
+ 0 pass
+ 10 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [30.00ms]

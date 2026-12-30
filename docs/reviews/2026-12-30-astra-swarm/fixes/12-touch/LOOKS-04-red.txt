@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+52 | });
+53 | 
+54 | test("The expanded memory estimate grows with its header and keeps Undo at the top", () => {
+55 |   const head = css.match(/\.phone \.review-head:has\(\.moment-more\[aria-expanded="true"\]\) \{([^}]+)\}/)?.[1] ?? "";
+56 |   const chip = css.match(/\.phone \.review-moment:has\(\.moment-more\[aria-expanded="true"\]\) \{([^}]+)\}/)?.[1] ?? "";
+57 |   expect(head).toContain("height: auto");
+                    ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "height: auto"
+Received: ""
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:57:16)
+(fail) The expanded memory estimate grows with its header and keeps Undo at the top [0.48ms]
+
+ 0 pass
+ 5 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [108.00ms]

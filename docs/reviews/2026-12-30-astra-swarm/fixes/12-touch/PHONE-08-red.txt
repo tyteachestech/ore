@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+78 |   expect(css).toMatch(/\.touch-highlight button svg \{ flex: none; \}/);
+79 | });
+80 | 
+81 | test("A large phone sheet gives Recall and Questions the keyboard inset without shrinking the scrim", () => {
+82 |   const sheet = css.match(/\.phone-sheet-layer\[data-large\] \.phone-sheet \{([^}]+)\}/)?.[1] ?? "";
+83 |   expect(sheet).toContain("margin-bottom: var(--keyboard, 0px)");
+                     ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "margin-bottom: var(--keyboard, 0px)"
+Received: " left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top) + 10px); border-radius: 38px 38px 0 0; background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; "
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:83:17)
+(fail) A large phone sheet gives Recall and Questions the keyboard inset without shrinking the scrim [0.52ms]
+
+ 0 pass
+ 8 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [37.00ms]

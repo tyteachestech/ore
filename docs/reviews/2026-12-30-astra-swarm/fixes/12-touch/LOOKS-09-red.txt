@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+13 | test("Rename stays inside Today and Sources and the field itself takes a 44pt tap", () => {
+14 |   const home = readFileSync(new URL("../src/home.css", import.meta.url), "utf8");
+15 |   const today = home.match(/\.phone \.home-source \.row-rename \{([^}]+)\}/)?.[1] ?? "";
+16 |   const sources = css.match(/\.phone-sources \.phone-row-rename input \{([^}]+)\}/)?.[1] ?? "";
+17 |   for (const field of [today, sources]) {
+18 |     expect(field).toContain("min-width: 0");
+                       ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "min-width: 0"
+Received: ""
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:18:19)
+(fail) Rename stays inside Today and Sources and the field itself takes a 44pt tap [0.38ms]
+
+ 0 pass
+ 1 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [37.00ms]

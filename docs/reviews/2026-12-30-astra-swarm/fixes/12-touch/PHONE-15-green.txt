@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+(pass) Highlight actions keep their icons and fit their labels on small phones [0.27ms]
+
+ 1 pass
+ 7 filtered out
+ 0 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [31.00ms]

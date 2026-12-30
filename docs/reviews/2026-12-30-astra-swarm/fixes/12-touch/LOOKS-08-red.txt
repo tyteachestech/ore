@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+85 |   expect(css.match(/\.phone-sheet-layer \{([^}]+)\}/)?.[1]).toContain("inset: 0");
+86 | });
+87 | 
+88 | test("Add your first source keeps its 52pt minimum and can fit a second line", () => {
+89 |   const action = css.match(/\.phone \.empty-start \.pill-btn\.home-go \{([^}]+)\}/)?.[1] ?? "";
+90 |   expect(action).toContain("min-height: 52px");
+                      ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "min-height: 52px"
+Received: ""
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:90:18)
+(fail) Add your first source keeps its 52pt minimum and can fit a second line [0.39ms]
+
+ 0 pass
+ 9 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [42.00ms]

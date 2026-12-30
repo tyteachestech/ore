@@ -1,0 +1,22 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/readability.test.ts:
+206 | });
+207 | 
+208 | test("An empty review picker box has 3:1 contrast on both themes and devices", () => {
+209 |   // happy-dom drops fractional borders. Resolve the border ink as text on the same panel.
+210 |   const border = css.match(/\.pick-box \{[^}]*border: [\d.]+px solid (var\(--[\w-]+\));/)?.[1];
+211 |   expect(border).toBeDefined();
+                       ^
+error: expect(received).toBeDefined()
+
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/readability.test.ts:211:18)
+(fail) An empty review picker box has 3:1 contrast on both themes and devices [0.79ms]
+
+ 0 pass
+ 14 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [163.00ms]

@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+(pass) Add your first source keeps its 52pt minimum and can fit a second line [0.18ms]
+
+ 1 pass
+ 9 filtered out
+ 0 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [31.00ms]

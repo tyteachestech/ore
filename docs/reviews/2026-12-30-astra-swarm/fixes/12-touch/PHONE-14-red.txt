@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+60 |   expect(chip).toContain("min-height: 44px");
+61 | });
+62 | 
+63 | test("Reader leaves the selection and its actions clear of the toast stack, including with audio", () => {
+64 |   const lift = css.match(/\.touch-highlight\) \.toasts \{([^}]+)\}/)?.[1] ?? "";
+65 |   expect(lift).toContain("env(safe-area-inset-bottom");
+                    ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "env(safe-area-inset-bottom"
+Received: ""
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:65:16)
+(fail) Reader leaves the selection and its actions clear of the toast stack, including with audio [0.26ms]
+
+ 0 pass
+ 7 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [40.00ms]

@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+70 |   expect(clearance).toContain("toast.getBoundingClientRect().top");
+71 | });
+72 | 
+73 | test("Highlight actions keep their icons and fit their labels on small phones", () => {
+74 |   const bar = css.match(/\.touch-highlight \{ width: ([^;]+);/)?.[1];
+75 |   expect(bar).toBe("calc(100vw - 16px)");
+                   ^
+error: expect(received).toBe(expected)
+
+Expected: "calc(100vw - 16px)"
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:75:15)
+(fail) Highlight actions keep their icons and fit their labels on small phones [0.70ms]
+
+ 0 pass
+ 7 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [31.00ms]

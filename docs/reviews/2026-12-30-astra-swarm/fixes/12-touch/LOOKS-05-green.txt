@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+(pass) Skill history can move below the counts and long count labels can wrap [0.20ms]
+
+ 1 pass
+ 4 filtered out
+ 0 fail
+ 4 expect() calls
+Ran 1 test across 1 file. [63.00ms]

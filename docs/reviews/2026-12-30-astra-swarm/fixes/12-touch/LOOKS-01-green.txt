@@ -1,0 +1,9 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+(pass) Free recall can wrap Mark done without saving above Continue on a narrow phone [0.17ms]
+
+ 1 pass
+ 0 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [36.00ms]

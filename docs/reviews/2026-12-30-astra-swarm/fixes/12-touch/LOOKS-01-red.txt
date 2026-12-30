@@ -1,0 +1,18 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-layout.test.ts:
+2 | import { readFileSync } from "node:fs";
+3 | 
+4 | const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+5 | 
+6 | test("Free recall can wrap Mark done without saving above Continue on a narrow phone", () => {
+7 |   expect(css.match(/\.phone \.quiz-q\.recall ~ \.quiz-foot \{([^}]+)\}/)?.[1]).toContain("flex-wrap: wrap");
+                                                                                   ^
+error: Received value must be an array type, or both received and expected values must be strings.
+      at <anonymous> (~/Developer/ore-swarm-fix-6/apps/desktop/test/phone-layout.test.ts:7:80)
+(fail) Free recall can wrap Mark done without saving above Continue on a narrow phone [0.27ms]
+
+ 0 pass
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [60.00ms]
