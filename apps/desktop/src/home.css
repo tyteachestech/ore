@@ -25,8 +25,10 @@
    the buttons come with the question: they moved under a finger on its way to one. Not `visibility`: ↵ and the focus
    still reach Start review meanwhile. */
 .home-said { display: grid; justify-items: start; min-width: 0; width: 100%; align-content: start; }
-.home-title.waits { min-height: 80px; }
-.home-acts[data-away] { opacity: 0; pointer-events: none; }
+.home-said[style] { align-content: end; }
+.home-said:not([style]) > .home-title.waits { min-height: 80px; }
+.home-acts[data-away], .home-path[data-moved] .home-acts { opacity: 0; }
+.home-acts[data-away], .home-path[data-moved] * { pointer-events: none; }
 .home-ask { animation: home-ask-in var(--t-3) var(--ease-out); }
 @keyframes home-ask-in { from { opacity: 0; } }
 .home-sub { max-width: 100%; margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
@@ -69,7 +71,7 @@
 /* One line of it is 34 pt: a touch reaches past it to 46. */
 .phone .home-ask { position: relative; }
 .phone .home-ask::after { content: ""; position: absolute; inset: -6px 0; }
-.phone .home-title.waits { min-height: calc(62px * var(--type, 1)); }
+.phone .home-said:not([style]) > .home-title.waits { min-height: calc(62px * var(--type, 1)); }
 .phone .home-sub { font-size: calc(15px * var(--type, 1)); line-height: 1.35; }
 .phone .home-sub { display: flex; flex-wrap: wrap; column-gap: 14px; }
 .phone .home-time { padding: 0; font-size: inherit; line-height: inherit; white-space: normal; }

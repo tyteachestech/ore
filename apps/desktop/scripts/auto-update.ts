@@ -50,7 +50,8 @@ function macWaits(run: Run): string | null {
   if (/<key>CGSSessionScreenIsLocked<\/key>\s*<true\/>/.test(run(["ioreg", "-n", "Root", "-d1", "-a"]))) return "the Mac is locked";
   // A dark display gives the speed check no frames, and lighting it could wake him.
   if (run(["osascript", "-l", "JavaScript", "-e", DARK]) !== "0") return "the display is off";
-  // A lecture playing leaves the keyboard alone too. Klack, his keyboard sounds, holds the speakers open all day.
+  // A lecture playing leaves the keyboard alone too. Klack, his keyboard sounds, holds the speakers open all day;
+  // another app that plays gets a line of its own (tried on his Mac, 2026-12-29).
   const awake = run(["pmset", "-g", "assertions"]);
   const sounds = [...awake.matchAll(/\(coreaudiod\).*(?:\n\s*Created for PID: (\d+))?/g)];
   if (/PreventUserIdleDisplaySleep +[1-9]/.test(awake) || sounds.some(([, pid]) => !pid || !answers(run, ["ps", "-o", "comm=", "-p", pid])?.includes("/Klack.app/"))) return "something is playing";
