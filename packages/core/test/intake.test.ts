@@ -1,4 +1,4 @@
-import { FEED_REFUSAL } from "../src/feed-link.ts";
+import { FEED_REFUSAL, feedAddress } from "../src/feed-link.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1686,9 +1686,9 @@ describe("import coverage: web pages", () => {
       globalThis.fetch = (async () => new Response(xml, { headers: { "content-type": "application/xml" } })) as unknown as typeof fetch;
       await expect(addSource(await tempLibrary(), "https://streams.example.org/latest")).rejects.toThrow(FEED_REFUSAL);
     }
-    // Servers that answer a real feed with an error at random: Follow asks again, so their feeds are known by address.
-    globalThis.fetch = (async () => new Response("no", { status: 404 })) as unknown as typeof fetch;
-    for (const url of ["https://www.youtube.com/feeds/videos.xml?channel_id=UC123", "https://www.youtube.com/feeds/videos.xml?playlist_id=PL123", "https://keep.md/api/x-rss/someone"]) await expect(addSource(await tempLibrary(), url)).rejects.toThrow(FEED_REFUSAL);
+    // One whose server turned Ore away is asked again as a feed when its address reads as one.
+    for (const url of ["https://www.youtube.com/feeds/videos.xml?playlist_id=PL1", "https://keep.md/api/x-rss/someone", "https://a.example/feed", "https://feeds.example.com/show", "https://a.example/index.xml"]) expect({ url, feed: feedAddress(url) }).toEqual({ url, feed: true });
+    for (const url of ["https://a.example/how-to-feed-a-cat", "https://a.example/feedback/2", "https://atomic.example.com/rssi"]) expect({ url, feed: feedAddress(url) }).toEqual({ url, feed: false });
   });
 
   test("F2308: a link that now redirects to a landing page is refused with where it leads, never saved as the page", async () => {

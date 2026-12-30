@@ -235,7 +235,8 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
 
 journey("add box: a feed's own link followed by ↵ at once follows it, without waiting for the preview", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
-  const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Quick Notes</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/a.html</link><pubDate>${day}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  // It answers only what asks for a feed: adding it fails with other words than "that's a feed", and it is followed still.
+  const server = Bun.serve({ port: 0, fetch: (r) => !/rss/.test(r.headers.get("accept") ?? "") ? new Response("no", { status: 406 }) : new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Quick Notes</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/a.html</link><pubDate>${day}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
   const feed = `http://localhost:${server.port}/feed.xml`;
   try {
     await page.getByRole("button", { name: "+ Add" }).click();

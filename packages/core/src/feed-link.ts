@@ -5,10 +5,6 @@ export const isFeedText = (text: string) => /^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\
  *  with these. */
 export const FEED_REFUSAL = "That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.";
 
-/** YouTube's feed server answers 404 or 500 about half the time (2026-11): its feeds get a second try,
- *  then are read through yt-dlp from the channel's Videos tab (`channelVideos`). */
-export const YT_FEED = /^https:\/\/www\.youtube\.com\/feeds\/videos\.xml\?channel_id=([\w-]+)/;
-
-/** keep.md's feed of an X account answers 404 "X profile not found." at random for an account that is there
- *  (2026-12-04: 1 to 4 of 5 asks, half a second apart): its feeds get three tries. */
-export const KEEP_FEED = /^https:\/\/keep\.md\/api\/x-rss\//;
+/** Whether an address reads as a feed's ("/feed", "feeds.site.com", "/rss.xml"): one whose server turned Ore away is still
+ *  worth asking as a feed, which YouTube's and others answer at the second try or to the right question. */
+export const feedAddress = (url: string) => /[/._-](?:feeds?|rss|atom)(?:[/.?]|$)|\.xml\b/i.test(url);

@@ -1,4 +1,4 @@
-import { isFeedText, KEEP_FEED, YT_FEED } from "./feed-link.ts";
+import { isFeedText } from "./feed-link.ts";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -109,6 +109,14 @@ function readCache(lib: Library): Cache {
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const host = (url: string) => new URL(url).host.replace(/^www\./, "");
+
+/** YouTube's feed server answers 404 or 500 about half the time (2026-11): its feeds get a second try,
+ *  then are read through yt-dlp from the channel's Videos tab (`channelVideos`). */
+const YT_FEED = /^https:\/\/www\.youtube\.com\/feeds\/videos\.xml\?channel_id=([\w-]+)/;
+
+/** keep.md's feed of an X account answers 404 "X profile not found." at random for an account that is there
+ *  (2026-12-04: 1 to 4 of 5 asks, half a second apart): its feeds get three tries. */
+const KEEP_FEED = /^https:\/\/keep\.md\/api\/x-rss\//;
 
 async function fetchText(url: string, tries = KEEP_FEED.test(url) ? 3 : YT_FEED.test(url) ? 2 : 1): Promise<{ text: string; url: string; type: string }> {
   for (let i = 1; ; i++) {
