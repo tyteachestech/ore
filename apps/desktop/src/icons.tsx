@@ -73,6 +73,8 @@ export const CaretDown = line("CaretDown");
 export const CaretLeft = line("CaretLeft");
 
 export const CaretRight = line("CaretRight");
+export const CaretsRight = line("CaretsRight");
+export const At = line("At");
 
 export const CaretUp = line("CaretUp");
 

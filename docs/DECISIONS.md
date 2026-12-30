@@ -1042,3 +1042,11 @@ Tyler: "run five impeccable passes to improve the design of everything, because 
   - **2 minutes** stands beside Start review until the goal is met, because a small start helps on any day, not only after days away.
   - Gone from Home: the reading list (it is in Sources), pictures, skill chips, picking several rows, the ring and the panel.
   - Revisit if he often leaves Home for Sources to find what to read, if the path feels like homework, or if he uses both devices in a day and the two paths differ.
+
+## The mole works like Notion AI (Tyler, 2026-12-29)
+- D492. **The mole and his chat copy Notion AI: a circle in the bottom left corner that opens a floating chat, which can sit in a side panel instead** (Tyler, 2026-12-29: "the mole and the ai should mimic notion's ai exactly. set that as a rule. always in the bottom left as a circle and can optionally be put in the side panel"; amends D128, D159, D160, D186, D189, D254, D328, D363 and D380). Why: he knows Notion's by heart, so nothing here has to be learned. For any question about the mole or the chat, look at how Notion AI does it first; the list to check against is [Notion AI parity](reviews/2026-12-29-notion-ai-parity.md).
+  - **The corner is his words, not Notion's.** Notion's own help puts its circle at the bottom right, and he asked for the bottom right "like Notion's" on 2026-11-09 (D160). His newest words win. The ambience radio takes the bottom right in exchange.
+  - **What the left corner costs:** floating, the chat stands over the sidebar's skills and the first words of each line in the reader; at the right it stood over the side panel. The side panel mode covers neither. Reopen the corner if he keeps moving the chat out of the way.
+  - **The circle is always there**, a quiz panel included, and goes only while the chat is open or another screen covers the window. The radio steps aside for what holds the right.
+  - **Gone:** the reply bubbles and their tail, the mole perched on the field, the paperclip and Quiz me as buttons of their own (both are in the message box's +), and the long hints in the empty field.
+  - **Kept from Ore, where Notion has nothing to copy:** the mole's face and moods, citations that open the passage, hints before answers, no model picker or thumbs (D187).

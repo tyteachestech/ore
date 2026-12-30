@@ -887,7 +887,7 @@ journey("review: after an answer the mole is in his corner, waves at the session
   for (const s of ["Why did I miss it?", "Explain it another way", "Try a similar one"]) await ask.getByRole("button", { name: s }).waitFor();
   await until("the exercise is clear of the chat", async () => {
     const [card, chat] = await Promise.all([page.locator(".review-card").first(), ask].map((l) => l.evaluate((el) => el.getBoundingClientRect())));
-    return card!.right <= chat!.left || (await page.evaluate(() => innerWidth)) < 880;
+    return card!.left >= chat!.right || (await page.evaluate(() => innerWidth)) < 880;
   });
   // Moving on closes his chat; the next miss gets the mole, quiet.
   await page.keyboard.press("Meta+l");

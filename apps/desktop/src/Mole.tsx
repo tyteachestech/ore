@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { onPulse } from "./Lamp";
 import { advance, puppet, start, type Mood } from "./mole-motion";
 import { followPointer } from "./mole-pointer";
@@ -185,3 +185,11 @@ export function Mole({ size = 40, mood = "idle", cue, look = false, bare = false
     </svg>
   );
 }
+
+/** An empty chat (Notion AI's): the face in its circle, one line, then the starters. */
+export const Greeting = ({ children }: { children: ReactNode }) => (
+  <div className="tutor-hello">
+    <span className="tutor-face">{children}</span>
+    <h2>How can I help you today?</h2>
+  </div>
+);

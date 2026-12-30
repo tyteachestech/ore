@@ -13,7 +13,7 @@ import { is } from "./keys";
 import { errorText, type Notify } from "./util";
 import { wordDiff } from "./worddiff";
 import { OVER_MS, slowLine, useLate, Working } from "./Working";
-import { Mole } from "./Mole";
+import { Greeting, Mole } from "./Mole";
 
 type Turn = SavedExerciseChat["turns"][number];
 type Proposal = NonNullable<Turn["proposal"]> & { ai?: Turn["ai"] };
@@ -61,10 +61,11 @@ export function useAskChats(notify: Notify) {
 type ChatProps = { card: CardFull; answer: string; mole?: boolean; missed?: boolean; onApply: (p: Proposal) => Promise<void>; onClose: () => void };
 
 /** The mole's panel: the tutor's floating card (D160), with only Close in its head. */
-function Shell({ mole, onClose, children }: { mole?: boolean; onClose: () => void; children: ReactNode }) {
+function Shell({ mole, face, onClose, children }: { mole?: boolean; /** The mole, once the chat has begun. */ face?: ReactNode; onClose: () => void; children: ReactNode }) {
   if (!mole) return <section className="ask" aria-label="Ask about this">{children}</section>;
   return (
     <aside className="tutor float review-chat" role="region" aria-label="Ask about this">
+      {face && <div className="tutor-name">{face}</div>}
       <div className="tutor-head">
         <Hint text={<>Close <kbd>Esc</kbd></>}>
           <button className="icon-btn" aria-label="Close the chat" onClick={onClose}>
@@ -197,8 +198,10 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
     return () => document.removeEventListener("keydown", key, true);
   });
 
+  const face = (size: number) => <span className="tutor-mole"><Mole bare playful size={size} mood={busy ? "thinking" : "idle"} /></span>;
   const starters = turns.length === 0 && (mole ? (
     <div className="tutor-starters">
+      <Greeting>{face(36)}</Greeting>
       {(afterMiss ? STARTERS_MISS : STARTERS_MOLE).map(([s, Glyph]) => (
         <button key={s} className="menu-item" onClick={() => void send(s)}><Glyph size={14} aria-hidden="true" />{s}</button>
       ))}
@@ -212,7 +215,7 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
       ))}
     </div>
   ));
-  // In his panel the mole is the one speaking, so no spark marks a reply: it is a bubble with a tail down to him.
+  // In his panel the mole is the one speaking, so no spark marks a reply.
   const mark = !mole && <Sparkle className="ask-mark" size={14} weight="fill" aria-hidden="true" />;
   const thread = (
     <>
@@ -298,8 +301,8 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
   );
   const composer = (
       <div className="ask-input">
-        {/* The tutor's field (D186): a block blinks where his words will go. */}
         {mole ? <div className="ask-line">{line}</div> : line}
+        <Tools on={mole}>
         {busy ? (
           // While a reply is written the send button is Stop, as in the tutor (ChatGPT, Claude, Notion AI).
           <Hint text="Stop" keys="tutor-stop" side="top">
@@ -314,19 +317,17 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
             </button>
           </Hint>
         )}
+        </Tools>
       </div>
   );
   if (mole) {
     return (
-      <Shell mole onClose={onClose}>
+      <Shell mole face={!!turns.length && face(22)} onClose={onClose}>
         <div className="tutor-turns" aria-live="polite">
           {starters}
           {thread}
         </div>
         <div className="tutor-foot">
-          <div className="tutor-perch">
-            <span className="tutor-mole"><Mole bare playful size={36} mood={busy ? "thinking" : "idle"} /></span>
-          </div>
           {composer}
         </div>
       </Shell>
@@ -342,6 +343,9 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
     </Shell>
   );
 }
+
+/** The foot of the mole's message box, where Send sits; the quick quiz keeps Send inside the line. */
+const Tools = ({ on, children }: { on?: boolean; children: ReactNode }) => (on ? <div className="ask-tools">{children}</div> : <>{children}</>);
 
 function KeyPointChanges({ was, now }: { was?: string[]; now: string[] }) {
   return (

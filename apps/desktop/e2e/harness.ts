@@ -473,6 +473,19 @@ type Engine = "chromium" | "webkit" | "phone";
 
 let safari: Browser | undefined;
 
+/** Sidebar or Floating, from the chat's own menu (Notion AI's "Switch chat mode"). */
+export async function chatMode(page: Page, mode: "Sidebar" | "Floating") {
+  await page.getByRole("complementary", { name: "Tutor" }).getByRole("button", { name: "Switch chat mode" }).click();
+  await page.getByRole("menuitemcheckbox", { name: mode }).click();
+  await until(`the tutor is ${mode}`, async () => (await page.locator(mode === "Sidebar" ? "aside.tutor:not(.float)" : "aside.tutor.float").count()) === 1);
+}
+
+/** What the message box's + holds: attach, mention, quiz. */
+export async function addToMessage(page: Page, what: string | RegExp) {
+  await page.getByRole("complementary", { name: "Tutor" }).getByRole("button", { name: "Add to your message" }).click();
+  await page.getByRole("menuitem", { name: what }).click();
+}
+
 // A chip's × shows only under the pointer or keyboard focus (D328), so it is pressed as he would: over the chip first.
 export async function unchip(tutor: Locator, name: string) {
   const x = tutor.getByRole("button", { name });

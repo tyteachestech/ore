@@ -792,7 +792,7 @@ journey("Review left over a source still opening: focus is in the source at once
   await until("focus is on the source's text once it is there", () => page.evaluate(() => document.activeElement?.matches(".reader-scroll") ?? false));
 });
 
-journey("review: under a long answer in a short window the four ratings stay in view in the bottom bar, clear of the radio (D254)", async (page) => {
+journey("review: under a long answer in a short window the four ratings stay in view in the bottom bar, clear of the mole and the radio (D254)", async (page) => {
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 720, height: 480 });
   try {
@@ -808,30 +808,30 @@ journey("review: under a long answer in a short window the four ratings stay in 
     if (!(await body.evaluate((b) => b.scrollHeight > b.clientHeight + 100))) throw new Error("the answer is not long enough to scroll");
     const seen = () => page.evaluate(() => {
       const view = document.querySelector(".review")!.getBoundingClientRect();
-      const orb = document.querySelector(".radio-orb")!.getBoundingClientRect();
+      const orbs = [...document.querySelectorAll(".radio-orb, .review .tutor-bubble")].map((o) => o.getBoundingClientRect());
       return [...document.querySelectorAll(".review-rate button")].map((b) => {
         const r = b.getBoundingClientRect();
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return { name: b.textContent, shown: r.top >= 0 && r.bottom <= view.bottom && b.contains(top), underOrb: r.left < orb.right && r.bottom > orb.top };
+        return { name: b.textContent, shown: r.top >= 0 && r.bottom <= view.bottom && b.contains(top), underOrb: orbs.some((o) => r.left < o.right && r.right > o.left && r.bottom > o.top && r.top < o.bottom) };
       });
     });
     for (const at of ["top", "end"] as const) {
       await body.evaluate((b, at) => (b.scrollTop = at === "top" ? 0 : b.scrollHeight), at);
       const bad = (await seen()).filter((b) => !b.shown || b.underOrb);
-      if (bad.length) throw new Error(`scrolled to the ${at}, a rating is out of view or under the radio: ${JSON.stringify(bad)}`);
+      if (bad.length) throw new Error(`scrolled to the ${at}, a rating is out of view or under a corner button: ${JSON.stringify(bad)}`);
     }
     // Every width on the way to one where the centred column clears the radio by itself, and with the mole's
-    // chat open, which leaves the column only the left of the window.
+    // chat open, which leaves the column only the right of the window.
     for (const width of [760, 800, 840, 880]) {
       await page.setViewportSize({ width, height: 480 });
       const bad = (await seen()).filter((b) => b.underOrb);
-      if (bad.length) throw new Error(`at ${width}px wide a rating is under the radio: ${JSON.stringify(bad)}`);
+      if (bad.length) throw new Error(`at ${width}px wide a rating is under a corner button: ${JSON.stringify(bad)}`);
     }
     await page.setViewportSize({ width: 1100, height: 720 });
     await page.locator(".tutor-bubble").click();
     await page.locator(".review-chat").waitFor();
     const bad = (await seen()).filter((b) => b.underOrb);
-    if (bad.length) throw new Error(`with the mole's chat open a rating is under the radio: ${JSON.stringify(bad)}`);
+    if (bad.length) throw new Error(`with the mole's chat open a rating is under a corner button: ${JSON.stringify(bad)}`);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" });
@@ -841,15 +841,15 @@ journey("review: under a long answer in a short window the four ratings stay in 
 });
 
 // F2977
-journey("review: while he answers, the radio never sits on how sure he is, at any window width", async (page) => {
+journey("review: while he answers, the radio never sits on Check, at any window width", async (page) => {
   const size = page.viewportSize()!;
   try {
     await startReview(page, null);
     await page.locator(".answer-bar .quiz-label").waitFor();
     for (const width of [720, 840, 860, 940, 1060, 1111, 1112, 1280]) {
       await page.setViewportSize({ width, height: 720 });
-      const [bar, orb] = await page.evaluate(() => [".answer-bar .quiz-label", ".radio-orb"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
-      if (bar!.left < orb!.right && bar!.bottom > orb!.top) throw new Error(`at ${width}px the radio (to ${orb!.right}px) covers "How sure are you?" (from ${bar!.left}px)`);
+      const [bar, orb] = await page.evaluate(() => ["#review-check", ".radio-orb"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
+      if (bar!.right > orb!.left && bar!.bottom > orb!.top) throw new Error(`at ${width}px the radio (from ${orb!.left}px) covers Check (to ${bar!.right}px)`);
     }
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" });
