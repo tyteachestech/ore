@@ -891,7 +891,6 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
     id: dock ? "sidebar" : "floating", label: name, icon: dock ? <SidebarRight /> : <Square />, checked: docked === dock,
     run: () => { if (docked !== dock) morph(onFit); field.current?.focus(); },
   });
-  const quizIn = quizSkills.map((s) => skills.find((k) => k.id === s)?.name ?? s).join(", ");
   /** Notion's + in the message box: what can go with a message, and Quiz me. */
   const add: MenuAction[] = [
     { id: "attach", label: "Attach images, PDFs or text", icon: <Paperclip />, run: () => void pickFiles() },
@@ -902,7 +901,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       caretAt.current = text.length;
       field.current?.focus();
     } },
-    { id: "review", label: quizIn ? `Quiz me on ${quizIn}` : "Quiz me", divider: true, run: () => onQuiz(quizSkills) },
+    { id: "review", label: "Quiz me", divider: true, run: () => onQuiz(quizSkills) },
   ];
   return (
     <aside

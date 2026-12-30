@@ -1,6 +1,6 @@
 // The ambience radio and the mole in their corners, over Review and the other screens (D254).
 import { type Page } from "playwright";
-import { journey, openSource, ore, startReview, TESTING, until } from "../harness";
+import { journey, openSource, ore, startReview, TESTING, until, addToMessage, chatMode } from "../harness";
 
 journey("D254: palette plays and stops ambience; closing the panel keeps the sound, reopening keeps the channel", async (page) => {
   const command = async (name: string) => {
@@ -212,6 +212,34 @@ journey("the corners: in a narrow window with the sidebar folded the source's te
     await screen.waitFor({ state: "detached" });
   } finally {
     if (!folded) await page.getByRole("button", { name: "Show sidebar" }).click();
+    await page.setViewportSize(size);
+  }
+});
+
+journey("the corners: the radio stands clear of the source's lines beside the docked tutor and Finish, and over Review it keeps the window's corner", async (page) => {
+  const size = page.viewportSize()!;
+  await openSource(page, TESTING);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  const orb = page.locator(".radio-orb");
+  const gap = () => page.evaluate(() => document.querySelector(".radio-orb")!.getBoundingClientRect().left - document.querySelector(".reader-scroll .doc")!.getBoundingClientRect().right);
+  try {
+    await page.keyboard.press("Meta+j");
+    await chatMode(page, "Sidebar");
+    await until("the lines end before the radio beside the docked tutor", async () => (await gap()) >= 0);
+    await addToMessage(page, /^Quiz me/);
+    await page.locator(".review").waitFor();
+    await until("over Review the radio is in the window's corner", async () => { const b = (await orb.boundingBox())!; return Math.abs(1100 - b.x - b.width - 16) <= 1; });
+    await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" });
+    await chatMode(page, "Floating");
+    await page.keyboard.press("Meta+j");
+    await page.locator("aside.tutor").waitFor({ state: "detached" });
+    await openSource(page, TESTING);
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    await page.locator("section.quiz").waitFor();
+    await until("the lines end before the radio beside Finish", async () => (await gap()) >= 0);
+    await page.keyboard.press("Escape");
+  } finally {
     await page.setViewportSize(size);
   }
 });

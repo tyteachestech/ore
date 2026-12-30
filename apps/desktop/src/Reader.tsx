@@ -2439,14 +2439,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const half = Math.min(230, box.width / 2);
     // The phone page starts at x=0 and carries the popup as it slides back from the note.
     // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
-    return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
+    if (PHONE) return innerWidth / 2;
+    // The floating tutor stands over the page's left: the popup starts after it where the page has the room.
+    const chat = p.floatingTutor ? (document.querySelector(".tutor.float")?.getBoundingClientRect().right ?? 0) + 8 - box.left : 0;
+    return Math.min(Math.max(x - box.left, half, chat + half), box.width - half);
   }
 
   /** Beside the passage when there is room, either in the page's gutter or below all the
    *  content of an open source note. Collected, the original, the outline and the tutor keep
    *  their space. A fixed popup can cross the page's scroll edge without moving its field. */
   function marginForHighlight(line: DOMRect, view: { top: number; bottom: number }, height: number) {
-    if (PHONE || p.floatingTutor || !docEl.current || !scrollRef.current || !line.width) return null;
+    if (PHONE || !docEl.current || !scrollRef.current || !line.width) return null;
     const size = { width: popupRef.current?.offsetWidth ?? 360, height };
     const top = view.top + 8, bottom = view.bottom - 8;
     const left = docEl.current.getBoundingClientRect().right + 24;

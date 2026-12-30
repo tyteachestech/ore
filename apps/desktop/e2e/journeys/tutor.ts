@@ -2236,3 +2236,26 @@ journey("tutor citation: one to a highlight he has since removed says the highli
     await page.unroute(path);
   }
 });
+
+journey("tutor: with the chat floating, the popup of words selected beside it opens clear of the chat", async (page) => {
+  await openSource(page, AGENTS);
+  await page.keyboard.press("Meta+j");
+  const chat = (await page.locator("aside.tutor.float").boundingBox())!;
+  const words = await page.evaluate((right) => {
+    for (const p of document.querySelectorAll(".doc p")) for (const n of p.childNodes) {
+      if (n.nodeType !== 3) continue;
+      for (const w of n.textContent!.matchAll(/\S+ \S+ \S+/g)) {
+        const r = document.createRange();
+        r.setStart(n, w.index); r.setEnd(n, w.index + w[0].length);
+        const b = r.getBoundingClientRect();
+        if (r.getClientRects().length === 1 && b.left > right + 4 && b.left < right + 80) return w[0];
+      }
+    }
+    return "";
+  }, chat.x + chat.width);
+  if (!words) throw new Error("no words just right of the chat");
+  await select(page, words);
+  const popup = page.locator(".popup");
+  await popup.waitFor();
+  await until("the popup starts after the chat", async () => (await popup.boundingBox())!.x >= chat.x + chat.width);
+});

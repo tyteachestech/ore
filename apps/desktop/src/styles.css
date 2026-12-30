@@ -3815,10 +3815,13 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-orb svg { display: block; fill: currentColor; }
 .radio-orb.playing, .radio-orb.playing:hover { color: var(--lamp); }
 .radio-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
-.app.tutoring .radio-orb { right: calc(16px + var(--tutor-w, 0px)); }
-.app:has(.quiz) .radio-orb { right: 424px; }
+:root:not(:has(.review:not([hidden]))) .app.tutoring .radio-orb { right: calc(16px + var(--tutor-w, 0px)); }
+:root:not(:has(.review:not([hidden]))) .app:has(.quiz) .radio-orb { right: calc(424px + var(--tutor-w, 0px)); }
+/* There it stands over the page's own edge, so the source's lines end before it. */
+:root:not(.phone) :is(.app.tutoring .reader, .reader.quizzing) .reader-scroll > .page { margin-right: 52px; }
 /* A source with the sidebar folded: the reading column starts to the mole's right, never under him (F450). */
 :root:not(.phone) .app.collapsed .reader-scroll > .page { margin-left: max(52px, 50% - var(--measure) / 2 - var(--lead)); }
+:root:not(.phone) .app.collapsed .side-quest-back { left: 84px; max-width: min(460px, calc(100% - 104px)); }
 .popover.radio { width: 300px; padding: 10px; }
 /* The set's display: what is on, for how long, and the sound itself moving. */
 .radio-now { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 12px 14px; border-radius: 10px; background: var(--bg-hover); color: var(--muted); font-size: 13px; font-weight: 500; line-height: 20px; }
@@ -3859,6 +3862,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .mole-says-x { flex: none; width: 20px; height: 20px; opacity: 0; }
 .mole-says:hover .mole-says-x, .mole-says-x:focus-visible { opacity: 1; }
 .mole-says-tail { position: absolute; left: -9px; bottom: 11px; fill: var(--bg-raised); }
+/* A reply waits while he recalls: its words could be the answer. */
+.app:has(.quiz) .mole-says { display: none; }
 @keyframes mole-says { from { opacity: 0; transform: translateX(-6px) scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .mole-says { animation: none; } }
 .app.tutoring .panel-toggle { right: calc(12px + var(--tutor-w, 0px)); }
