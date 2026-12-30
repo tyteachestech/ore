@@ -116,11 +116,14 @@ async function emptied(known: State["files"][string][], listed: Set<string>, sam
     let his = false;
     // Ore writes the same `.skill` beside each note it begins, so that one says nothing.
     for (const f of all) if (!asked && !his && here(f) && !f.path.endsWith("/.skill")) his = (await same(f)) !== false;
-    // A skill's note moved into a group folder in Finder: no loss either.
+    // A skill's folder moved into a group folder in Finder, its mark (the skill's id) and its note as they were: no loss either.
     if (folder === "skills" && !asked && !his) {
-      const old = new Set(all.map((f) => f.path)), note = (p: string) => p.endsWith("/notes.md");
-      for (const p of [...listed].filter((p) => inside(folder)(p) && !old.has(p) && note(p)))
-        for (const f of all) if (!his && !here(f) && note(f.path)) his = (await same(f, p)) === true;
+      const old = new Set(all.map((f) => f.path)), note = (mark: string) => mark.replace(/\.skill$/, "notes.md");
+      for (const p of [...listed].filter((p) => inside(folder)(p) && !old.has(p) && p.endsWith("/.skill")))
+        for (const f of all) if (!his && !here(f) && f.path.endsWith("/.skill") && (await same(f, p))) {
+          const words = all.find((n) => n.path === note(f.path));
+          his = !!words && (await same(words, note(p))) === true;
+        }
     }
     if (his) continue;
     const files = all.filter((f) => !here(f)).map((f) => f.path);
@@ -352,7 +355,7 @@ export async function sync(device: Device): Promise<Result> {
       else delete f.lost;
     };
     const own = (f: SyncedFile) => FOLDERS.some((folder) => inside(folder)(f.path));
-    const before = FOLDERS.filter((folder) => files.some((f) => f.lost === "asked" && inside(folder)(f.path)));
+    const before = FOLDERS.filter((folder) => files.some((f) => f.lost === "asked" && !f.own && inside(folder)(f.path)));
     const found = ask ? gone.some((g) => !before.includes(g.folder)) : !paused && !!answer && gone.length > 0;
     const meant = !ask && !!answer && !answer.back;
     // Whether the loss may have reached past the main folders: something else is missing too, or no main folder still
@@ -592,9 +595,13 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     accept(pending.next, pending.conflict);
     if (pending.next.version === entry.version) return true;
   }
-  // He chose to delete it everywhere: also as another device has changed it since. Not when that delete may have gone
-  // through, its answer lost: more than one version on, someone brought the file back after it.
-  if (was?.lost === "drop" && !local && theirs && !(was.unsure?.includes(null) && entry.version > was.version + 1)) return ((d.state.files[entry.id] = { ...next, lost: "drop" }), true);
+  // He chose to delete it everywhere: also as another device has changed it since. Not when that delete went through, its
+  // answer lost, and someone brought the file back after it: the version after the one he deleted is then no edit.
+  if (was?.lost === "drop" && !local && theirs) {
+    const landed = was.unsure?.includes(null) && entry.version > was.version + 1
+      && !(await d.remote.versions?.().catch(() => []))?.some((v) => v.id === entry.id && v.version === was!.version + 1);
+    if (!landed) return ((d.state.files[entry.id] = { ...next, lost: "drop" }), true);
+  }
   // The words this device last synced, sent again (below, or by another device): no news to what changed here since.
   // Gone from here, his delete stands against the very next version. After more, the file was perhaps deleted and put
   // back there, and it comes back as after any edit.

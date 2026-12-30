@@ -2412,6 +2412,53 @@ describe("a library that lost its files", () => {
       expect([...phone.map.keys()].filter((p) => p.startsWith("cards/"))).toEqual([path!]);
     });
 
+    test("Delete everywhere that never reached the server also takes what another device edited twice since", async () => {
+      const { server, mac, start, lose, back } = await emptiedMac();
+      for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      const phone = await second(server, mac);
+      lose();
+      await sync(mac.d);
+      const cut: Remote = { ...server.remote, put: async () => { throw new Error("offline"); } };
+      await expect(sync({ ...mac.d, remote: cut, emptied: { folders: back.folders } })).rejects.toThrow("offline");
+      for (const text of ["one\n", "two\n"]) {
+        for (let i = 0; i < 12; i++) phone.map.set(`cards/c${i}.md`, enc.encode(text));
+        await sync(phone.d);
+      }
+      await sync(mac.d);
+      expect([...mac.map.keys()].filter((p) => p.startsWith("cards/"))).toEqual([]);
+      expect(deletes(server)).toBe(12);
+    });
+
+    test("two cleared skill notes alike hide no loss of the others", async () => {
+      const { mac, start } = await emptiedMac();
+      const all: Record<string, string> = { ...start };
+      for (const id of "abcdef") Object.assign(all, { [`skills/${id}/notes.md`]: id === "a" ? "" : `# ${id}\n`, [`skills/${id}/.skill`]: `${id}\n` });
+      for (const [path, text] of Object.entries(all)) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      for (const path of Object.keys(all)) if (path.startsWith("skills/")) mac.map.delete(path);
+      mac.map.set("skills/new/notes.md", enc.encode(""));
+      mac.map.set("skills/new/.skill", enc.encode("new\n"));
+      expect((await sync(mac.d)).emptied).toEqual([{ folder: "skills", count: 12 }]);
+    });
+
+    test("a second loss in the pause, after his sources were back, brings his feeds back too", async () => {
+      const { mac, start } = await emptiedMac();
+      const all = { ...start, "feeds.yaml": "feeds:\n  - a\n  - b\n  - c\n" };
+      const restore = (from: string) => { for (const [path, text] of Object.entries(all)) if (path.startsWith(from)) mac.map.set(path, enc.encode(text)); };
+      restore("");
+      await sync(mac.d);
+      for (const path of Object.keys(all)) if (/^(cards|items)\//.test(path)) mac.map.delete(path);
+      await sync(mac.d);
+      restore("items/");
+      await sync(mac.d);
+      for (const path of Object.keys(all)) if (path !== "skills.yaml") mac.map.delete(path);
+      mac.map.set("feeds.yaml", enc.encode("feeds:\n  - new\n"));
+      const { emptied } = await sync(mac.d);
+      await sync({ ...mac.d, emptied: { folders: emptied!.map((e) => e.folder), back: true } });
+      expect(mac.text()).toEqual(all);
+    });
+
     test("one copied back, then gone again as the others come, keeps the question standing", async () => {
       const { server, mac, start, lose } = await emptiedMac();
       for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
