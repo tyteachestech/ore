@@ -15,8 +15,8 @@ export interface Merged {
 const enc = new TextEncoder();
 
 /** A review or session log: only ever added to, so two copies merge by their lines whatever their history. So does a
- *  device's reading places, where the latest line of a source wins (places.ts). */
-export const appendOnly = (path: string) => /^(?:(?:reviews|sessions)\/\d{4}-\d{2}\b[^/]*|reading\/places\.[^/.]+)\.jsonl$/.test(path);
+ *  device's reading places, where the latest line of a source wins (places.ts), and what it read or kept in the Feed. */
+export const appendOnly = (path: string) => /^(?:(?:reviews|sessions)\/\d{4}-\d{2}\b[^/]*|reading\/places\.[^/.]+|feeds\/(?:read|later)\b[^/]*)\.jsonl$/.test(path);
 
 export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | null, theirs: Uint8Array | null): Merged {
   // An edit against a delete: the edit wins and the file comes back.
@@ -40,7 +40,7 @@ export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | 
 
 // Preserve the bytes of even a torn UTF-8 line for doctor. A missing final newline must
 // not swallow the first record from the other device. Only whole, identical lines coalesce.
-function unionLog(mine: Uint8Array, theirs: Uint8Array, base: Uint8Array | null): Uint8Array {
+export function unionLog(mine: Uint8Array, theirs: Uint8Array, base: Uint8Array | null): Uint8Array {
   const out = new Uint8Array(mine.length + theirs.length + 2);
   const seen = new Set<string>();
   // A single-byte key distinguishes even invalid UTF-8 without expanding the bytes to decimal.

@@ -4,6 +4,7 @@
 // wrote here is read again by the screens; a note changed on both devices, or a change past the free 1 GB, is said.
 import { listen } from "@tauri-apps/api/event";
 import { cancelOre, ore, oreJob, type SyncCode, type SyncMove, type SyncResult, type SyncStatus } from "./ore";
+import type { Answer } from "../../../packages/core/src/sync/client";
 import { syncAttempt, syncTeller, type SyncSay } from "./sync-said";
 
 const EVERY = 60_000;
@@ -22,6 +23,8 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
   // A change seen while a sync ran (one it may have missed): one more sync once it ends.
   let again = false;
   let manualWaiting = false;
+  /** What he said of folders found empty, for the next sync alone: whether it runs or not. */
+  let emptied: Answer | undefined;
   let stopped = false;
   let watching = false;
   /** A watch that failed soon after it started (a folder it can't watch, an older `ore`) isn't started again until
@@ -54,6 +57,8 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
     }
     manualWaiting = false;
     busy = true;
+    const own = emptied;
+    emptied = undefined;
     const tell = syncAttempt(report);
     again = false;
     try {
@@ -69,7 +74,7 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
         return;
       }
       watch();
-      const r = await ore<SyncResult>("sync");
+      const r = await ore<SyncResult>("sync", ...(own ? [own.back ? "--put-back" : "--emptied", own.folders.join(",")] : []));
       if (r.changed) changed();
       tell(r);
     } catch (e) {
@@ -84,7 +89,10 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
   const timer = setInterval(() => run(), EVERY);
   const heard = listen("ore-sync-watch", () => void run(true)).catch(() => () => {});
   const now = () => void run(true);
-  const check = () => void run(true, true);
+  const check = (e: Event) => {
+    emptied = (e as CustomEvent<Answer | null>).detail ?? emptied;
+    void run(true, true);
+  };
   // FSEvents follows the directory it opened. Once ~/Ore points to another folder, reopen the watch too.
   const switched = () => {
     unwatch();

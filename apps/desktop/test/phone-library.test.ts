@@ -282,6 +282,45 @@ test("an emptied iPhone library cannot erase the Mac after a sync or a change to
   });
 });
 
+test("an iPhone whose exercises all went asks first, Put back brings them in again, and Delete everywhere is for the next sync alone (F2162)", async () => {
+  const out = await phone(String.raw`
+    const { rescan } = await import("./src/phone/fs.ts");
+    const { syncEmptied } = await import("./src/sync-said.ts");
+    const mac = { "skills.yaml": "s", "items/a/doc.md": "keep" };
+    const cards = Array.from({ length: 12 }, (_, i) => "cards/c" + i + ".md");
+    for (const c of cards) mac[c] = "q";
+    ${paired}
+    let disk = {};
+    const shell = (cmd, args) => {
+      if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [] };
+      if (cmd === "library_read") return args.paths.map(p => disk[p]);
+      if (cmd === "library_apply") return args.ops.map(([p, text]) => { disk[p] = text; return [p,1,"1"]; });
+      throw new Error(cmd);
+    };
+    await mountDisk("/lib", "/folder", shell, { local: true, syncing: true });
+    await sync(other);
+    await run();
+    const lose = async () => { for (const c of cards) delete disk[c]; await rescan(); };
+    const left = async () => (await sync(other), cards.filter(c => c in mac).length);
+    await lose();
+    await run();
+    const asked = syncEmptied(), kept = await left();
+    await syncNow("/lib", f => f(), true, { folders: ["cards"], back: true });
+    const back = cards.filter(c => disk[c] === "q").length;
+    await lose();
+    await syncNow("/lib", f => f(), true, { folders: ["cards"] });
+    const answered = syncEmptied() ?? null, deleted = await left();
+    for (const c of cards) mac[c] = "again";
+    await sync(other);
+    await run();
+    await lose();
+    await run();
+    console.log(JSON.stringify({ asked, kept, back, answered, deleted, again: syncEmptied(), still: await left() }));
+  `);
+  const cards = [{ folder: "cards", count: 12 }];
+  expect(out).toEqual({ asked: cards, kept: 12, back: 12, answered: null, deleted: 0, again: cards, still: 12 });
+});
+
 // F1698
 test("rejoining on this iPhone keeps the common version for edits, deletions, restored ratings and conflicting notes", async () => {
   const out = await phone(String.raw`

@@ -1,4 +1,5 @@
 import { openLibrary } from "@ore/core";
+import { FOLDERS, emptiedText } from "@ore/core/sync/client";
 import type { Command } from "./types.ts";
 import { need } from "./util.ts";
 
@@ -7,8 +8,8 @@ export type SyncCode = ReturnType<typeof codeAnswer>;
 
 export const syncCommands: Record<string, Command> = {
   sync: {
-    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | restore [blob | --deleted] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, replaced?, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
-    options: { confirm: { type: "boolean" }, deleted: { type: "boolean" } },
+    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | restore [blob | --deleted] | watch | --put-back <folders> | --emptied <folders>]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, replaced?, refused?, pending?, emptied? }. emptied means that every file of these main folders is gone here: nothing was synced. --put-back cards,items brings them back from Ore Cloud. --emptied cards,items (only when the user says they deleted them) deletes them on every device. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
+    options: { confirm: { type: "boolean" }, deleted: { type: "boolean" }, emptied: { type: "string" }, "put-back": { type: "string" } },
     async run([sub, ...args], flags) {
       // Loaded here: the Mac's files and folders, which the iPhone's in-app commands never reach.
       const { joinLibrary, syncNow, syncStatus, turnOff, turnOn } = await import("@ore/core/sync/mac");
@@ -78,7 +79,17 @@ export const syncCommands: Record<string, Command> = {
         return { data: { on: false }, text: "Ore Sync is off on this Mac. Your library stays as it is." };
       }
       if (sub) throw new Error(`unknown subcommand "${sub}" (on|code|join|off|status|local|history|restore|watch)`);
-      const r = await syncNow(openLibrary());
+      const said = [flags["put-back"], flags.emptied].filter((f) => f !== undefined);
+      const folders = String(said[0] ?? "").split(",").map((f) => f.trim());
+      // A name that matches nothing would run as an ordinary sync, and delete what he asked to have back.
+      if (said.length > 1 || (said.length && !folders.every((f) => FOLDERS.includes(f)))) throw new Error(`Give --put-back or --emptied the folders, with commas between them: ${FOLDERS.join(", ")}`);
+      const r = await syncNow(openLibrary(), undefined, said.length ? { folders, back: flags["put-back"] !== undefined } : undefined);
+      if (r.emptied) {
+        const names = r.emptied.map((e) => e.folder).join(",");
+        return { data: r, text: `${emptiedText(r.emptied)}
+To put them back: ore sync --put-back ${names}
+To delete them everywhere: ore sync --emptied ${names}` };
+      }
       const lines = [`Synced: ${r.changed} file${r.changed === 1 ? "" : "s"} changed here`, ...r.conflicts.map((p) => `  Changed on both devices (yours kept, the other is a version): ${p}`), ...(r.replaced ?? []).map((p) => `  No shared history (the synced copy is in the file, this Mac's is set aside in .ore/conflicts): ${p}`), ...(r.refused ? [`  ${r.refused}`] : []), ...(r.pending ? ["  Some changes wait for the next sync."] : [])];
       return { data: r, text: lines.join("\n") };
     },

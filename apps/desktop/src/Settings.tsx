@@ -1,6 +1,6 @@
-import { UNREADABLE_HISTORY } from "../../../packages/core/src/sync/client";
+import { emptiedNames, UNREADABLE_HISTORY, type Answer } from "../../../packages/core/src/sync/client";
 import { useLate, Working } from "./Working";
-import { signedInToSync, syncProblem, SYNC_UPDATED } from "./sync-said";
+import { signedInToSync, syncAnswered, syncEmptied, syncProblem, SYNC_UPDATED } from "./sync-said";
 import { popUpShift } from "./pop-up";
 import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -764,7 +764,7 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
     if (!was && now) signedInToSync();
     // A failed delete gives the keys back only if they are still where it left them.
     const waiting = document.activeElement === document.body || !!document.activeElement?.matches(".cloud-account [aria-disabled]");
-    moved.current = now !== was ? "button" : what === "delete" && waiting ? ".danger" : null;
+    moved.current = now !== was ? "button" : what === "delete" && waiting ? `[aria-label="Delete account"]` : null;
     setSignedIn(now);
     setBusy(null);
   };
@@ -1086,10 +1086,33 @@ export function SyncActivity({ read = historyOfNotes }: { read?: typeof historyO
     }
   };
   const last = index?.lastComplete;
+  const gone = syncEmptied();
+  const check = (answer?: Answer) => {
+    setChecking(true);
+    window.dispatchEvent(new window.CustomEvent("ore:sync-request", { detail: answer }));
+  };
+  const say = (back?: boolean) => (syncAnswered(), check({ folders: gone!.map((g) => g.folder), back }));
+  const sure = gone && `Delete ${emptiedNames(gone)}`;
   const status = last ? "Last completed sync " + new Date(last).toLocaleString() + "." : "No completed sync recorded yet.";
   return <>
     <Row title="Sync status" text={checking ? "Checking…" : problem || (index ? status : "Reading sync history…")}>
-      <button className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new window.Event("ore:sync-request")); }}>Sync now</button>
+      {!gone ? (
+        <button className="settings-btn" disabled={checking} onClick={() => check()}>Sync now</button>
+      ) : <>
+        {PHONE ? (
+          <MoreButton label="Delete everywhere" className="settings-btn danger" icon="Delete everywhere…" actions={[{ id: "delete", label: sure!, danger: true, run: () => say() }]} />
+        ) : (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger className="settings-btn danger">Delete everywhere…</DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="popover menu-list" align="end" sideOffset={4} collisionPadding={8}>
+                <DropdownMenu.Item className="menu-item danger" onSelect={() => say()}>{sure}</DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
+        <button className="settings-btn" onClick={() => say(true)}>Put back</button>
+      </>}
     </Row>
     {!!index?.notes.length && <>
       <Row title="Note history" text="Recent versions seen on this device. Copy text back into a note before the version expires.">
