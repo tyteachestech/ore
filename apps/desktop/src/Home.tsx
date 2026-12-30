@@ -22,7 +22,7 @@ import { archivedOnly } from "./Skills";
 import { KindMark } from "./Thumb";
 import { siteOf } from "./details";
 import { Roll } from "./Roll";
-import { count, errorText, load, useKeptScroll, useDay, useLibraryChanges } from "./util";
+import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
 import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
 import { pointer, RowSensor, skillUnder } from "./drag";
@@ -91,6 +91,9 @@ export function rowLine(item: Pick<Item, "words" | "type" | "video" | "status" |
   const left = item.status === "done" ? null : timeLeft(item, at, at <= 0);
   return [left, item.author?.trim()].filter(Boolean).join(" · ");
 }
+
+/** The room today's question and the line under it took, in px, for the next launch to hold while it is read. */
+const ROOM = "ore.today-room";
 
 /** Back restores the step that led away from Home (Finder). */
 let focusOnBack: string | null = null;
@@ -207,6 +210,28 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const first = useOpening(canStart ? today : null, chosen, blocked, reload);
   // From today's numbers while the skills are read, or its name would come late and push the buttons down.
   const firstSkill = [...skills, ...choices].find((s) => s.id === first?.skill);
+  // The review is the first step until the goal is met or nothing is left; on a day off it waits without leading.
+  const reviewed = !!today && (today.met || !today.due || !today.counts);
+  const waits = !reviewed && canStart && first === undefined;
+  const said = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(() => Number(load(ROOM)) || 0);
+  /** How tall the words over the buttons he sees are now; 0 while he sees none. */
+  const over = useRef(0);
+  const [moved, setMoved] = useState(0); // when
+  // Words that take other room than is held move the buttons and the steps under them: the buttons go for a moment and
+  // nothing answers a press, so a finger on its way to one opens nothing else.
+  useLayoutEffect(() => {
+    const took = (canStart && said.current?.getBoundingClientRect().height) || 0;
+    if (first && took) (setRoom(took), save(ROOM, String(took)));
+    const was = over.current;
+    over.current = waits && !room ? 0 : took;
+    if (was && over.current && Math.abs(was - over.current) >= 0.1) setMoved(performance.now());
+  }, [first?.question, first === null, firstSkill?.name, waits, canStart, reviewed]);
+  useEffect(() => {
+    if (!moved) return;
+    const t = setTimeout(() => setMoved(0), 300);
+    return () => clearTimeout(t);
+  }, [moved]);
   const start = useCallback((straight = false) => onReview(chosen, false, first?.id, straight), [onReview, chosen, first]);
 
   // ↵ does the step he is on (D58) unless focus is on something that takes Enter itself.
@@ -353,8 +378,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const opening = useLate(waitingForToday, 300);
   const elapsed = today ? minutesText(today.active_ms, today.counts ? today.goal_ms : 0) : "";
   const message = today && !(empty && today.due === 0) ? subline(today, empty, !!read) : "";
-  // The review is the first step until the goal is met or nothing is left; on a day off it waits without leading.
-  const reviewed = !!today && (today.met || !today.due || !today.counts);
   const steps = [
     ...(today && !empty ? [{ kind: "review" as const, done: reviewed }] : []),
     ...(path.read && (today || error) ? [{ kind: "read" as const, done: path.read.done }] : []),
@@ -404,21 +427,23 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       {/* One short way through the day: recall, read, settle a question, then use it. The step he is on is large and has
           the one button; a step he has done closes to a line, and the way on from it fills. */}
       {steps.length > 0 && (
-      <section className="home-path" aria-label="Today">
+      <section className="home-path" aria-label="Today" data-moved={!!moved || undefined}>
         {today && !empty && (
           <div className="home-step" {...frame("review")} data-color={first && !reviewed ? firstSkill?.color : undefined}>
             {node(firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />, reviewed && today.counts)}
             <div className="home-text">
+              <div className="home-said" ref={reviewed ? undefined : said} style={waits && room ? { minHeight: room } : undefined}>
               {reviewed ? (
                 <p className="home-title"><span>{message}</span></p>
               ) : first ? (
                 <button className="home-title home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`}><span><ExerciseText text={first.question} inline /></span></button>
               ) : (
-                <p className={`home-title${first === undefined && canStart ? " waits" : ""}`}>{first === undefined && canStart ? "" : "Review"}</p>
+                <p className={`home-title${waits ? " waits" : ""}`}>{waits ? "" : "Review"}</p>
               )}
               <Sub what={!reviewed && firstSkill && <SkillSaid skill={firstSkill} />} time={PHONE && minutesDone} />
+              </div>
               {canStart && (
-                <div className="home-acts">
+                <div className="home-acts" data-away={(waits && !room) || undefined}>
                   {/* The due count stays in the hint (D65.4). Past the goal, or on a day off, it is there and leads nowhere. */}
                   <Hint text={today.returning ? "Start review" : `Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
                     <button className={reviewed ? "settings-btn home-quiet" : "pill-btn home-go"} onClick={() => start()}>Start review</button>
