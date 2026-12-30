@@ -108,7 +108,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   giveBack?: () => HTMLElement | null | undefined;
 }) {
   /** The session: what is next, the time and the goal, every step he can take back. This screen draws it. */
-  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0, first }));
+  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0, first: first ?? (quick ? undefined : drafts.newest()) }));
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => s.watch(draw), [s]);
   const { queue, done, busy, end, start } = s;
@@ -238,6 +238,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       // The clock moving does not renew the draft's day.
       if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
     },
+    putOff: drafts.putOff,
     unrated: () => setMoment(null),
     press: (key) => document.body.dispatchEvent(typeof key === "string" ? keydownFor(keymap[key]) : new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true })),
   };
