@@ -14,7 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { cp } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { CODEX_BARE } from "../../../packages/core/src/ai/adapter";
+import { CODEX_BARE } from "../../../packages/core/src/ai/codex-bare";
 import { check, clean, killTree, MAX_TESTERS } from "./mac-load";
 
 /** `from` (a library folder) is copied as the tester's library in place of a seed: an older Ore's library, a real one's copy. */
@@ -32,7 +32,8 @@ export async function copyLibrary(from: string, lib: string) {
 /** How a tester's library is made, as the plan says it: a folder it is copied from, or its seed. */
 export const seedLabel = (t: Tester) => (t.from ? `from ${t.from}` : `seed ${t.seed}${t.scale ? ` ×${t.scale}` : ""}`);
 
-/** What a tester's shell may reach: the pages served for it here and nothing else, with no sign-in or key in sight. */
+/** What a tester's shell may reach: this Mac's own ports (its pages; Codex can't narrow it to those), not the internet,
+ *  and no sign-in or key in sight. */
 const CLOSED = [
   "web_search=disabled",
   'features.network_proxy={enabled=true,allow_local_binding=true,domains={"localhost"="allow","127.0.0.1"="allow","::1"="allow"}}',

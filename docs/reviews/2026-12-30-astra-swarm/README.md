@@ -29,8 +29,10 @@ A pitch needs all three: a real screen before and after, every must-have in `wha
 
 ## What the testers can reach
 
-Their own worktree to write in, the pages served for them, and nothing else: no internet, none of Tyler's connected accounts, app tools, sign-ins or keys (`codexCommand` in `sweep.ts`). They can still read files on the Mac, so every report is read before it is pushed.
+Their own worktree to write in, and this Mac's own ports, where the pages served for them are: no internet, none of Tyler's connected accounts, app tools, sign-ins or keys (`codexCommand` in `sweep.ts`). They can still read files on the Mac, so every report is read before it is pushed. A local service that fetches web pages, such as Firecrawl, would be a way out to the web; they are given only Ore's own test libraries to read, no strangers' pages.
 
 ## Running it
 
 From a worktree of this branch on the Mac: `bun run sweep docs/reviews/2026-12-30-astra-swarm/hunt --only data,state,day`. Results are in `codex-out/<area>/report.md`.
+
+A checker and a fixer get the library their findings were hunted on: `checker-big`, `fixer-intl` and so on.
