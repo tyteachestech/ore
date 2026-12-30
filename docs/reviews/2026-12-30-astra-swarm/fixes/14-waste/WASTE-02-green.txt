@@ -1,0 +1,15 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/core/test/source-exercise-list.test.ts:
+(pass) cards --item reads only this source's warm files and keeps list order and filters [87.08ms]
+(pass) source membership retries a temporarily unreadable exercise even with the same stamp [46.99ms]
+(pass) a changed phone disk stamp moves a same-size exercise between sources [46.66ms]
+(pass) membership without a file stamp is rebuilt from the exercise [18.29ms]
+(pass) a busy original leaves the copy visible only for reading (warm) [92.57ms]
+(pass) a busy original leaves the copy visible only for reading (cold) [76.53ms]
+(pass) a failed stat cannot hide an exercise the ordinary list can still read [43.38ms]
+
+ 7 pass
+ 0 fail
+ 24 expect() calls
+Ran 7 tests across 1 file. [470.00ms]

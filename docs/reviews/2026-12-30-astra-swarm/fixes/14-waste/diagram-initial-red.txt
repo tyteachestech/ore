@@ -1,0 +1,47 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/diagram-read.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+48 |         expect(opened).toEqual([]);
+49 |         fresh("Current");
+50 |         await Bun.sleep(0);
+51 |       }
+52 |       expect(drawing.textContent).toContain("Current");
+53 |       expect(opened).toEqual(["Current"]);
+                          ^
+error: expect(received).toEqual(expected)
+
+  [
+-   "Current",
++   "Earlier",
+  ]
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/apps/desktop/test/diagram-read.test.tsx:53:22)
+(fail) a closed note's late read cannot replace the drawing its preview opens [37.00ms]
+43 |       await Bun.sleep(0);
+44 |       old("Earlier");
+45 |       await Bun.sleep(0);
+46 |       drawing.click();
+47 |       if (early) {
+48 |         expect(opened).toEqual([]);
+                            ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   "Earlier",
++ ]
+
+- Expected  - 1
++ Received  + 3
+
+      at <anonymous> (~/Developer/ore-swarm-check/apps/desktop/test/diagram-read.test.tsx:48:24)
+(fail) a press while the new drawing loads waits for its own read [8.08ms]
+
+ 0 pass
+ 2 fail
+ 7 expect() calls
+Ran 2 tests across 1 file. [352.00ms]

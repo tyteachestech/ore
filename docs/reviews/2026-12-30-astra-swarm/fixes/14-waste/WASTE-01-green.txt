@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/diagram-read.test.tsx:
+(pass) a closed note's late read cannot replace the drawing its preview opens [358.86ms]
+(pass) a press while the new drawing loads waits for its own read [105.98ms]
+
+ 2 pass
+ 0 fail
+ 11 expect() calls
+Ran 2 tests across 1 file. [1.67s]

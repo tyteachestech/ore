@@ -1,0 +1,169 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/core/test/source-exercise-list.test.ts:
+32 |     const result = { expected: all.filter(c => c.item === item), cold, warm, filtered };
+33 |   `);
+34 |   expect(result.cold).toEqual(result.expected);
+35 |   expect(result.warm).toEqual(result.expected);
+36 |   expect(result.filtered).toMatchObject([{ id: card.meta.id }]);
+37 |   expect(reads).not.toContain(other.path);
+                         ^
+error: expect(received).not.toContain(expected)
+
+Expected to not contain: "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/cards/01MB4KHE7W6BEE5JAC9CQJS74C.md"
+Received: [ "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/.ore/retired.json",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/items/2026/trees-01MB4KHE7RDGWHEMHTAM5VRJYK/doc.md",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/cards/01MB4KHE7VY0S889GCJKV65MQ7.md",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/cards/01MB4KHE7W6BEE5JAC9CQJS74C.md",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/cards/01MB4KHE7W6BEE5JAC9CQJS74D.md",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/.ore/retired.json",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/items/2026/trees-01MB4KHE7RDGWHEMHTAM5VRJYK/doc.md",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/cards/01MB4KHE7VY0S889GCJKV65MQ7.md",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/cards/01MB4KHE7W6BEE5JAC9CQJS74C.md",
+  "/var/folders/qr/_d8z8h5s3n98tfrll_52rcw80000gn/T/ore-test-runs/58236-ursGo0/ore-test-tg0xWv/cards/01MB4KHE7W6BEE5JAC9CQJS74D.md"
+]
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/source-exercise-list.test.ts:37:21)
+(fail) cards --item reads only this source's warm files and keeps list order and filters [148.22ms]
+49 |     const ids = () => listCards(lib, "${a}").map(c => c.meta.id);
+50 |     const first = ids();
+51 |     busy = false;
+52 |     const result = [first, ids()];
+53 |   `);
+54 |   expect(result).toEqual([[], [card.meta.id]]);
+                      ^
+error: expect(received).toEqual(expected)
+
+  [
+    [],
+-   [
+-     "01MB4KHEB71BKJKCQ06JPBK1Y8",
+-   ],
++   [],
+  ]
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/source-exercise-list.test.ts:54:18)
+(fail) source membership retries a temporarily unreadable exercise even with the same stamp [54.17ms]
+68 |     const before = ids("${a}");
+69 |     fs.writeFileSync(path, read(path, "utf8").replace("${a}", "${b}"));
+70 |     diskStamp = "phone:2";
+71 |     const result = [before, ids("${b}"), ids("${a}")];
+72 |   `);
+73 |   expect(result).toEqual([[card.meta.id], [card.meta.id], []]);
+                      ^
+error: expect(received).toEqual(expected)
+
+  [
+    [
+      "01MB4KHECZQ178PGMWNG7RYGYT",
+    ],
++   [],
+    [
+      "01MB4KHECZQ178PGMWNG7RYGYT",
+    ],
+-   [],
+  ]
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/source-exercise-list.test.ts:73:18)
+(fail) a changed phone disk stamp moves a same-size exercise between sources [49.65ms]
+76 | test("membership without a file stamp is rebuilt from the exercise", async () => {
+77 |   const { lib, a, b, card } = await pair();
+78 |   const { mtimeMs, ctimeMs, size } = statSync(card.path);
+79 |   const old = { path: card.path, mtime: mtimeMs, ctime: ctimeMs, size, meta: { id: card.meta.id, item: b } };
+80 |   writeFileSync(join(lib.root, ".index", "cards-by-source.json"), JSON.stringify({ version: 1, files: [old] }));
+81 |   expect(listCards(lib, a).map(c => c.meta.id)).toEqual([card.meta.id]);
+                                                     ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "01MB4KHEEHVVFVFB0CJFV7Z33Y",
+- ]
++ []
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/source-exercise-list.test.ts:81:49)
+(fail) membership without a file stamp is rebuilt from the exercise [18.75ms]
+103 |     const scoped = listCards(lib, item, { readOnly: true }).map(c => c.meta.id);
+104 |     const filed = await fileItemSkills(lib, item, ["habits"]).then(() => true, e => e.message);
+105 |     busy = false;
+106 |     const result = { visible, scoped, filed, recovered: await shown() };
+107 |   `);
+108 |   expect(result).toEqual({ visible: [card.meta.id], scoped: [card.meta.id], filed: warm ? true : expect.stringContaining("original exercise"), recovered: [] });
+                       ^
+error: expect(received).toEqual(expected)
+
+  {
+    "filed": true,
+    "recovered": [],
+-   "scoped": [
+-     "01MB4KHEF273Y1GQKEDFP2P7V2",
+-   ],
++   "scoped": [],
+    "visible": [
+      "01MB4KHEF273Y1GQKEDFP2P7V2",
+    ],
+  }
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/source-exercise-list.test.ts:108:18)
+(fail) a busy original leaves the copy visible only for reading (warm) [89.98ms]
+103 |     const scoped = listCards(lib, item, { readOnly: true }).map(c => c.meta.id);
+104 |     const filed = await fileItemSkills(lib, item, ["habits"]).then(() => true, e => e.message);
+105 |     busy = false;
+106 |     const result = { visible, scoped, filed, recovered: await shown() };
+107 |   `);
+108 |   expect(result).toEqual({ visible: [card.meta.id], scoped: [card.meta.id], filed: warm ? true : expect.stringContaining("original exercise"), recovered: [] });
+                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "filed": StringContaining "original exercise",
++   "filed": true,
+    "recovered": [],
+    "scoped": [
+      "01MB4KHEHYGNMCCEG35E5QC0JE",
+    ],
+    "visible": [
+      "01MB4KHEHYGNMCCEG35E5QC0JE",
+    ],
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/source-exercise-list.test.ts:108:18)
+(fail) a busy original leaves the copy visible only for reading (cold) [91.74ms]
+117 |       return stat(p, ...args);
+118 |     }}));
+119 |     const { listCards } = await import(core + "cards.ts");
+120 |     const result = listCards(lib, "${a}", { readOnly: true }).map(c => c.meta.id);
+121 |   `);
+122 |   expect(result).toEqual([card.meta.id]);
+                       ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "01MB4KHEMQSEJ7HQQB8R00XFWN",
+- ]
++ []
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/source-exercise-list.test.ts:122:18)
+(fail) a failed stat cannot hide an exercise the ordinary list can still read [43.68ms]
+
+ 0 pass
+ 7 fail
+ 22 expect() calls
+Ran 7 tests across 1 file. [594.00ms]

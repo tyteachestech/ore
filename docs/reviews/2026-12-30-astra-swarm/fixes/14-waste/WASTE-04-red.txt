@@ -1,0 +1,64 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/core/test/skill-stats-work.test.ts:
+32 |     fs.writeFileSync(note, "watershed");
+33 |     busy = true;
+34 |     const result = { healthy, one: await stats("learning"), all: await stats(), unknown: await stats("unknown") };
+35 |   `);
+36 |   expect(result.healthy).toMatchObject([{ skill: "learning", shown: { used: 1 } }]);
+37 |   expect(result.one).toEqual(result.healthy);
+                          ^
+error: expect(received).toEqual(expected)
+
+- [
+-   {
+-     "cards_live": 0,
+-     "items_live": 0,
+-     "items_read": 0,
+-     "name": "Learning",
+-     "priority": "P1",
+-     "retention": null,
+-     "retention_n": 0,
+-     "retention_no_note": null,
+-     "retention_no_note_n": 0,
+-     "retention_own_words": null,
+-     "retention_own_words_n": 0,
+-     "reviews": 0,
+-     "session_starts": 0,
+-     "shown": {
+-       "applied": 0,
+-       "explained": 0,
+-       "habit": 1,
+-       "history": [],
+-       "used": 1,
+-     },
+-     "skill": "learning",
+-     "strength": {
+-       "depth": 0,
+-       "explain": [],
+-       "growing": 0,
+-       "level": 0,
+-       "mended": 0,
+-       "new": 0,
+-       "next_level_at": 5,
+-       "peak": 0,
+-       "polished": 0,
+-       "ready": 0,
+-       "ready_today": 0,
+-       "solid": 0,
+-       "win_back": 0,
+-     },
+-   },
+- ]
++ "note busy"
+
+- Expected  - 40
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/packages/core/test/skill-stats-work.test.ts:37:22)
+(fail) one skill's stats survive a busy unrelated note and the next search sees its edits [109.58ms]
+
+ 0 pass
+ 1 fail
+ 5 expect() calls
+Ran 1 test across 1 file. [175.00ms]

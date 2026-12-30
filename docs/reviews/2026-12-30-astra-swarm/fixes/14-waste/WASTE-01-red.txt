@@ -1,0 +1,48 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/diagram-read.test.tsx:
+43 |           expect(opened).toEqual([]);
+44 |           fresh("Current");
+45 |           await Bun.sleep(0);
+46 |         }
+47 |         expect(drawing.textContent).toContain("Current");
+48 |         expect(opened).toEqual(["Current"]);
+                            ^
+error: expect(received).toEqual(expected)
+
+  [
+-   "Current",
++   "Earlier",
+  ]
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/apps/desktop/test/diagram-read.test.tsx:48:24)
+      at async withRoot (~/Developer/ore-swarm-check/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a closed note's late read cannot replace the drawing its preview opens [457.88ms]
+38 |         old("Earlier");
+39 |         await Bun.sleep(0);
+40 |         if (early) drawing.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter" }) as unknown as Event);
+41 |         else drawing.click();
+42 |         if (early) {
+43 |           expect(opened).toEqual([]);
+                              ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   "Earlier",
++ ]
+
+- Expected  - 1
++ Received  + 3
+
+      at <anonymous> (~/Developer/ore-swarm-check/apps/desktop/test/diagram-read.test.tsx:43:26)
+      at async withRoot (~/Developer/ore-swarm-check/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a press while the new drawing loads waits for its own read [56.06ms]
+
+ 0 pass
+ 2 fail
+ 7 expect() calls
+Ran 2 tests across 1 file. [1231.00ms]

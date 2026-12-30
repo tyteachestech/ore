@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/feed-poll.test.tsx:
+(pass) a late Feed opening cannot start polling after close, but a new visit can [24.74ms]
+(pass) a late Feed refresh cannot start polling after close, but a new visit can [7.92ms]
+
+ 2 pass
+ 0 fail
+ 12 expect() calls
+Ran 2 tests across 1 file. [229.00ms]

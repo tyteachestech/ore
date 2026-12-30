@@ -1,0 +1,38 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/feed-poll.test.tsx:
+39 |       if (refresh) await act(async () => checkOut.current!());
+40 |       expect(calls.at(-1)).toBe(refresh ? "feed --refresh" : "feed");
+41 |       await act(async () => root.render(null));
+42 |       teaching = true;
+43 |       await act(async () => held.resolve());
+44 |       expect(timers.size).toBe(0);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/apps/desktop/test/feed-poll.test.tsx:44:27)
+      at async withRoot (~/Developer/ore-swarm-check/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a late Feed opening cannot start polling after close, but a new visit can [23.43ms]
+39 |       if (refresh) await act(async () => checkOut.current!());
+40 |       expect(calls.at(-1)).toBe(refresh ? "feed --refresh" : "feed");
+41 |       await act(async () => root.render(null));
+42 |       teaching = true;
+43 |       await act(async () => held.resolve());
+44 |       expect(timers.size).toBe(0);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (~/Developer/ore-swarm-check/apps/desktop/test/feed-poll.test.tsx:44:27)
+      at async withRoot (~/Developer/ore-swarm-check/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a late Feed refresh cannot start polling after close, but a new visit can [9.90ms]
+
+ 0 pass
+ 2 fail
+ 6 expect() calls
+Ran 2 tests across 1 file. [436.00ms]

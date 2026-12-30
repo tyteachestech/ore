@@ -1,0 +1,28 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/appearance-start.test.ts:
+10 |     const calls: string[] = [];
+11 |     run(phone, () => calls.push("appearance"), (event: string) => calls.push(event));
+12 |     return calls;
+13 |   };
+14 |   expect(start(true)).toEqual(["appearance", "pointerdown"]);
+15 |   expect(start(false)).toEqual([]);
+                            ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   "appearance",
++   "pointerdown",
++ ]
+
+- Expected  - 1
++ Received  + 4
+
+      at <anonymous> (~/Developer/ore-swarm-check/apps/desktop/test/appearance-start.test.ts:15:24)
+(fail) only the phone starts appearance polling and listens for the first touch [0.59ms]
+
+ 0 pass
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [41.00ms]

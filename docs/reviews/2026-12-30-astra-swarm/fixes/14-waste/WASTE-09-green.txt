@@ -1,0 +1,9 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/appearance-start.test.ts:
+(pass) only the phone starts appearance polling and listens for the first touch [0.46ms]
+
+ 1 pass
+ 0 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [100.00ms]
