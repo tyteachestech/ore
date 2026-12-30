@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
 // Runs a Codex sweep on the Mac: `bun run sweep <sweep folder> [--only a,b] [--dry-run]`, from a worktree.
-// The folder holds sweep.json ({ "testers": [{ "name": "firstrun", "seed": "init" | "seed" | "intl" | "big" | "stress", "scale"?: 5, "from"?: "<library folder>" }],
+// The folder holds sweep.json ({ "testers": [{ "name": "firstrun", "seed": "init" | "seed" | "intl" | "big" | "stress" | "none", "scale"?: 5, "from"?: "<library folder>" }],
+// "codex"?: { "model": "gpt-6.3-astra", "model_reasoning_effort": "high", … }: the model, and any other Codex setting,
 // "bridge"?: { "ORE_MOCK_REAL_AI": "1", … } }: the bridge's settings, so a preamble's "AI is real" is the folder's, not the shell's),
-// an optional preamble.md and a <name>-prompt.md per tester. In those, {{mac}} {{bridge}} {{phone}} {{webkit}}
+// A tester with seed "none" reads code and runs small scripts: it gets no library, page, bridge or browser.
+// Also an optional preamble.md and a <name>-prompt.md per tester. In those, {{mac}} {{bridge}} {{phone}} {{webkit}}
 // {{library}} {{phoneLibrary}} {{out}} become this run's ports and folders. For each tester it seeds a scratch
 // library and a phone copy, serves the release build under its CSP with a bridge, serves the phone build, and starts
 // Codex once the Mac load check passes (mac-load.ts: at most three testers, each two minutes after the last, a big library alone). It stops each
@@ -16,7 +18,7 @@ import { check, clean, killTree, MAX_TESTERS } from "./mac-load";
 
 /** `from` (a library folder) is copied as the tester's library in place of a seed: an older Ore's library, a real one's copy. */
 /** The seeds are the kept test libraries (docs/guides/test-libraries.md). */
-export type Tester = { name: string; seed: "init" | "seed" | "intl" | "big" | "stress"; scale?: number; from?: string };
+export type Tester = { name: string; seed: "init" | "seed" | "intl" | "big" | "stress" | "none"; scale?: number; from?: string };
 export type Ports = { mac: number; bridge: number; phone: number };
 
 /** A tester's library copied from `from`, in place of whatever an earlier run left at `lib` (`cp -R` into a folder
@@ -28,6 +30,13 @@ export async function copyLibrary(from: string, lib: string) {
 
 /** How a tester's library is made, as the plan says it: a folder it is copied from, or its seed. */
 export const seedLabel = (t: Tester) => (t.from ? `from ${t.from}` : `seed ${t.seed}${t.scale ? ` ×${t.scale}` : ""}`);
+
+/** The command that starts a tester, before its prompt. `settings` is sweep.json's `codex`. */
+export function codexCommand(settings: Record<string, string | number | boolean>, root: string): string[] {
+  const { model, ...rest } = { model: "gpt-6.3-astra", model_reasoning_effort: "high", ...settings };
+  return ["codex", "exec", "-m", String(model), ...Object.entries(rest).flatMap(([k, v]) => ["-c", `${k}=${v}`]),
+    "-c", "sandbox_workspace_write.network_access=true", "--sandbox", "workspace-write", "-C", root];
+}
 
 // Ports WebKit refuses to load (the Fetch standard's "bad ports"; 1723 cost sweep 4 a restart of its setup).
 const BAD = new Set([1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103,
@@ -130,16 +139,30 @@ async function main() {
   };
   console.log("install and build…");
   run(["bun", "install"], "install.log");
-  run(["bun", "run", "--cwd", "apps/desktop", "build"], "build.log");
-  start(["node", "-e", `require("playwright").webkit.launchServer({ port: ${webkit}, host: "::1", wsPath: "/" }).then(s => console.log(s.wsEndpoint()))`], "webkit.log");
+  const pages = testers.some((t) => t.seed !== "none");
+  if (pages) run(["bun", "run", "--cwd", "apps/desktop", "build"], "build.log");
+  if (pages) start(["node", "-e", `require("playwright").webkit.launchServer({ port: ${webkit}, host: "::1", wsPath: "/" }).then(s => console.log(s.wsEndpoint()))`], "webkit.log");
 
   const conf = JSON.parse(readFileSync(join(root, "apps/desktop/src-tauri/tauri.conf.json"), "utf8"));
   const cspFor = (bridge: number) => ["connect-src", "img-src", "media-src"]
     .reduce((csp: string, d) => csp.replace(`${d} 'self'`, `${d} 'self' http://localhost:${bridge}`), conf.app.security.csp);
 
+  const ask = async (t: Tester) => {
+    const prompt = join(out, `${t.name}-prompt.md`);
+    writeFileSync(prompt, prompts.get(t.name)!);
+    console.log(`${t.name} started ${new Date().toTimeString().slice(0, 8)}`);
+    // SWEEP_CODEX (a shell command, the prompt as $1) stands in for Codex when checking the runner itself.
+    const fake = process.env.SWEEP_CODEX;
+    const codex = fake ? ["sh", "-c", fake, "sweep"] : codexCommand(sweep.codex ?? {}, root);
+    const c = Bun.spawn([...codex, readFileSync(prompt, "utf8")], { cwd: root, stdin: "ignore", stdout: Bun.file(join(out, `${t.name}.log`)), stderr: Bun.file(join(out, `${t.name}.err.log`)) });
+    children.push(c);
+    return await c.exited;
+  };
+
   const tester = async (t: Tester) => {
     const p = plan.get(t.name)!, lib = join(libs, t.name), mock = "apps/desktop/scripts/mock";
     mkdirSync(join(out, t.name), { recursive: true });
+    if (t.seed === "none") return ask(t);
     // Awaited, not spawnSync: a big seed takes minutes, and the other tester's Mac page is served from this process.
     if (t.from) await copyLibrary(resolve(folder, t.from), lib);
     else {
@@ -164,16 +187,7 @@ async function main() {
     try {
       await up(`http://localhost:${p.mac}/`);
       await up(`http://localhost:${p.phone}/src/main.tsx`);
-      const prompt = join(out, `${t.name}-prompt.md`);
-      writeFileSync(prompt, prompts.get(t.name)!);
-      console.log(`${t.name} started ${new Date().toTimeString().slice(0, 8)}`);
-      // SWEEP_CODEX (a shell command, the prompt as $1) stands in for Codex when checking the runner itself.
-      const fake = process.env.SWEEP_CODEX;
-      const codex = fake ? ["sh", "-c", fake, "sweep"] : ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=high",
-        "-c", "sandbox_workspace_write.network_access=true", "--sandbox", "workspace-write", "-C", root];
-      const c = Bun.spawn([...codex, readFileSync(prompt, "utf8")], { cwd: root, stdin: "ignore", stdout: Bun.file(join(out, `${t.name}.log`)), stderr: Bun.file(join(out, `${t.name}.err.log`)) });
-      children.push(c);
-      return await c.exited;
+      return await ask(t);
     } finally {
       mac.stop(true);
       killTree(bridge.pid);

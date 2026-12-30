@@ -1,0 +1,2 @@
+## Your area: state
+What the app holds in memory agrees with what is on disk. Parts: `store.ts`, `change.ts` and `reads.ts` (a read landing after a write, two changes at once, one that fails); `review-session.ts`, `review-drafts.ts` and Undo in Review; `highlights.ts` and the Reader's marks; Home's path and the skill page, both rebuilt in the last three days. Drive the headless modules with random orders of actions, delays and failures, and compare with a fresh read after each run.

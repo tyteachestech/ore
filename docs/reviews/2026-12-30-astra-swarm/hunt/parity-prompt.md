@@ -1,0 +1,2 @@
+## Your area: iPhone against the Mac
+Tyler's rule: the phone matches the Mac wherever it can, and a gap is a fix. Parts: each screen's actions and menus (`src/phone` and the shared screens' phone branches) against the Mac's; what each does on failure, when empty and while waiting; the last two weeks of Mac changes, one by one, and whether the phone got them; words and names. Prove a gap with both code paths. Leave out what the phone can't do and what a decision keeps apart (name it).
