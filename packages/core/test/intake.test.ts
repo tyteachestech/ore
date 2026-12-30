@@ -1,4 +1,4 @@
-import { FEED_REFUSAL, feedAddress } from "../src/feed-link.ts";
+import { FEED_REFUSAL, feedAddress, isFeedText } from "../src/feed-link.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1682,12 +1682,14 @@ describe("import coverage: web pages", () => {
   });
 
   test("F-new-add-feed-wait: a feed named by nothing but its own text is refused as a feed, which is what makes Add follow it", async () => {
-    for (const xml of ['<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Notes</atom:title></atom:feed>', '<?xml version="1.0"?><?xml-stylesheet href="s.xsl"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"></rdf:RDF>']) {
+    for (const xml of ['<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Notes</atom:title></atom:feed>', '<?xml version="1.0"?><?xml-stylesheet href="s.xsl"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"></rdf:RDF>']) {
       globalThis.fetch = (async () => new Response(xml, { headers: { "content-type": "application/xml" } })) as unknown as typeof fetch;
       await expect(addSource(await tempLibrary(), "https://streams.example.org/latest")).rejects.toThrow(FEED_REFUSAL);
     }
+    // RDF that isn't RSS (a vocabulary) is no feed.
+    expect(isFeedText('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:owl="http://www.w3.org/2002/07/owl#"></rdf:RDF>')).toBe(false);
     // One whose server turned Ore away is asked again as a feed when its address reads as one.
-    for (const url of ["https://www.youtube.com/feeds/videos.xml?playlist_id=PL1", "https://keep.md/api/x-rss/someone", "https://a.example/feed", "https://feeds.example.com/show", "https://a.example/index.xml"]) expect({ url, feed: feedAddress(url) }).toEqual({ url, feed: true });
+    for (const url of ["https://www.youtube.com/feeds/videos.xml?playlist_id=PL1", "https://keep.md/api/x-rss/someone", "https://a.example/feed", "https://feeds.example.com/show", "https://a.example/index.xml", "https://a.example/?feed=rss2", "https://a.example/?format=rss&n=1", "https://a.example/rss2", "https://a.example/feed#new", "https://a.example/index.rdf"]) expect({ url, feed: feedAddress(url) }).toEqual({ url, feed: true });
     for (const url of ["https://a.example/how-to-feed-a-cat", "https://a.example/feedback/2", "https://atomic.example.com/rssi"]) expect({ url, feed: feedAddress(url) }).toEqual({ url, feed: false });
   });
 
