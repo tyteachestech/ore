@@ -618,7 +618,7 @@ function hiddenLabels(document: Document) {
   const text = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
   const hidden = [...document.querySelectorAll(".visually-hidden, .sr-only")];
   const shown = new Set(hidden.some((e) => text(e).length > 80) ? [...document.querySelectorAll("p, div")].filter((e) => !hidden.some((h) => h.contains(e) || e.contains(h))).map(text) : []);
-  for (const e of hidden) if (/^(?:image|photo|picture|figure|media|caption|body)s?:?$/i.test(text(e)) || (text(e).length > 80 && shown.has(text(e)))) e.remove();
+  for (const e of hidden) if (/^(?:(?:image|photo|picture|figure|media|caption|body)s?|(?:image|photo|picture|figure|media|video) caption)[:,]?$/i.test(text(e)) || (text(e).length > 80 && shown.has(text(e)))) e.remove();
 }
 
 /** A "Further reading" list whose entries are headings that are links: the reader takes the link off a heading, so each is a line. */
@@ -1487,6 +1487,95 @@ function figureLinks(doc: Document) {
   for (const img of doc.querySelectorAll("img[src-large]")) img.setAttribute("src", img.getAttribute("src-large")!);
   for (const a of doc.querySelectorAll("figure a[href], a.mw-file-description, a.figpopup")) {
     if (a.querySelector("img") && !a.textContent?.trim() && !a.closest("figcaption")) a.replaceWith(...a.childNodes);
+  }
+}
+
+/** Hidden by its own markup (a chart's dark or phone twin). */
+const hiddenBox = (e: Element) => e.hasAttribute("hidden") || /display\s*:\s*none/i.test(e.getAttribute("style") ?? "") || /(?:^|\s)(?:hidden|invisible)(?:\s|$)/.test(e.getAttribute("class") ?? "");
+
+/** What a figure says beside its picture and caption (a chart's own title, the table or list under it): the extractor keeps
+ *  only the picture and the caption, so such a figure is a plain box of its parts (ProPublica's comparisons). */
+function figureWords(doc: Document) {
+  const box = maker(doc);
+  const letters = (e: Element) => e.textContent!.trim().length;
+  const linked = (e: Element) => Array.from(e.querySelectorAll("a[href]")).reduce((n, a) => n + letters(a), 0) * 2 > letters(e);
+  for (const figure of doc.querySelectorAll("figure:not([class*='ltx_']):not(:has(figure))")) {
+    if (hiddenBox(figure)) continue;
+    // The extractor takes a caption's inner box for one of the page's own, and may leave it out as links to share (BBC).
+    for (const d of figure.querySelectorAll("figcaption div")) {
+      if (hiddenBox(d) || /share|social|sr-only|visually-hidden|screen-reader/i.test(d.getAttribute("class") ?? "")) continue;
+      if (d.querySelector("p, div, ul, ol")) d.replaceWith(...d.childNodes);
+      else d.replaceWith(Object.assign(box("p"), { innerHTML: d.innerHTML }));
+    }
+    // An opening picture boxed with its credit's link was a badge to it, and went. One the page hides (its dark twin) stays hidden.
+    for (const d of figure.querySelectorAll("div:has(img):has(a[href])")) {
+      if (!hiddenBox(d)) d.replaceWith(...d.childNodes);
+    }
+    const not = [...figure.querySelectorAll("figcaption, [class*='caption' i], [class*='credit' i], noscript, table:has(img), button, .sr-only, .visually-hidden, .screen-reader-text")];
+    const own = (e: Element) => letters(e) > 0 && !e.querySelector("img, picture") && !linked(e) && !not.some((x) => x.contains(e) || (e.contains(x) && letters(x) === letters(e)));
+    if (!figure.querySelector("img, picture") || !Array.from(figure.querySelectorAll("h2, h3, h4, h5, h6, p, ul, ol, dl, table, pre, blockquote")).some(own)) continue;
+    const parts = box("div");
+    if (figure.id) parts.id = figure.id;
+    parts.append(...figure.childNodes);
+    // Its links to share it, its buttons and what only a screen reader is told; a word that is all a table's cell has stays.
+    for (const e of parts.querySelectorAll("button, [class*='share' i], [class*='social' i], .sr-only, .visually-hidden, .screen-reader-text")) {
+      if (!e.closest("td, th") && !e.querySelector("img, picture, table") && (/\b(?:sr-only|visually-hidden|screen-reader-text)\b/.test(e.getAttribute("class") ?? "") || e.tagName === "BUTTON" || linked(e))) e.remove();
+    }
+    // A picture only a page without scripts shows, when it is the one there is.
+    if (!parts.querySelector("img:not(noscript img)")) for (const n of parts.querySelectorAll("noscript:has(img)")) n.replaceWith(...n.childNodes);
+    for (const c of parts.querySelectorAll("figcaption")) {
+      const p = box(c.querySelector("p, ul, ol") ? "div" : "p");
+      p.append(...c.childNodes);
+      c.replaceWith(p);
+    }
+    figure.replaceWith(parts);
+  }
+}
+
+/** A heading inside the link to itself (`<a class="anchor" href="#x"><h2>`): the extractor takes such a link for the sign
+ *  beside a heading, and the heading went with it (fasterthanli.me). One that leads elsewhere on the page is a contents card. */
+function linkedHeads(doc: Document) {
+  for (const a of doc.querySelectorAll('a[href^="#"]')) {
+    const head = a.querySelector("h1, h2, h3, h4, h5, h6");
+    if (!head) continue;
+    const place = doc.getElementById(a.getAttribute("href")!.slice(1));
+    if (place ? !a.contains(place) : !/anchor|permalink/i.test(a.getAttribute("class") ?? "")) continue;
+    if (a.id && !head.id) head.id = a.id;
+    a.replaceWith(...a.childNodes);
+  }
+}
+
+/** What an editor shows on hovering a word of code (Twoslash: the docs of Svelte, Vue, Shiki, ArkType), sent inside the code
+ *  itself: `let message` read "let messagelet message: string". */
+function codeHovers(doc: Document) {
+  for (const e of doc.querySelectorAll("pre :is(.twoslash-popover, .twoslash-popup-container, .twoslash-floating)")) {
+    // An answer the lesson keeps open under its line (`^?`) is part of it.
+    if (!/query/.test(e.getAttribute("class")!) && !e.closest('[class*="twoslash-query"]')) e.remove();
+  }
+}
+
+/** A picture hidden only on paper (`print-mode-invisible`, `print:hidden`) is on the page; the extractor reads the class as hidden. */
+function printHidden(doc: Document) {
+  for (const e of doc.querySelectorAll('picture[class*="print"], img[class*="print"], figure[class*="print"]')) e.setAttribute("class", e.getAttribute("class")!.split(/\s+/).filter((c) => !/^print[\w:-]*(?:invisible|hidden|none)$/i.test(c)).join(" "));
+}
+
+const SITES_OWN = /^(?:about (?:the )?(?:author|us|me)|tags|related|share|contact(?: us)?|visit us|find us|follow us|comments|newsletter)$/i;
+
+/** An article's last section, when its parts are short: the extractor takes them for a sign-up box, and a guide that ends in
+ *  lists lost its last chapter (sqlstyle.guide). A section with sections of its own and nothing to press is the article's,
+ *  and code in its headings says so; the site's boxes (its tags, a line on the author, an address) stand side by side. */
+function lastSections(doc: Document) {
+  const words = (e: Element) => (e.textContent!.match(/\S+/g) ?? []).length;
+  const press = "a[href], button, input, form, iframe";
+  for (const parent of new Set(Array.from(doc.querySelectorAll("h2, h3, h4, h5, h6"), (h) => h.parentElement!))) {
+    const heads: Element[] = [];
+    for (let e = parent.lastElementChild; e && words(e) <= 25 && !e.matches(`hr, ${press}`) && !e.querySelector(press); e = e.previousElementSibling) if (/^H[2-6]$/.test(e.tagName) && e.textContent!.trim()) heads.unshift(e);
+    if (words(parent) < 300) continue;
+    let top = "";
+    for (const [i, h] of heads.entries()) {
+      if (!top || h.tagName <= top) top = heads[i + 1] && heads[i + 1]!.tagName > h.tagName && !SITES_OWN.test(h.textContent!.trim()) ? h.tagName : "";
+      if (top) h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
+    }
   }
 }
 
@@ -2794,6 +2883,10 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     katexMath(document as unknown as Document);
     paperMath(document as unknown as Document);
     figureLinks(document as unknown as Document);
+    printHidden(document as unknown as Document);
+    figureWords(document as unknown as Document);
+    linkedHeads(document as unknown as Document);
+    codeHovers(document as unknown as Document);
     headingBreaks(document as unknown as Document);
     wikiMath(document as unknown as Document);
     pandocMath(document as unknown as Document);
@@ -2834,6 +2927,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const letters = (e: Element) => e.textContent!.replace(/\s+/g, "").length;
       if (links.length > 2 && Array.from(links).reduce((n, a) => n + letters(a), 0) * 2 < letters(list)) (links[0]!.closest("sup") ?? links[0]!).before(Object.assign(document.createElement("code"), { textContent: POINT }));
     }
+    lastSections(document as unknown as Document);
     // A figure's picture in a span (OpenStax, arXiv): the extractor sets its description under it as a caption, a line the page doesn't show.
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });

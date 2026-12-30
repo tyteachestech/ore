@@ -170,6 +170,84 @@ describe("import coverage: web pages", () => {
     expect([...d.markdown.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])).toEqual(["Pie chart", "Donut chart", "Sunburst chart", "Rose chart"]);
   });
 
+  // Found reading 70 fresh pages (Astra swarm, 2026-12-30): each part sits in a box the extractor takes for something else.
+  describe("parts of an article in odd boxes", () => {
+    const read = () => htmlToDoc(web("parts-in-odd-boxes.html"), "https://rivers.example/gauge/");
+    const heads = async () => (await read()).markdown.match(/^#+ .*/gm);
+    test("a heading inside the link to itself stays", async () => {
+      expect(await heads()).toEqual(expect.arrayContaining(["## The staff", "## Recording gauges", "## From height to flow"]));
+    });
+    test("an article that ends in short lists keeps its last sections", async () => {
+      const { markdown } = await read();
+      expect(markdown).toEndWith("## Units to use\n\nAny gauge can be read with these.\n\n### For the height\n\n- Centimetres\n- Metres\n\n### For the flow\n\n- Cubic metres a second\n- Litres a second\n");
+    });
+    test("a sign-up box after an article still goes", async () => {
+      const page = web("parts-in-odd-boxes.html").replace(/<h2 id="units">[\s\S]*<\/ul>/, "<h2>Stay by the river</h2><p>One letter a month.</p><p><a href='/join'>Join us</a></p>");
+      expect((await htmlToDoc(page, "https://rivers.example/gauge/")).markdown).not.toContain("Stay by the river");
+    });
+    // What the fixes above must leave as it was (the review of #1013): the same page, with one part put in.
+    const withPart = async (part: string, at: "middle" | "end" = "middle") => {
+      const page = web("parts-in-odd-boxes.html");
+      return (await htmlToDoc(at === "end" ? page.replace(/<h2 id="units">[\s\S]*<\/ul>/, part) : page.replace('<a id="recording"', `${part}<a id="recording"`), "https://rivers.example/gauge/")).markdown;
+    };
+    test("the site's own boxes at the end still go", async () => {
+      for (const end of [
+        "<h2>Stay by the river</h2><p>One letter a month.</p><div><form><input><button>Join</button></form></div>",
+        "<h3>Tags</h3><ul><li>rivers</li><li>gauges</li></ul>",
+        "<h3>About the author</h3><p>Ana Ruiz writes on rivers.</p>",
+        "<h3>Contact</h3><p>1 River Road</p><h3>Opening hours</h3><p>Nine to five</p>",
+        "<h2>Visit us</h2><h3>Address</h3><p>1 River Road</p><h3>Hours</h3><p>Nine to five</p>",
+      ]) expect(await withPart(end, "end")).toEndWith("so a wave from a passing boat does not reach it.\n");
+    });
+    test("cards that lead to the page's own sections are not sections", async () => {
+      expect(await withPart('<div class="cards"><a class="anchor-card" href="#recording"><h3>Recording gauges</h3><p>A pen and a float</p></a><a class="anchor-card" href="#flow"><h3>From height to flow</h3><p>How to draw the curve</p></a></div>')).not.toContain("### From height to flow");
+      expect(await withPart('<a href="#top"><h3>Back to the top</h3></a>')).toBe(await withPart('<a href="#top"><b></b></a>'));
+    });
+    test("a figure's hidden twin, share links and boxed credit stay as they were", async () => {
+      expect(await withPart('<figure><div style="display:none"><img src="/phone.png" alt="Small"></div><div><img src="/desk.png" alt="Large"></div><figcaption>The flow</figcaption></figure>')).not.toContain("![Small]");
+      const shared = await withPart('<figure><img src="/weir.png" alt="A weir"><ul class="share"><li><a href="https://x.com/share">Tweet</a></li></ul><p class="sr-only">Open image in viewer</p><figcaption><div>The bridge in flood</div><div>Photo by Ana Ruiz</div></figcaption></figure>');
+      expect(shared).toMatch(/!\[A weir\]\([^)]+\)\n\nThe bridge in flood\n\nPhoto by Ana Ruiz\n/);
+      expect(shared).not.toContain("Tweet");
+    });
+    test("a figure's own parts stay whatever their class or the page's says, and a hidden figure stays hidden", async () => {
+      const own = '<img src="/weir.png" alt="A weir"><h3 class="market-share-title">Share of the water</h3><table><tr><th>Upper</th><td><span class="sr-only">Yes</span></td></tr><tr><th>Lower</th><td>No</td></tr></table><figcaption><div>By weir</div><div style="display:none">By weir, in full</div><div class="social-share"><a href="https://x.com/share">Tweet</a></div></figcaption>';
+      const page = web("parts-in-odd-boxes.html").replace("<body>", '<body class="has-social-share">').replace('<a id="recording"', `<figure>${own}</figure><a id="recording"`);
+      const { markdown } = await htmlToDoc(page, "https://rivers.example/gauge/");
+      expect(markdown).toMatch(/### Share of the water\n\n\| Upper \| Yes \|[\s\S]*\n\nBy weir\n/);
+      expect(markdown).not.toMatch(/in full|Tweet/);
+      expect(await withPart(`<figure style="display:none">${own}</figure>`)).not.toContain("Share of the water");
+    });
+    test("a type the lesson keeps open under its code stays (Twoslash's ^?)", async () => {
+      expect(await withPart('<pre class="twoslash"><code>const q = read();\n<span class="twoslash-meta-line twoslash-query-line"><span class="twoslash-popup-container">const q: number</span></span>\n</code></pre>')).toContain("const q: number");
+    });
+    test("a word only a screen reader says stays where it is all a cell has", async () => {
+      expect(await withPart('<table><tr><th>Lesson</th><th>Kind</th></tr><tr><td>One</td><td><svg></svg><span class="sr-only">Video</span></td></tr></table>')).toContain("| One | Video |");
+    });
+    test("a picture hidden only on paper, or boxed with its credit at the top, stays", async () => {
+      const { markdown } = await read();
+      expect(markdown).toContain("![A painted staff in the water](");
+      expect(markdown).toContain("![Notches in a bridge](");
+    });
+    test("a figure keeps its own title and table beside its picture and caption", async () => {
+      const { markdown } = await read();
+      expect(markdown).toMatch(/### Two gauges in one flood\n\n!\[The upper gauge\]\([^)]+\)\n\n\| Upper gauge \| 4 metres at noon \|\n\| --- \| --- \|\n\| Lower gauge \| 4 metres at dusk \|\n\nThe lower town had six hours of warning\./);
+    });
+    test("a caption in a box of its own is kept, without the label a screen reader says", async () => {
+      const { markdown } = await read();
+      expect(markdown).toContain("A page of the log shared on social media by the river's keepers");
+      expect(markdown).not.toContain("Image caption");
+    });
+    test("code leaves out what an editor shows on hover (Twoslash)", async () => {
+      expect((await read()).markdown).toContain("```js\nlet height = read();\n```");
+    });
+    test("WordPress's link to an author's other posts is no second author", () => {
+      expect(cleanAuthor("Ana Ruiz, View all posts by Ana Ruiz")).toBe("Ana Ruiz");
+      expect(cleanAuthor("View all posts by Ana Ruiz, Ben Lee")).toBe("Ana Ruiz, Ben Lee");
+      expect(cleanAuthor("Ana Ruiz (View all posts by Ana Ruiz)")).toBe("Ana Ruiz");
+      expect(cleanAuthor("Ana Ruiz | View all posts by Ana Ruiz, Bo Li, View all posts by Bo Li")).toBe("Ana Ruiz, Bo Li");
+    });
+  });
+
   // Google's blogs (Testing, Developers, Security) send the post inside <script type="text/template"> for the page's
   // script to draw, so only the comments under it were text: they were saved as the article (F1362).
   test("a post the page keeps in a script template is the article, not the comments under it (F1362)", async () => {
