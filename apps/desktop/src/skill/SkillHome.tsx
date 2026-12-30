@@ -257,6 +257,9 @@ export function SkillHome(d: SkillHomeProps) {
   // The large one waits for all it is chosen from: a second choice under his pointer is worse than a moment of none.
   const ready = d.first !== undefined && (!!d.toread || failed.sources) && (!!d.parts || failed.note) && !!d.recalls;
   const late = useLate(!ready, 300);
+  // Questions and the note wait for what stands over them, or they would move from under his press as it arrives; a slow read holds them back a second.
+  const slow = useLate(!d.toread || !d.questions, 1000);
+  const shelved = d.toread || failed.sources || slow, asked = d.questions || failed.questions || slow;
   const lead = ready ? leadOf({ first: d.first ?? null, toread, worth: d.onRecall && worth, failed: failed.sources }) : null;
   const now = readOn(toread);
   const reads = [...(now ? [now] : []), ...toread.filter((i) => i !== now)].slice(0, 5);
@@ -282,9 +285,8 @@ export function SkillHome(d: SkillHomeProps) {
       <Trying tries={d.tries} failed={failed.tries} onTry={d.onTry} onTries={d.onTries} menus={d.menus} />
       {/* With nothing here at all, the large one asks for the first source. */}
       {(reads.length > 0 || d.past > 0 || (lead?.kind !== "add" && lead?.kind !== "failed")) && <Shelf {...d} reads={d.toread && reads} failed={failed.sources} />}
-      {/* Each waits for what stands over it, or it would move from under his press as that arrives. */}
-      {(d.toread || failed.sources) && <Asking {...d} failed={failed.questions} />}
-      {(d.toread || failed.sources) && (d.questions || failed.questions) && <NotePage {...d} parts={shown} next={!lead || lead.kind === "recall" ? undefined : worth?.i} ready={!!d.parts} failed={failed.note} />}
+      {shelved && <Asking {...d} failed={failed.questions} />}
+      {shelved && asked && <NotePage {...d} parts={shown} next={!lead || lead.kind === "recall" ? undefined : worth?.i} ready={!!d.parts} failed={failed.note} />}
     </div>
   );
 }

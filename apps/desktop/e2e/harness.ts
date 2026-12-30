@@ -639,7 +639,7 @@ export async function toRead(page: Page) {
 export async function skillTab(page: Page, name: "Note" | "Reading" | "Questions" | "Tries") {
   await page.locator(".skill-page").waitFor();
   if (await page.locator(".desk-home").count()) await page.locator(".desk-home").click();
-  await settled(page);
+  await overviewUp(page);
   await page.locator(`.sh-name[data-to="${name}"]`).click();
 }
 /** The skill page is on this one of its pages: "home" is its overview. */
@@ -1068,13 +1068,13 @@ export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | 
 
 /** A skill's overview with its large item in place: it stands over the rest, so what is under it has stopped moving. A
  *  journey that holds a read back never gets one. */
-const settled = (page: Page) => page.locator(".sh-ask").waitFor({ timeout: 5000 }).catch(() => {});
+const overviewUp = (page: Page) => page.locator(".sh-ask").waitFor({ timeout: 5000 }).catch(() => {});
 
 /** On a skill's overview, opens one of its sheets by its name there: its sources or its questions. Answers the sheet,
  *  once it has slid up. */
 export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await slid(page);
-  await settled(page);
+  await overviewUp(page);
   await tap(page, page.locator(`.sh-name[data-to="${name}"]`));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
@@ -1085,7 +1085,7 @@ export async function skillSheet(page: Page, name: "Reading" | "Questions") {
 /** Opens a skill's Tries from its overview. */
 export async function phoneTries(page: Page) {
   await slid(page);
-  await settled(page);
+  await overviewUp(page);
   await tap(page, page.locator('.sh-name[data-to="Tries"]'));
   await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
 }
@@ -1093,7 +1093,7 @@ export async function phoneTries(page: Page) {
 /** Opens a skill's note from its overview, its words drawn. */
 export async function phoneNote(page: Page) {
   await slid(page);
-  await settled(page);
+  await overviewUp(page);
   await tap(page, page.locator('.sh-name[data-to="Note"]'));
   await page.locator(".phone-skill-note .ProseMirror").waitFor();
 }
