@@ -1152,8 +1152,10 @@ async function pdfMeta(doc: PdfDocument): Promise<{ title?: string; author?: str
   const author = info.Author?.trim() || [xmp ?? []].flat().map((a) => String(a).trim()).filter(Boolean).join(", ");
   // Printed to a file from Word or PowerPoint: a name in one word is the login of whoever printed it, unless page 1 says it too ("UNICEF").
   // So is one in small letters whatever made the file ("ongardie", on the Raft paper by Diego Ongaro).
-  const login = (/^Microsoft \w+ - /.test(info.Title ?? "") ? /^[\w.\\@-]+$/ : /^[a-z][a-z\d_-]+$/).test(author) &&
-    !(await doc.getPage(1).then((p) => p.getTextContent()).catch(() => null))?.items.some((i) => "str" in i && ` ${i.str.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, " ")} `.includes(` ${author.toLowerCase()} `));
+  const printed = /^Microsoft \w+ - /.test(info.Title ?? "");
+  const says = (line: string) => (printed ? line.split(/[^\p{L}\p{N}]+/u).includes(author) : line.toLowerCase().split(/[^\p{L}\p{N}_-]+/u).includes(author));
+  const login = (printed ? /^[\w.\\@-]+$/ : /^[a-z][a-z\d_-]+$/).test(author) &&
+    !(await doc.getPage(1).then((p) => p.getTextContent()).catch(() => null))?.items.some((i) => "str" in i && says(i.str));
   return { title: visible(info.Title ?? "").trim() || undefined, author: login ? undefined : authorList([visible(author).replace(/\s+/g, " ")], { field: true }) };
 }
 

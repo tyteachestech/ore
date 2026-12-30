@@ -924,8 +924,7 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   // ("III. Config" at 12factor.net/config).
   const slug = letters(URL.parse(page.url)?.pathname.replace(/\/index\.\w+$/, "").split("/").filter(Boolean).at(-1)?.replace(/\.\w{2,5}$/, "") ?? "");
   if (slug.length >= 4 && !own.length && mast.some((h) => same(h, flat(title)))) {
-    const near = page.h2.map(flat).filter((h) => letters(h).includes(slug));
-    const named = near.find((h) => letters(h.replace(/^[\divxlc]+[.):]\s*/i, "")) === slug) ?? (near.length === 1 ? near[0] : undefined);
+    const named = page.h2.map(flat).find((h) => letters(h.replace(/^[\divxlc]+[.):]\s*/i, "")) === slug);
     if (named) return named;
   }
   const isSite = (part: string) => {

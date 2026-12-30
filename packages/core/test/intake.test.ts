@@ -231,7 +231,7 @@ describe("import coverage: web pages", () => {
       const page = web("parts-in-odd-boxes.html").replace(/<title>[^<]*/, "<title>The River Book").replace(/<h1[^>]*>[\s\S]*?<\/h1>/, '<h1><a href="/">The River Book</a></h1><h2>III. Gauges</h2>');
       expect((await htmlToDoc(page, "https://rivers.example/gauges")).title).toBe("III. Gauges");
       expect((await htmlToDoc(page.replace("<h2>III", "<h2>Before you read gauges</h2><h2>III"), "https://rivers.example/gauges/index.html")).title).toBe("III. Gauges");
-      expect((await htmlToDoc(page, "https://rivers.example/2026")).title).toBe("The River Book");
+      for (const at of ["2026", "book", "riverbook"]) expect((await htmlToDoc(page.replace("III. Gauges", "Reading The River Book"), `https://rivers.example/${at}`)).title).toBe("The River Book");
     });
     test("the title leaves out the site's part when the heading holds a button's words too", async () => {
       const page = web("parts-in-odd-boxes.html").replace(/<title>[^<]*/, "<title>Reading a river gauge &nbsp;|&nbsp; Articles &nbsp;|&nbsp; rivers.example").replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "<h1>Reading a river gauge <div hidden>Stay organized with collections</div></h1>");
