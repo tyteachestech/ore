@@ -1,1 +1,0 @@
-Static friction resists starting motion. Kinetic friction opposes sliding.
