@@ -61,6 +61,8 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", () => 
 /** Waits out a press under way, for an answer that would move what he is pressing: let go over what came in its place,
  *  the press did that instead. */
 export const letGo = (): Promise<void> | undefined => press;
+/** Draws such an answer at once: drawn a moment later, as React would, a press begun in between was moved after all. */
+export const drawNow = (change: () => void) => flushSync(change);
 /** The sidebar skill under the pointer (`data-drop-skill`): where a dragged source would be filed. */
 export const skillUnder = (): string | null => (pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>("[data-drop-skill]")?.dataset.dropSkill) || null;
 

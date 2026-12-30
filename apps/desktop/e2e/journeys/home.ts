@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, awayAndBack, hold, inLibrary, isHeld, journey, LIB, ore, oreCalls, readToday, reveal, startReview, TESTING, textFile, unhold, until } from "../harness";
+import { AGENTS, awayAndBack, hold, inLibrary, isHeld, journey, LIB, ore, oreCalls, readToday, reveal, settled, startReview, TESTING, textFile, unhold, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
   // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
@@ -137,6 +137,21 @@ journey("Home: a question read while he holds a button down waits for the press,
   await page.getByRole("dialog", { name: "What to review" }).waitFor();
   await page.keyboard.press("Escape");
   await until("the question read meanwhile is there now", async () => (await page.locator(".home-ask").innerText()) !== before);
+  // Read with nothing pressed it is drawn at once: drawn a moment later, it moved the buttons under a press begun in between.
+  await settled(page);
+  await hold(page, "due", 4);
+  await awayAndBack(page);
+  const out = () => page.evaluate(() => (window as unknown as { __ORE_INFLIGHT: string[] }).__ORE_INFLIGHT);
+  await until("only the question is still being read", async () => (await out()).length > 0 && (await out()).every((c) => c.startsWith("due")));
+  await page.evaluate(() => {
+    const w = window as unknown as { __ORE_EDIT?: object; __ORE_AFTER?: object; drawn?: boolean };
+    w.__ORE_EDIT = { due: (a: { first?: { question: string } }) => (a.first ? { ...a, first: { ...a.first, question: "Short now?" } } : a) };
+    w.__ORE_AFTER = { due: () => (w.drawn = !!document.querySelector(".home-ask")?.textContent?.includes("Short now?")) };
+  });
+  await unhold(page, "due");
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn?: boolean }).drawn);
+  await until("the question is read again", async () => (await drawn()) !== undefined);
+  if (!(await drawn())) throw new Error("the question was in, and not yet drawn: a press begun now is moved");
 });
 
 journey("Home: at launch the buttons stand where they will before the sources are read", async (page) => {

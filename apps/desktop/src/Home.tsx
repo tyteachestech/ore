@@ -26,7 +26,7 @@ import { Roll } from "./Roll";
 import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
 import { SkillDrops, useSkillDrag } from "./SkillDrops";
-import { letGo } from "./drag";
+import { drawNow, letGo } from "./drag";
 import { TitleField } from "./TitleField";
 import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
@@ -191,9 +191,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       (t) => {
         if (!read.lands()) return;
         rememberToday(t);
-        setToday(t);
-        setError(null);
-        setTrying(false);
+        drawNow(() => (setToday(t), setError(null), setTrying(false)));
       },
       (e) => {
         if (!read.newest()) return;
