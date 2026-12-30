@@ -550,9 +550,46 @@ test("a filing whose save fails takes only its own skill back: one ticked meanwh
   await act(async () => fail(new Error("refused")));
   await tick();
   // The second filing's write is still out: its tick stays where he put it.
-  expect(calls).toEqual(["edit a --skills x", "edit a --skills x,y"]);
+  expect(calls).toEqual(["edit a --skills x", "edit a --skills y"]);
   expect(items[0]!.skills).toEqual(["y"]);
   await act(async () => land());
+});
+
+test("a change refused before the next one is never what that one goes back to: pin, Done, Archive and filing", async () => {
+  const x: Skill = { id: "x", name: "X", priority: "P2" }, y: Skill = { id: "y", name: "Y", priority: "P2" };
+  type D = Awaited<ReturnType<typeof device>>;
+  const row = (d: D) => [...d.state.items, ...d.state.archived][0]!;
+  const cases: [string, (d: D) => void, (d: D) => unknown][] = [
+    ["pin", (d) => void d.sources().pin(row(d)), (d) => row(d).pinned_at],
+    ["status", (d) => void d.sources().moveTo(row(d), row(d).status === "done" ? "reading" : "done"), (d) => row(d).status],
+    ["archive", (d) => void (d.state.archived.length ? d.sources().restore(row(d)) : d.sources().archive(row(d))), (d) => [ids(d.state.items), ids(d.state.archived)]],
+    ["skills", (d) => void d.sources().fileUnder(row(d), row(d).skills.includes("x") ? x : y), (d) => row(d).skills],
+  ];
+  for (const [what, press, shown] of cases) {
+    const d = await device({ items: [item("a", { skills: ["x"] })], skills: [x, y] });
+    const was = shown(d);
+    d.lib.fail = "refused";
+    await act(async () => (press(d), press(d)));
+    await tick();
+    expect([what, shown(d)]).toEqual([what, was]);
+  }
+});
+
+test("a source unticked from one skill and ticked under another keeps the first when that save fails, and Undo gives it back alone", async () => {
+  const d = await device({ items: [item("a", { skills: ["x"] })], skills: [{ id: "x", name: "X", priority: "P2" }, { id: "y", name: "Y", priority: "P2" }] });
+  const [x, y] = d.state.skills;
+  await act(async () => {
+    d.lib.fail = "refused";
+    void d.sources().fileUnder(d.state.items[0]!, x!);
+    void d.sources().fileUnder(d.state.items[0]!, y!);
+    await Promise.resolve();
+    d.lib.fail = null;
+  });
+  await tick();
+  expect(d.state.items[0]!.skills).toEqual(["x", "y"]);
+  await act(async () => d.t.undo());
+  await tick();
+  expect([d.state.items[0]!.skills, d.calls]).toEqual([["x"], ["edit a --skills ", "edit a --skills x,y", "edit a --skills x"]]);
 });
 
 test("the Reader files and renames its open source through the same code: no title in its toast, a revived skill archived again on Undo", async () => {
@@ -582,6 +619,12 @@ test("the Reader files and renames its open source through the same code: no tit
   await act(async () => t.undo());
   await tick();
   expect(doc.title).toBe("A");
+  await act(async () => void reader().pin(doc));
+  expect(doc.pinned_at).toBeTruthy();
+  await tick();
+  await act(async () => t.undo());
+  await tick();
+  expect(doc.pinned_at).toBeUndefined(); // its menu offers Pin again, not Unpin
 });
 
 test("a long title is cut inside a toast's message, so what the message is for is always read", async () => {
