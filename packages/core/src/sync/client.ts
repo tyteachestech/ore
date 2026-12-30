@@ -116,16 +116,18 @@ async function emptied(known: State["files"][string][], listed: Set<string>, sam
     let his = false;
     // Ore writes the same `.skill` beside each note it begins, so that one says nothing.
     for (const f of all) if (!asked && !his && here(f) && !f.path.endsWith("/.skill")) his = (await same(f)) !== false;
-    // Moved within it, as skills into a group folder in Finder: no loss either.
-    const end = (path: string) => path.slice(path.lastIndexOf("/"));
-    const old = new Set(all.map((f) => f.path)), moved = [...listed].filter((p) => inside(folder)(p) && !old.has(p) && !p.endsWith("/.skill"));
-    for (const p of asked || his ? [] : moved) for (const f of all) if (!his && !here(f) && end(f.path) === end(p)) his = (await same(f, p)) === true;
+    // A skill's note moved into a group folder in Finder: no loss either.
+    if (folder === "skills" && !asked && !his) {
+      const old = new Set(all.map((f) => f.path)), note = (p: string) => p.endsWith("/notes.md");
+      for (const p of [...listed].filter((p) => inside(folder)(p) && !old.has(p) && note(p)))
+        for (const f of all) if (!his && !here(f) && note(f.path)) his = (await same(f, p)) === true;
+    }
     if (his) continue;
     const files = all.filter((f) => !here(f)).map((f) => f.path);
     // By source and by exercise: one whose log alone is missing counts too.
     const name = (p: string) => (folder === "items" ? p.split("/").slice(0, 3).join("/") : folder === "cards" ? p.replace(/(\.variants)?\.[^./]+$/, "") : p);
     const count = new Set(files.map(name)).size;
-    asks ||= asked || (files.length >= MANY && count > 1);
+    asks ||= asked || (all.length >= MANY && count > 1);
     gone.push({ folder, count });
   }
   return asks ? gone : [];
@@ -147,6 +149,8 @@ export interface State {
   /** Previous synced notes seen here. Only references, never a second copy of the text. */
   notes?: NoteVersion[];
   lastComplete?: number;
+  /** What a sync cut off had still to say: the next one says it. */
+  unsaid?: Pick<Result, "conflicts" | "replaced">;
   files: Record<string, SyncedFile & {
     /** Before replacing a file, record which version the merged bytes will include. */
     replacing?: { next: SyncedFile; size: number; hash: string; conflict: boolean };
@@ -156,7 +160,8 @@ export interface State {
     /** Gone from here with its whole folder, so its absence is no delete: he is being asked, or he answered. "back" is
      *  still to come from the server, "drop" is to be deleted everywhere. */
     lost?: "asked" | "back" | "drop";
-    /** With "back": here again by his own hand, with other words than synced. On the settings: they outlived the loss. */
+    /** With "back": here again by his own hand, with other words than synced. With "asked": seen here again as it synced.
+     *  On the settings: they outlived the loss. */
     own?: boolean;
   }>;
 }
@@ -371,14 +376,17 @@ export async function sync(device: Device): Promise<Result> {
       if (!about || (here && f.lost === "back")) continue;
       // Back since he was asked, as it synced: what he writes in it from then on is an ordinary edit.
       if (here && f.lost !== "asked" && before.some((folder) => inside(folder)(f.path))) continue;
-      // Here again by his hand, or made since: another than synced is looked at with the server's beside it.
-      if (here && (meant || (await same(f)) !== false)) delete f.lost;
-      else if (ask) (f.lost = "asked"), delete f.own;
+      // Here again by his hand, or made since: another than synced is looked at with the server's beside it. One seen
+      // back as it synced keeps its mark, with `own`, until the pause ends: gone again meanwhile, it is asked about.
+      if (here && (f.own || (await same(f)) !== false)) {
+        if (ask && f.lost === "asked") f.own = true;
+        else delete f.lost, delete f.own;
+      } else if (ask) (f.lost = "asked"), delete f.own;
       else if (!here && meant) f.lost = "drop";
       else {
         fetch(f);
-        // Every one is here again and he said nothing: he put the folder back himself.
-        if (here && !answer) f.own = true;
+        // Every one is here again and he said nothing: he put the folder back himself. Or he deletes the rest: this stays.
+        if (here && (!answer || meant)) f.own = true;
       }
     }
     // Settings changed beside the loss may be a fresh library's: weighed against the synced ones (`fresh`). Not when he
@@ -408,6 +416,8 @@ export async function sync(device: Device): Promise<Result> {
     }, SAVE_AFTER);
   };
   try {
+    Object.assign(result, device.state.unsaid);
+    delete device.state.unsaid;
     for (let round = 0; round < ROUNDS; round++) {
       await pull(device, result, saveSoon);
       // The next upload can replace the server's only current pointer to the other note. Keep it locally
@@ -417,6 +427,10 @@ export async function sync(device: Device): Promise<Result> {
       if (!again) break;
       if (round === ROUNDS - 1) result.pending = true;
     }
+  } catch (e) {
+    const { conflicts, replaced } = result;
+    if (conflicts.length || replaced) device.state.unsaid = { conflicts, ...(replaced && { replaced }) };
+    throw e;
   } finally {
     over = true;
     clearTimeout(timer);
@@ -578,8 +592,9 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     accept(pending.next, pending.conflict);
     if (pending.next.version === entry.version) return true;
   }
-  // He chose to delete it everywhere: also as another device has changed it since.
-  if (was?.lost === "drop" && !local && theirs) return ((d.state.files[entry.id] = { ...next, lost: "drop" }), true);
+  // He chose to delete it everywhere: also as another device has changed it since. Not when that delete may have gone
+  // through, its answer lost: more than one version on, someone brought the file back after it.
+  if (was?.lost === "drop" && !local && theirs && !(was.unsure?.includes(null) && entry.version > was.version + 1)) return ((d.state.files[entry.id] = { ...next, lost: "drop" }), true);
   // The words this device last synced, sent again (below, or by another device): no news to what changed here since.
   // Gone from here, his delete stands against the very next version. After more, the file was perhaps deleted and put
   // back there, and it comes back as after any edit.
@@ -615,7 +630,7 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     // His edit, or an older wording from a backup: lines the synced one had go only with a word to him.
     const drops = !!base && !log && was?.lost === "back" && adds(local ?? base, base);
     const merged = stale ? { bytes, conflict: false } : log && local && bytes ? { bytes: unionLog(local, bytes, base), conflict: false } : merge(path, base, local, bytes);
-    if (drops && !stale) merged.conflict = true;
+    if (drops) merged.conflict = true;
     // Only checkpoint additions. A shorter result could already be a prefix of
     // the old file, so matching it would not prove the replacement landed.
     // Set aside first: a crash after it only sets the same copy aside again.
@@ -660,7 +675,7 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
 async function push(d: Device, result: Result, saveSoon: () => void): Promise<boolean> {
   const here = new Map<string, string>();
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
-  const gone = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && f.lost !== "back" && !here.has(id)).map(([id]) => id);
+  const gone = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id)).map(([id]) => id);
   let again = false;
   // The more often a send failed, the later it goes: failing again (a big file on a slow line), it holds back nothing else.
   const late = (id: string) => d.state.files[id]?.unsure?.length ?? 0;
