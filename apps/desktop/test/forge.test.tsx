@@ -562,6 +562,17 @@ test("Ten minutes drops a pending try when Review asks it during recall", async 
   } finally { await g.close(); }
 });
 
+test("Ten minutes keeps Your try to come back to once it was opened in this run", async () => {
+  const g = await guided();
+  try {
+    await g.click('[aria-label="Skip to Your try"]');
+    await g.click('[aria-label="Skip to Recap"]');
+    expect(g.host.querySelectorAll(".ten-seg")).toHaveLength(4);
+    await g.click('[aria-label="Back to Your try"]');
+    expect(g.host.textContent).toContain("Did it come up?");
+  } finally { await g.close(); }
+});
+
 test("choosing a note section replaces Ten minutes even while its page stays mounted", async () => {
   const g = await guided();
   try {

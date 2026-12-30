@@ -1717,3 +1717,18 @@ test("a wording saved in the passage while paused reopens only that exercise and
   expect(t.s.takeAhead("c")).toBeUndefined();
   expect(t.wrote("session start")).toHaveLength(1);
 });
+
+test("an exercise retired from the passage leaves the paused session; one retired and brought back stays", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const t = await open({ retired: ["a"] });
+  const leave = t.s.aside(true);
+  for (const id of ["a", "b"]) await store.writing(touches(["card", "retire", id]), Promise.resolve());
+  await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
+  leave?.();
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["b", "c"]);
+  await t.rate("b");
+  expect(t.ids()).toEqual(["c"]);
+});

@@ -5,7 +5,7 @@ const phone = await Bun.file(new URL("../src/phone/PhoneApp.tsx", import.meta.ur
 const stack = phone.slice(phone.indexOf("const endReview = "), phone.indexOf("/** Sources as its filters"));
 const back = phone.slice(phone.indexOf("const backFromSource = "), phone.indexOf("// What the share"));
 const ts = new Bun.Transpiler({ loader: "tsx", tsconfig: { compilerOptions: { jsx: "react" } } });
-function app(origin: string | null, saved = Promise.resolve()) {
+function app(origin: string | null, saved = Promise.resolve(), backToSourceNote = { current: null as { source: string; skill: string } | null }, skill: string | null = null) {
   const wasReviewing = { current: false };
   let reads = 0;
   let reviewing = { pick: ["s"], short: true, run: 3 };
@@ -18,7 +18,7 @@ function app(origin: string | null, saved = Promise.resolve()) {
     wakeOpenScreens: () => reads++,
     setReviewing: (value: typeof reviewing) => reviewing = value,
     open: (id: string) => openId = id, setOpenId: (id: string | null) => openId = id,
-    backTo, searched: { current: null }, confirmed: true, skills: [], items: [], archived: [],
+    backTo, backToSourceNote, skill, linkedNow: { current: false }, searched: { current: null }, confirmed: true, skills: [], items: [], archived: [],
     setSearching: noop, setSide: noop, setNoting: noop, setJumpTo: noop, setReviewOver: noop,
     notify: noop, planReminders: noop, setTick: noop, setFinishing: noop, setRecorded: noop,
     noting: false, side: "note", finishing: false, jumpTo: undefined, actions: {}, targets: [], openLink: noop,
@@ -74,9 +74,9 @@ test("the phone refreshes an open skill after a swipe and its pending rating, an
 });
 
 test("a skill linked from the passage's note keeps Review paused until Back", () => {
-  const paused = stack.slice(stack.indexOf("const paused = "), stack.indexOf("const review = "));
+  const paused = stack.slice(stack.indexOf("const linkedSkill = "), stack.indexOf("const review = "));
   const check = new Function("openId", "readerOpen", "skill", "backToSourceNote", ts.transformSync(`
-    const reviewing = { paused: { before: null } };
+    const reviewing = { paused: { before: null } }, linkedNow = {};
     ${paused}
     return paused;
   `));
@@ -84,6 +84,40 @@ test("a skill linked from the passage's note keeps Review paused until Back", ()
   expect(check(null, false, "learning", link)).toBe(true);
   expect(check("passage", true, null, { current: null })).toBe(true);
   expect(check(null, false, "other", link)).toBe(false);
+});
+
+test("a source opened from a linked skill goes back to that skill, with Review still paused under it", () => {
+  const { draw } = app(null, undefined, { current: { source: "passage", skill: "learning" } }, "learning");
+  draw().Review.onOpenSource("other");
+  expect(draw().Reader.id).toBe("other");
+  draw().Reader.onBack();
+  expect(draw().Reader).toBeUndefined();
+  expect(draw().Review.paused).toBe(true);
+});
+
+test("a link from one skill to the next, or a source opened there, keeps the way back to Review's passage; a new review is its own session", () => {
+  const bit = (from: string, to: string) => phone.slice(phone.indexOf(from), phone.indexOf(to, phone.indexOf(from)));
+  const run = new Function("linked", ts.transformSync(`
+    const backToSourceNote = { current: { source: "passage", skill: "b" } }, linkedNow = { current: linked }, backTo = { current: [] }, searched = {}, subOf = {};
+    const nothing = () => {}, setStartKnown = nothing, setJumpTo = nothing, setFinishing = nothing, setNoting = nothing, setOpenId = nothing, setSide = nothing,
+      setSkill = nothing, setDirectPlan = nothing, setSkillSub = nothing, requestAnimationFrame = nothing, noting = false, openId = null;
+    let reviewing = { run: 4, paused: {} };
+    const setReviewing = (f) => reviewing = f(reviewing);
+    ${bit("const open = (id", "\n  };\n")}
+  };
+    ${bit("const openLink = ", "\n  };\n")}
+  };
+    ${bit("const startReview = ", "\n")}
+    openLink({ kind: "skill", id: "c" });
+    const link = backToSourceNote.current;
+    open("source");
+    const source = backToSourceNote.current;
+    startReview({ pick: ["c"] });
+    return { link, source, reviewing };
+  `));
+  const way = { source: "passage", skill: "c" };
+  expect(run(true)).toEqual({ link: way, source: way, reviewing: { pick: ["c"], run: 5 } });
+  expect(run(false)).toMatchObject({ link: null, source: null });
 });
 
 test("relaunch on a passage restores the pause, its exercise and the source underneath Review", () => {

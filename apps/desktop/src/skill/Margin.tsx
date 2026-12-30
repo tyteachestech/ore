@@ -13,6 +13,7 @@ const color = `\\s+data-color="(?:${SKILL_COLORS.join("|")})"`;
 const highlight = new RegExp(`<mark(?:${color})?\\s*>(.*?)</mark>`, "g");
 const colored = new RegExp(`<span${color}\\s*>(.*?)</span>`, "g");
 export const plain = (t: string) => t
+  .replace(/\\(?=[!-/:-@[-`{-~])/g, "")
   .replace(/<u\s*>(.*?)<\/u>/g, "$1").replace(highlight, "$1").replace(colored, "$1")
   .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
 

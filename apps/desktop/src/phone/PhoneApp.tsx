@@ -636,6 +636,8 @@ function LibraryApp() {
   const [reviewing, setReviewing] = useState<(Place["review"] & { first?: string; straight?: boolean; run: number }) | null>(
     start.review && { ...start.review, first: start.review.paused?.exercise, straight: !!start.review.paused, run: 0 },
   );
+  /** A review he starts is its own session, also over one paused under a passage. */
+  const startReview = (r: Omit<NonNullable<typeof reviewing>, "run">) => setReviewing((was) => ({ ...r, run: (was?.run ?? -1) + 1 }));
   const [reviewOver, setReviewOver] = useState(false);
   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
@@ -988,8 +990,13 @@ function LibraryApp() {
   /** The source whose note a link to a skill left: that skill's Back opens it again, on its note (real-use round 13).
    *  Only that skill's: another one reached since has its own way back. */
   const backToSourceNote = useRef<{ source: string; skill: string } | null>(null);
+  const linkedNow = useRef(false);
   const open = (id: string, at?: string, from?: "link" | "search") => {
-    if (from !== "link") (backTo.current = []), (backToSourceNote.current = null);
+    if (from !== "link") {
+      backTo.current = [];
+      // Opened from a skill a paused Review's passage led to, Back is that skill, and its own Back that passage.
+      if (!linkedNow.current) backToSourceNote.current = null;
+    }
     if (!from) searched.current = null;
     // A source he opens himself is never held back, the saved one included.
     setStartKnown(true);
@@ -1065,7 +1072,9 @@ function LibraryApp() {
       if (note) (setSide("note"), setNoting(true));
     } else {
       backTo.current = [];
-      backToSourceNote.current = from ? { source: from, skill: t.id } : null;
+      // One skill's note to the next: Back still leads to the passage while Review waits under it.
+      const passage = from ?? (linkedNow.current ? backToSourceNote.current?.source : undefined);
+      backToSourceNote.current = passage ? { source: passage, skill: t.id } : null;
       setOpenId(null);
       setSkill(t.id);
       // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9); from a source's note, Back is that note.
@@ -1079,7 +1088,7 @@ function LibraryApp() {
   const backFromSource = () => {
     const prev = backTo.current.pop();
     if (!prev) {
-      if (reviewing?.paused) {
+      if (reviewing?.paused && !linkedNow.current) {
         setReviewing({ ...reviewing, paused: undefined });
         setJumpTo(undefined);
         return setOpenId(reviewing.paused.before);
@@ -1163,7 +1172,7 @@ function LibraryApp() {
     skills,
     actions: skillActions(lists),
     open: (s) => setSkill(s.id),
-    review: (s) => setReviewing({ pick: [s.id], run: 0 }),
+    review: (s) => startReview({ pick: [s.id] }),
     exercises: (s) => setExercisesOf({ skill: s.id }),
     edit: (s) => setEditingSkill(s.id),
   });
@@ -1240,7 +1249,7 @@ function LibraryApp() {
     const choices = pickerSkills(seen, skills, !skillsKnown);
     if (!seen || !knowsDue(seen, choices)) return setAsking("loading");
     if (asksWhat(seen, choices)) setAsking(seen);
-    else setReviewing({ pick: null, run: 0 });
+    else startReview({ pick: null });
   };
   const choosing = !!asking;
   useEffect(() => {
@@ -1250,7 +1259,7 @@ function LibraryApp() {
     let left = false;
     const start = () => {
       setAsking(null);
-      setReviewing({ pick: null, run: 0 });
+      startReview({ pick: null });
     };
     ore<Today>("today").then((today) => {
       if (left) return;
@@ -1280,8 +1289,9 @@ function LibraryApp() {
 
   // A full screen opens over the tabs, which stay underneath for the swipe back to reveal.
   // Keep the same session underneath the passage (even while it reopens) and a skill its note linked to.
-  const paused = !!reviewing?.paused && (!!openId || (!!skill && backToSourceNote.current?.skill === skill));
-  const linkedSkill = paused && !openId;
+  const linkedSkill = !!reviewing?.paused && !!skill && backToSourceNote.current?.skill === skill;
+  const paused = !!reviewing?.paused && (!!openId || linkedSkill);
+  linkedNow.current = linkedSkill;
   const review = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
       <Screen key="review" className="phone-full" onBack={endReview} covered={paused}>
         <Boundary onBack={endReview}>
@@ -1338,7 +1348,7 @@ function LibraryApp() {
               return c ? lessonsOf(items ?? [], c.id) : undefined;
             })()}
             onOpenLesson={(id) => open(id)}
-            onReview={paused ? undefined : (item) => setReviewing({ pick: null, source: item.id, run: 0 })}
+            onReview={paused ? undefined : (item) => startReview({ pick: null, source: item.id })}
             onExercises={(item) => setExercisesOf({ item: item.id })}
             jumpTo={jumpTo}
             blocked={false}
@@ -1404,7 +1414,7 @@ function LibraryApp() {
       ...(item.archived_at ? [{ id: "restore", label: "Restore", run: () => restore(item) }] : [
         // Lists supply their inline editor; Today and the overview bind Rename themselves.
         { id: "rename", label: "Rename…", run: rename ?? (() => {}) },
-        { id: "review-source", label: "Review this source", run: () => setReviewing({ pick: null, source: item.id, run: 0 }) },
+        { id: "review-source", label: "Review this source", run: () => startReview({ pick: null, source: item.id }) },
         { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: item.id }) },
         { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
         ...pinMoves(item),
@@ -1445,7 +1455,7 @@ function LibraryApp() {
     }).then((ok) => ok || void refresh());
   };
 
-  const pickBar = picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />;
+  const pickBar = picking && (!review || paused) && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />;
   const pushed = !!(skillOf || courseOf.length || settings || review || reader);
   const covered = !!child || pushed;
   comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
@@ -1522,7 +1532,7 @@ function LibraryApp() {
                 skillsLoading={!skillsKnown}
                 itemsReady={!!items}
                 reload={tick}
-                onReview={(pick, short, first, straight) => setReviewing({ pick, short, first, straight, run: 0 })}
+                onReview={(pick, short, first, straight) => startReview({ pick, short, first, straight })}
                 onOpenSource={(id) => open(id)}
                 blocked={!!(skill || openId || reviewing)}
                 onOpenSkill={(id, sub = null) => {
@@ -1699,7 +1709,7 @@ function LibraryApp() {
             <SkillPage
               key={skill}
               skill={skillOf}
-              onReview={(item) => setReviewing({ pick: null, source: item, run: 0 })}
+              onReview={(item) => startReview({ pick: null, source: item })}
               search={{ value: skillQuery, set: setSkillQuery, keys: () => {} }}
               targets={targets}
               blocked={false}
@@ -1707,7 +1717,7 @@ function LibraryApp() {
               onQuestion={(q) => open(q.item, q.id)}
               onOpenSource={(id) => open(id)}
               onOpenAt={(id, at) => open(id, at)}
-              onReviewSkill={(short, first, straight) => setReviewing({ pick: [skill], short, first, straight, run: 0 })}
+              onReviewSkill={(short, first, straight) => startReview({ pick: [skill], short, first, straight })}
               sourceMenu={row.menu}
               onRename={row.retitle}
               // What a recap offers to read next: the first of Up next, as the Sources sheet orders it.
@@ -1793,7 +1803,7 @@ function LibraryApp() {
       {asking && asking !== "loading" && (
         <ReviewPick today={asking} skills={pickerSkills(asking, skills, !skillsKnown)}
           onClose={() => setAsking(null)}
-          onStart={(pick) => { setAsking(null); setReviewing({ pick, run: 0 }); }} />
+          onStart={(pick) => { setAsking(null); startReview({ pick }); }} />
       )}
       {searching && (
         <Palette

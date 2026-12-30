@@ -52,3 +52,10 @@ test("Contents names and reaches underlined, highlighted and coloured headings b
   expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["a", "b", "c"]);
   expect(plain("A <span>literal</span> example")).toBe("A <span>literal</span> example");
 });
+
+test("Contents reaches a heading whose marks the note editor escapes", () => {
+  const parts = noteParts("## R\\&D costs\n\n## \\[Draft] plan\n\n## 2 \\* 3");
+  box.innerHTML = '<div class="note-editor"><h2 id="a">R&amp;D costs</h2><h2 id="b">[Draft] plan</h2><h2 id="c">2 * 3</h2></div>';
+  expect(plain(parts[0]!.heading)).toBe("R&D costs");
+  expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["a", "b", "c"]);
+});

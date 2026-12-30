@@ -575,13 +575,27 @@ export class ReviewSession<S> {
     this.pause();
     // The passage's editor can change the answer under a checked exercise. Ask that one
     // afresh, keeping the session and Later order. An unrelated edit leaves the check intact.
-    if (on) return store.follow("exercises", (keys) => {
+    if (!on) return;
+    const touched = new Set<string>();
+    const stop = store.follow("exercises", (keys) => {
+      for (const e of this.queue ?? []) if (keys.includes(`exercises/${e.id}`)) touched.add(e.id);
       if (this.ahead && keys.includes(`exercises/${this.ahead.id}`)) this.dropAhead();
       if (this.queue?.[0] && keys.includes(`exercises/${this.queue[0].id}`)) {
         this.turn++;
         this.changed();
       }
     });
+    return () => {
+      stop();
+      // One he retired from the passage leaves the session as he comes back.
+      for (const id of this.mounted ? touched : [])
+        void this.outOfReview(id).then((out) => {
+          if (!out || this.busy || this.end || !this.queue) return;
+          this.retired.add(id);
+          if (this.ahead?.id === id) this.dropAhead();
+          this.setQueue(this.queue.filter((e) => e.id !== id));
+        });
+    };
   }
   private hidden = false;
   private reading = false;
