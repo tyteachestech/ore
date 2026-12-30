@@ -17,6 +17,8 @@ journey("phone: the skill page is ready by the measure the speed check waits for
   // This asks if the measure knows a ready page, not how fast one comes: the first skill page of a run waits on the dev
   // server to build it, over five seconds on a busy machine (F3255).
   await page.locator(".phone-skill .phone-skill-note .ProseMirror").waitFor({ timeout: 30_000 });
+  // The page is held off the right edge until its slide gets a frame, and a busy machine can draw none for seconds.
+  await page.evaluate(() => document.getAnimations().forEach((a) => Number.isFinite(a.effect?.getComputedTiming().endTime) && a.finish()));
   await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${phoneSkillReady}); })()`) as Promise<boolean>);
 }, "phone");
 
