@@ -70,7 +70,7 @@ export function highlights(io: {
    *  its popup closes), `on` as it comes back. */
   page: (id: string) => { off: () => void; on: () => void };
   /** A note he typed whose save failed, kept for the next time its highlight opens. */
-  unsaved: { set: (id: string, v: { note: string; was: string }) => void; delete: (id: string) => void };
+  unsaved: { get: (id: string) => { note: string } | undefined; set: (id: string, v: { note: string; was: string }) => void; delete: (id: string) => void };
 }) {
   let list: Annotation[] = [];
   /** A stand-in → the save that will give its id. */
@@ -224,6 +224,12 @@ export function highlights(io: {
       const current = editing(id, `text:${field}`);
       const before = find(id);
       const was = before ? markText(before, field) : "";
+      const typed = io.unsaved.get(draftKey(id, field))?.note;
+      /** What he has typed in the field since this save went out (the popup opened again). */
+      const newer = (of: string) => {
+        const now = io.unsaved.get(draftKey(of, field))?.note;
+        return now === typed ? undefined : now;
+      };
       const name = field === "keep" ? "note" : field === "question" ? "question" : "plan";
       if (expect !== undefined && was !== expect) throw new Stale(`Left as it is: the ${name} was changed since`);
       set((l) => l.map((a) => (same(a.id, id) ? withMarkText(a, field, note) : a)));
@@ -242,13 +248,13 @@ export function highlights(io: {
       forget?.hold(write);
       try {
         await write;
-        if (current()) io.unsaved.delete(draftKey(rid, field));
+        if (current() && newer(rid) === undefined) io.unsaved.delete(draftKey(rid, field));
       } catch (e) {
         forget?.();
         if (current()) set((l) => l.map((a) => (same(a.id, id) ? withMarkText(a, field, was) : a)));
         // From the history (undo or redo): it puts the step back and says why.
         if (!undoable) throw e;
-        if (current()) io.unsaved.set(draftKey(rid, field), { note, was });
+        if (current()) io.unsaved.set(draftKey(rid, field), { note: newer(rid) ?? note, was });
         io.notify(`${errorText(e)}${current() ? ` Your ${name} is kept: open the highlight to save it again.` : ""}`, "error");
       }
     })());

@@ -1,4 +1,4 @@
-import { hasMark, markView } from "./marks.ts";
+import { ANSWER_CHANGED, hasMark, markView } from "./marks.ts";
 import { findAnnotation, onlyQuestion, readAnnotations, reviseAnnotation, type Annotation, type Contribution } from "./annotations.ts";
 import { nowIso } from "./ids.ts";
 import { allItems, findItem, updateItemMeta, type Item, type QuestionMatch } from "./items.ts";
@@ -75,6 +75,10 @@ export interface AnswerInput {
   remove?: string;
   /** Rewrites the contribution with this ts to `text`, in its place (its source and quote kept). */
   edit?: string;
+  /** With `edit` or `remove`: the words he saw. Refused when that contribution was changed or removed since. */
+  ifText?: string;
+  /** A contribution put back (Undo, Redo): when it was first written, kept while no other has that time. */
+  at?: string;
 }
 
 /** Adds a piece of his answer to a question and/or closes it (D75). */
@@ -84,10 +88,13 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
   if (!text && !input.done && !input.card && !input.remove) throw new Error("nothing to do: give --text, --done, --card or --remove");
   if (input.item && !text) throw new Error("--item names the source of a contribution: give --text too");
   if (input.item) findItem(lib, input.item);
+  if (input.at !== undefined && !Number.isFinite(Date.parse(input.at))) throw new Error("--at is the time a contribution was written");
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
     if (annotation.status === "deleted" || !hasMark(annotation, "question")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a question`);
     let answers = annotation.answers ?? [];
+    const target = input.edit ?? input.remove;
+    if (target && input.ifText !== undefined && answers.find((c) => c.ts === target)?.text !== input.ifText.trim()) throw new Error(ANSWER_CHANGED);
     if (input.remove) {
       // Older contributions can share a ts; keep their first-match removal behavior.
       const at = answers.findIndex((c) => c.ts === input.remove);
@@ -102,7 +109,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
       // The timestamp is the edit/remove handle. Allocate it under the write lock,
       // against disk, so even simultaneous writers cannot reuse a current handle.
       const occupied = new Set(answers.map((a) => a.ts));
-      let ts = nowIso();
+      let ts = input.at ?? nowIso();
       while (occupied.has(ts)) ts = nowIso(new Date(Date.parse(ts) + 1));
       answers = [...answers, { ts, text, item: input.item ? findItem(lib, input.item).meta.id : undefined, quote: input.quote?.trim() || undefined }];
     }

@@ -554,8 +554,8 @@ export function Goal({ skill, onChanged, notify }: { skill: Skill; onChanged: ()
       write: (value) => ore("skills", "set", skill.id, opt("goal", value)),
       settled: onChanged,
     }));
-    // The field opens again with what he typed, so a failed save loses nothing.
-    if (!ok) setDraft(v);
+    // The field opens again with what he typed, so a failed save loses nothing. One open again already holds newer words.
+    if (!ok) setDraft((now) => now ?? v);
   };
   if (draft !== null)
     return (

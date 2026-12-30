@@ -564,8 +564,10 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
   const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");
   const [when, setWhenState] = useState(() => addDrafts.get(skill)?.when ?? "");
   const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(skill, { plan: p, when: w }) : addDrafts.delete(skill));
-  const setPlan = (p: string) => (setPlanState(p), keep(p, when));
-  const setWhen = (w: string) => (setWhenState(w), keep(plan, w));
+  /** He has typed since the add went out: a failed one leaves what he has now. */
+  const typed = useRef(false);
+  const setPlan = (p: string) => ((typed.current = true), setPlanState(p), keep(p, when));
+  const setWhen = (w: string) => ((typed.current = true), setWhenState(w), keep(plan, w));
   const first = useRef<HTMLTextAreaElement>(null);
   useFocusWhileMounted(first, () => document.querySelector<HTMLElement>(".forge-head :is(.icon-btn, .desk-new)"));
   // One add at a time: a double-click or a second Enter while it is out would make the try twice.
@@ -573,10 +575,11 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
   const add = () => {
     if (!plan.trim() || adding.current) return;
     adding.current = true;
+    typed.current = false;
     // Out of the drafts while it is being added, so a + opened meanwhile can't add it twice; back if it fails.
     const draft = addDrafts.get(skill);
     addDrafts.delete(skill);
-    void onAdd(plan.trim(), when.trim()).then((ok) => (ok ? onClose() : ((adding.current = false), draft && addDrafts.set(skill, draft))));
+    void onAdd(plan.trim(), when.trim()).then((ok) => (ok ? onClose() : ((adding.current = false), draft && !typed.current && !addDrafts.get(skill) && addDrafts.set(skill, draft))));
   };
   const keys = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     keepKeysIn(e);
