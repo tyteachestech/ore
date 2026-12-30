@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
@@ -159,9 +159,10 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     },
     async list() {
       const out: string[] = [];
-      // Before and after: a folder put back while the rest is being listed was listed without its files.
+      // Before and after each look: a folder put back while the rest is being listed was listed without its files.
       whole();
       walk(lib.root, out);
+      whole();
       // One the walk missed that is there after all isn't gone: its folder went and came back meanwhile. A name he only
       // respelled (Notes.md to notes.md) also still opens on a Mac, but it is a file already listed.
       const listed = new Set(out);
@@ -182,15 +183,15 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
-        const there = now(full);
-        onDisk(p, () => writeAtomic(full, bytes));
+        // Written beside its place first, then its folder and the file are looked at again: a folder swapped meanwhile has
+        // no such file to rename, so nothing ever lands in another one. The name is short, so one of 255 characters fits.
+        const staged = join(dirname(full), `.ore.${process.pid}.${Date.now()}.tmp`);
         try {
-          at(p);
-        } catch (e) {
-          // Its folder was swapped since, so this went into another one. Left there, it would make that one look alive.
-          if (there) writeAtomic(full, there);
-          else unlinkSync(full);
-          throw e;
+          onDisk(p, () => (mkdirSync(dirname(full), { recursive: true }), writeFileSync(staged, bytes)));
+          unchanged(p, before);
+          onDisk(p, () => renameSync(staged, full));
+        } finally {
+          rmSync(staged, { force: true });
         }
         see(p);
       }),
