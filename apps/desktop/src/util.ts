@@ -22,7 +22,7 @@ export type Notify = (message: string, kind?: "info" | "made" | "error" | "progr
  *  (a screen's own Undo button), so it can be redone and a failure is reported the same way. `hold(write)`: the
  *  step went on the history before its own write landed (so a ⌘Z meanwhile takes back this step, not the one before
  *  it); its undo and redo wait for that write, and one that fails takes the step off (history.ts `hold`). */
-export type Forget = (() => void) & { undo: () => void; hold: (write: Promise<unknown>) => void };
+export type Forget = (() => void) & { undo: () => void; hold: (write: Promise<unknown>) => void; /** Whether the step is still on the history to take back. */ live?: () => boolean };
 
 /** The system's own codes for the failures he meets most, in words that say what to do next (real-use round 8: a
  *  rating on a full disk said "ENOSPC: no space left on device"). */

@@ -192,7 +192,7 @@ export const studyCommands: Record<string, Command> = {
       return withLock(paths.lock(lib), () => {
         const c = findCard(lib, id);
         const next = { ...c, meta: { ...c.meta, state } };
-        const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
+        const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c), was: c.meta.state };
         writeCardMeta(c, next.meta);
         return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
       });

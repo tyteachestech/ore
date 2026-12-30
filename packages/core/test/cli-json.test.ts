@@ -453,6 +453,8 @@ for (const action of ["retire", "restore"]) test(`changing exercise state waits 
   // A restored draft with an existing rating is live in Review.
   expect(result.data.state).toBe(action === "restore" ? "live" : "retired");
   expect(findCard(lib, id).meta.state).toBe(action === "restore" ? "draft" : "retired");
+  // What its file held before, for Undo: rated, a draft reads as live everywhere else.
+  if (action === "restore") expect((await ore(lib, ["card", "retire", id])).data.was).toBe("draft");
 });
 
 test("a new figure exercise reports its own draft state while history downloads (F1851)", async () => {

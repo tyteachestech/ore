@@ -213,6 +213,8 @@ export class History {
     return this.future.at(-1)?.message;
   }
 
+  /** Whether `step` can still be taken back: not undone, forgotten, or let go past the limit. */
+  holds = (step: Step) => this.past.includes(step);
   get canUndo() {
     return this.past.length > 0;
   }

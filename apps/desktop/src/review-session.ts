@@ -140,7 +140,8 @@ export class ReviewSession<S> {
     return this.practiceQueue.length > 0;
   }
   get canUndo() {
-    return this.undos.length > 0;
+    // The window's history holds only so many steps: a rating it has let go of can't be taken back.
+    return this.undos.at(-1)?.forget.live?.() ?? this.undos.length > 0;
   }
 
   /** This window's session, named by id in every call: the main window and the quick quiz can each have
@@ -229,11 +230,33 @@ export class ReviewSession<S> {
     // Again once the last rating has saved: the queue can empty while it still is (the phone's `ore` runs in the
     // page, so the rating saves inside the tap's own event and the queue is empty before it is done).
     if (this.queue && !this.queue.length && !this.end && !this.busy && !this.canPractise && !(this.quick && !this.reviewed)) void this.finish();
-    if (!this.busy && this.waiting.length) this.sendUndos();
+    if (!this.busy && this.waiting.length && !this.refused) this.sendUndos();
+  }
+  /** An Undo or Redo has just failed and the history is about to put its step back: a press that waited goes after
+   *  that. Sent at once, a ⌘Z behind a failed one took back the rating under it instead. */
+  private refused = false;
+  private refuse(e: unknown): never {
+    this.refused = true;
+    setTimeout(() => {
+      this.refused = false;
+      this.settle();
+    });
+    throw e;
+  }
+
+  /** Counts the writes begun, so a read that crossed one is known to be old. */
+  private writes = 0;
+  /** Once no write is out. */
+  private idle(): Promise<void> {
+    if (!this.busy) return Promise.resolve();
+    return new Promise((ok) => {
+      const off = this.watch(() => { if (!this.busy) (off(), ok()); });
+    });
   }
 
   private setBusy(on: boolean) {
     this.busy = on;
+    if (on) this.writes++;
     this.changed();
     const leave = !on && this.leaving;
     if (leave) {
@@ -422,36 +445,57 @@ export class ReviewSession<S> {
     }, () => {});
   }
 
-  /** Which exercises still belong in this session after another window or device changed the library. */
-  async availableExercises(): Promise<Set<string>> {
+  /** Which exercises still belong in this session after another window or device changed the library, each with
+   *  whether a miss elsewhere already used its retry. Read again when a rating or an Undo crossed it: the older
+   *  answer took away the exercise an Undo had just brought back. */
+  async availableExercises(): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
+    for (;;) {
+      if (this.busy) await this.idle();
+      const at = this.writes;
+      const due = await this.available();
+      if (at === this.writes || !this.mounted) return due;
+    }
+  }
+  private async available(): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
     const args = pickArgs(this.pick, this.source);
     const due = await this.run<ReviewEntry[]>("due", "--review", "--all", ...args);
-    if (!this.practising) return new Set(due.map((e) => e.id));
+    if (!this.practising) return new Map(due.map((e) => [e.id, e]));
 
     const future = await this.run<ReviewEntry[]>("due", "--review", ...args, "--early");
     const current = new Map([...future, ...due].map((e) => [e.id, e]));
-    return new Set(this.queue?.filter((e) => {
+    return new Map(this.queue?.filter((e) => {
       const fresh = current.get(e.id);
       // The schedule can see a practice retry as a future review if he already rated it today.
       // Keep it at the date its miss saved, and drop it if another rating moved that date.
       return fresh && fresh.due === e.due;
-    }).map((e) => e.id));
+    }).map((e) => [e.id, e]));
   }
 
   /** `due` is what is still due, read after the quick quiz or something outside Ore (the CLI, `/ore`, the phone)
    *  may have rated, changed or deleted exercises: the ones no longer due drop out, so none comes up twice. The
    *  one on screen goes only if he hasn't `started` on it. */
-  stillDue(due: ReadonlySet<string>, outside: boolean, started: boolean) {
+  stillDue(due: ReadonlyMap<string, Pick<ReviewEntry, "relearn">>, outside: boolean, started: boolean) {
     if (outside) this.dropAhead();
     const q = this.queue;
+    for (const e of q ?? []) {
+      // Missed once elsewhere: this is its retry, and a second miss brings no third (D21). The same entry, so an
+      // exercise he is in the middle of doesn't start over.
+      if (due.get(e.id)?.relearn) e.relearn = true;
+      if (due.has(e.id)) this.passed.delete(e.id);
+      else this.passed.add(e.id);
+    }
     this.setQueue(q && (q.every((e) => due.has(e.id)) ? q : q.filter((e, i) => due.has(e.id) || (i === 0 && started))));
   }
+
+  /** Exercises answered elsewhere while this session was open: an Undo here doesn't bring them back. */
+  private passed = new Set<string>();
 
   /** Leaves the exercise on screen with no rating: it was rated elsewhere after he started on it, and a second
    *  rating would be a second review. Not while a write is out (its answer works out the next queue from this
    *  one), and only while that exercise is still the one in front. */
   passBy(id: string): boolean {
     if (this.busy || this.queue?.[0]?.id !== id) return false;
+    this.passed.add(id);
     this.setQueue(this.queue.slice(1));
     return true;
   }
@@ -747,9 +791,12 @@ export class ReviewSession<S> {
     again?.setTs(ts);
     const setTs = (t: string) => void (ts = t);
     // Taken back by the time it lands, the log refuses it; given again (⇧⌘Z), the rating carries it.
-    late?.then((g) => {
+    // Landed while it is being given again, it waits for the time that rating gets.
+    let regiven: Promise<unknown> | null = null;
+    late?.then(async (g) => {
       const grade = gradeArgs(g);
       args.push(...grade);
+      await regiven?.catch(() => {});
       return grade.length ? run("review", id, opt("grade", ts), ...grade) : null;
     }).catch(() => {});
     const forget: Forget =
@@ -760,9 +807,9 @@ export class ReviewSession<S> {
         // With Review closed, only the log changes (its session stays ended), and Home reads its numbers again.
         (): Promise<unknown> => (this.mounted && this.undoRated(ts)) || run("review", id, opt("undo", ts)).then(() => this.screen.onLogged?.(), staleIfGone),
         // Given again after Review closed: its session has ended, so the rating goes in with none.
-        (): Promise<unknown> =>
+        (): Promise<unknown> => (regiven =
           (this.mounted && this.redoRated(id, args, rating, elapsed, { forget, setTs })) ||
-          run<{ ts: string }>("review", ...args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.())),
+          run<{ ts: string }>("review", ...args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.()))),
       );
     // What he typed and its check go with the step: ⌘Z to change a rating brings them back, never a blank field to
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
@@ -844,7 +891,9 @@ export class ReviewSession<S> {
       this.done = last.done;
       this.undos = this.undos.slice(0, -1);
       if (last.answered) this.restore = { id: last.card, ...last.answered };
-      this.setQueue(last.queue.filter((e) => !this.retired.has(e.id)));
+      this.setQueue(last.queue.filter((e) => !this.retired.has(e.id) && (e.id === last.card || !this.passed.has(e.id))));
+    } catch (e) {
+      this.refuse(e);
     } finally {
       // A failure goes to the history, which says why and puts the step back (one that can never apply, `Stale`, leaves it).
       this.setBusy(false);
@@ -853,9 +902,12 @@ export class ReviewSession<S> {
 
   /** From the end screen back into its session, for an Undo that is already written. */
   private async reopen(end: NonNullable<typeof this.end>) {
+    // Left while the Undo saved: the session stays ended.
+    if (!this.session) return;
     try {
       await this.run("session", "reopen", end.session.id);
       if (this.session) this.session.open = true;
+      else await this.run("session", "end", end.session.id);
     } catch (e) {
       // What he took back is already gone. Keep its Undo completed; the next rating retries reopening.
       this.screen.notify(errorText(e), "error");
@@ -865,19 +917,25 @@ export class ReviewSession<S> {
 
   /** The history's undo and redo of a rating while Review shows it: the write's promise, or null when it isn't the session's to do. */
   private undoRated = (ts: string) => {
-    if (this.undos.at(-1)?.ts !== ts) return null;
+    if (this.undos.at(-1)?.ts !== ts) {
+      // An older rating's own Undo: changed in the log alone, the exercises and counts here would no longer match it.
+      if (this.undos.some((u) => u.ts === ts)) return Promise.reject(new Error("Undo the newer ratings first."));
+      return null;
+    }
     // Asked for past Review's own keys, which hold a ⌘Z while a write is out (the palette over it, the phone's
     // shake): refused, so the history keeps the step, never counted as taken back with the rating still in the log.
     return this.busy ? Promise.reject(new Error("Still saving. Try again in a moment.")) : this.undoRating();
   };
   // ⇧⌘Z right after ⌘Z: that card is showing again, so the rating goes in again and Review moves on.
   private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
-    if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
+    if (this.end || !this.queue?.some((e) => e.id === id)) return null;
+    if (this.busy) return Promise.reject(new Error("Still saving. Try again in a moment."));
+    if (this.queue[0]!.id !== id) return Promise.reject(new Error("Another exercise is open. Answer it first."));
     this.setBusy(true);
     // Busy until what follows the rating is under way too: an ending it brings (the goal in the quick quiz, two
     // minutes at their end) begins as the session comes to rest, never a moment after, where a held ⌘Z slipped in
     // ahead of it and was then refused mid-ending (F1220).
-    return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
+    return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).catch((e) => this.refuse(e)).finally(() => this.setBusy(false));
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time
@@ -975,8 +1033,9 @@ export class ReviewSession<S> {
     this.dropAhead();
     this.setBusy(true);
     try {
-      await run("card", "retire", card.id);
-      const { id, state } = card;
+      // The state its file had: a new exercise he has rated reads as live, but is still a draft underneath.
+      const did = await run<{ was?: string } | null>("card", "retire", card.id);
+      const { id } = card, state = did?.was ?? card.state;
       this.retired.add(id);
       const entry = this.queue?.[0], on = this.screen.shown();
       const was = on?.id === id ? { id, shown: on.shown, elapsed: this.elapsed() } : undefined;
