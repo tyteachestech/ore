@@ -49,12 +49,18 @@ export function identity(path: string) {
   return [s.dev, s.ino, s.birthtimeNs].join(":");
 }
 
+const SETTINGS = "skills.yaml"; // Every save makes it a new file.
+
 /** Settings, sources, exercises, reviews, session times and skill notes. Ore never removes these, and its deletes
  *  leave the folders standing, empty: one that is gone was moved or lost. */
-const OWN = ["skills.yaml", "items", "cards", "reviews", "sessions", "skills"];
+const OWN = [SETTINGS, "items", "cards", "reviews", "sessions", "skills"];
 
 export function folderFiles(lib: Library, known: string[] = []): Files {
   if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
+  // The main folders this sync began with, before the slow look for offloaded files. An empty one made in a lost one's
+  // place has the name only.
+  const began = new Map<string, string>();
+  for (const top of OWN) if (top !== SETTINGS && existsSync(join(lib.root, top))) began.set(top, identity(join(lib.root, top)));
   const offloaded = dataless(lib.root, "sync");
   if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
   const away = (path: string) => {
@@ -67,25 +73,21 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   const had = new Set(known.map((p) => p.split("/")[0]!));
   // A file read or written now is known from now on: a first pull that finds the same file here takes it without a write.
   const seen = new Set(known);
-  // The folders this sync began with. An empty one made in a lost one's place has the name only.
-  const began = new Map<string, string>();
-  const see = (p: string) => (seen.add(p), had.add(p.split("/")[0]!), whole([p.split("/")[0]!]));
+  const see = (p: string) => {
+    seen.add(p);
+    const top = p.split("/")[0]!;
+    had.add(top);
+    // One this sync made itself.
+    if (OWN.includes(top) && top !== SETTINGS && !began.has(top)) began.set(top, identity(join(lib.root, top)));
+  };
   const whole = (tops = OWN) => {
     for (const top of tops) {
-      if (!OWN.includes(top) || !had.has(top)) continue;
+      if (!OWN.includes(top)) continue;
       const full = join(lib.root, top);
-      if (!existsSync(full)) {
-        if (away(top) || existsSync(standIn(full))) continue;
-        throw new Error(LIBRARY_GONE);
-      }
-      if (top === "skills.yaml") continue; // Every save makes it a new file.
-      const id = identity(full);
-      if (began.has(top) && began.get(top) !== id) throw new Error(LIBRARY_GONE);
-      began.set(top, id);
+      const here = existsSync(full);
+      if (here ? began.has(top) && began.get(top) !== identity(full) : had.has(top) && !away(top) && !existsSync(standIn(full))) throw new Error(LIBRARY_GONE);
     }
   };
-  // What is gone already is said at the first list or read.
-  for (const top of OWN) if (existsSync(join(lib.root, top))) whole([top]);
   const at = (p: string) => {
     whole(["skills.yaml", p.split("/")[0]!]);
     const full = join(lib.root, p);

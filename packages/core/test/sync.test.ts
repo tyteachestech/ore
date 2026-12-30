@@ -1176,6 +1176,21 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
+    test("a folder standing empty before the very first pull, then swapped for another, is not written into", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [start]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const remote = { ...server.remote, changes: async (since: number) => {
+        renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+        mkdirSync(join(lib.root, "items"));
+        return server.remote.changes(since);
+      } };
+      await expect(sync({ keys: phone!.d.keys, remote, files: folderFiles(lib), state: emptyState() })).rejects.toThrow(LIBRARY_GONE);
+      expect(readdirSync(join(lib.root, "items"))).toEqual([]);
+      expect(deletes(server)).toBe(0);
+    });
+
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
