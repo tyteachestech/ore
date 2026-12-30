@@ -975,10 +975,10 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
   await tap(page, line);
   await page.locator(".timeline-list").filter({ hasText: /(Again|Hard|Good|Easy) · / }).waitFor();
   // What the rating showed fits the head bar whole, its longest words too: they were cut off beside a long line.
-  await tap(page, page.getByRole("button", { name: "Again", exact: true }));
+  await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   const chip = page.locator(".review-moment");
   await chip.waitFor();
-  for (const words of [null, "Past 4 weeks again, in 2 reviews", "Longest gap yet · 23 months"]) {
+  for (const words of [null, "Solved a new case", "Strong for about 11 months"]) {
     const cut = await chip.evaluate((el, words) => {
       const why = el.querySelector<HTMLElement>(".moment-why")!;
       if (words) why.textContent = words;
@@ -986,6 +986,15 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
     }, words);
     if (cut) throw new Error(`the chip cuts off "${words ?? (await chip.innerText())}"`);
   }
+  // A tap says how long it should stay strong, in place of the number (D479).
+  // The tap's area is the chip's own, with no animation to hold it there (Reduce Motion): it once covered the whole review.
+  const wider = await chip.evaluate((el) => {
+    el.style.animation = "none";
+    return el.querySelector(".moment-more")!.getBoundingClientRect().height - el.getBoundingClientRect().height;
+  });
+  if (wider > 1) throw new Error(`the chip's tap area is ${wider}px taller than the chip`);
+  await tap(page, chip.locator(".moment-more"));
+  await chip.locator(".moment-why").filter({ hasText: /^Strong for about / }).waitFor();
 }, "phone");
 
 journey("phone: after a rating scrolled down a long answer, the next exercise opens at the top of its question (F740)", async (page) => {

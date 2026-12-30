@@ -445,7 +445,7 @@ test("two offline libraries keep every rating, highlight, exercise and both edit
     await device.ore("reindex");
     const exercise = await device.ore("card", "show", card);
     expect(exercise.question).toBe("What comes first?");
-    expect(exercise.history.reviews).toEqual([{ ts: first.ts, rating: 2 }, { ts: next.ts, rating: 3 }]);
+    expect(exercise.history.reviews.map(({ ts, rating }: { ts: string; rating: number }) => ({ ts, rating }))).toEqual([{ ts: first.ts, rating: 2 }, { ts: next.ts, rating: 3 }]);
     const lib = openLibrary(device.root);
     const index = openIndex(lib);
     try {
