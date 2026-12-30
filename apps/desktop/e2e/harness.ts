@@ -271,6 +271,11 @@ async function open(url: string, engine: Engine): Promise<Page> {
         heard.push(`${Math.round(performance.now())} ${type} ${(at.getAttribute?.("aria-label") ?? at.textContent ?? "").trim().slice(0, 24)}`);
         if (heard.length > 8) heard.shift();
       }, true);
+    window.addEventListener("keydown", (e) => {
+      // Never what is typed: only the keys that do something by themselves.
+      if (e.key.length > 1 || e.metaKey || e.ctrlKey) heard.push(`${Math.round(performance.now())} keydown ${e.metaKey ? "⌘" : ""}${e.ctrlKey ? "⌃" : ""}${e.key}`);
+      if (heard.length > 8) heard.shift();
+    }, true);
   });
   if (process.env.ORE_E2E_SLOW) await page.addInitScript(`window.__ORE_SLOW = ${process.env.ORE_E2E_SLOW}`);
   if (process.env.ORE_E2E_CPU && engine === "chromium") await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.ORE_E2E_CPU) });
@@ -1426,7 +1431,7 @@ export async function run() {
         const calls = page && await Promise.race([Bun.sleep(5000).then(() => "the page stopped answering"), page.evaluate(() => {
           const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[]; __PRESSES?: string[] };
           // Touches and the scrolls around them, in ms of the page's clock (`readerStill`, F856).
-          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last taps: ${w.__TAPS.join(" ")}` : ""}`;
+          return `page open ${Math.round(performance.now())} ms; ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last taps: ${w.__TAPS.join(" ")}` : ""}`;
         }).catch((e: Error) => `the page is gone: ${e.message.split("\n")[0]}`)]);
         dead = !!calls?.startsWith("the page ");
         // The error's first two lines, then from Playwright's call log what it waited for and the end: what was

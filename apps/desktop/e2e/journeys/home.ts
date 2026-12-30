@@ -139,6 +139,19 @@ journey("Home: a question read while he holds a button down waits for the press,
   await until("the question read meanwhile is there now", async () => (await page.locator(".home-ask").innerText()) !== before);
 });
 
+journey("Home: at launch the buttons stand where they will before the sources are read", async (page) => {
+  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual") }');
+  await page.reload();
+  const choose = page.getByRole("button", { name: "Choose skills" });
+  await page.locator(".home-ask").waitFor();
+  if (await page.locator(".jump-row").count()) throw new Error("the sources were there already, so this proves nothing");
+  const before = (await choose.boundingBox())!;
+  await page.evaluate('window.__ORE_HOLD = {}; window.__ORE_RELEASE("ls")');
+  await page.locator(".jump-row").first().waitFor();
+  const after = (await choose.boundingBox())!;
+  if (Math.abs(before.x - after.x) > 1 || Math.abs(before.y - after.y) > 1) throw new Error(`Choose skills moved as the sources came: ${JSON.stringify({ before, after })}`);
+});
+
 journey("Home: the path starts with the question his session opens with, and one button, and a press on it opens Review on that very question", async (page) => {
   const ask = page.locator(".home-ask");
   await ask.waitFor();

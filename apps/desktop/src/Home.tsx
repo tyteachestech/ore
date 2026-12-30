@@ -413,7 +413,9 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   ];
   // While the day's numbers can't be read, Try again is the one thing to press.
   const on = today ? steps.find((s) => !s.done)?.kind : undefined;
-  const beside = !PHONE && steps.length > 0 && jump.length > 0;
+  // Until the sources are read the path already stands where it will: moved over as they came, Start review went from
+  // under the press on it.
+  const beside = !PHONE && steps.length > 0 && (jump.length > 0 || (!itemsReady && !pathLate));
   /** How full the way on from a step is: whole once it is done, and the review's by its minutes. */
   const state = (kind: (typeof steps)[number]["kind"]) => {
     const done = !!steps.find((s) => s.kind === kind)?.done;

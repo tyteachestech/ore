@@ -108,7 +108,7 @@
 .home-room { container-type: inline-size; }
 .home-cols[data-beside] { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 48px; align-items: start; max-width: min(1040px, 100% - 72px); /* clear of the mole in the corner */ margin-inline: auto; padding-top: 44px; }
 [data-beside] > .home-jump { order: -1; margin: 0; max-width: none; }
-[data-beside] > .home-path { max-width: none; margin: 0; padding: 22px 20px 24px; border-radius: 14px; background: var(--bg-raised); }
+[data-beside] > .home-path { grid-column: 2; max-width: none; margin: 0; padding: 22px 20px 24px; border-radius: 14px; background: var(--bg-raised); }
 [data-beside] .home-step { --node: 32px; column-gap: 14px; padding-bottom: 28px; }
 [data-beside] .home-step[data-last] { padding-bottom: 0; }
 [data-beside] .home-node { background: var(--bg-active); }
@@ -130,6 +130,7 @@
 @container (max-width: 860px) {
   .home-cols[data-beside] { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
   [data-beside] > .home-jump { order: 0; }
+  [data-beside] > .home-path { grid-column: auto; }
 }
 
 .phone .home-jump { margin-top: 44px; padding-bottom: 24px; }
