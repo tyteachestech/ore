@@ -53,7 +53,7 @@ Naming the app you copy is not enough: list what that app does with keys, clicks
 this kind of surface, and match it. These are the ones already learned the hard way. **When Tyler
 has to ask for something obvious, add a row here in the same PR.**
 
-**"Any list" means every list of rows: All sources, a skill page and the Feed.** Home's reading is one row: it keeps a row's menu, keys, ⌘C and drag, and none of the picks.
+**"Any list" means every list of rows: All sources, a skill page and the Feed.** Home's sources (today's reading and Jump back in) keep a row's menu, keys, ⌘C and drag, and none of the picks.
 A rule added for one of them is built for all three in the same PR, or the PR says why one is left out
 (sweep 1 of 2026-11-12 found type-select, ⇧↑↓, the row ⌘ keys and a click on empty space built for the
 lists only).
