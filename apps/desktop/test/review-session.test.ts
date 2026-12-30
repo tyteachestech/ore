@@ -1762,8 +1762,36 @@ test("one retired from the passage leaves once a write that was out is done, and
   await held;
   await tick();
   expect(t.ids()).toEqual(["a", "c"]);
+  await t.rate("a");
   rig.retired = [];
   await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
   await tick();
+  expect(t.ids()).toEqual(["c", "b"]);
+  await t.steps.at(-1)!.undo!(); // and it stays when he takes back the rating he gave without it
   expect(t.ids()).toEqual(["a", "b", "c"]);
+});
+
+test("a new exercise the queue dropped as it was retired in the passage comes back with its Undo, in the passage or after", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  for (const inPassage of [true, false]) {
+    const fresh = { ...due("b"), due: undefined } as never as ReviewEntry;
+    const rig: { retired: string[]; queue: ReviewEntry[] } = { retired: [], queue: [due("a"), fresh, due("c")] };
+    const t = await open(rig);
+    const write = async (sub: string) => {
+      rig.retired = sub === "retire" ? ["b"] : [];
+      rig.queue = sub === "retire" ? [due("a"), due("c")] : [due("a"), fresh, due("c")];
+      await store.writing(touches(["card", sub, "b"]), Promise.resolve());
+      t.s.settingsChanged(); // as the write wakes Review
+      await tick();
+    };
+    t.s.aside(true);
+    await write("retire");
+    expect(t.ids()).toEqual(["a", "c"]);
+    if (inPassage) await write("restore");
+    t.s.aside(false);
+    await tick();
+    if (!inPassage) await write("restore");
+    expect(t.ids()).toEqual(["a", "b", "c"]);
+  }
 });

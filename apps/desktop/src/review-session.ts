@@ -575,7 +575,7 @@ export class ReviewSession<S> {
   aside(on: boolean) {
     this.reading = on;
     this.pause();
-    if (!on) for (const id of this.crossed.splice(0)) this.recheck(id);
+    if (!on) for (const id of this.crossed.splice(0)) this.recheck(id, true);
     // The passage's editor can change the answer under a checked exercise. Ask that one
     // afresh, keeping the session and Later order. An unrelated edit leaves the check intact.
     if (!on) return;
@@ -604,8 +604,9 @@ export class ReviewSession<S> {
     }
   }
   /** One retired from the passage leaves the session once he is back in it, and comes back in when that is undone.
-   *  One at a time, each once no write is out. */
-  private recheck(id: string) {
+   *  One at a time, each once no write is out. `back`: he has just come back, so one missing from the queue went under
+   *  the pause (a retire reads the queue again: `settingsChanged`), never by a rating. */
+  private recheck(id: string, back = false) {
     this.checks = this.checks.then(async () => {
       if (!this.mounted) return;
       const out = await this.outOfReview(id);
@@ -613,19 +614,20 @@ export class ReviewSession<S> {
       if (!this.mounted || !this.queue) return;
       if (this.reading) return void (this.crossed.includes(id) || this.crossed.push(id));
       if (out) {
-        if (this.end || !this.queue.some((e) => e.id === id)) return;
         this.retired.add(id);
+        if (this.end || !this.queue.some((e) => e.id === id)) return;
         if (this.ahead?.id === id) this.dropAhead();
         this.setQueue(this.queue.filter((e) => e.id !== id));
-      } else if (this.retired.has(id)) {
+      } else if (!this.queue.some((e) => e.id === id) && (back || this.retired.has(id))) {
         const { entry, at } = this.aways.get(id)!;
         await this.hold(async () => {
           if (this.end) await this.reopen(this.end);
           this.retired.delete(id);
           this.dropAhead();
           // Never over the one he is on.
-          const rest = this.queue ?? [];
-          this.setQueue(rest.toSpliced(Math.max(1, at), 0, entry));
+          this.setQueue((this.queue ?? []).toSpliced(Math.max(1, at), 0, entry));
+          // Nor lost again when he takes back a rating he gave without it.
+          this.undos = this.undos.map((u) => (u.queue.some((e) => e.id === id) ? u : { ...u, queue: u.queue.toSpliced(Math.max(1, at), 0, entry) }));
         });
       }
     }).catch(() => {});
