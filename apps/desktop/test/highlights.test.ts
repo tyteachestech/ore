@@ -1,4 +1,3 @@
-import { NOTE_CHANGED } from "../../../packages/core/src/marks";
 import { afterEach, expect, test } from "bun:test";
 import { highlights, marksAfter, tintOf } from "../src/highlights";
 import type { Annotation } from "../src/ore";
@@ -852,9 +851,9 @@ test("Undo of a question reworded on another screen, not read here yet, leaves i
   const had = ann("a", { marks: [] } as Partial<Annotation>), now = ann("a", { marks: ["question"], questionText: "Why?" } as Partial<Annotation>);
   const t = open([now]);
   const back = t.hl.spanStep("a", had, now, undefined, "question", { from: "", to: "Why?" }).remove();
-  (await t.last("annotate a --mark question --enabled false --field question --note= --if-note=Why?")).fail(`ore: ${NOTE_CHANGED}`);
+  (await t.last("annotate a --mark question --enabled false --field question --note= --if-note=Why?")).ok({ ...now, rev: 3, questionText: "Why, there?", stands: true });
   await expect(back).rejects.toThrow("Left as it is");
-  expect(t.hl.find("a")).toMatchObject({ marks: ["question"], questionText: "Why?" });
+  expect(t.hl.find("a")).toMatchObject({ marks: ["question"], questionText: "Why, there?", rev: 3 });
 });
 
 test("a highlight grown on another screen before it was removed here comes back where it was there", async () => {

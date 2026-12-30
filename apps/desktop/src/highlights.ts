@@ -1,4 +1,4 @@
-import { MARKS, NOTE_CHANGED, hasMark, marksOf, markText, withMarks, withMarkText, type Mark } from "../../../packages/core/src/marks";
+import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type Mark } from "../../../packages/core/src/marks";
 import { Stale } from "./history";
 import { opt, whileOut, type Annotation, type Intent } from "./ore";
 import { errorText, inOrder, wakeOnLanding, type Notify } from "./util";
@@ -338,11 +338,13 @@ export function highlights(io: {
       const args = resized ? [opt("exact", exact), "--start", String(start)] : [];
       if (added) args.push("--mark", added, "--enabled", String(on));
       if (asked) args.push("--field", "question", opt("note", on ? asked.to : asked.from), opt("if-note", on ? asked.from : asked.to));
-      return annotate(id, ...args).catch((e) => {
-        show(!on);
-        // Reworded on another screen, which this one hadn't read: that question stands.
-        throw asked && errorText(e).includes(NOTE_CHANGED) ? new Stale("Left as it is: the question was changed since") : e;
-      });
+      const r = await annotate<Annotation & { stands?: true }>(id, ...args).catch((e) => { show(!on); throw e; });
+      if (!r?.stands) return r;
+      // Reworded on another screen, which this one hadn't read: that question stands, and shows here too.
+      show(!on);
+      const { stands: _, ...there } = r;
+      set((l) => l.map((a) => (a.id === id ? { ...there, ...(a.anchor && a.exact === there.exact && a.start === there.start && { anchor: a.anchor }) } : a)));
+      throw new Stale("Left as it is: the question was changed since");
     };
     return { remove: () => go(false), bring: () => go(true) };
   }

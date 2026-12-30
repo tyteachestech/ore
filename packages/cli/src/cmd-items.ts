@@ -1,7 +1,7 @@
 import { cachedCatalog, listedItem, listedSourceRows, sourceCatalog, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
 import { NO_SKILL } from "@ore/core/no-skill";
-import { MARKS, NOTE_CHANGED, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
+import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
   missedPassages, PartMarks, readPartRecalls, recallPart,
@@ -439,7 +439,7 @@ export const itemCommands: Record<string, Command> = {
   },
 
   annotate: {
-    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w | --if-note w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted removes that question or plan, or the whole highlight without --field; --note-was keeps a concurrent edit above the new words, --if-note refuses the write when those words are not the ones there',
+    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w | --if-note w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted removes that question or plan, or the whole highlight without --field; --note-was keeps a concurrent edit above the new words, --if-note writes nothing when those words are not the ones there, and gives back the highlight as it is, `stands` on it',
     options: {
       mark: { type: "string" }, enabled: { type: "string" }, marks: { type: "string" }, field: { type: "string" },
       note: { type: "string" }, "note-was": { type: "string" }, "if-note": { type: "string" }, intent: { type: "string" }, status: { type: "string" },
@@ -467,7 +467,7 @@ export const itemCommands: Record<string, Command> = {
         if (f.note !== undefined) {
           const target = field ?? patch.intent ?? (annotation.marks || patch.marks ? "keep" : annotation.intent);
           const note = (str(f.note) ?? "").trim(), stored = markText(annotation, target === "card" ? "keep" : target).trim();
-          if (f["if-note"] !== undefined && stored !== (str(f["if-note"]) ?? "").trim()) throw new Error(NOTE_CHANGED);
+          if (f["if-note"] !== undefined && stored !== (str(f["if-note"]) ?? "").trim()) return { data: { ...annotation, stands: true }, text: `Annotation ${annotation.id} rev ${annotation.rev}\nIts words were changed since, so nothing was written` };
           merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
           patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
         }

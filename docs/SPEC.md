@@ -175,7 +175,7 @@ ore show <item>                       frontmatter + body (or --annotations); JSO
 ore highlight <item> --exact "<text>" --intent keep|card|question|apply [--note] [--start N]
 ore highlight <item> --at N --note "<his line>" [--intent card|question]   # Card here (D99): a line anchored at the sentence around offset N
 ore annotate <annotation> --mark card|question|apply --enabled true|false   update one mark, keep the others. --marks=card,apply replaces the set. --marks= clears it
-ore annotate <annotation> --field keep|question|apply --note "..." [--note-was "..." | --if-note "..."]   edit the note, question or plan (--if-note: refused when the words there are others). --field question|apply --status open|done edits just that state
+ore annotate <annotation> --field keep|question|apply --note "..." [--note-was "..." | --if-note "..."]   edit the note, question or plan (--if-note: nothing is written when the words there are others). --field question|apply --status open|done edits just that state
 ore annotate <annotation> --note|--intent|--status open|done|deleted | --exact "<text>" [--start N]   appends a new rev; --exact moves its passage
 ore scope <item> [--reached N] [--leave-out "text"] [--no-ai]   a partway finish (D100): leaves out prequestions answered only past body offset N, and (AI) those his note rules out; --no-ai saves the note without asking
 ore questions [--skill s | --item i] [--with-status]  his questions (D47, D75), open first → [{...annotation, item_title, typed, answers, matches, here?}]. typed = the question is its own snippet, status done = answered. --with-status returns {questions, warning}, with a warning if a source is unavailable

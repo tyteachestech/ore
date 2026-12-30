@@ -604,17 +604,23 @@ journey("explain: a reworded question whose save fails is saved by the next ↵,
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   if ((await field.inputValue()) !== reworded) throw new Error("the failed rename lost his words");
   await until("the caret stays in the field, so Esc can't close over his words", () => field.evaluate((el) => el === document.activeElement));
+  // Reworded on his iPhone meanwhile, which this screen has not read.
+  const asked = ((await ore("questions")) as { id: string; note?: string }[]).find((a) => !before.includes(a.note))!;
+  await ore("annotate", asked.id, "--field", "question", "--note", "What does synthesise mean here?");
   await field.press("Enter");
   await until("the next ↵ saves the same words", async () => (await questions()).includes(reworded));
   // On a fast save the dialog closes before the control sweep gets a quiet frame to read the question icon.
   await page.evaluate(() => (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck());
   await learn.getByRole("button", { name: "Later" }).click();
   await learn.waitFor({ state: "detached" });
-  // ⌘Z takes back the rewording first, then the question.
+  // ⌘Z takes back the rewording.
   await page.keyboard.press("Meta+z");
-  await until("⌘Z brings back the question as it was first asked", async () => !(await questions()).includes(reworded) && (await questions()).length === before.length + 1);
+  await until("⌘Z brings back the question the rewording replaced", async () => (await questions()).includes("What does synthesise mean here?"));
   await page.keyboard.press("Meta+z");
-  await until("the next ⌘Z takes the question away", async () => (await questions()).length === before.length);
+  // The step before asked it in words the iPhone has since replaced: that question is not this screen's to take away.
+  await page.locator(".toast").filter({ hasText: "Left as it is" }).waitFor();
+  if (!(await questions()).includes("What does synthesise mean here?")) throw new Error("⌘Z took away a question reworded on another device");
+  await ore("annotate", asked.id, "--status", "deleted");
 });
 
 journey("explain: Earlier says what the source said before, and its section goes to where the term first came up", async (page) => {

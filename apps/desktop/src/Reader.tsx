@@ -3148,18 +3148,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!id && lookup?.ann) id = await realId(lookup.ann);
       if (id) {
         const was = annOf(id);
+        let had: Annotation | undefined; // what the write replaced, which another screen may have changed since this one read it
         setAnns((l) => l.map((a) => (id && isAnn(a, id) ? withMarkText(withMarks(a, [...marksOf(a), "question"]), "question", question) : a)));
         try {
-          await annotate(id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question));
+          ({ had } = await annotate<Annotation>(id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question)));
         } catch (e) {
           // Not saved: the highlight keeps what it was.
           // One entry: either id can match a stand-in and its saved copy, and only one is this highlight on screen.
           if (was) setAnns((l) => { const i = l.findIndex((a) => id && isAnn(a, id)); return i < 0 ? l : l.map((a, k) => (k === i ? { ...was, id: a.id } : a)); });
           throw e;
         }
-        const from = was && markText(was, "question"), added = !!was && !hasMark(was, "question");
-        if (was && from !== undefined && (added || from !== question)) {
-          const s = hl.spanStep(id, was, was, undefined, added ? "question" : undefined, from !== question ? { from, to: question } : undefined);
+        const from = had && markText(had, "question"), added = !!had && !hasMark(had, "question");
+        if (had && from !== undefined && (added || from !== question)) {
+          const s = hl.spanStep(id, had, had, undefined, added ? "question" : undefined, from !== question ? { from, to: question } : undefined);
           p.notify("Question saved", "quiet", s.remove, s.bring);
         }
         return id;
