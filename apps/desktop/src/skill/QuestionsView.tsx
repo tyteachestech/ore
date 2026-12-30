@@ -94,7 +94,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
           {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}
           {PHONE && <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
         </div>}
-        {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onDone={(added) => (onAsking(false), added && (c.qs.reload(), c.onAdded()))} />}
+        {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onClose={() => onAsking(false)} onChanged={() => (c.qs.reload(), c.onAdded())} />}
         {c.qs.failed && <div className="empty-state err" role="alert"><p>{c.qs.failed}</p><button className="pill-btn" onClick={c.qs.retry}>Try again</button></div>}
         {loading && late && <p className="quiet"><Working label="Loading questions…" /></p>}
         {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}

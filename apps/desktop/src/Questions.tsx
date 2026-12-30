@@ -481,10 +481,11 @@ export function useQuestionDraft(open = false) {
 /** A question typed in place. Enter or clicking away saves it under these skills. Esc drops it. */
 /** `item`: the source he is asking from. A question lives under skills (D75), and is marked as one this source
  *  may answer: Collected lists only this source's questions (D219), so it would vanish as he asked it. */
-export function AskQuestion({ skills, item, onDone, notify, editor }: {
+export function AskQuestion({ skills, item, onClose, onChanged, notify, editor }: {
   skills: string[];
   item?: string;
-  onDone: (added: boolean) => void;
+  onClose?: () => void;
+  onChanged: () => void;
   notify: Notify;
   editor?: ReturnType<typeof useQuestionDraft>;
 }) {
@@ -492,7 +493,7 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
   const local = useQuestionDraft(true);
   const { draft, setDraft } = editor ?? local;
   const { text = "", busy, error } = draft ?? {};
-  const cancel = () => (setDraft(null), onDone(false));
+  const cancel = () => (setDraft(null), onClose?.());
   // Asked (Enter) or dropped (Esc), focus goes back to the + that opened it; opened with nothing focused (a
   // click in WebKit, a key), to the panel's own Ask a question. A click away leaves it where it landed.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -532,13 +533,16 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
           });
         return r;
       })());
-      giveBack();
-      // A late answer belongs to this question, even if he cancelled and started another.
-      setDraft((current) => current === pending ? null : current);
-      onDone(true);
       // Asking goes on the history: ⌘Z takes the question back, ⇧⌘Z asks it again.
-      const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onDone(true));
+      const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onChanged());
       notify("Question added", "quiet", () => set("deleted"), () => set("open"));
+      // The sheet can reopen with a new field while this save is out. Only close our own.
+      setDraft((current) => current === pending ? null : current);
+      if (field.current) {
+        giveBack();
+        onClose?.();
+      }
+      onChanged();
     } catch (e) {
       setDraft((current) => current === pending ? { text, error: errorText(e) } : current);
     }
@@ -777,7 +781,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             skills={skills.map((s) => s.id)}
             item={item}
             notify={notify}
-            onDone={(added) => { if (added) reload(); }}
+            onChanged={reload}
           />
         )}
         {show && failed && (
