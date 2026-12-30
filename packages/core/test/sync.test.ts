@@ -727,6 +727,12 @@ describe("devices in step", () => {
     await sync(phone!.d);
     phone!.map.set(path, enc.encode("ONE\n\ntwo\n\nthree more\n"));
     await sync(phone!.d);
+    // The server can't say what became of it: this file waits, the rest syncs.
+    phone!.map.set("items/2026/b/doc.md", enc.encode("b\n"));
+    await sync(phone!.d);
+    const failing: Remote = { ...server.remote, versions: async () => { throw new SyncError("busy", 500); } };
+    expect((await sync({ ...mac!.d, remote: failing })).pending).toBe(true);
+    expect(mac!.text()["items/2026/b/doc.md"]).toBe("b\n");
     expect((await sync(mac!.d)).conflicts).toEqual([]);
     await sync(phone!.d);
     expect(mac!.text()[path]).toBe("one\n\ntwo\n\nthree more\n");

@@ -328,8 +328,9 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   }
 }
 
-/** The version of a file this device sent without hearing back, if the server took it and keeps it still. */
-async function answered(d: Device, id: string, version: number, unsure: (string | null)[]): Promise<SyncedFile | null> {
+/** The version of a file this device sent without hearing back, if the server took it and keeps it still. Undefined when
+ *  the server can't say now. */
+async function answered(d: Device, id: string, version: number, unsure: (string | null)[]): Promise<SyncedFile | null | undefined> {
   try {
     const old = (await d.remote.versions?.())?.find((v) => v.id === id && v.version === version);
     const sealed = old && (await d.remote.blob(old.blob));
@@ -338,6 +339,7 @@ async function answered(d: Device, id: string, version: number, unsure: (string 
     return { path, version, blob: old.blob, hash: await hashOf(bytes) };
   } catch (e) {
     if (e instanceof SyncError && e.status === 404) return null;
+    if (e instanceof SyncError && e.status >= 500) return undefined;
     throw e;
   }
 }
@@ -380,6 +382,11 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
   // Another device has built on it since: what changed here is weighed against that version, not the one before.
   if (was?.unsure && entry.version > was.version + 1) {
     const mine = await answered(d, entry.id, was.version + 1, was.unsure);
+    if (mine === undefined) {
+      result.pending = true;
+      heldBack(result).ids.add(entry.id);
+      return false;
+    }
     if (mine) accept(mine);
   }
   // A delete of a file this device never had: kept, so its next version here is made from this one.
