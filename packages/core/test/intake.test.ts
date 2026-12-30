@@ -170,6 +170,43 @@ describe("import coverage: web pages", () => {
     expect([...d.markdown.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])).toEqual(["Pie chart", "Donut chart", "Sunburst chart", "Rose chart"]);
   });
 
+  // Found reading 70 fresh pages (Astra swarm, 2026-12-30): each part sits in a box the extractor takes for something else.
+  describe("parts of an article in odd boxes", () => {
+    const read = () => htmlToDoc(web("parts-in-odd-boxes.html"), "https://rivers.example/gauge/");
+    const heads = async () => (await read()).markdown.match(/^#+ .*/gm);
+    test("a heading inside the link to itself stays", async () => {
+      expect(await heads()).toEqual(expect.arrayContaining(["## The staff", "## Recording gauges", "## From height to flow"]));
+    });
+    test("an article that ends in short lists keeps its last sections", async () => {
+      const { markdown } = await read();
+      expect(markdown).toEndWith("## Units to use\n\nAny gauge can be read with these.\n\n### For the height\n\n- Centimetres\n- Metres\n\n### For the flow\n\n- Cubic metres a second\n- Litres a second\n");
+    });
+    test("a sign-up box after an article still goes", async () => {
+      const page = web("parts-in-odd-boxes.html").replace(/<h2 id="units">[\s\S]*<\/ul>/, "<h2>Stay by the river</h2><p>One letter a month.</p><p><a href='/join'>Join us</a></p>");
+      expect((await htmlToDoc(page, "https://rivers.example/gauge/")).markdown).not.toContain("Stay by the river");
+    });
+    test("a picture hidden only on paper, or boxed with its credit at the top, stays", async () => {
+      const { markdown } = await read();
+      expect(markdown).toContain("![A painted staff in the water](");
+      expect(markdown).toContain("![Notches in a bridge](");
+    });
+    test("a figure keeps its own title and table beside its picture and caption", async () => {
+      const { markdown } = await read();
+      expect(markdown).toMatch(/### Two gauges in one flood\n\n!\[The upper gauge\]\([^)]+\)\n\n\| Upper gauge \| 4 metres at noon \|\n\| --- \| --- \|\n\| Lower gauge \| 4 metres at dusk \|\n\nThe lower town had six hours of warning\./);
+    });
+    test("a caption in a box of its own is kept, without the label a screen reader says", async () => {
+      const { markdown } = await read();
+      expect(markdown).toContain("A page of the log shared on social media by the river's keepers");
+      expect(markdown).not.toContain("Image caption");
+    });
+    test("code leaves out what an editor shows on hover (Twoslash)", async () => {
+      expect((await read()).markdown).toContain("```js\nlet height = read();\n```");
+    });
+    test("WordPress's link to an author's other posts is no second author", () => {
+      expect(cleanAuthor("Ana Ruiz, View all posts by Ana Ruiz")).toBe("Ana Ruiz");
+    });
+  });
+
   // Google's blogs (Testing, Developers, Security) send the post inside <script type="text/template"> for the page's
   // script to draw, so only the comments under it were text: they were saved as the article (F1362).
   test("a post the page keeps in a script template is the article, not the comments under it (F1362)", async () => {

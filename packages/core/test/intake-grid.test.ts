@@ -56,6 +56,8 @@ const PMC_EQUATIONS = "a PubMed Central paper keeps the percent signs in its for
 const KATEX = "a table's cells keep the formulas KaTeX drew in them";
 const HEVEA = "a letter with a line over it keeps the line";
 const SOFT = "soft hyphens in web and EPUB code and destinations";
+const ODD_HEADS = "an article that ends in short lists keeps its last sections";
+const ODD_FIGURE = "a figure keeps its own title and table beside its picture and caption";
 const NICE = "a NICE guideline comes in whole from its address";
 const RESEARCH_SQUARE = "a Research Square preprint keeps its authors";
 const SPACE = "comes in as its article, under the link he added";
@@ -67,6 +69,7 @@ const GRID: Record<string, Row> = {
   "Docs site": { title: "docs with code (MDN)", author: na, date: "docs with code (MDN)", text: "docs with code (Python)", headings: "docs with code (Python)", images: na, code: "docs with code (Python)", tables: "a <table> shown as code stays code", math: na, language: LANG, junk: WEB_JUNK },
   "Page whose share picture is one of its own": { title: "a page's own share picture (og:image) stays in the article", author: "a page's own share picture (og:image) stays in the article", date: "a page's own share picture (og:image) stays in the article", text: "a page's own share picture (og:image) stays in the article", headings: na, images: "a page's own share picture (og:image) stays in the article", code: na, tables: na, math: na, language: na, junk: WEB_JUNK },
   "Page with fold-out boxes, drawings and a date only on screen": { title: FOLD_OUT, author: na, date: FOLD_OUT, text: FOLD_OUT, headings: FOLD_OUT, images: FOLD_OUT, code: na, tables: na, math: na, language: na, junk: FOLD_OUT },
+  "Page whose parts sit in odd boxes (an anchored heading, a comparison in a figure, code with hover notes)": { title: na, author: "WordPress's link to an author's other posts", date: na, text: ODD_HEADS, headings: "a heading inside the link to itself stays", images: "a picture hidden only on paper, or boxed with its credit", code: "code leaves out what an editor shows on hover", tables: ODD_FIGURE, math: na, language: na, junk: "a sign-up box after an article still goes" },
   "Page whose figures its script draws": { title: "a figure drawn by the page's script (a canvas, an empty drawing box) leaves a line", author: na, date: na, text: "a figure drawn by the page's script (a canvas, an empty drawing box) leaves a line", headings: na, images: "a figure drawn by the page's script (a canvas, an empty drawing box) leaves a line", code: na, tables: na, math: na, language: na, junk: WEB_JUNK },
   Wikipedia: { title: "Wikipedia", author: "Wikipedia", date: "Wikipedia", text: "Wikipedia", headings: "Wikipedia", images: "Wikipedia", code: na, tables: "a table nested in a cell", math: "Wikipedia's formulas", language: LANG, junk: WEB_JUNK },
   Newsletter: { title: "newsletter (Substack)", author: "newsletter (Substack)", date: "newsletter (Substack)", text: NEWSLETTER_PROSE, headings: "newsletter (Substack)", images: "newsletter (Substack)", code: na, tables: na, math: na, language: LANG, junk: "F955: a Substack post's embedded tweet is a quote" },
