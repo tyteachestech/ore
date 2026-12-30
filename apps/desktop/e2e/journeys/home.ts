@@ -129,6 +129,18 @@ journey("Home: the path starts with the question his session opens with, and one
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
+journey("Home: the first question comes with its skill's name, also while the skills are still being read", async (page) => {
+  // The name came a moment after the question and pushed Start review down, under a pointer on its way to it.
+  await page.addInitScript('window.__ORE_HOLD = { skills: Array(8).fill("manual") }; localStorage.removeItem("ore.skills.last")');
+  try {
+    await page.reload();
+    await page.locator(".home-ask").waitFor();
+    if (!await page.locator('.home-step[data-step="review"] .home-sub').count()) throw new Error("the question stands without its skill");
+  } finally {
+    await page.evaluate('window.__ORE_HOLD = {}; window.__ORE_RELEASE("skills")');
+  }
+});
+
 journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {
   await page.locator(".home-read").first().waitFor();
   const look = await page.evaluate(() => {

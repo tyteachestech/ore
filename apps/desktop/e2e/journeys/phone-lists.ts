@@ -19,6 +19,48 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
+journey("phone: Today's Start review is there while its question is read, and never moves under a finger", async (page) => {
+  // The question was read after the buttons were drawn: one of three lines pushed Start review to where Choose skills was.
+  await page.setViewportSize({ width: 600, height: 800 }); // wide enough for a question of one line
+  await page.addInitScript(() => {
+    const w = window as unknown as { __SEEN: [number, number][]; __DUE: () => void };
+    Object.assign(window, { __SEEN: [], __ORE_SLOW: { due: new Promise<void>((ok) => (w.__DUE = ok)) }, __ORE_FAIL: localStorage.failDue ? { due: "The library is busy." } : {} });
+    const look = () => {
+      const go = document.querySelector<HTMLElement>(".home-go");
+      if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) w.__SEEN.push([performance.now(), go.getBoundingClientRect().top]);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { __SEEN: [number, number][] }).__SEEN);
+  // A first launch, with no question's room to go by; the next one, its question on one line; one after a question of
+  // many lines; and one whose question can't be read.
+  for (const [room, places, fails] of [["", 1], [null, 1], ["240", 2], ["240", 2, true]] as const) {
+    if (room !== null) await page.evaluate((r) => localStorage.setItem("ore.today-room", r), room);
+    if (fails) await page.evaluate(() => localStorage.setItem("failDue", "1"));
+    await page.reload();
+    await page.locator(".home-title.waits").waitFor({ state: "attached" });
+    await page.waitForTimeout(500);
+    const what = fails ? "its question unreadable" : `the room "${room}" kept`;
+    if (!!(await seen()).length !== (room !== "")) throw new Error(`with ${what}, Start review was ${room === "" ? "drawn" : "not there"} before its question was read`);
+    // A press where a step below lands opens nothing while things move.
+    const early = await page.evaluate(async () => {
+      (window as unknown as { __DUE: () => void }).__DUE();
+      while (document.querySelector(".home-title.waits")) await new Promise(requestAnimationFrame);
+      return getComputedStyle(document.querySelector(".home-path .home-read .home-open")!).pointerEvents;
+    });
+    if ((early === "none") !== (places === 2)) throw new Error(`with ${what}, the reading under it ${early === "none" ? "ignores" : "takes"} a press as the question comes in`);
+    if (fails && (await page.locator(".home-ask").count())) throw new Error("the question was read after all");
+    if (!fails && (await page.locator(".home-ask").evaluate((e) => e.getBoundingClientRect().height)) > 40) throw new Error("the question takes more than one line here: widen the window");
+    await page.waitForTimeout(500);
+    const at = await seen();
+    const tops = [...new Set(at.map(([, top]) => top))];
+    if (tops.length !== places) throw new Error(`with ${what}, Start review was seen at ${tops.join(", then ") || "no place"} pt from the top`);
+    for (const [i, [ms, top]] of at.entries()) if (i && top !== at[i - 1]![1] && ms - at[i - 1]![0] < 250) throw new Error(`with ${what}, Start review jumped from ${at[i - 1]![1]} to ${top} pt in ${Math.round(ms - at[i - 1]![0])} ms`);
+    if (!(await page.locator(".home-read .home-open").evaluate((e) => getComputedStyle(e).pointerEvents !== "none"))) throw new Error(`with ${what}, the reading still ignores a press`);
+  }
+}, "phone");
+
 journey("phone: Today's Start review is as wide as its step, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
   await page.locator(".home-ask").waitFor();
   for (const [width, scale] of [[390, 1], [320, 1], [320, 1.647]] as const) {
