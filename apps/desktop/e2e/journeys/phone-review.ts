@@ -1312,3 +1312,45 @@ journey("phone: a double tap in Review acts once: the second tap never presses w
   await page.waitForTimeout(400);
   if (!(await end.count())) throw new Error("a double tap on the last rating closed the end screen");
 }, "phone");
+
+journey("phone: a tap on the next exercise counts while it is still sliding in", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
+  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  const full = page.locator(".phone-full");
+  const button = (name: string) => full.locator("button:visible").filter({ hasText: new RegExp(`^${name}`) });
+  const card = full.locator(".review-card");
+  const rateIt = async () => {
+    const was = await card.getAttribute("data-id");
+    await tap(page, button("Hard"));
+    await full.locator(`.review-card:not([data-id="${was}"])`).waitFor();
+  };
+  // Each exercise from here is held where its slide starts, so a tap meets it moving on any machine.
+  await page.evaluate(() => {
+    const w = window as any;
+    const slides = () => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "card-in");
+    const hold = () => {
+      for (const a of slides()) if (a.playState === "running") (a.pause(), (a.currentTime = 20));
+      w.__hold = requestAnimationFrame(hold);
+    };
+    hold();
+    w.__letGo = () => (cancelAnimationFrame(w.__hold), slides().forEach((a) => a.finish()));
+  });
+  const sliding = () => card.evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === "card-in" && a.playState === "paused"));
+  // A real touch where the button is now. `counted`: what it asked for shows by the second frame after it.
+  const early = async (what: string, target: ReturnType<typeof button>, counted: string) => {
+    if (!(await sliding())) throw new Error(`${what}: the exercise was not sliding in`);
+    const b = (await target.boundingBox())!;
+    await page.evaluate((selector) => {
+      (window as any).__early = new Promise<boolean>((done) => addEventListener("click", () => requestAnimationFrame(() => requestAnimationFrame(() => done(!!document.querySelector(selector)))), { once: true, capture: true }));
+    }, counted);
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    if (!(await page.evaluate(() => (window as any).__early as Promise<boolean>))) throw new Error(`${what} did nothing as the exercise slid in`);
+  };
+  await tap(page, button("No idea"));
+  await rateIt();
+  await early("Guess", page.getByRole("radio", { name: "Guess", exact: true }), '.phone-full [role="radio"][aria-checked="true"]');
+  // Within 44 pt of the rating he tapped, a tap in its first 350 ms is a double tap and does nothing (the journey above).
+  await page.waitForTimeout(400);
+  await early("No idea", button("No idea"), ".phone-full .review-rate");
+  await page.evaluate(() => (window as any).__letGo());
+}, "phone");
