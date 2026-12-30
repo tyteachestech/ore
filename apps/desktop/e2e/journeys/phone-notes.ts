@@ -1093,6 +1093,7 @@ journey("phone: from a skill's overview, Tries opens at its top and a part of th
     const down = async () => {
       await page.locator(".phone-skill .sh-note").scrollIntoViewIfNeeded();
       await until("the overview is scrolled down", async () => (await at()) > 100);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // its scroll is heard on the next frame; no finger is that fast
       return at();
     };
     const from = await down();
@@ -1100,7 +1101,7 @@ journey("phone: from a skill's overview, Tries opens at its top and a part of th
     await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
     if ((await at()) !== 0) throw new Error(`Tries opened ${await at()}px down`);
     await tap(page, page.locator(".phone-full .phone-back").first());
-    await until("Back is where the overview was", async () => Math.abs((await at()) - from) < 4);
+    await until("Back is where the overview was", async () => Math.abs((await at()) - from) < 4).catch(async () => { throw new Error(`Back is at ${await at()}, not ${from}`); });
     await hold(page, page.locator(".sh-part").nth(4));
     await tap(page, page.getByRole("menuitem", { name: "Open in the note" }));
     await until("the note is at that part", () => page.locator(".note-editor h2").nth(4).evaluate((h) => Math.abs(h.getBoundingClientRect().top - 90) < 80));

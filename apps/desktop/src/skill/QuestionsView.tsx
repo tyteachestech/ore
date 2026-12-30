@@ -73,6 +73,11 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
   // The iPhone shows one at a time: the one he had open gone (deleted), he is back on the list, not on another question.
   const lost = one === true && !!open && !loading && !!c.qs.qs && !all.some((x) => x.id === open);
   useLayoutEffect(() => { if (lost) onOpen(null); }, [lost]);
+  // Opened, or the row he was on is gone (its source archived): the list has the keys, not nothing.
+  const list = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (one === undefined && document.activeElement === document.body) (list.current?.querySelector<HTMLElement>(".desk-row[aria-current]") ?? list.current)?.focus({ preventScroll: true });
+  }, [q?.id]);
   const row = (x: Question) => (
     <WithMenu key={x.id} actions={questionActions(x, c)} hold>
     <button className="desk-row" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
@@ -83,7 +88,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
   );
   return (
     <div className="desk-split" data-one={one}>
-      {one !== true && <nav className="desk-list" aria-label="Questions" data-tone="question">
+      {one !== true && <nav className="desk-list" aria-label="Questions" data-tone="question" ref={list} tabIndex={-1}>
         {asked === undefined && <div className="desk-list-head">{PHONE && <h2>Questions</h2>}
           {!PHONE && <NewRow label="Ask a question" onClick={() => onAsking(true)} />}
           {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}

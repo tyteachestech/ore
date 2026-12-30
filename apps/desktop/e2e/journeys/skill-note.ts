@@ -177,6 +177,8 @@ journey("skill page: F6 goes between the bar and the note, or the list on anothe
   await withLongNote(page, async () => {
     await scrollTo(page, 900);
     const inBar = () => page.evaluate(() => !!document.activeElement?.closest(".desk-bar"));
+    // Opened to read: a letter typed now must not land in his words (it did on a slow start, and took the page up).
+    if (await inNote(page) || !(await page.evaluate(() => document.activeElement?.matches(".desk-note")))) throw new Error("opening the note put the keys elsewhere than the page");
     await page.keyboard.press("n");
     await until("the caret is in the note", () => inNote(page));
     await page.keyboard.press("F6");

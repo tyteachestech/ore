@@ -100,6 +100,8 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     });
   };
   const toNote = () => (show("note"), requestAnimationFrame(enterNote));
+  /** The note opened to read: the arrow keys scroll it, and N or a click is the way into its text. */
+  const readNote = () => (show("note"), requestAnimationFrame(() => scroller.current?.focus({ preventScroll: true })));
   const openQuestion = useCallback((id: string) => (setAsking(false), setQuestion(id), setTab("questions")), []);
   useEffect(() => {
     const id = wantedQuestion(skill.id);
@@ -243,11 +245,6 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     });
   }, [loaded, findInNote, view]);
 
-  /** Another page, and the keys go to what it lists: the name he pressed is gone with the overview. */
-  const toPane = (v: View) => (show(v), requestAnimationFrame(() => {
-    const to = document.activeElement === document.body && inPane();
-    if (to) focusQuietly(to);
-  }));
   const inPane = () => [".sh-ask", ".list", ".desk-row[aria-current]", "textarea, button:not([tabindex='-1'])"].map((s) => pane.current?.querySelector<HTMLElement>(s)).find(Boolean);
   const toList = (s: Tab) => (show("read"), sources?.go(s, true));
   useEffect(() => {
@@ -270,8 +267,9 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     return () => window.removeEventListener("keydown", onKey, true);
   });
   // Esc on any of its pages is back on the overview, once what is open there has had the key. In the note's text Esc
-  // selects the block, then lets go of the text, as in the reader: the next one leaves.
-  useEffect(() => {
+  // selects the block, then lets go of the text, as in the reader: the next one leaves. With the layout: an Esc in the
+  // moment a recall is back on screen is the recall's.
+  useLayoutEffect(() => {
     if (home) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || blocked || inFocus || escTaken(e)) return; // a recall has its own Esc
@@ -348,7 +346,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
       </header>
       <div className="desk-body">
         <div
-          className="desk-note" ref={scroller} data-away={!onNote || undefined} inert={!onNote} data-beside={beside || undefined}
+          className="desk-note" ref={scroller} tabIndex={-1} data-away={!onNote || undefined} inert={!onNote} data-beside={beside || undefined}
           onScroll={(e) => {
             if (e.target !== e.currentTarget) return;
             spy();
@@ -374,8 +372,8 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? parts : null} written={!empty} since={since} recalls={recalls} blocked={blocked}
                 failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
                 onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => toList(status as Tab)} onAdd={onAddSource}
-                onTry={openTry} onTries={() => show("tries")} onQuestion={(id) => (setAsking(false), setQuestion(id), toPane("questions"))} onQuestions={() => (setQuestion(null), toPane("questions"))} onAsk={() => (setAsking(true), show("questions"))}
-                onNote={toNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename}
+                onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (setAsking(true), show("questions"))}
+                onNote={readNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename}
                 recallMenu={!skill.archived && loaded && recallMenu(<Hint text="Recall from memory"><button className="icon-btn desk-recall" aria-label="Recall"><Pickaxe size={16} aria-hidden="true" /></button></Hint>)}
                 menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
               />

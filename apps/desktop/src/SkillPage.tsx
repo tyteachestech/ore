@@ -203,7 +203,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     const el = pageRef.current?.closest<HTMLElement>(".phone-page");
     if (!el) return;
     const on = () => {
-      if (!onNote) return void (sub || (homeAt.current = el.scrollTop));
+      if (!onNote) return void (sub || restoring.current || (homeAt.current = el.scrollTop));
       spy(el);
       if (placed.current && !restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
     };
@@ -214,7 +214,10 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const homeAt = useRef(0);
   useLayoutEffect(() => {
     const el = (pageRef.current ?? subRef.current)?.closest<HTMLElement>(".phone-page");
-    if (el) el.scrollTop = sub ? 0 : homeAt.current;
+    if (!el) return;
+    // The overview is drawn over some frames, so it may not be tall enough yet.
+    if (!sub && homeAt.current > 0) return holdScroll(el, homeAt.current, restoring, "touchstart");
+    el.scrollTop = 0;
   }, [sub]);
   // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
   const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);

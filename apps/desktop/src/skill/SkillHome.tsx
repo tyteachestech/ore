@@ -282,8 +282,9 @@ export function SkillHome(d: SkillHomeProps) {
       <Trying tries={d.tries} failed={failed.tries} onTry={d.onTry} onTries={d.onTries} menus={d.menus} />
       {/* With nothing here at all, the large one asks for the first source. */}
       {(reads.length > 0 || d.past > 0 || (lead?.kind !== "add" && lead?.kind !== "failed")) && <Shelf {...d} reads={d.toread && reads} failed={failed.sources} />}
-      <Asking {...d} failed={failed.questions} />
-      <NotePage {...d} parts={shown} next={!lead || lead.kind === "recall" ? undefined : worth?.i} ready={!!d.parts} failed={failed.note} />
+      {/* Each waits for what stands over it, or it would move from under his press as that arrives. */}
+      {(d.toread || failed.sources) && <Asking {...d} failed={failed.questions} />}
+      {(d.toread || failed.sources) && (d.questions || failed.questions) && <NotePage {...d} parts={shown} next={!lead || lead.kind === "recall" ? undefined : worth?.i} ready={!!d.parts} failed={failed.note} />}
     </div>
   );
 }

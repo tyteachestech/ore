@@ -24,6 +24,7 @@
 .desk-note { container: desk / inline-size; }
 /* Laid out while another tab is over it, so it keeps its place to the pixel; out of sight and out of reach. */
 .desk-note[data-away] { visibility: hidden; }
+.desk-note:focus { outline: none; }
 .desk-pane { background: var(--bg); }
 .desk-sheet { max-width: 1520px; padding: 14px var(--edge) var(--mole-room); }
 
