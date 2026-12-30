@@ -45,7 +45,7 @@ const WIDE = 1320, TEXT = 480, GAP = 48;
 export const forgetView = (skill: string | null) => (dropHeld(`tab ${skill}`), dropHeld(`question ${skill}`));
 
 export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, sub, onSub }: Props) {
-  const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
+  const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined, skill.color);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
   const loaded = notes.text !== null;
@@ -168,7 +168,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     show("note");
     requestAnimationFrame(() => {
       const box = sheet.current, el = scroller.current;
-      const h = box && headingsOf(box, parts)[i];
+      const h = box && (headingsOf(box, parts)[i] ?? box.querySelector<HTMLElement>(".ProseMirror"));
       if (!box || !el || !h) return;
       const want = words && plain(words).slice(0, 40);
       const at = want ? [...box.querySelectorAll<HTMLElement>(".ProseMirror :is(li, p)")].findLast((e) => plain(e.textContent ?? "").includes(want)) : undefined;
@@ -300,7 +300,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           <Hint text={`Add a source to ${skill.name}`} keys="add">
             <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
           </Hint>
-          {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
+          {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen, !!text.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0) ? (
             <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
           ) : (
             <RecallMenu
@@ -368,7 +368,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
               </div>
             ) : view === "questions" ? (
               <QuestionsView
-                skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={text} append={notes.append} strike={notes.strike} notify={notify}
+                skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={setQuestion} asking={asking} onAsking={setAsking}
                 onSource={(id, at) => (at?.startsWith("q:") ? openAt(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))}
                 onPart={toPart} onReview={onReview} onAdded={onAdded}

@@ -1,3 +1,5 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { Check } from "../src/icons";
 import { expect, test } from "bun:test";
 import { withRoot } from "./fixtures/root";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
@@ -6,11 +8,21 @@ import { dropAhead } from "../src/ahead";
 import { comingBackHome, Home } from "../src/Home";
 import { rememberToday, ReviewPick } from "../src/ReviewPick";
 import { questionToSettle } from "../src/home-path";
+import { ore } from "../src/ore";
 import type { Item, Question, Skill, Today } from "../src/ore";
 
 const caughtUp = () => ({
   goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
 } as unknown as Today);
+
+// Before any test that reads his questions and plans: here they never arrive.
+test("a new library shows no ticked review step while his questions and plans are still being read", () => withRoot(async (w, slot, root) => {
+  rememberToday({ ...caughtUp(), exercises: 0 } as Today);
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "today" ? { ...caughtUp(), exercises: 0 } : new Promise(() => {})) } });
+  const item = { id: "first", title: "Story spine", status: "inbox", type: "article", words: 300, skills: [] } as unknown as Item;
+  await act(async () => root.render(<TooltipProvider><Home items={[item]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
+  expect(slot.querySelector("[data-step='review']")).toBeNull();
+}));
 
 // First in the file: a later one starts from the questions the last one read.
 test("this morning's path outlives a launch where the sources land last, and questions that can't be read leave the reading", () => withRoot(async (w, slot, root) => {
@@ -133,8 +145,55 @@ test("Today says what happens next when nothing can be reviewed", () => withRoot
     expect(slot.textContent).toContain(expected);
   }
   await check({ due: 1 }, "Start review");
-  await check({ new_waiting: 2, new_per_day: 10 }, "2 new exercises start tomorrow");
-  await check({}, "Read something new");
+  await check({ exercises: 2, new_waiting: 2, new_per_day: 10 }, "2 new exercises start tomorrow");
+  await check({ exercises: 2 }, "Read something new");
+}));
+
+// Month 7: a first day opened on a green tick, "All caught up.", before any exercise existed.
+test("the path starts at the reading until he has an exercise", () => withRoot(async (w, slot, root) => {
+  const item = { id: "first", title: "Story spine", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
+  let today = { ...caughtUp(), exercises: 0 } as Today;
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "today" ? today : []) } });
+  const steps = async (key: string) => {
+    rememberToday(today);
+    await act(async () => root.render(<TooltipProvider><Home key={key} items={[item]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
+    return [...slot.querySelectorAll<HTMLElement>("[data-step]")].map((s) => s.dataset.step);
+  };
+  expect(await steps("a")).toEqual(["read"]);
+  // Nothing to read either: it says what to do, and ticks nothing.
+  item.status = "done";
+  localStorage.removeItem("ore.path");
+  expect(await steps("none")).toEqual(["review"]);
+  expect(slot.querySelector(".home-path")!.textContent).toContain("Read something new.");
+  const tick = /d="([^"]+)"/.exec(renderToStaticMarkup(<Check />))![1];
+  expect(slot.querySelector(".home-node path")?.getAttribute("d")).toBeTruthy();
+  expect(slot.querySelector(".home-node path")?.getAttribute("d")).not.toBe(tick);
+  item.status = "reading";
+  localStorage.removeItem("ore.path");
+  today = { ...today, exercises: 3 };
+  expect(await steps("b")).toEqual(["review", "read"]);
+}));
+
+// Month 7, all three learners: the iPhone's Today stays under the page a use or an answer is written on.
+test("a step closes on a Home that stayed open under the page where he did it", () => withRoot(async (w, slot, root) => {
+  const now = new Date().toISOString();
+  const item = { id: "source", title: "Story spine", status: "done", type: "article", skills: ["writing"] } as unknown as Item;
+  const today = { ...caughtUp(), exercises: 3 } as Today;
+  rememberToday(today);
+  let plan = { id: "p", activeSkill: "writing", active: true, item: item.id, status: "open", note: "Lead with the mistake", ts: "2026-12-02", uses: [] as unknown[] };
+  let q = ask("q", item.id, { exact: "Why?", typed: true });
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    if (args[0] === "tried") return (plan = { ...plan, uses: [{ ts: now, plan: plan.note }] });
+    if (args[0] === "answer") return (q = { ...q, answers: [{ ts: now, text: "So" }] as never });
+    return args[0] === "tries" ? [plan] : args[0] === "questions" ? [q] : today;
+  } } });
+  await act(async () => root.render(<TooltipProvider><Home items={[item]} skills={[skill("writing", "Writing")]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
+  const done = () => [...slot.querySelectorAll<HTMLElement>(".home-thing")].map((s) => `${s.dataset.step} ${"done" in s.dataset}`);
+  expect(done()).toEqual(["ask false", "plan false"]);
+  await act(async () => void (await ore("tried", "p", "--again")));
+  expect(done()).toEqual(["ask false", "plan true"]);
+  await act(async () => void (await ore("answer", "q", "--text=So")));
+  expect(done()).toEqual(["ask true", "plan true"]);
 }));
 
 // F2329

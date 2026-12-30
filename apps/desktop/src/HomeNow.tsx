@@ -1,10 +1,11 @@
 // What Home reads beside today's numbers: the exercise the next session opens with, his questions and his plans.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { askAhead } from "./ahead";
 import { localDay } from "../../../packages/core/src/ids";
 import { loadPath } from "./home-path";
 import { ore, PHONE, type Question, type ReviewOpening, type Today, type Try } from "./ore";
 import { openingArgs, pickArgs } from "./review-session";
+import { store } from "./store";
 import { useLibraryChanges } from "./util";
 
 type Opening = { id: string; question: string; skill?: string };
@@ -48,8 +49,16 @@ let lastOpen: { questions: Question[]; tries: Try[] } | null = null;
 export function useOpenThings(reload: number): { questions: Question[]; tries: Try[] } | null {
   const changes = useLibraryChanges();
   const [open, setOpen] = useState(lastOpen);
+  // The iPhone's Today stays under the page he answers or writes up a use on: each is read again once it is saved.
+  const [wrote, setWrote] = useState(0);
+  useEffect(() => {
+    const off = ["questions", "tries"].map((key) => store.follow(key, () => setWrote((n) => n + 1)));
+    return () => off.forEach((f) => f());
+  }, []);
+  const reads = useRef(store.reader()).current;
   useEffect(() => {
     let live = true;
+    const read = reads.begin(["questions/list", "tries"]);
     const list = <T,>(v: T[]) => (Array.isArray(v) ? v : []);
     const load = async () => {
       // One that can't be read keeps what he saw, and never holds the rest of the path back: these steps are an offer,
@@ -61,10 +70,10 @@ export function useOpenThings(reload: number): { questions: Question[]; tries: T
       // The plan chosen this morning is his for good now, or another took its place: today's path still shows it.
       const kept = loadPath(localDay(new Date())).plan;
       const more = kept && !tries.some((t) => t.id === kept) ? (await ore<Try[]>("tries").then(list, () => [])).filter((t) => t.id === kept) : [];
-      if (live) setOpen((lastOpen = { questions, tries: [...tries, ...more] }));
+      if (live && read.lands()) setOpen((lastOpen = { questions, tries: [...tries, ...more] }));
     };
     void load();
     return () => { live = false; };
-  }, [changes, reload]);
+  }, [changes, reload, wrote]);
   return open;
 }

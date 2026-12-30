@@ -3755,6 +3755,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!way.current.going) origin.current = placeHeld(el, docEl.current);
     way.current.jump(el.scrollTop, performance.now(), look);
   };
+  /** To the questions he reads for: a look, so his reading place stays where it is. */
+  const askPreq = () => (markPlace(hasPlace()), setPreqAsk((n) => n + 1));
   /** The page was put back in place after a reflow: no move of his. */
   const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current?.top());
   const goBack = () => {
@@ -4463,7 +4465,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         { id: "notes", label: notesShown ? "Close source note" : "Open source note", hint: label(keys.notes), paletteOnly: true, run: () => p.onShowSide("note") },
         // On the phone the PDF's own page is a page of its own, beside the source as the note is (Back returns).
         ...(pdf || deck ? [{ id: "original-page", label: PHONE ? (deck ? "Original slide" : "Original page") : originalShown ? (deck ? "Close original slide" : "Close original page") : deck ? "Original slide beside the text" : "Original page beside the text", paletteOnly: !PHONE, run: () => p.onShowSide("original") }] : []),
-        ...(readingFor ? [{ id: "reading-for", label: "Show prequestions", paletteOnly: true, run: () => setPreqAsk((n) => n + 1) }] : []),
+        ...(readingFor ? [{ id: "reading-for", label: "Show prequestions", paletteOnly: true, run: askPreq }] : []),
         { id: "archive", label: doc.archived_at ? "Restore" : "Archive", hint: label(keys.archive), danger: !doc.archived_at, divider: true, run: () => p.onArchive(doc) },
       ];
   p.actionsRef.current = closedBook ? [] : actions;
@@ -4679,7 +4681,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}
-          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions} onOpen={askPreq} />}
           {!PHONE && collected}
           {/* Not on the phone: its note is a page of its own, the source already out of sight. */}
           {!PHONE && (
@@ -5112,7 +5114,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
           </button>
-          {readingFor && <PhoneReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && <PhoneReadingFor qs={doc.prequestions} onOpen={askPreq} />}
           <button aria-label="Find in source" onClick={openFind}>
             <MagnifyingGlass size={16} aria-hidden="true" />Find
           </button>

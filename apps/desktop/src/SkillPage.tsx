@@ -98,7 +98,7 @@ export function SkillPage(p: Props) {
 }
 
 function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, phone, sub, onSub }: Props & { phone: NonNullable<Props["phone"]> }) {
-  const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
+  const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined, skill.color);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
   // The note column keeps where it was scrolled, like the reader (back from a source, or a relaunch).
@@ -301,7 +301,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Reading</button>
             <button onClick={() => askSheet(null)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
             <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>
-            {!skill.archived && canRecall(skill, noteParts_, [], recall.onTen) && (
+            {!skill.archived && canRecall(skill, noteParts_, [], recall.onTen, !!notes.text?.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0) && (
               <RecallMenu
                 skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
                 onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen}
@@ -333,7 +333,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
               <button className="phone-icon" aria-label="Ask a question" onClick={() => setAsking(true)}><Plus size={18} aria-hidden="true" /></button>
             </>}>
               <QuestionsView
-                one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text ?? ""} append={notes.append} strike={notes.strike} notify={notify}
+                one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={asking} onAsking={setAsking}
                 onSource={(id, at) => (at?.startsWith("q:") ? (onOpenAt ?? onOpenSource)(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))}
                 onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}

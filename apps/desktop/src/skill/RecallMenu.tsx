@@ -25,9 +25,10 @@ export function useRecalls(skill: string): Map<string, Recalled> {
 /** What came last time, as evidence: how many of its lines, and when. */
 export const cameWords = (r: Recalled | undefined): string => (r ? `${r.came.length ? `${r.came.length} ${r.came.length === 1 ? "line" : "lines"} came` : "Tried"} · ${day(r.at)}` : "");
 
-/** Something for the menu to offer: until then the page asks him to write what he knows. */
-export const canRecall = (skill: Skill, parts: NotePart[], drawings: unknown[], ten: unknown): boolean =>
-  !!skill.goal || !!ten || drawings.length > 0 || parts.some((p) => p.lines.length > 0);
+/** Something for the menu to offer: until then the page asks him to write what he knows. `known`: he has read or written
+ *  something here, so a Dig at the goal has something to bring back. */
+export const canRecall = (skill: Skill, parts: NotePart[], drawings: unknown[], ten: unknown, known: boolean): boolean =>
+  !!ten || (!!skill.goal && known) || drawings.length > 0 || parts.some((p) => p.lines.length > 0);
 /** When he last dug at the goal, from the note's "Dig, <date>" headings ("Goal try" before D325). */
 const lastDig = (parts: NotePart[]) => parts.flatMap((p) => DIG.exec(p.heading)?.[1] ?? []).sort().at(-1);
 
@@ -70,12 +71,12 @@ export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing,
           {parts.map((p, i) => p.lines.length > 0 && (
             <button key={i} onClick={pick(() => onPart(i))}><span>{plain(p.heading)}</span><small>{cameWords(recalls.get(p.heading))}</small></button>
           ))}
-          {drawings.length > 0 && <hr />}
+          {drawings.length > 0 && parts.some((p) => p.lines.length > 0) && <hr />}
           {drawings.map((d) => {
             const last = lastDrawn(skill.id, d.name);
             return <button key={d.name} onClick={pick(() => onDrawing?.(d.name))}><span>Draw “{d.title}”</span><small>{last ? `${last.came.length} ${last.came.length === 1 ? "piece" : "pieces"} came · ${day(last.at)}` : ""}</small></button>;
           })}
-          {(onWhole || onTen) && <hr />}
+          {(onWhole || onTen) && (drawings.length > 0 || parts.some((p) => p.lines.length > 0)) && <hr />}
           {onWhole && (
             // One he left half done says so: nothing else told him his words were waiting (real-use round 16).
             <button onClick={pick(onWhole)}><span>{digLeft(skill.id) ? "Continue Dig" : "Dig"}</span><small>{digLeft(skill.id) ? "" : lastDig(parts) ? `last dig ${day(`${lastDig(parts)}T12:00:00`)}` : "your goal, from memory"}</small></button>

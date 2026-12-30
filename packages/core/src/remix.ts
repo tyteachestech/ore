@@ -141,8 +141,8 @@ const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
 const DAY = "(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)";
 const NAME = `(?!${DAY}\\b)` + "\\p{Lu}[\\p{L}'’.-]*(?: (?:(?:for|of|and) )?\\p{Lu}[\\p{L}'’.-]*)*";
 /** A source's name, where the words beside it say it is one: "According to Daniel Kahneman", "Going by Deans for
- *  Impact", "Jason Wei et al.", "Czyż and colleagues'". */
-const NAMED = new RegExp(`(?:[Aa]ccording to|[Gg]oing by|[Ff]ollowing|\\b[Bb]y) ${NAME}(?: et al\\.?| and colleagues['’]?)?|${NAME} (?:et al\\.?|and colleagues['’]?)`, "u");
+ *  Impact", "going by the NHS advice", "Jason Wei et al.", "Czyż and colleagues'". */
+const NAMED = new RegExp(`(?:[Aa]ccording to|[Gg]oing by|[Ff]ollowing|\\b[Bb]y) (?:the )?${NAME}(?: et al\\.?| and colleagues['’]?)?|${NAME} (?:et al\\.?|and colleagues['’]?)`, "u");
 /** Where one sentence, or what leads up to a question ("…, what would you do?"), ends. */
 const STOP = /[.;:?!…—()]+(?=\s|$)|,(?= (?:what|how|why|which|who|when|where)\b)/iu;
 const runs = (s: string, n: number) => new Set(s.split(NAMED).flatMap((part) => part.split(STOP)).flatMap((clause) => {

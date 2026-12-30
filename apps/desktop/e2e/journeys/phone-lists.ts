@@ -80,7 +80,7 @@ journey("phone: Today's Start review is as wide as its step, and nothing in it r
 
 // F1321: measure the default before changing Dynamic Type.
 journey("phone: Today's list titles are 17 pt and the bar's buttons are 44 pt rounds (iPhone sizing A)", async (page) => {
-  await page.locator(".home-read").first().waitFor();
+  await readToday(page, AGENTS); // open: a step he has done is a closed line, smaller
   const size = await page.locator(".home-read .home-title").first().evaluate((e) => getComputedStyle(e).fontSize);
   if (size !== "17px") throw new Error(`the path's titles are ${size}, the Mac's size; iOS lists are 17 pt`);
   const bar = await page.locator(".phone-root .phone-bar .phone-icon").first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height, getComputedStyle(e).borderRadius]; });

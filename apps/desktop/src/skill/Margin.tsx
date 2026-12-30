@@ -2,7 +2,7 @@
 // from, the question still open about it, the try that uses it. Laid over the page, never in the note's Markdown.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Question, Try } from "../ore";
-import { planOf, usesOf } from "../Forge";
+import { planOf, usesOf, whenSaid } from "../Forge";
 import { questionText } from "../Questions";
 import { noteLines, partHeads, type NotePart } from "../../../../packages/core/src/note-parts";
 import { SourceLine, useSources } from "./sources";
@@ -86,7 +86,7 @@ export function Margin({ host, parts, text, tries, questions, onSource, onTry, o
               <TryMark t={t} size={22} />
               <span>
                 <span className="t">{planOf(t)}</span>
-                <span className="s">{t.status === "done" ? "Part of how I work" : t.active ? last ? `Last time: ${last}` : "Trying now" : usesOf(t) ? `Used · ${t.when}` : t.when}</span>
+                <span className="s">{t.status === "done" ? "Part of how I work" : t.active ? last ? `Last time: ${last}` : "Trying now" : usesOf(t) ? `Used · ${t.when}` : whenSaid(t.when)}</span>
               </span>
             </button>
           ),
