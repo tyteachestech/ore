@@ -1339,7 +1339,7 @@ journey("phone: a tap on the next exercise counts while it is still sliding in",
   const sliding = () => card.evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === "card-in" && a.playState === "paused"));
   // A real touch where the button is now. `counted`: what it asked for shows by the second frame after it.
   const early = async (what: string, target: ReturnType<typeof button>, counted: string) => {
-    if (!(await sliding())) throw new Error(`${what}: the exercise was not sliding in`);
+    await until(`${what}: the exercise is held as it slides in`, sliding);
     const b = (await target.boundingBox())!;
     await page.evaluate((selector) => {
       (window as any).__early = new Promise<boolean>((done) => addEventListener("click", () => requestAnimationFrame(() => requestAnimationFrame(() => done(!!document.querySelector(selector)))), { once: true, capture: true }));
