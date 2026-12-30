@@ -1503,7 +1503,7 @@ function figureWords(doc: Document) {
     if (hiddenBox(figure)) continue;
     // The extractor takes a caption's inner box for one of the page's own, and may leave it out as links to share (BBC).
     for (const d of figure.querySelectorAll("figcaption div")) {
-      if (hiddenBox(d)) continue;
+      if (hiddenBox(d) || /share|social|sr-only|visually-hidden|screen-reader/i.test(d.getAttribute("class") ?? "")) continue;
       if (d.querySelector("p, div, ul, ol")) d.replaceWith(...d.childNodes);
       else d.replaceWith(Object.assign(box("p"), { innerHTML: d.innerHTML }));
     }
@@ -1559,6 +1559,8 @@ function printHidden(doc: Document) {
   for (const e of doc.querySelectorAll('picture[class*="print"], img[class*="print"], figure[class*="print"]')) e.setAttribute("class", e.getAttribute("class")!.split(/\s+/).filter((c) => !/^print[\w:-]*(?:invisible|hidden|none)$/i.test(c)).join(" "));
 }
 
+const SITES_OWN = /^(?:about (?:the )?(?:author|us|me)|tags|related|share|contact(?: us)?|visit us|find us|follow us|comments|newsletter)$/i;
+
 /** An article's last section, when its parts are short: the extractor takes them for a sign-up box, and a guide that ends in
  *  lists lost its last chapter (sqlstyle.guide). A section with sections of its own and nothing to press is the article's,
  *  and code in its headings says so; the site's boxes (its tags, a line on the author, an address) stand side by side. */
@@ -1568,10 +1570,12 @@ function lastSections(doc: Document) {
   for (const parent of new Set(Array.from(doc.querySelectorAll("h2, h3, h4, h5, h6"), (h) => h.parentElement!))) {
     const heads: Element[] = [];
     for (let e = parent.lastElementChild; e && words(e) <= 25 && !e.matches(`hr, ${press}`) && !e.querySelector(press); e = e.previousElementSibling) if (/^H[2-6]$/.test(e.tagName) && e.textContent!.trim()) heads.unshift(e);
-    // From the first heading that has one under it.
-    const first = heads.findIndex((h, i) => heads[i + 1] && heads[i + 1]!.tagName > h.tagName);
-    if (first < 0 || words(parent) < 300) continue;
-    for (const h of heads.slice(first)) h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
+    if (words(parent) < 300) continue;
+    let top = "";
+    for (const [i, h] of heads.entries()) {
+      if (!top || h.tagName <= top) top = heads[i + 1] && heads[i + 1]!.tagName > h.tagName && !SITES_OWN.test(h.textContent!.trim()) ? h.tagName : "";
+      if (top) h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
+    }
   }
 }
 

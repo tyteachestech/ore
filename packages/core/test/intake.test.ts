@@ -196,6 +196,7 @@ describe("import coverage: web pages", () => {
         "<h3>Tags</h3><ul><li>rivers</li><li>gauges</li></ul>",
         "<h3>About the author</h3><p>Ana Ruiz writes on rivers.</p>",
         "<h3>Contact</h3><p>1 River Road</p><h3>Opening hours</h3><p>Nine to five</p>",
+        "<h2>Visit us</h2><h3>Address</h3><p>1 River Road</p><h3>Hours</h3><p>Nine to five</p>",
       ]) expect(await withPart(end, "end")).toEndWith("so a wave from a passing boat does not reach it.\n");
     });
     test("cards that lead to the page's own sections are not sections", async () => {
@@ -209,11 +210,11 @@ describe("import coverage: web pages", () => {
       expect(shared).not.toContain("Tweet");
     });
     test("a figure's own parts stay whatever their class or the page's says, and a hidden figure stays hidden", async () => {
-      const own = '<img src="/weir.png" alt="A weir"><h3 class="market-share-title">Share of the water</h3><table><tr><th>Upper</th><td><span class="sr-only">Yes</span></td></tr><tr><th>Lower</th><td>No</td></tr></table><figcaption><div>By weir</div><div style="display:none">By weir, in full</div></figcaption>';
+      const own = '<img src="/weir.png" alt="A weir"><h3 class="market-share-title">Share of the water</h3><table><tr><th>Upper</th><td><span class="sr-only">Yes</span></td></tr><tr><th>Lower</th><td>No</td></tr></table><figcaption><div>By weir</div><div style="display:none">By weir, in full</div><div class="social-share"><a href="https://x.com/share">Tweet</a></div></figcaption>';
       const page = web("parts-in-odd-boxes.html").replace("<body>", '<body class="has-social-share">').replace('<a id="recording"', `<figure>${own}</figure><a id="recording"`);
       const { markdown } = await htmlToDoc(page, "https://rivers.example/gauge/");
       expect(markdown).toMatch(/### Share of the water\n\n\| Upper \| Yes \|[\s\S]*\n\nBy weir\n/);
-      expect(markdown).not.toContain("in full");
+      expect(markdown).not.toMatch(/in full|Tweet/);
       expect(await withPart(`<figure style="display:none">${own}</figure>`)).not.toContain("Share of the water");
     });
     test("a type the lesson keeps open under its code stays (Twoslash's ^?)", async () => {
@@ -243,6 +244,7 @@ describe("import coverage: web pages", () => {
       expect(cleanAuthor("Ana Ruiz, View all posts by Ana Ruiz")).toBe("Ana Ruiz");
       expect(cleanAuthor("View all posts by Ana Ruiz, Ben Lee")).toBe("Ana Ruiz, Ben Lee");
       expect(cleanAuthor("Ana Ruiz (View all posts by Ana Ruiz)")).toBe("Ana Ruiz");
+      expect(cleanAuthor("Ana Ruiz | View all posts by Ana Ruiz, Bo Li, View all posts by Bo Li")).toBe("Ana Ruiz, Bo Li");
     });
   });
 
