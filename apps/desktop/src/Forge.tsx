@@ -133,14 +133,14 @@ const stale = (e: unknown): never => {
 
 /** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
  *  stands, that use included. With its way back. */
-export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => {
+export const amendUse = (t: Try, text: string, mine: boolean, next?: string, /** Its skill's, for the moment it earns. */ color?: string) => {
   const was = t.uses?.at(-1)?.reflection ?? "", which = opt("last", t.uses?.at(-1)?.ts ?? "");
   let undone = false;
   return {
     msg: mine ? "Part of how you work now" : text ? "Reflection saved" : "Plan changed",
     run: async () => {
       await ore<Try>("tried", t.id, which, ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
-      if (mine) showTryMoment(t, "habit");
+      if (mine) showTryMoment(t, "habit", color);
       // Redone: the words Undo put back in their fields are saved again, so they wait there no longer.
       if (undone && drafts.get(t.id)?.trim() === text) drafts.delete(t.id);
       if (undone && nexts.get(t.id)?.trim() === next) nexts.delete(t.id);
@@ -160,7 +160,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => 
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
  *  here on (left out: the same plan). With its way back. */
-export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => {
+export const writeUse = (t: Try, text: string, mine: boolean, next?: string, color?: string) => {
   /** When it was saved: redone, it is the same use, and what he said about it finds it. */
   let at = "";
   return {
@@ -169,7 +169,7 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => 
     const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]), ...(at ? [opt("at", at)] : [])).catch(stale);
     if (at && text) askMole(t.id); // redone: Undo took the mole's line with the use
     at = (mine ? saved.done_at : saved.uses?.at(-1)?.ts) ?? "";
-    if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit");
+    if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit", color);
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
   },
   undo: async () => {
@@ -204,7 +204,7 @@ export const planSettled = async (t: Try): Promise<Try | null> => {
 
 /** A skill's tries, read again when the library changes, and every change to one: written, read back, and on
  *  the history with its way back (⌘Z). */
-export function useTries(skill: string, notify: Notify, openId?: string) {
+export function useTries(skill: string, notify: Notify, openId?: string, color?: string) {
   const [ts, setTs] = useState<Try[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -277,7 +277,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     },
     /** He used it: how it went, and whether it is his now or stays in the works, with the plan he takes from it. */
     did: async (t: Try, text: string, mine: boolean, next?: string) => {
-      const use = writeUse(t, text, mine, next);
+      const use = writeUse(t, text, mine, next, color);
       const ok = await step(use.msg, use.run, use.undo, mine ? "info" : "quiet");
       if (ok && text) askMole(t.id, () => void reload());
       return ok;

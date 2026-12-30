@@ -119,7 +119,7 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; c
     setBusy(true);
     onUsed(true); // from the press: leaving while it saves is no "Not yet"
     // ⌘Z takes the use back: the questions about it go too, and he is asked again.
-    const ok = await (habit ? write(amendUse(t, "", true)) : write(writeUse(t, "", false), on => {
+    const ok = await (habit ? write(amendUse(t, "", true, undefined, color)) : write(writeUse(t, "", false, undefined, color), on => {
       stands.current = on;
       onUsed(on);
       if (!on) setUsed(false);
@@ -136,7 +136,7 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; c
   // His words go on the use just saved.
   const addWords = async (text: string, mine: boolean, next?: string) => {
     if (!text && !mine && !next) return true;
-    const ok = await write(amendUse(t, text, mine, next));
+    const ok = await write(amendUse(t, text, mine, next, color));
     if (!ok) await again();
     else if (text) askMole(t.id);
     return ok;

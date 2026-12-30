@@ -33,9 +33,9 @@ type MyNotes = {
   /** Writes a pending edit now; false when the save failed (already reported). Every other write
    *  to notes.md waits for it. */
   flush: () => Promise<boolean>;
-  /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D441); resolves
+  /** `ore notes --append` under `heading`, or before the first one with none given (`at`: the note's part of that place, from 0, D441); resolves
    *  false when it failed (already reported). */
-  append: (text: string, heading: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`). */ stepless?: boolean) => Promise<boolean>;
+  append: (text: string, heading?: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`). */ stepless?: boolean) => Promise<boolean>;
   /** Takes one whole line back out, if it still stands as it was written; nothing if he has changed it since. */
   strike: (line: string) => Promise<void>;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
@@ -212,7 +212,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   );
 
   const append = useCallback(
-    async (t: string, heading: string, at?: number, stepless = false) => {
+    async (t: string, heading?: string, at?: number, stepless = false) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
       const mine = saved.current;
@@ -220,7 +220,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
         const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         const add = async () => {
-          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
+          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), ...(heading === undefined ? [] : [opt("heading", heading)]), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
           if (r.kept_from_feed) kept.current?.();
           // Typed in while it was on its way (a Dig closed over the note): his words stay, and their save merges it in.
           if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(r.text);
@@ -235,7 +235,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         // The step writes the file itself (--base keeps what he has typed since).
         let after: string | undefined;
         return await change(notify, {
-          message: `Added “${heading}” to the note`,
+          message: heading ? `Added “${heading}” to the note` : "Added to the note",
           kind: "quiet",
           write: async (on) => (after === undefined ? void (after = await add()) : put(key, on ? after : before, on ? before : after)()),
         });

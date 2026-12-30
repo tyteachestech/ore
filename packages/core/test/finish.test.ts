@@ -73,6 +73,14 @@ describe("prequestion attempts and free recall (D18)", () => {
     expect(appendNoteText("FIRST.\n\n## Recall\n\nOther.", "FIRST. More.", "Recall", "FIRST.")).toBe("FIRST.\n\n## Recall\n\nOther.\n\nFIRST. More.");
   });
 
+  test("a line for a note with no heading goes after what he has there, and before the first heading or a dig", () => {
+    const add = (note: string) => appendNoteText(note, "- Mine.");
+    expect(add("")).toBe("- Mine.");
+    expect(add("In the moment: wait.\n\nBefore: sleep.\n")).toBe("In the moment: wait.\n\nBefore: sleep.\n\n- Mine.");
+    expect(add("Lines.\n\n## Dig, 2029-10-17\n\nAll of it.")).toBe("Lines.\n\n- Mine.\n\n## Dig, 2029-10-17\n\nAll of it.");
+    expect(add("```\n# code\n```")).toBe("```\n# code\n```\n\n- Mine.");
+  });
+
   test("his wording of a recalled part goes at the end of that part, found by its place, whatever its level (D441)", () => {
     const note = "# Learning\n\nIntro.\n\n## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples ##\n\nMix.\n";
     // The second "Examples" (part 4), its closing #s and all: never the first, never a new section.
