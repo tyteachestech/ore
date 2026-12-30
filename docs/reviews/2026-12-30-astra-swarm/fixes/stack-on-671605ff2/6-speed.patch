@@ -1,0 +1,368 @@
+diff --git a/apps/desktop/e2e/journeys/phone-highlights.ts b/apps/desktop/e2e/journeys/phone-highlights.ts
+index 458c474d3..769601372 100644
+--- a/apps/desktop/e2e/journeys/phone-highlights.ts
++++ b/apps/desktop/e2e/journeys/phone-highlights.ts
+@@ -161,6 +161,27 @@ journey("phone: the highlight bar waits for a long press to lift (F2374)", async
+   await bar.waitFor();
+ }, "phone");
+ 
++journey("phone: lift offers settled words at once, but a moved handle still has to settle", async (page) => {
++  await phoneSource(page, TESTING);
++  await slid(page);
++  const bar = page.locator(".touch-highlight");
++  for (const move of [true, false]) {
++    await finger(page, "touchstart", 120, 500);
++    await page.evaluate(() => {
++      const t = document.createTreeWalker(document.querySelector(".phone-reader .doc p")!, NodeFilter.SHOW_TEXT).nextNode()!;
++      getSelection()!.setBaseAndExtent(t, 0, t, 4);
++    });
++    await page.waitForTimeout(550);
++    if (move) await page.evaluate(() => getSelection()!.extend(getSelection()!.anchorNode!, 7));
++    await finger(page, "touchend", 120, 500);
++    await page.waitForTimeout(100);
++    if (await bar.count() !== Number(!move)) throw new Error(move ? "bar appeared before the new words settled" : "lift started another wait");
++    await bar.waitFor();
++    await page.evaluate(() => getSelection()!.removeAllRanges());
++    await bar.waitFor({ state: "detached" });
++  }
++}, "phone");
++
+ journey("phone: a word selected where the highlight bar shows is moved clear of it, its end handle too (F2374)", async (page) => {
+   // A long press on a word low on the screen: the bar with the four kinds came up over the word and its handles,
+   // so the selection couldn't be seen or changed, and a second press there made a highlight.
+diff --git a/apps/desktop/src/Focus.tsx b/apps/desktop/src/Focus.tsx
+index 8416b7ebc..8b9042f5e 100644
+--- a/apps/desktop/src/Focus.tsx
++++ b/apps/desktop/src/Focus.tsx
+@@ -1,5 +1,5 @@
+ import { useLayoutEffect, useRef, useState } from "react";
+-import { rectOf } from "./slabs";
++import { firstBelow, rectOf, slabsIn } from "./slabs";
+ 
+ // Keyboard highlighting (Readwise Reader): a focus that steps through the text one block at a time.
+ // The blocks are the rendered Markdown's innermost text blocks; nothing here touches that DOM.
+@@ -12,6 +12,21 @@ export function blocksOf(doc: HTMLElement): HTMLElement[] {
+   return [...doc.querySelectorAll<HTMLElement>(BLOCKS)].filter((el) => !el.querySelector(BLOCKS) && !!el.textContent?.trim() && !el.closest("[hidden]"));
+ }
+ 
++/** Where he stopped reading. Start at the slab crossing the bottom of the view, not the end of the book. */
++export function lastBlockBefore(doc: HTMLElement, edge: number): HTMLElement | undefined {
++  const last = (root: HTMLElement) => blocksOf(root).findLast((b) => rectOf(b).top < edge);
++  const slabs = slabsIn(doc);
++  // A transcript or expanded front/back matter can have its own blocks outside the slabs.
++  if (slabs.length < 2 || [...doc.children].some((el) =>
++    !el.matches(".slab, [hidden]") && !el.querySelector(":scope > .front-body[hidden]"))) return last(doc);
++  let i = firstBelow(slabs, edge);
++  if (!slabs[i] || slabs[i]!.getBoundingClientRect().top > edge) return last(doc);
++  for (; i >= 0; i--) {
++    const block = last(slabs[i]!);
++    if (block) return block;
++  }
++}
++
+ /** The block where the focus starts: the first one reaching past a third of the way down the view. */
+ export function startBlock(blocks: HTMLElement[], top: number, height: number): HTMLElement | null {
+   const line = top + height / 3;
+diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
+index 08dfd9365..034183cc5 100644
+--- a/apps/desktop/src/Reader.tsx
++++ b/apps/desktop/src/Reader.tsx
+@@ -18,7 +18,7 @@ import { useQuestionDraft } from "./Questions";
+ import { FindBar, onceFound } from "./Find";
+ import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
+ import { SearchButton, SearchField } from "./HeadSearch";
+-import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
++import { blocksOf, FocusBox, lastBlockBefore, startBlock, textRange } from "./Focus";
+ import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
+ import { Grab } from "./Grab";
+ import { still } from "./still";
+@@ -2606,7 +2606,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+   function onSource(run: () => void) {
+     if (!PHONE) return run();
+     p.onCloseSide();
+-    setTimeout(run, 320);
++    // Let the close commit even without a slide. Leaving this source detaches its scroller.
++    setTimeout(() => { if (scrollRef.current) run(); }, still() ? 0 : 320);
+   }
+ 
+   /** Where he is, as a source offset: the word being spoken, or the block a third of the way down. */
+@@ -2640,7 +2641,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+       range = skeletonRange(index, words.pos[currentWord.current]!, words.end[currentWord.current]!);
+     } else {
+       const view = band();
+-      const last = blocksOf(docEl.current).findLast((b) => rectOf(b).top < view.bottom - 24);
++      const last = lastBlockBefore(docEl.current, view.bottom - 24);
+       range = last ? textRange(last, last) : null;
+     }
+     const q = range && sourceQuote(src, doc.body, index, range);
+@@ -3980,7 +3981,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+     // The bar waits for his finger to lift: come up under a long press still held, the lift lands on the bar and
+     // iOS runs the selection from there back to the start of the text (F2374).
+     let down = false;
+-    let waiting = false;
++    let waiting: StaticRange | null = null;
+     /** The selection at its last change, to tell a handle he moves from a new selection. */
+     let seen: Range | null = null;
+     const selected = () => {
+@@ -3990,8 +3991,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+       const r = sel.getRangeAt(0);
+       return el.contains(r.startContainer) && el.contains(r.endContainer) ? r : null;
+     };
++    const offer = () => {
++      timer = 0;
++      const held = waiting;
++      waiting = null;
++      const r = selected();
++      if (!r) return setTouchSel(null);
++      // The handles may have moved before selectionchange arrives. A live Range would move with them.
++      if (held && (r.startContainer !== held.startContainer || r.startOffset !== held.startOffset ||
++          r.endContainer !== held.endContainer || r.endOffset !== held.endOffset)) return settle();
++      if (down) return void (waiting = new StaticRange(r));
++      touchRange.current = r.cloneRange();
++      setTouchSel("ready");
++    };
+     const settle = () => {
+       clearTimeout(timer);
++      timer = 0;
++      waiting = null;
+       const now = selected();
+       // A handle moved before the bar first came up: the page stays under it, as it does after (below).
+       if (now && seen && !down && keepsEnd(seen, now) && String(seen) !== String(now)) cleared.current = seen;
+@@ -4000,24 +4016,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+       // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
+       // bottom line under a button, so dragging to it could no longer turn the page.
+       setTouchSel("moving");
+-      timer = window.setTimeout(() => {
+-        if ((waiting = down)) return;
+-        const r = selected();
+-        if (!r) return setTouchSel(null);
+-        touchRange.current = r.cloneRange();
+-        setTouchSel("ready");
+-      }, 300);
++      timer = window.setTimeout(offer, 300);
+     };
+     // The page moving the selection clear of the bar (below) is no scroll of his: the bar stays.
+     const scrolled = () => performance.now() > clearing.current && settle();
+-    const pressed = () => void (down = true);
++    const moved = () => { if (waiting || timer) settle(); };
++    const pressed = () => { down = true; moved(); };
+     const lifted = (e: globalThis.TouchEvent) => {
+       down = e.touches.length > 0;
+-      if (!down && waiting) settle();
++      if (e.type === "touchcancel") return moved();
++      // Let the lift finish before showing the bar, without waiting another 300 ms on the same words.
++      if (!down && waiting) timer = window.setTimeout(offer, 0);
+     };
+     document.addEventListener("selectionchange", settle);
+     document.addEventListener("scroll", scrolled, true);
+     document.addEventListener("touchstart", pressed, { passive: true });
++    document.addEventListener("touchmove", moved, { passive: true });
+     document.addEventListener("touchend", lifted);
+     document.addEventListener("touchcancel", lifted);
+     return () => {
+@@ -4025,6 +4039,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+       document.removeEventListener("selectionchange", settle);
+       document.removeEventListener("scroll", scrolled, true);
+       document.removeEventListener("touchstart", pressed);
++      document.removeEventListener("touchmove", moved);
+       document.removeEventListener("touchend", lifted);
+       document.removeEventListener("touchcancel", lifted);
+     };
+diff --git a/apps/desktop/src/ReviewCheckIn.tsx b/apps/desktop/src/ReviewCheckIn.tsx
+index 660abba04..4ffc4902d 100644
+--- a/apps/desktop/src/ReviewCheckIn.tsx
++++ b/apps/desktop/src/ReviewCheckIn.tsx
+@@ -41,7 +41,7 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under,
+     // An immediately discarded mount (Strict Mode) starts no library read.
+     queueMicrotask(async () => {
+       if (!live) return;
+-      const plans = await asksPlans() ? await plansFor(pick) : [];
++      const plans = await asksPlans(() => live) && live ? await plansFor(pick) : [];
+       if (!live) return;
+       const today = dayOf(Date.now());
+       setPlan(firstAsked(plans.filter(x => dayOf(x.ts) < today && askable(x))) ?? null);
+diff --git a/apps/desktop/src/ReviewPick.tsx b/apps/desktop/src/ReviewPick.tsx
+index f7e33ee24..f35102a25 100644
+--- a/apps/desktop/src/ReviewPick.tsx
++++ b/apps/desktop/src/ReviewPick.tsx
+@@ -10,7 +10,7 @@ import { PHONE, type Skill, type Today } from "./ore";
+ import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
+ import { askAhead, dropAhead } from "./ahead";
+ import { openingArgs, pickArgs } from "./review-session";
+-import { plansAhead } from "./try-asked";
++import { checkedIn, plansAhead } from "./try-asked";
+ import { load, save } from "./util";
+ import { NO_SKILL } from "../../../packages/core/src/no-skill";
+ import { localDay } from "../../../packages/core/src/ids";
+@@ -132,6 +132,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
+     // On the phone these run on the screen's own thread, so they wait for the sheet to have risen.
+     const t = setTimeout(() => {
+       plansAhead(pick);
++      if (!PHONE && !checkedIn()) askAhead("settings");
+       askAhead(...openingArgs(pickArgs(pick)));
+     }, PHONE ? 350 : 0);
+     return () => {
+diff --git a/apps/desktop/src/slabs.ts b/apps/desktop/src/slabs.ts
+index 78b0825dd..b38f3099a 100644
+--- a/apps/desktop/src/slabs.ts
++++ b/apps/desktop/src/slabs.ts
+@@ -110,7 +110,7 @@ export const isParked = (s: Element) => parked(s);
+ export const drawn = (s: HTMLElement) => full(s);
+ 
+ /** The first of `all` that ends below `y` (slabs run down the page in order), or their count. */
+-function firstBelow(all: HTMLElement[], y: number): number {
++export function firstBelow(all: HTMLElement[], y: number): number {
+   let lo = 0, hi = all.length;
+   while (lo < hi) {
+     const mid = (lo + hi) >> 1;
+diff --git a/apps/desktop/src/try-asked.ts b/apps/desktop/src/try-asked.ts
+index 6fbbbd23f..bb0f0683e 100644
+--- a/apps/desktop/src/try-asked.ts
++++ b/apps/desktop/src/try-asked.ts
+@@ -3,7 +3,7 @@ import { askAhead, orAhead } from "./ahead";
+ import { planOf } from "./Forge";
+ import { loadPath } from "./home-path";
+ import type { ReviewSettings } from "../../../packages/cli/src/answers";
+-import { ore, type Try } from "./ore";
++import { ore, PHONE, type Try } from "./ore";
+ import { pickArgs } from "./review-session";
+ import { kept, load, save, useDay, useLibraryChanges } from "./util";
+ 
+@@ -55,7 +55,14 @@ export function markAsked(id: string) {
+ export const askable = (t: Pick<Try, "id" | "uses" | "done_at">, now = Date.now()) => !askedToday(t.id) && !resting(t, now);
+ 
+ /** Whether Ore may ask about his plans at all: Settings › Review › Ask about your plans. No if it can't be read. */
+-export const asksPlans = () => ore<{ review: ReviewSettings }>("settings").then((d) => d?.review?.ask_plans !== false, () => false);
++export function asksPlans(checkingIn?: () => boolean) {
++  // Only the check-in can take the picker's read. Ten minutes may be open underneath it.
++  // Leaving Review wakes the library. Don't retry a now stale read for a check-in he left.
++  const read: Promise<{ review: ReviewSettings }> = checkingIn && !PHONE
++    ? orAhead((...args) => checkingIn() ? ore(...args) : Promise.reject(), ["settings"])
++    : ore("settings");
++  return read.then((d) => d?.review?.ask_plans !== false, () => false);
++}
+ /** The same for a screen: no until it is read. */
+ export function useAsksPlans(): boolean {
+   const [enabled, setEnabled] = useState(false);
+diff --git a/apps/desktop/test/last-block.test.ts b/apps/desktop/test/last-block.test.ts
+new file mode 100644
+index 000000000..5e57cd08b
+--- /dev/null
++++ b/apps/desktop/test/last-block.test.ts
+@@ -0,0 +1,47 @@
++import { afterAll, expect, test } from "bun:test";
++import { Window } from "happy-dom";
++import { lastBlockBefore } from "../src/Focus";
++
++const w = new Window();
++const g = globalThis as Record<string, unknown>;
++const had = new Map<string, unknown>();
++for (const k of ["Element", "Range", "DOMRect"] as const) {
++  had.set(k, g[k]);
++  g[k] = w[k];
++}
++afterAll(() => had.forEach((v, k) => (v === undefined ? delete g[k] : (g[k] = v))));
++
++test("the last block reached stops at the reading edge, without measuring later chapters", () => {
++  const doc = w.document.createElement("article") as unknown as HTMLElement;
++  doc.innerHTML = `
++    <div class="slab"><blockquote><p>first</p></blockquote></div>
++    <i hidden data-page="2"></i>
++    <div class="slab"><table><tbody><tr><td>cell</td></tr></tbody></table><p hidden>folded</p></div>
++    <div class="slab"><p>later</p></div>`;
++  const rect = (y: number) => new DOMRect(0, y, 100, 100);
++  for (const [i, slab] of doc.querySelectorAll(".slab").entries()) {
++    slab.getBoundingClientRect = () => rect(i * 100);
++    for (const b of slab.querySelectorAll("p, td")) b.getBoundingClientRect = () => rect(i * 100 + 10);
++  }
++  let visits = 0;
++  doc.lastElementChild!.firstElementChild!.getBoundingClientRect = () => (visits++, rect(210));
++  expect(lastBlockBefore(doc, 100)?.tagName).toBe("P");
++  expect(lastBlockBefore(doc, 110)?.textContent).toBe("first");
++  expect(lastBlockBefore(doc, 111)?.tagName).toBe("TD");
++  expect(visits).toBe(0);
++  expect(lastBlockBefore(doc, 250)?.textContent).toBe("later");
++  doc.firstElementChild!.classList.add("away");
++  expect(lastBlockBefore(doc, 5)?.textContent).toBe("first");
++});
++
++test("expanded matter outside the slabs and unsplit text still count", () => {
++  const doc = w.document.createElement("article") as unknown as HTMLElement;
++  doc.innerHTML = '<p>intro</p>';
++  expect(lastBlockBefore(doc, 1)?.textContent).toBe("intro");
++  doc.insertAdjacentHTML("beforeend", '<div class="slab"><p>body</p></div><div class="slab"></div><section class="front-matter"><div hidden><p>end</p></div></section>');
++  doc.querySelector(".slab")!.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
++  doc.querySelectorAll(".slab")[1]!.getBoundingClientRect = () => new DOMRect(0, 100, 100, 100);
++  expect(lastBlockBefore(doc, 1)?.textContent).toBe("body");
++  doc.querySelector("[hidden]")!.removeAttribute("hidden");
++  expect(lastBlockBefore(doc, 1)?.textContent).toBe("end");
++});
+diff --git a/apps/desktop/test/try-asked.test.ts b/apps/desktop/test/try-asked.test.ts
+index 82c67bfd3..881ca49bb 100644
+--- a/apps/desktop/test/try-asked.test.ts
++++ b/apps/desktop/test/try-asked.test.ts
+@@ -85,3 +85,64 @@ test("the plan on today's path is the one asked about; without it, the one left
+   store.set("ore.path", JSON.stringify({ day: "2000-01-01", plan: "new" }));
+   expect(firstAsked(plans)?.id).toBe("old");
+ });
++
++test("only the check-in uses the picker’s plan preference, once, while it is current", async () => {
++  const { askAhead } = await import("../src/ahead");
++  const { asksPlans } = await import("../src/try-asked");
++  const { ore } = await import("../src/ore");
++  const g = globalThis as { window?: unknown };
++  const was = g.window;
++  let reads = 0, fail = false;
++  let enabled: boolean | undefined;
++  g.window = { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++    if (args[0] === "goal") return {};
++    reads++;
++    if (fail) throw new Error("Library busy");
++    return { review: { ask_plans: enabled } };
++  } } };
++  try {
++    enabled = false;
++    askAhead("settings");
++    expect(await asksPlans()).toBe(false); // Ten minutes reads independently
++    expect(await asksPlans(() => true)).toBe(false);
++    expect(reads).toBe(2);
++    enabled = undefined; // an older library
++    expect(await asksPlans(() => true)).toBe(true);
++    expect(reads).toBe(3);
++    for (const on of [false, true]) {
++      askAhead("settings");
++      await ore("goal", `--ask-plans=${on}`); // change and Undo
++      enabled = on;
++      expect(await asksPlans(() => true)).toBe(on);
++    }
++    fail = true;
++    askAhead("settings");
++    fail = false;
++    expect(await asksPlans(() => true)).toBe(true);
++    fail = true;
++    expect(await asksPlans(() => true)).toBe(false);
++  } finally {
++    dropAhead();
++    g.window = was;
++  }
++});
++
++test("a late failure after leaving the check-in never requests fresh settings", async () => {
++  const { askAhead } = await import("../src/ahead");
++  const { asksPlans } = await import("../src/try-asked");
++  const g = globalThis as { window?: unknown };
++  const was = g.window;
++  let calls = 0;
++  g.window = { __TAURI_INTERNALS__: { invoke: async () => { calls++; throw new Error("Busy"); } } };
++  try {
++    let live = true;
++    askAhead("settings");
++    const result = asksPlans(() => live);
++    live = false;
++    expect(await result).toBe(false);
++    expect(calls).toBe(1);
++  } finally {
++    dropAhead();
++    g.window = was;
++  }
++});

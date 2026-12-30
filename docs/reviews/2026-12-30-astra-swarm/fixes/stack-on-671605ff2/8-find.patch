@@ -1,0 +1,844 @@
+diff --git a/apps/desktop/src/App.tsx b/apps/desktop/src/App.tsx
+index db7698866..3e6c253c8 100644
+--- a/apps/desktop/src/App.tsx
++++ b/apps/desktop/src/App.tsx
+@@ -2,7 +2,7 @@ import { lastKey } from "./input-mode";
+ import { useLate, Working } from "./Working";
+ import { tellUndrafted } from "./drafting";
+ import { addedAgain, courseAdded, importHistory } from "./import-actions";
+-import { sourceLists } from "./source-rows";
++import { sourceLists, useSourceSearch, WantsLine } from "./source-rows";
+ import { ranked } from "./match";
+ import { AskIcon, ReadIcon, Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, SidebarSimple, X } from "./icons";
+ import { ThumbLine } from "./Ring";
+@@ -21,7 +21,7 @@ import { flushSync } from "react-dom";
+ import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
+ import { AddBox, DropOverlay, type Dropping } from "./Add";
+ import { copiedFiles, pastesFiles, watchCopies } from "./copied";
+-import { cancelOre, courseAuthor, courseThumb, inListOrder, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab } from "./ore";
++import { cancelOre, courseAuthor, courseThumb, inListOrder, lessonsOf, loadSkills, ore, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type Skill, type Tab, type Today, inTab } from "./ore";
+ import { openOriginal, pathOf, revealInFinder } from "./original";
+ import { Palette, snippet, type Action } from "./Palette";
+ import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
+@@ -40,7 +40,7 @@ import { Settings, useReminderAgent, type SettingsSection } from "./Settings";
+ import { Shortcuts } from "./Shortcuts";
+ import { SkillIcon } from "./IconPicker";
+ import { Hint } from "./Hint";
+-import { LongList, OnScreen, useLite } from "./Lite";
++import { LongList, OnScreen } from "./Lite";
+ import { citeSources, copyCited } from "./cite";
+ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
+ import { Boundary } from "./Boundary";
+@@ -1331,22 +1331,13 @@ export function App() {
+    *  finds it), then sources whose text, highlights or note match (`ore search`), each with its line. */
+   const filterRef = useRef<HTMLInputElement>(null);
+   const q = query.trim();
+-  const pasted = useRef<string | null>(null);
++  const { byTitle, byText, titled, hits, wantSnippet, pasted } = useSourceSearch(tabRows, skills, q, sourcesReady);
+   const searchSources = (value: string, input?: InputEvent) => {
+     const next = value.trim();
+     pasted.current = next !== q && input?.inputType === "insertFromPaste" && !input.isComposing ? next : null;
+     setQuery(value);
+     setCursor(null);
+   };
+-  /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
+-   *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
+-   *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
+-  const [hits, setHits] = useState<{ q: string; snip: Map<string, string>; at: Map<string, string | undefined>; error?: string }>({ q: "", snip: new Map(), at: new Map() });
+-  const fieldsOf = useMemo(() => searchFieldsOf(tabRows, skills), [tabRows, skills]);
+-  const byTitle = useMemo(() => (q ? ranked(tabRows, q, fieldsOf) : tabRows), [tabRows, q, fieldsOf]);
+-  const titled = useMemo(() => new Set(byTitle), [byTitle]);
+-  /** The rows a match in the text can add, in the list's order (one per line, `--within`): the first ones get their line. */
+-  const rest = useMemo(() => (q ? tabRows.flatMap((r) => (titled.has(r) ? [] : [r.id])).join("\n") : ""), [q, tabRows, titled]);
+   /** The other tabs that hold a source known by the words, when this one has none: the search says where it is
+    *  (an archived source he looked for read as gone, real-use rounds 8 to 13). By name only, as the first rows are. */
+   const elsewhere = useMemo(() => {
+@@ -1358,55 +1349,6 @@ export function App() {
+       return n ? [{ id: t.id, label: t.label, n }] : [];
+     });
+   }, [q, byTitle, inSkill, archivedInSkill, status, filters, skills]);
+-  /** Rows past those, shown without their line, ask for it as they near the screen. */
+-  const asked = useRef(new Set<string>());
+-  const wanted = useRef(new Set<string>());
+-  const flushWanted = useRef(0);
+-  useEffect(() => {
+-    if (!q || !sourcesReady) return;
+-    const paste = pasted.current === q;
+-    pasted.current = null;
+-    let live = true;
+-    const t = setTimeout(() => {
+-      oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
+-        (r) => {
+-          const snip = new Map<string, string>();
+-          const at = new Map<string, string | undefined>();
+-          for (const h of r) if (h.item) (snip.set(h.item, h.snippet ?? ""), at.set(h.item, landing(h, q)));
+-          if (!live) return;
+-          asked.current = new Set();
+-          setHits({ q, snip, at });
+-        },
+-        (e) => live && setHits({ q, snip: new Map(), at: new Map(), error: errorText(e) }),
+-      );
+-    }, paste ? 0 : 120);
+-    return () => {
+-      live = false;
+-      clearTimeout(t);
+-    };
+-  }, [q, rest, sourcesReady]);
+-  const wantSnippet = useCallback(
+-    (id: string) => {
+-      if (asked.current.has(id)) return;
+-      asked.current.add(id);
+-      wanted.current.add(id);
+-      clearTimeout(flushWanted.current);
+-      flushWanted.current = window.setTimeout(() => {
+-        const ids = [...wanted.current];
+-        wanted.current = new Set();
+-        const at = hits.q;
+-        oreWith<SearchHit[]>(ids.join("\n"), "search", opt("query", at), "--sources", "--within").then(
+-          (r) => setHits((h) => (h.q !== at ? h : { ...h, snip: new Map([...h.snip, ...r.flatMap((x) => (x.item && x.snippet ? [[x.item, x.snippet] as const] : []))]) })),
+-          () => {}, // the row keeps no line, as before it asked
+-        );
+-      }, 50);
+-    },
+-    [hits.q],
+-  );
+-  const byText = useMemo(
+-    () => (q && hits.q === q ? tabRows.filter((r) => hits.snip.has(r.id) && !titled.has(r)) : []),
+-    [tabRows, titled, hits, q],
+-  );
+   /** Opens a row of the list: one found by its text at the match, as ⌘K opens it. */
+   const openRow = useCallback(
+     (id: string) => openSource(id, byText.some((r) => r.id === id) && (place === "sources" || onSkillPage) ? hits.at.get(id) : undefined),
+@@ -2877,12 +2819,3 @@ function DragRow({ id, dragged, children, ref, ...props }: { id: string; dragged
+     </div>
+   );
+ }
+-
+-/** A row found in its text but shown without its line: asks for it once the row nears the screen. */
+-function WantsLine({ id, want }: { id: string; want: (id: string) => void }) {
+-  const lite = useLite();
+-  useEffect(() => {
+-    if (!lite) want(id);
+-  }, [lite, id, want]);
+-  return null;
+-}
+diff --git a/apps/desktop/src/Palette.tsx b/apps/desktop/src/Palette.tsx
+index 3f087858a..5384135f1 100644
+--- a/apps/desktop/src/Palette.tsx
++++ b/apps/desktop/src/Palette.tsx
+@@ -9,7 +9,7 @@ import { SkillIcon } from "./IconPicker";
+ import { SkillChips, SkillSaid } from "./Skills";
+ import { isOther } from "../../../packages/core/src/collection-name";
+ import { LABEL } from "./Collected";
+-import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
++import { courseThumb, landing, lessonsOf, nextLesson, ore, oreWith, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
+ import { Formulas } from "./ExerciseText";
+ import { aiMath } from "./math-md";
+ import { cellsOnLine, FORMULA } from "./text";
+@@ -285,7 +285,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+   const skillById = useMemo(() => new Map(skills.map((s) => [s.id, s])), [skills]);
+   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
+-  const touchedAt = useMemo(() => new Map(items.map((i) => [i.id, touched(i)])), [items]);
++  const recentIds = useMemo(() => PHONE ? byRecent.map((i) => i.id).join("\n") : null, [byRecent]);
+   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
+   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
+   // Rank the library once per query. Moving through the results, showing a preview or receiving
+@@ -373,12 +373,19 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+     if (page || query.length < 2) return;
+     let live = true;
+     const t = setTimeout(() => {
+-      // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
+-      // theirs could be all of them and "In the text" came up empty.
+-      ore<SearchHit[]>("search", opt("query", query), ...(PHONE ? ["--limit", "500"] : ["--fold"]), ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
++      // Exclude the titles already listed before limiting sources. On the phone the order is
++      // last touched first (no bm25), including when more than 500 sources match.
++      oreWith<SearchHit[]>(recentIds, "search", opt("query", query), "--fold",
++        ...(PHONE ? ["--limit", "500"] : []),
++        ...(recentIds ? ["--within"] : []),
++        ...(titled.current.length ? [opt("without", titled.current.join(","))] : []),
++      ).then(
+         (rows) => {
+           if (!live) return;
+-          setMatches(toHits(rows));
++          const found = toHits(rows);
++          setMatches(found);
++          // Back from a result restores the places he had opened.
++          for (const h of found) if (h.item && unfolded.has(h.item) && (h.matches ?? 0) > 1) void fold([h], true);
+           setError(null);
+         },
+         (e) => {
+@@ -393,7 +400,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+       live = false;
+       clearTimeout(t);
+     };
+-  }, [q, page, searchAttempt]);
++  }, [q, page, searchAttempt, recentIds]);
+ 
+   const retry = async () => {
+     inputRef.current?.focus();
+@@ -480,13 +487,11 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+     };
+   };
+ 
+-  // The Mac's search answers with each source's best match and how many it has (a book's own highlights hid every
+-  // other source, F1294); the phone's holds them all. The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
+-  const inText = bySource(textHits(PHONE ? [...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")) : hits, listed, query));
++  const inText = bySource(textHits(hits, listed, query));
+   const placesOf = (l: Hit[]) => l[0]!.matches ?? l.length;
+-  const fold = async (l: Hit[]) => {
++  const fold = async (l: Hit[], restore = false) => {
+     const id = l[0]!.item!;
+-    if (unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
++    if (!restore && unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
+     if (l.length < placesOf(l)) {
+       try {
+         const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
+@@ -499,7 +504,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+         return;
+       }
+     }
+-    setUnfolded((u) => new Set([...u, id]));
++    if (!restore) setUnfolded((u) => new Set([...u, id]));
+   };
+   // The first match he opened comes into view: under the list's last row nothing seemed to happen.
+   useEffect(() => {
+diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
+index 034183cc5..932428706 100644
+--- a/apps/desktop/src/Reader.tsx
++++ b/apps/desktop/src/Reader.tsx
+@@ -1103,6 +1103,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+   /** ⌘F: open with the bump that refocuses it; the query stays for the next ⌘F, as in Safari. `note`:
+    *  opened by ⌘K on a match in the source note, so it searches only there. */
+   const [find, setFind] = useState<{ open: boolean; focus: number; query: string; note?: boolean; near?: string }>({ open: false, focus: 0, query: "" });
++  const cancelNoteFind = useRef<() => void>(undefined);
+   const [barsHidden, setBarsHidden] = useState(false);
+   const lastTop = useRef(0);
+   // When his finger last moved the text: never, at first. A 0 here made the first two seconds after a launch
+@@ -1648,7 +1649,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+       p.onShowSide("note", true);
+       // An exercise made from the note: no words to find in it.
+       if (!query) return;
+-      return onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
++      cancelNoteFind.current = onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
++      return cancelNoteFind.current;
+     }
+   }, [ready, p.jumpTo]);
+ 
+@@ -2244,6 +2246,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+     lastClosed.current = closedBook;
+     if (lastOpen.current === notesShown) return;
+     lastOpen.current = notesShown;
++    // Both Back and the edge swipe leave the note. Its text can still be loading off screen.
++    if (PHONE && !notesShown) {
++      cancelNoteFind.current?.();
++      setFind((f) => f.note ? { open: false, focus: f.focus, query: "" } : f);
++    }
+     // An arrow along the panel's tabs opened or left the note: the keys stay on the tabs, for the next arrow
+     // (F1578). A click on a tab holds no keyboard ring, so the note still takes the caret.
+     if (document.activeElement?.matches(`.side-tabs [role=tab][data-tab="${sideTab}"]:focus-visible`)) return;
+@@ -4241,7 +4248,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+   };
+   const closeFind = () => {
+     setFind((f) => ({ ...f, open: false }));
+-    scrollRef.current?.focus({ preventScroll: true });
++    (PHONE && notesShown ? sideBody : scrollRef).current?.focus({ preventScroll: true });
+   };
+ 
+   const copyLink = (item: Item) =>
+@@ -4643,6 +4650,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+       }
+     : undefined;
+ 
++  const phoneNoteFind = PHONE && find.note;
++  const findBar = find.open && !closedBook && (
++    <FindBar
++      // Text read in order: the source and, when it is open, the note. Collected has its own filter, and the
++      // Original tab is a picture of the page (D219).
++      roots={() => [...(find.note ? [] : [pageRef.current]), notesShown ? sideBody.current : null]}
++      scope={find.note ? "note" : notesShown ? "source and note" : "source"}
++      within={readerRef.current}
++      query={find.query}
++      near={find.near}
++      onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
++      focus={find.focus}
++      onClose={closeFind}
++      onJump={() => {
++        if (words) following.current = false;
++        dropEarlyLink();
++        // A search result's own words, not a Find he typed here.
++        if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
++        findMarked.current = true;
++      }}
++    />
++  );
++
+   return (
+     <div className={`reader${closedBook ? " quizzing" : ""}${PHONE && panelShown ? " noting" : ""}${barsHidden && !find.open ? " bars-hidden" : ""}`} ref={readerRef}>
+       {/* On the phone the page slid away is out of reach of VoiceOver and Tab, as a pushed screen's is. */}
+@@ -4722,27 +4752,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+           </button>
+         </Hint>
+       )}
+-      {find.open && !closedBook && (
+-        <FindBar
+-          // Text read in order: the source and, when it is open, the note. Collected has its own filter, and the
+-          // Original tab is a picture of the page (D219).
+-          roots={() => [...(find.note ? [] : [pageRef.current]), notesShown ? readerRef.current?.querySelector<HTMLElement>(".mynotes-text") : null]}
+-          scope={find.note ? "note" : notesShown ? "source and note" : "source"}
+-          within={readerRef.current}
+-          query={find.query}
+-          near={find.near}
+-          onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
+-          focus={find.focus}
+-          onClose={closeFind}
+-          onJump={() => {
+-            if (words) following.current = false;
+-            dropEarlyLink();
+-            // A search result's own words, not a Find he typed here.
+-            if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
+-            findMarked.current = true;
+-          }}
+-        />
+-      )}
++      {!phoneNoteFind && findBar}
+       {barShown && (
+         <div ref={touchBar} className="touch-highlight" role="group" aria-label="Highlight as">
+           {INTENTS.map((i) => {
+@@ -5146,7 +5156,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+           original={!!pdf || !!deck}
+           tool={questionsShown && !PHONE && <SearchButton label="Filter collected" button={sideFilterButton} pressed={sideFilterShown} onClick={() => (sideFilterShown ? (setSideFilter(""), setSideFiltering(false)) : setSideFiltering(true))} />}
+           bar={
+-            questionsShown && !PHONE && sideFilterShown && (
++            phoneNoteFind && notesShown ? findBar : questionsShown && !PHONE && sideFilterShown && (
+               <SearchField
+                 className="side-filter"
+                 label="Filter collected"
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index 7f7fdca5b..0bc8468a1 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -1,5 +1,5 @@
+ import { addedAgain, importHistory } from "../import-actions";
+-import { sourceLists } from "../source-rows";
++import { sourceLists, useSourceSearch, WantsLine } from "../source-rows";
+ import { store } from "../store";
+ // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
+ // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
+@@ -20,7 +20,6 @@ import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick
+ import { usePullToSearch } from "./pull-search";
+ import { EmptyStart, Home, rowLine } from "../Home";
+ import type { Sub } from "../Forge";
+-import { ranked } from "../match";
+ import { SkillPage } from "../SkillPage";
+ import { PhoneSettings } from "./Settings";
+ import { useSyncJob } from "../Settings";
+@@ -36,13 +35,13 @@ import { MoreButton, WithMenu, type MenuAction } from "../Menu";
+ import { PickBar } from "../PickBar";
+ import { linesOf, type Line } from "../lines";
+ import { FIELDS, kindLabel, oneSkill, options, passes, summary, toggle, type Filter } from "../filters";
+-import { Palette } from "../Palette";
++import { Palette, snippet } from "../Palette";
+ import { SkillEditor, SkillSaid, sidebarGroups, skillMade } from "../Skills";
+ import { TitleField } from "../TitleField";
+ import { skillMenu } from "./skill-menu";
+ import { Exercises } from "../Exercises";
+ import { manyImportanceActions, sourceImportanceActions } from "../importance";
+-import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
++import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
+ import { Reader } from "../Reader";
+ import { Review } from "../Review";
+ import { Thumb } from "../Thumb";
+@@ -266,7 +265,7 @@ type RowActions = {
+ };
+ 
+ /** A list row with Mail's swipes (row-swipe.ts): left archives, right moves it between To read and Done. */
+-function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowActions; onOpen: (id: string) => void }) {
++function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item; passage?: ReactNode; row: RowActions; onOpen: (id: string) => void }) {
+   const ref = useRef<HTMLButtonElement>(null);
+   const [renaming, setRenaming] = useState(false);
+   const filling = useFilling(item.id);
+@@ -274,7 +273,8 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
+   picking.current = !!row.picked;
+   const on = !!row.picked?.includes(item.id);
+   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
+-  const line = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
++  const said = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
++  const line = item.unavailable ? said : passage ?? said;
+   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
+   const { side, swiped } = useRowSwipe(ref, {
+     // While he picks, a row only takes taps, as Mail's do in Select.
+@@ -312,7 +312,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
+           ) : (
+             <span className="phone-title phone-lined">
+               <span>{item.title}</span>
+-              {line && <small>{line}</small>}
++              {line && <small className={passage ? "palette-passage" : undefined}>{line}</small>}
+             </span>
+           )}
+           {/* A finished lesson's tick, as in the Mac's list of a course. */}
+@@ -350,7 +350,7 @@ function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Lin
+ 
+ /** The list stays mounted behind the Reader for its Back swipe. Avoid rebuilding hundreds
+  *  of inert rows while reading. Back always renders with current data and handlers. */
+-const Rows = memo(function Rows({ lines, row, onOpen, place }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void; place?: string }) {
++const Rows = memo(function Rows({ lines, row, onOpen, place, search }: { lines: Line[]; search?: ReturnType<typeof useSourceSearch>; row: RowActions; onOpen: (id: string) => void; place?: string }) {
+   // Keep every title, selection and button available to VoiceOver and scroll restoration.
+   // As on the Mac, only build the heavy context menus as their rows approach the screen.
+   const list = useId();
+@@ -360,9 +360,11 @@ const Rows = memo(function Rows({ lines, row, onOpen, place }: { lines: Line[];
+         {lines.map((l, i) => {
+           const key = l.kind === "course" ? `course:${l.id}` : l.item.id;
+           const id = `${list}-${key}`;
++          const snip = search?.hits.snip.get(key);
+           return (
+             <OnScreen id={id} key={key} full={i < 24}>
+-              {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} />}
++              {search && snip === "" && <WantsLine id={key} want={search.wantSnippet} />}
++              {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} passage={search && snip ? snippet(snip, search.hits.q) : undefined} />}
+             </OnScreen>
+           );
+         })}
+@@ -1359,9 +1361,11 @@ function LibraryApp() {
+   const skillOf = skills.find((s) => s.id === skill);
+   const courseOf = course ? lessonsOf(items ?? [], course) : [];
+   const childItems = child === "archive" ? archived : loose;
+-  const mine = skill ? (items ?? []).filter((i) => i.skills.includes(skill)) : [];
++  const mine = useMemo(() => skill && items ? items.filter((i) => i.skills.includes(skill)) : [], [items, skill]);
+   const q = skillQuery.trim();
+-  const matches = skill && q ? ranked(mine, q, searchFieldsOf(mine, skills)) : [];
++  // Searched, the sources that match, best first, lessons on their own (the Mac's filter, D203).
++  const readingSearch = useSourceSearch(mine, skills, q, confirmed);
++  const matches = skill && q ? [...readingSearch.byTitle, ...readingSearch.byText] : [];
+   // A skill search and a filtered list show individual lessons; otherwise a course stands for them.
+   const list = course ? courseOf : skill ? (q ? matches : mine) : child ? childItems : shownItems;
+   const grouped = !course && (skill ? !q : child ? child === "loose" : !filters.length);
+@@ -1716,6 +1720,8 @@ function LibraryApp() {
+               phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || reviewing || settings || (skillSub && skillSub !== "note")) }}
+             >
+               {(() => {
++                const { hits } = readingSearch;
++                const current = hits.q === q ? readingSearch : undefined;
+                 const readingRow = { ...row, mayAnswer };
+                 const found: Line[] = matches.map((item) => ({ kind: "item", item }));
+                 const next = linesOf(mine, "toread");
+@@ -1727,7 +1733,12 @@ function LibraryApp() {
+                     {readStatus}
+                     {!course && pickBar}
+                     {q ? (
+-                      found.length ? <Rows lines={found} row={readingRow} onOpen={open} /> : <p className="quiet">No sources match “{q}”.</p>
++                      <>
++                        {found.length > 0 && <Rows lines={found} row={readingRow} search={current} onOpen={(id) => open(id, current?.hits.at.get(id))} />}
++                        {!readStatus && (!current ? <p className="quiet"><Working label="Searching sources…" /></p>
++                          : hits.error ? <p className="quiet" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</p>
++                          : !found.length && <p className="quiet">No sources match “{q}”.</p>)}
++                      </>
+                     ) : (
+                       <>
+                         {/* Up next as big pictures, a shelf he swipes along (Apple Books' Continue); Done as plain rows. */}
+diff --git a/apps/desktop/src/phone/sqlite.ts b/apps/desktop/src/phone/sqlite.ts
+index 36bbe8b78..e25f9ece3 100644
+--- a/apps/desktop/src/phone/sqlite.ts
++++ b/apps/desktop/src/phone/sqlite.ts
+@@ -63,8 +63,7 @@ const params = (p: unknown[]) => bind(p.length === 1 && Array.isArray(p[0]) ? p[
+ const matchParams = (sql: string, p: unknown[]) => {
+   const values = params(p);
+   // Only the MATCH expression uses FTS syntax. Later parameters can be literal source titles.
+-  const match = /\bfts match \?/i.exec(sql);
+-  if (match) {
++  for (const match of sql.matchAll(/\b(?:fts|body|chars) match \?/gi)) {
+     const i = sql.slice(0, match.index).split("?").length - 1;
+     const term = values[i];
+     if (typeof term === "string") values[i] = term.replace(/"([^"]*)"\*/g, '"$1*"');
+diff --git a/apps/desktop/src/source-rows.ts b/apps/desktop/src/source-rows.ts
+index d95e595fa..e0b6c5e4f 100644
+--- a/apps/desktop/src/source-rows.ts
++++ b/apps/desktop/src/source-rows.ts
+@@ -1,7 +1,10 @@
+ import { change, type Change } from "./change";
+ import { sendPlaces, takePlaces } from "./places";
+ import { sourceKeys, sourcesOf, store as windowStore, type Store } from "./store";
+-import type { Item, SourceList, ore } from "./ore";
++import { landing, opt, oreWith, searchFieldsOf, type Item, type SearchHit, type Skill, type SourceList, type ore } from "./ore";
++import { useCallback, useEffect, useMemo, useRef, useState } from "react";
++import { ranked } from "./match";
++import { useLite } from "./Lite";
+ import { errorText, type Notify } from "./util";
+ 
+ /** Replace just the requested rows, including moves between the live and Archive lists. */
+@@ -220,3 +223,76 @@ export function sourceLists(io: Lists) {
+ }
+ 
+ const editable = (i: Item) => JSON.stringify([i.title, i.author, i.status, i.skills, i.priority, i.pinned_at, i.archived_at, i.course]);
++
++/** The Mac's lists and Reading on the phone: metadata first, then passages in the remaining sources (D203). */
++export function useSourceSearch(tabRows: Item[], skills: Skill[], q: string, sourcesReady: boolean) {
++  const pasted = useRef<string | null>(null);
++  /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
++   *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
++   *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
++  const [hits, setHits] = useState<{ q: string; snip: Map<string, string>; at: Map<string, string | undefined>; error?: string }>({ q: "", snip: new Map(), at: new Map() });
++  const fieldsOf = useMemo(() => searchFieldsOf(tabRows, skills), [tabRows, skills]);
++  const byTitle = useMemo(() => (q ? ranked(tabRows, q, fieldsOf) : tabRows), [tabRows, q, fieldsOf]);
++  const titled = useMemo(() => new Set(byTitle), [byTitle]);
++  /** The rows a match in the text can add, in the list's order (one per line, `--within`): the first ones get their line. */
++  const rest = useMemo(() => (q ? tabRows.flatMap((r) => (titled.has(r) ? [] : [r.id])).join("\n") : ""), [q, tabRows, titled]);
++  /** Rows past those, shown without their line, ask for it as they near the screen. */
++  const asked = useRef(new Set<string>());
++  const wanted = useRef(new Set<string>());
++  const flushWanted = useRef(0);
++  useEffect(() => {
++    if (!q || !sourcesReady) return;
++    const paste = pasted.current === q;
++    pasted.current = null;
++    let live = true;
++    const t = setTimeout(() => {
++      oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
++        (r) => {
++          const snip = new Map<string, string>();
++          const at = new Map<string, string | undefined>();
++          for (const h of r) if (h.item) (snip.set(h.item, h.snippet ?? ""), at.set(h.item, landing(h, q)));
++          if (!live) return;
++          asked.current = new Set();
++          setHits({ q, snip, at });
++        },
++        (e) => live && setHits({ q, snip: new Map(), at: new Map(), error: errorText(e) }),
++      );
++    }, paste ? 0 : 120);
++    return () => {
++      live = false;
++      clearTimeout(t);
++    };
++  }, [q, rest, sourcesReady]);
++  const wantSnippet = useCallback(
++    (id: string) => {
++      if (asked.current.has(id)) return;
++      asked.current.add(id);
++      wanted.current.add(id);
++      clearTimeout(flushWanted.current);
++      flushWanted.current = window.setTimeout(() => {
++        const ids = [...wanted.current];
++        wanted.current = new Set();
++        const at = hits.q;
++        oreWith<SearchHit[]>(ids.join("\n"), "search", opt("query", at), "--sources", "--within").then(
++          (r) => setHits((h) => (h.q !== at ? h : { ...h, snip: new Map([...h.snip, ...r.flatMap((x) => (x.item && x.snippet ? [[x.item, x.snippet] as const] : []))]) })),
++          () => {}, // the row keeps no line, as before it asked
++        );
++      }, 50);
++    },
++    [hits.q],
++  );
++  const byText = useMemo(
++    () => (q && hits.q === q ? tabRows.filter((r) => hits.snip.has(r.id) && !titled.has(r)) : []),
++    [tabRows, titled, hits, q],
++  );
++  return { byTitle, byText, titled, hits, wantSnippet, pasted };
++}
++
++/** A row found in its text but shown without its line: asks for it once the row nears the screen. */
++export function WantsLine({ id, want }: { id: string; want: (id: string) => void }) {
++  const lite = useLite();
++  useEffect(() => {
++    if (!lite) want(id);
++  }, [lite, id, want]);
++  return null;
++}
+diff --git a/apps/desktop/test/fixtures/native-interaction.tsx b/apps/desktop/test/fixtures/native-interaction.tsx
+index ede47013d..e3c7e7da1 100644
+--- a/apps/desktop/test/fixtures/native-interaction.tsx
++++ b/apps/desktop/test/fixtures/native-interaction.tsx
+@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
+ import { Window } from "happy-dom";
+ import { act, useRef } from "react";
+ import type { QuestionList } from "../../src/ore";
++import { quiet } from "./stub";
+ 
+ const w = new Window({ width: 390, height: 844 });
+ w.document.write("<!doctype html><html><body></body></html>");
+@@ -310,6 +311,140 @@ async function searchResults() {
+   assert.deepEqual(opened, [hits.at(-2)!.ref]);
+ }
+ 
++async function searchBack() {
++  const { Palette } = await import("../../src/Palette");
++  const { jest } = await import("bun:test");
++  Object.assign(globalThis, { Event: w.Event, KeyboardEvent: w.KeyboardEvent, CSS: w.CSS, localStorage: w.localStorage });
++  const items = ["old", "new"].map((id, i) => ({
++    id, title: id, type: "article", skills: [], captured_at: `2026-01-0${i + 1}`,
++  } as unknown as import("../../src/ore").Item));
++  const left = { current: { q: "copper", unfolded: new Set(["old"]) } };
++  const calls: [string[], string][] = [];
++  const hit = { kind: "item", item: "old", ref: "old", title: "old", snippet: "A [copper] pot." };
++  mock.module("../../src/phone/core", () => ({ run: async (args: string[], input: string) => {
++    calls.push([args, input]);
++    return args.includes("--only=old")
++      ? [hit, { ...hit, kind: "notes", snippet: "A [copper] rim." }]
++      : [{ ...hit, matches: 2 }, { ...hit, item: "new", ref: "new" }];
++  } }));
++  const none = () => {};
++  jest.useFakeTimers();
++  try {
++    await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null}
++      onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} left={left} />));
++    await act(async () => void jest.advanceTimersByTime(200));
++    assert.ok(calls[0]?.[0].includes("--fold"), "Search must group before its limit");
++    assert.equal(calls[0]?.[1], "new\nold");
++    assert.equal(calls.length, 2);
++    assert.equal(host.querySelectorAll(".palette-hit").length, 3);
++    assert.match(host.querySelector(".under")!.textContent!, /rim/);
++  } finally {
++    jest.useRealTimers();
++  }
++}
++
++async function readingSearch() {
++  Object.assign(globalThis, { Event: w.Event, CSS: w.CSS, localStorage: w.localStorage, matchMedia: w.matchMedia.bind(w), innerWidth: 390, innerHeight: 844 });
++  const item = { id: "z", title: "Field guide", type: "article", skills: ["botany"], status: "done", captured_at: "2026-01-01" };
++  const items = [item, { ...item, id: "a", title: "Mistletoe" }, { ...item, id: "b", skills: ["other"] }];
++  const calls: [string[], string][] = [];
++  let late!: () => void;
++  mock.module("../../src/phone/core", () => ({
++    shareOpen: async () => null, shareSkills: () => {}, fill: async () => {},
++    run: async (args: string[], input: string) => {
++      if (args[0] === "ls") return { items, unavailable: [] };
++      if (args[0] === "skills") return [{ id: "botany", name: "Botany", priority: "P1" }];
++      if (args[0] !== "search") return [];
++      calls.push([args, input]);
++      const q = args[1]!.slice(8);
++      if (q === "broken") throw new Error("Index unavailable");
++      if (q === "slow") await new Promise<void>(done => { late = done; });
++      if (q === "absent") return [];
++      return [{ kind: q === "thrush" ? "annotation" : q === "parasites" ? "notes" : "item", item: "z", ref: "mark", snippet: `A [${q}] passage` }];
++    },
++  }));
++  let search!: (q: string) => void;
++  mock.module("../../src/SkillPage", () => ({ SkillPage: (p: { search: { set: typeof search }; children: React.ReactNode }) => {
++    search = p.search.set;
++    return p.children;
++  } }));
++  mock.module("../../src/Reader", () => ({ Reader: ({ jumpTo }: { jumpTo: string }) => <output>{jumpTo}</output> }));
++  const { PhoneApp, PLACE } = await import("../../src/phone/PhoneApp");
++  const { HintProvider } = await import("../../src/Hint");
++  localStorage.setItem(PLACE, JSON.stringify({ tab: "skills", skill: "botany" }));
++  await act(async () => root.render(<HintProvider><PhoneApp /></HintProvider>));
++  const sheet = () => host.querySelector(".phone-skill .phone-sources")!;
++  const ask = async (q: string) => {
++    await act(async () => search(q));
++    await act(async () => { await Bun.sleep(180); });
++  };
++  await ask("mistletoe");
++  assert.deepEqual([...sheet().querySelectorAll(".phone-title > span")].map(s => s.textContent), ["Mistletoe", "Field guide"]);
++  assert.deepEqual(calls[0], [["search", "--query=mistletoe", "--sources", "--within"], "z"]);
++  await ask("slow");
++  assert.doesNotMatch(sheet().textContent!, /No sources match/);
++  await ask("thrush");
++  await act(async () => late());
++  assert.match(sheet().textContent!, /A thrush passage/);
++  await ask("broken");
++  assert.match(sheet().querySelector('[role="alert"]')!.textContent!, /Index unavailable/);
++  assert.doesNotMatch(sheet().textContent!, /No sources match/);
++  await ask("absent");
++  assert.match(sheet().textContent!, /No sources match/);
++  await ask("parasites");
++  await act(async () => sheet().querySelector<HTMLButtonElement>("li button")!.click());
++  assert.equal(host.querySelector("output")?.textContent, "note:parasites");
++}
++
++async function noteFind() {
++  Object.assign(globalThis, {
++    Event: w.Event, CSS: w.CSS, localStorage: w.localStorage, matchMedia: w.matchMedia.bind(w),
++    innerWidth: 390, innerHeight: 844, getSelection: w.getSelection.bind(w), Text: w.Text,
++    Highlight: class extends Set { constructor(...ranges: Range[]) { super(ranges); } },
++  });
++  Object.assign(CSS, { highlights: new Map() });
++  const doc = { id: "a", title: "Metals", type: "article", skills: [], status: "reading", captured_at: "2026-01-01", body: "Copper is malleable." };
++  mock.module("../../src/phone/core", () => ({ run: async ([cmd]: string[]) => cmd === "show" ? doc : cmd === "notes" ? { text: "", dir: "/lib" } : [] }));
++  const notes = await import("../../src/Notes");
++  mock.module("../../src/Notes", () => ({ ...notes, SourceNoteBody: () => <p>Copper or zinc? Copper.</p> }));
++  const { Reader } = await import("../../src/Reader");
++  const { HintProvider } = await import("../../src/Hint");
++  const none = () => {};
++  let leave!: () => void;
++  const { useState } = await import("react");
++  function Source({ jump }: { jump: string }) {
++    const [noting, setNoting] = useState(false);
++    leave = () => setNoting(false);
++    return <HintProvider><Reader id="a" skills={[]} jumpTo={jump} finishing={false} setFinishing={none}
++      notesOpen={noting} sideTab="note" onShowSide={() => setNoting(true)} onCloseSide={leave} onToggleSide={none}
++      renameSource={0} actionsRef={{ current: [] }} onArchive={none} onOpenLesson={none}
++      blocked={false} targets={[]} onOpenLink={none} onBack={none} onChanged={none} onSkillsChanged={none} onDone={none}
++      notify={quiet} /></HintProvider>;
++  }
++  const draw = (q: string) => act(async () => root.render(<Source jump={`note:${q}`} />));
++  const click = (name: string) => act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click());
++  await draw("copper");
++  assert.equal(host.querySelector(".find-count")?.textContent, "1/2");
++  assert.ok(host.querySelector(".mynotes:not([inert]) .find-bar"), "Find must be in the active note");
++  assert.equal(host.querySelectorAll(".find-bar").length, 1);
++  await click("Next match");
++  assert.equal(host.querySelector(".find-count")?.textContent, "2/2");
++  await click("Close find");
++  assert.ok(document.activeElement === host.querySelector(".mynotes-text"));
++  await draw("zinc");
++  assert.equal(host.querySelector(".find-count")?.textContent, "1/1");
++  await act(async () => leave());
++  assert.equal(host.querySelector(".find-bar"), null);
++  // The text wasn't ready before Back. Let the next frame find it in the now hidden note.
++  await draw("silver");
++  await act(async () => leave());
++  host.querySelector(".mynotes-text p")!.textContent = "Silver";
++  await act(async () => new Promise<void>(done => requestAnimationFrame(() => done())));
++  assert.equal(host.querySelector(".find-bar"), null);
++  await click("Find in source");
++  assert.equal(host.querySelector<HTMLInputElement>(".reader-pane .find-bar input")!.value, "");
++}
++
+ async function tab() {
+   const { Trap } = await import("../../src/Trap");
+   await act(async () => root.render(
+@@ -340,6 +475,9 @@ try {
+   else if (process.argv[2] === "pull") await pullSearch();
+   else if (process.argv[2] === "deferred") await deferredSwipe();
+   else if (process.argv[2] === "search-results") await searchResults();
++  else if (process.argv[2] === "search-back") await searchBack();
++  else if (process.argv[2] === "reading-search") await readingSearch();
++  else if (process.argv[2] === "note-find") await noteFind();
+   else if (process.argv[2] === "tab") await tab();
+   else if (process.argv[2] === "sections") await sections();
+   else if (process.argv[2] === "row" || process.argv[2] === "overlap") await rowSwipe();
+diff --git a/apps/desktop/test/native-interaction.test.ts b/apps/desktop/test/native-interaction.test.ts
+index cecf57014..086ef0ce6 100644
+--- a/apps/desktop/test/native-interaction.test.ts
++++ b/apps/desktop/test/native-interaction.test.ts
+@@ -15,6 +15,9 @@ for (const [mode, name] of [
+   ["row", "Reduce Motion settles the swipe at lift with one haptic per threshold crossing"],
+   ["overlap", "a new swipe keeps control during spring back without losing a committed action"],
+   ["search-results", "iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return"],
++  ["reading-search", "iPhone Reading searches the skill after titles, handles stale and failed reads and opens at the passage"],
++  ["search-back", "iPhone Search folds in recent order and restores expanded places on Back"],
++  ["note-find", "iPhone note Find stays in the active pane, returns focus and clears on leaving"],
+   ["tab", "Mac sheets recover a lost ⌥Tab at the first or last reachable control"],
+ ] as const) test(name, async () => {
+   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/native-interaction.tsx"), mode], { env: { ...process.env, VITE_PHONE: mode === "tab" ? "0" : "1" }, stdout: "pipe", stderr: "pipe" });
+diff --git a/apps/desktop/test/phone-search.test.ts b/apps/desktop/test/phone-search.test.ts
+index d99ea2373..a66661255 100644
+--- a/apps/desktop/test/phone-search.test.ts
++++ b/apps/desktop/test/phone-search.test.ts
+@@ -1,6 +1,7 @@
+ // Search on the iPhone runs the core's own SQL over sql.js, whose stock build has FTS4, not FTS5
+ // (src/phone/sqlite.ts rewrites it). Run the real search so its SQL and bindings change together.
+ import { beforeAll, expect, spyOn, test } from "bun:test";
++import { Database as MacDatabase } from "bun:sqlite";
+ import { readFileSync } from "node:fs";
+ import { LibraryIndex } from "../../../packages/core/src/db";
+ import { Database, ready } from "../src/phone/sqlite";
+@@ -148,3 +149,58 @@ test("a hyphenated word is one word on the phone too, and a highlight's snippet
+   expect(hits.map((h) => h.ref)).toEqual(["h1"]);
+   expect(hits[0]!.snippet.replace(/[[\]]/g, "")).toBe("Voting over samples is self-consistency at work.");
+ });
++
++for (const engine of ["FTS5", "FTS4"]) {
++  const make = (name: string) => {
++    const db = engine === "FTS4" ? new Database(name) : new MacDatabase(":memory:");
++    db.exec(core.match(/const SCHEMA = `([^`]+)`/)![1]!);
++    return new LibraryIndex(db as LibraryIndex["db"], { root: name });
++  };
++
++  test(`${engine} counts distinct places before limiting sources in last-touched order`, () => {
++    const lib = make("many-places");
++    try {
++      const add = (ref: string) => lib.db.run("insert into fts values ('annotation', ?, 'a', 'card: Handbook', 'Retrieval', '')", [ref]);
++      lib.db.transaction(() => {
++        for (let i = 0; i < 501; i++) add(String(i));
++        add("0"); // a copied folder
++        lib.db.run("insert into fts values ('notes', 'z', 'z', 'My notes: Essay', 'Retrieval', ''), ('skill-notes', 'practice', null, 'Notes: Practice', 'Retrieval', '')");
++        for (const [id, archived, preview] of [["old", 1, 0], ["feed", 0, 1]] as const) {
++          lib.db.run("insert into sources (path, id, indexed, archived, preview) values (?, ?, 1, ?, ?)", [id, id, archived, preview]);
++          lib.db.run("insert into fts values ('item', ?, ?, 'Title', 'Retrieval', '')", [id, id]);
++        }
++      })();
++      const groups = (limit: number) => lib.search("retriev", limit, false, ["old", "feed", "z", "a"], undefined, { fold: true });
++      expect(groups(2).map(h => [h.item, h.matches])).toEqual([["z", 1], ["a", 501]]);
++      expect(groups(3)[2]?.ref).toBe("practice");
++      const all = lib.search("retriev", Infinity, false, undefined, undefined, { only: "a" });
++      expect(all).toHaveLength(501);
++      expect(groups(2)[1]!.ref).toBe(all[0]!.ref);
++      expect(all.every(h => h.snippet.includes("[Retrieval]"))).toBe(true);
++    } finally {
++      lib.close();
++    }
++  });
++
++  test(`${engine} folded and expanded matches keep real words and exclude generated labels`, () => {
++    const lib = make("own-words");
++    try {
++      const add = (kind: string, ref: string, title: string, body: string, chars = "") =>
++        lib.db.run("insert into fts values (?, ?, 'a', ?, ?, ?)", [kind, ref, title, body, chars]);
++      add("annotation", "h", "card: Forests", "Café, self-consistency, 毎朝勉強する。", "毎 朝 勉 強 す る");
++      add("annotation", "k", "keep: Forests", "B₁₂", "B12");
++      add("notes", "n", "My notes: Forests", "Cardamom grows here.");
++      add("card", "q", "Where does water go?", "Into the soil.");
++      const title = 'Study "tips"*';
++      add("item", "a", title, "");
++      for (const mode of [{ fold: true }, { only: "a" }]) {
++        for (const [q, ref] of Object.entries({ card: "n", cafe: "h", "forests caf": "h", "self-consist": "h", "勉強": "h", b12: "k", water: "q", [title]: "a", keep: "", notes: "", forests: "" })) {
++          const hits = lib.search(q, 20, false, undefined, undefined, mode);
++          expect([q, hits.map(h => h.ref)]).toEqual([q, ref ? [ref] : []]);
++        }
++      }
++    } finally {
++      lib.close();
++    }
++  });
++}
+diff --git a/packages/core/src/db.ts b/packages/core/src/db.ts
+index 7c2b63fb4..9c5bb8d94 100644
+--- a/packages/core/src/db.ts
++++ b/packages/core/src/db.ts
+@@ -362,23 +362,26 @@ export class LibraryIndex {
+     // A highlight's row, and a source note's, borrows its source's title. A place in the source has at least one of the
+     // words itself, or a title's word counted every highlight. A word in a script without spaces isn't told apart (`chars`,
+     // which otherwise holds only words with small digits).
+-    const own = (fold || only) && !unspaced.length ? `{body chars} : (${terms.map(ask).map((t) => `(${t})`).join(" OR ")})` : undefined;
++    // Both FTS4 and FTS5 accept a single column on the left of MATCH. Only FTS5 has a column set.
++    const own = (fold || only) && !unspaced.length ? terms.map(ask).map((t) => `(${t})`).join(" OR ") : undefined;
+     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
+     // unsaved Feed previews and everything in them stay out.
+     const rows = this.db
+       .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, (string | number)[]>(
+-        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where fts match ?))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
++        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where body match ? union select rowid from fts where chars match ?))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
+       )
+-      .all(match, ...(only ? [only] : []), ...(own ? [own] : []), query.trim().normalize("NFC"), capped ? limit : -1);
++      .all(match, ...(only ? [only] : []), ...(own ? [own, own] : []), query.trim().normalize("NFC"), capped ? limit : -1);
+     const seen = new Set<string>();
+     // Each source's places, by kind and id: a copied folder has every one of them twice.
+     const places = new Map<string, Set<string>>();
+     const order = within && new Map(within.map((id, i) => [id, i]));
++    // On the phone folded results follow last touch before the limit. Skill notes have no source
++    // and follow those results. Count every place before discarding other hits for the same source.
+     const kept = rows
+-      .filter((r) => !order || order.has(r.item!))
++      .filter((r) => !order || order.has(r.item!) || (fold && r.kind === "skill-notes"))
+       .filter((r) => !r.item || !without?.includes(r.item))
+       .filter((r) => spelled.every((re) => re.test(plainDigits(r.title)) || re.test(plainDigits(r.body!))))
+-      .filter((r) => !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
++      .filter((r) => fold || !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
+       .filter((r) => {
+         if (!fold || !r.item) return true;
+         const of = places.get(r.item);
+@@ -386,12 +389,12 @@ export class LibraryIndex {
+         else places.set(r.item, new Set([`${r.kind} ${r.ref}`]));
+         return !of;
+       })
+-      .sort(order ? (a, b) => order.get(a.item!)! - order.get(b.item!)! : () => 0)
++      .sort(order ? (a, b) => (order.get(a.item!) ?? within!.length) - (order.get(b.item!) ?? within!.length) : () => 0)
+       .slice(0, limit);
+     if (!kept.length) return [];
+     // A highlight's or a note's title is Ore's label ("card: Retrieval"), so its snippet is its own words.
+     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
+-    const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
++    const shown = kept.slice(0, !fold && (bySource || within) ? SNIPPETS : undefined).map((r) => r.id).join(",");
+     // A row with B₁₂ matched B12 in `chars`, where FTS5 would mark it: cut here too.
+     const digits = terms.filter((t) => /\d/.test(t));
+     const long = new Set(this.db.query<{ id: number }, string[]>(`select rowid as id from fts where rowid in (${shown}) and (length(body) > ${LONG_ROW}${" or chars like '%' || ? || '%'".repeat(digits.length)})`).all(...digits).map((r) => r.id));

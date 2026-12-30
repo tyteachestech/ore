@@ -1,0 +1,795 @@
+diff --git a/apps/desktop/e2e/journeys/phone-lists.ts b/apps/desktop/e2e/journeys/phone-lists.ts
+index f33ba0c22..42cdcf290 100644
+--- a/apps/desktop/e2e/journeys/phone-lists.ts
++++ b/apps/desktop/e2e/journeys/phone-lists.ts
+@@ -1449,3 +1449,110 @@ journey("phone: a skill's name being renamed keeps its size and place (F2375)",
+     await name.waitFor();
+   }
+ }, "phone");
++
++journey("phone: filing sources out of a filter takes them out of Archive's targets (PARITY-01)", async (page) => {
++  await phoneTab(page, "Sources");
++  await tap(page, page.getByRole("button", { name: /^Filter by/ }));
++  await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: "Skill" }));
++  await tap(page, page.locator(".action-sheet").getByRole("checkbox", { name: /^Learning/ }));
++  await page.keyboard.press("Escape");
++  await page.keyboard.press("Escape");
++  await page.locator(".action-sheet").waitFor({ state: "detached" });
++  await tap(page, page.getByRole("button", { name: "Select", exact: true }));
++  const rows = page.locator(".phone-sources li button");
++  for (const title of ["Lecture 4", TESTING]) await tap(page, rows.filter({ hasText: title }).first());
++  const bar = page.locator(".pick-bar");
++  await bar.getByText("2 picked").waitFor();
++  await tap(page, bar.getByRole("button", { name: "Skills" }));
++  await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: "Learning" }));
++  await page.locator(".action-sheet").waitFor({ state: "detached" });
++  await page.getByText("No sources here match these filters.").waitFor();
++  if (await bar.getByRole("button", { name: "Archive" }).count()) throw new Error("Archive still targets hidden sources");
++  await settled(page);
++  await page.keyboard.press("Meta+z");
++  await rows.filter({ hasText: TESTING }).first().waitFor();
++  await tap(page, rows.filter({ hasText: TESTING }).first());
++  await bar.getByText("1 picked").waitFor();
++  if (await rows.filter({ hasText: "Lecture 4" }).first().getAttribute("aria-pressed") !== "false") throw new Error("Undo revived a hidden pick");
++}, "phone");
++
++journey("phone: Reading hands focus to Edit exercises and keeps Select inside its sheet (PARITY-14)", async (page) => {
++  await phoneTab(page, "Skills");
++  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
++  await skillSheet(page, "Reading");
++  const sheet = page.locator(".phone-sheet");
++  const row = sheet.locator("li button").filter({ hasText: TESTING });
++  await row.scrollIntoViewIfNeeded();
++  await press(page, row);
++  await tap(page, page.getByRole("menuitem", { name: "Edit exercises…" }));
++  await tap(page, page.locator(".exercises").getByRole("button", { name: "Close" }));
++  await sheet.waitFor();
++  await atRest(sheet);
++  await row.scrollIntoViewIfNeeded();
++  await press(page, row);
++  await tap(page, page.getByRole("menuitem", { name: "Select" }));
++  const bar = sheet.locator(".pick-bar");
++  await bar.getByText("1 picked").waitFor();
++  await tap(page, row);
++  await bar.getByText("Tap sources to pick them").waitFor();
++  await tap(page, row);
++  await tap(page, bar.getByRole("button", { name: "Clear the pick" }));
++  await tap(page, sheet.getByRole("button", { name: "Search sources" }));
++  await sheet.locator("input").fill("Testing");
++  await row.scrollIntoViewIfNeeded();
++  await press(page, row);
++  await tap(page, page.getByRole("menuitem", { name: "Select" }));
++  await bar.getByText("1 picked").waitFor();
++  await tap(page, sheet.getByRole("button", { name: "Close", exact: true }));
++  await sheet.waitFor({ state: "detached" });
++  await skillSheet(page, "Reading");
++  if (await page.locator(".pick-bar").count()) throw new Error("A pick outlived its Reading sheet");
++}, "phone");
++
++journey("phone: Rename on Up next keeps a refused title and returns focus to the source (PARITY-15)", async (page) => {
++  await phoneTab(page, "Skills");
++  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
++  await skillSheet(page, "Reading");
++  const cover = page.locator(".phone-shelf button").filter({ hasText: TESTING });
++  const field = page.locator(".phone-shelf input");
++  await cover.scrollIntoViewIfNeeded();
++  await press(page, cover);
++  await tap(page, page.getByRole("menuitem", { name: "Rename…" }));
++  await field.fill("Why retrieval helps");
++  await page.evaluate(() => Object.assign(window, { __ORE_FAIL: { edit: "Busy" } }));
++  await field.press("Enter");
++  await page.locator(".toast").filter({ hasText: "Busy" }).waitFor();
++  if (await field.inputValue() !== "Why retrieval helps") throw new Error("Lost the refused title");
++  await page.evaluate(() => Object.assign(window, { __ORE_FAIL: {} }));
++  await field.press("Escape");
++  await until("Escape returns focus to the cover", () => cover.evaluate((e) => e === document.activeElement));
++  await cover.scrollIntoViewIfNeeded();
++  await press(page, cover);
++  await tap(page, page.getByRole("menuitem", { name: "Rename…" }));
++  await field.fill("Why retrieval helps");
++  await field.press("Enter");
++  await page.locator(".phone-shelf button").filter({ hasText: "Why retrieval helps" }).waitFor();
++  if (await page.locator(".phone-reader").count()) throw new Error("Return opened the source");
++}, "phone");
++
++journey("phone: Reading names the open question a source may answer on its shelf and in search (PARITY-27)", async (page) => {
++  const { createItem, listQuestions, matchQuestion, openLibrary } = await import("../../../../packages/core/src/index");
++  const lib = openLibrary(PHONE_LIB);
++  const question = listQuestions(lib, { skill: "learning" }).find((q) => q.note === "Does this hold for kids?")!;
++  await phoneWith(page, async () => {
++    const source = await createItem(lib, { type: "article", title: "Childhood recall", body: "Testing in classrooms.", skills: ["learning"] });
++    await matchQuestion(lib, source.meta.id, question.id);
++    return source.dir;
++  }, async () => {
++    await phoneTab(page, "Skills");
++    await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
++    await skillSheet(page, "Reading");
++    const sheet = page.locator(".phone-sheet");
++    const row = sheet.getByRole("button", { name: /Childhood recall.*Does this hold for kids\?/ });
++    await row.waitFor();
++    await tap(page, sheet.getByRole("button", { name: "Search sources" }));
++    await sheet.locator("input").fill("Childhood");
++    await sheet.locator(".phone-lined").waitFor();
++    await row.waitFor();
++  });
++}, "phone");
+diff --git a/apps/desktop/e2e/journeys/phone-search.ts b/apps/desktop/e2e/journeys/phone-search.ts
+index 3dce64d91..2c7115bde 100644
+--- a/apps/desktop/e2e/journeys/phone-search.ts
++++ b/apps/desktop/e2e/journeys/phone-search.ts
+@@ -393,3 +393,80 @@ journey("phone: a skill note's line comes up above the keyboard when the note's
+   if (why) throw new Error(`the note's line is ${why}`);
+   await keyboardDown(page);
+ }, "phone");
++
++journey("phone: a skill made in Search stays open through a slow refresh and owns Undo (PARITY-03)", async (page) => {
++  await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
++  const input = page.locator("[cmdk-input]");
++  for (const [text, action] of [["New collection", "New collection"], ["Atlas", "Create collection"], ["Mapping", "Create skill"]] as const) {
++    await input.fill(text);
++    if (text === "Mapping") await page.evaluate(() => Object.assign(window, { __ORE_SLOW: { skills: 700 } }));
++    await tap(page, page.locator("[cmdk-item]").filter({ hasText: action }).first());
++  }
++  await page.locator(".phone-skill").getByText("Mapping", { exact: true }).first().waitFor();
++  await page.evaluate(() => Object.assign(window, { __ORE_SLOW: {} }));
++  await page.keyboard.press("Meta+z");
++  await page.locator(".phone-skill").waitFor({ state: "detached" });
++  await phoneTab(page, "Skills");
++  const made = page.locator(".phone-skills section button").filter({ hasText: "Mapping" });
++  await made.waitFor({ state: "detached" });
++  await page.keyboard.press("Meta+Shift+z");
++  await made.waitFor();
++}, "phone");
++
++journey("phone: Search opens a matching skill note at the words and Back leaves Find (PARITY-11)", async (page) => {
++  await page.evaluate(() => localStorage.setItem("ore.skillnote.scroll.habits", "1200"));
++  await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
++  await page.locator("[cmdk-input]").fill("morning walk");
++  await tap(page, page.locator("[cmdk-item]").filter({ hasText: "Habits" }).first());
++  const find = page.locator(".phone-skill .find-bar");
++  await find.waitFor();
++  if (await find.locator("input").inputValue() !== "morning walk") throw new Error("Lost the words");
++  await until("Find counts the note's matches", async () => (await find.locator(".find-count").innerText()).includes("14"));
++  await tap(page, find.getByRole("button", { name: "Next match" }));
++  await tap(page, page.locator(".phone-full .phone-back").last());
++  await page.locator('.sh-name[data-to="Reading"]').waitFor();
++  if (await find.count()) throw new Error("Find stayed on the overview");
++}, "phone");
++
++journey("phone: Start review in Search asks which skills, remembers today's pick and can be cancelled (PARITY-12)", async (page) => {
++  await page.locator(".home-go").first().waitFor();
++  await page.evaluate(() => {
++    const day = JSON.parse(localStorage.getItem("ore.today")!).day;
++    localStorage.setItem("ore.review-pick", JSON.stringify({ day, skills: ["learning"] }));
++  });
++  const ask = async () => {
++    await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
++    await page.locator("[cmdk-input]").fill("Start review");
++    await tap(page, page.getByRole("option", { name: "Start review" }));
++  };
++  const picker = page.getByRole("dialog", { name: "What to review" });
++  await ask();
++  await picker.waitFor();
++  const checked = picker.getByRole("checkbox", { checked: true });
++  if (await checked.count() !== 1 || !(await checked.innerText()).includes("Learning")) throw new Error("Lost today's pick");
++  await page.keyboard.press("Escape");
++  await picker.waitFor({ state: "detached" });
++  await ask();
++  await tap(page, picker.getByRole("button", { name: /^Start review/ }));
++  await page.locator(".review-q").first().waitFor();
++  if (await picker.count()) throw new Error("The picker stayed over Review");
++}, "phone");
++
++journey("phone: Search reveals the collection heading or edits its name in Skills (PARITY-32)", async (page) => {
++  const name = "Ty Teaches Tech";
++  const heading = page.locator(".phone-skills h2").filter({ hasText: name });
++  for (const rename of [false, true]) {
++    await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
++    await page.locator("[cmdk-input]").fill(name);
++    const results = page.getByRole("option").filter({ hasText: name });
++    await until("the group and its rename action", async () => await results.count() === 2);
++    await tap(page, results.filter({ hasText: rename ? /^Rename collection/ : /^Ty Teaches Tech/ }));
++    if (!rename) await until("the collection has focus", () => heading.evaluate((h) => h === document.activeElement));
++  }
++  const field = page.getByRole("textbox", { name: "Collection name" });
++  await field.fill("Teaching projects");
++  await field.press("Enter");
++  await page.locator(".phone-skills h2").filter({ hasText: "Teaching projects" }).waitFor();
++  await page.keyboard.press("Meta+z");
++  await heading.waitFor();
++}, "phone");
+diff --git a/apps/desktop/src/Palette.tsx b/apps/desktop/src/Palette.tsx
+index ca0b79558..3f087858a 100644
+--- a/apps/desktop/src/Palette.tsx
++++ b/apps/desktop/src/Palette.tsx
+@@ -54,8 +54,7 @@ type Props = {
+   /** New skill… on the Mac: the sidebar's own name field opens at its top, so the palette guesses no
+    *  collection for it. Left out on the phone, which names the skill here. */
+   onNewSkill?: () => void;
+-  /** A collection found by its name: go to it in the sidebar, or open its name there to rename (the Mac; a
+-   *  collection has no page of its own, so the sidebar is where it is). */
++  /** Reveal or rename the collection heading in the sidebar or the phone’s Skills list. */
+   onCollection?: (collection: string, rename: boolean) => void;
+   onClose: () => void;
+   /** The search a row was picked from: this one opens on it again, for Back from the source (the phone). */
+@@ -604,8 +603,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+       ], query ? undefined : 0.9),
+       byTitle,
+       ...(query ? [group("Actions", commands.map(commandRow))] : PHONE ? [] : TASKS.map((task) => group(task, commands.filter((a) => taskOf(a.id) === task).map(commandRow)))),
+-      // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
+-      group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
++      // An archived-only group has no heading on the phone. Keep its name for creation checks above.
++      group("Collections", query && onCollection ? collections.flatMap((c): Row[] => PHONE && !skills.some((s) => s.collection === c && !s.archived) ? [] : [
+         { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" /><Name>{c}</Name></>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+         { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <Name>Rename collection “{c}”…</Name>, run: () => onCollection(c, true) },
+       ]) : []),
+diff --git a/apps/desktop/src/SkillPage.tsx b/apps/desktop/src/SkillPage.tsx
+index 851738a37..8c277cb9f 100644
+--- a/apps/desktop/src/SkillPage.tsx
++++ b/apps/desktop/src/SkillPage.tsx
+@@ -92,7 +92,7 @@ export type Props = {
+    *  parts from the bar's Contents. `bar` is
+    *  the slot in the screen's top bar where Contents goes; `covered`, another screen or sheet is over the page
+    *  (a source opened from Sources, Add): its sheet goes while it is, and is back with Back. */
+-  phone?: { bar: HTMLElement | null; covered?: boolean };
++  phone?: { bar: HTMLElement | null; onCloseReading?: () => void; covered?: boolean };
+ };
+ 
+ 
+@@ -165,10 +165,11 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+   /** `note`: opened by ⌘K on a match in the skill note, so it searches only there. */
+   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
+   useEffect(() => {
++    if (!onNote && find.note) setFind((f) => ({ ...f, open: false, note: false, query: "" }));
+     if (!loaded || !findInNote) return;
+     if (!onNote) return onSub("note");
+     const query = findInNote;
+-    return onceFound(() => noteCol.current?.querySelector<HTMLElement>(".skill-note"), query, () => {
++    return onceFound(() => noteCol.current, query, () => {
+       setFind((f) => ({ open: true, query, focus: f.focus + 1, note: true }));
+       onFound();
+     });
+@@ -287,7 +288,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+     >
+       {find.open && (
+         <FindBar
+-          roots={() => [find.note ? noteCol.current?.querySelector<HTMLElement>(".skill-note") : pageRef.current]}
++          roots={() => [find.note ? noteCol.current : pageRef.current]}
+           scope={find.note ? "note" : "page"}
+           within={pageRef.current}
+           query={find.query}
+@@ -299,7 +300,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+             const note = find.note;
+             setFind((f) => ({ ...f, open: false }));
+             const page = pageRef.current;
+-            const to = [note ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
++            const to = [note ? noteCol.current?.querySelector<HTMLElement>("[contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
+             if (to) focusQuietly(to);
+           }}
+         />
+@@ -366,7 +367,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+             </PhoneSheet>
+           )}
+           {onTop === "sources" && (
+-            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
++            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => { phone.onCloseReading?.(); setSheet(null); }} head={<>
+               <h2>Reading</h2>
+               <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
+               <button className="phone-icon" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={18} aria-hidden="true" /></button>
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index 6aeb15641..7f7fdca5b 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -16,7 +16,7 @@ import { PhoneFeed } from "./Feed";
+ import { closeFeedPost, dropFeedPost, feedProof, openFeedPost, type FeedPost } from "../feed-actions";
+ import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
+ import { LongList, OnScreen } from "../Lite";
+-import { lastToday } from "../ReviewPick";
++import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "../ReviewPick";
+ import { usePullToSearch } from "./pull-search";
+ import { EmptyStart, Home, rowLine } from "../Home";
+ import type { Sub } from "../Forge";
+@@ -42,7 +42,7 @@ import { TitleField } from "../TitleField";
+ import { skillMenu } from "./skill-menu";
+ import { Exercises } from "../Exercises";
+ import { manyImportanceActions, sourceImportanceActions } from "../importance";
+-import { courseThumb, fillOwed, inListOrder, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
++import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
+ import { Reader } from "../Reader";
+ import { Review } from "../Review";
+ import { Thumb } from "../Thumb";
+@@ -250,9 +250,10 @@ function loadPlace(): Place {
+ /** What a source row does, shared by its swipes and its long-press menu. `retitle` is false when the write failed. */
+ type RowActions = {
+   behindReader: boolean;
++  mayAnswer?: Map<string, string[]>;
+   archive: (item: Item) => void;
+   toggle: (item: Item) => void;
+-  menu: (item: Item) => MenuAction[];
++  menu: (item: Item, rename?: () => void) => MenuAction[];
+   retitle: (item: Item, title: string) => Promise<boolean>;
+   /** A course row: a tap opens its lessons; a long press its menu. */
+   course: (id: string) => void;
+@@ -273,7 +274,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
+   picking.current = !!row.picked;
+   const on = !!row.picked?.includes(item.id);
+   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
+-  const line = item.unavailable ? "Unavailable" : rowLine(item, at);
++  const line = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
+   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
+   const { side, swiped } = useRowSwipe(ref, {
+     // While he picks, a row only takes taps, as Mail's do in Select.
+@@ -285,7 +286,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
+   return (
+     // Rename… goes after Open, and edits the title in place (Finder, the Mac's rows); not on an archived row.
+     // Select starts a pick with this row in it (Files, Photos), in a list only: Today's rows have no pick.
+-    <WithMenu actions={() => row.menu(item).flatMap((a) => (a.id === "rename" ? [{ ...a, run: () => setRenaming(true) }] : a.id === "open" ? [a, { id: "select", label: "Select", run: () => row.pick(item.id) }] : [a]))}>
++    <WithMenu actions={() => row.menu(item, () => setRenaming(true))}>
+       <li id={id}>
+         {side && <span className={`phone-swipe ${side}`}>{side === "left" ? (item.archived_at ? "Restore" : "Archive") : item.status === "done" ? "To read" : "Done"}</span>}
+         {renaming && (
+@@ -373,6 +374,8 @@ const Rows = memo(function Rows({ lines, row, onOpen, place }: { lines: Line[];
+ /** A source on a skill's Up next shelf (D438): its picture large, 16:10, the title on two
+  *  lines and where he is in it. A tap opens it; held, the row's own menu (Archive, Done, Rename…). */
+ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen: (id: string) => void }) {
++  const ref = useRef<HTMLButtonElement>(null);
++  const [renaming, setRenaming] = useState(false);
+   if (line.kind === "course") {
+     const cover = courseThumb(line.lessons);
+     return (
+@@ -389,18 +392,28 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
+   }
+   const item = line.item;
+   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
+-  const said = item.unavailable ? "Unavailable" : rowLine(item, at);
++  const on = !!row.picked?.includes(item.id);
++  const said = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
+   return (
+-    <WithMenu actions={() => row.menu(item)} hold>
++    <WithMenu actions={row.picked || renaming ? [] : () => row.menu(item, () => setRenaming(true))} hold>
+       <li>
+-        <button className="shelf-card" onClick={() => onOpen(item.id)}>
++        <button ref={ref} className="shelf-card" disabled={renaming} aria-hidden={renaming || undefined} aria-pressed={row.picked ? on : undefined} onClick={() => row.picked ? row.pick(item.id) : onOpen(item.id)}>
+           <span className="shelf-pic thumb-at">
+             <Thumb item={item} className="thumb" iconSize={16} />
+             {at > 0 && <ThumbLine share={at} />}
++            {row.picked && <span className="phone-pick-dot" data-on={on || undefined} aria-hidden="true">{on && <Check size={12} />}</span>}
+           </span>
+-          <span className="shelf-title">{item.title}</span>
+-          {said && <small>{said}</small>}
++          {!renaming && <span className="shelf-title">{item.title}</span>}
++          {!renaming && said && <small>{said}</small>}
+         </button>
++        {renaming && (
++          <div className="phone-row-rename">
++            <TitleField value={item.title} onSave={(t) => row.retitle(item, t)} onClose={(byKey) => {
++              flushSync(() => setRenaming(false));
++              if (byKey) ref.current?.focus({ preventScroll: true });
++            }} />
++          </div>
++        )}
+       </li>
+     </WithMenu>
+   );
+@@ -639,7 +652,10 @@ function LibraryApp() {
+     subOf.current = skill;
+   }, [skill]);
+   const viaForge = !!skillSub && skillSub !== directPlan;
++  const [skillFind, setSkillFind] = useState<{ id: string; query: string } | null>(null);
++  if (skillFind && skillFind.id !== skill) setSkillFind(null);
+   const skillBack = () => {
++    setSkillFind(null);
+     if (viaForge) return setSkillSub(skillSub === "forge" || skillSub === "note" ? null : "forge");
+     const from = backToSourceNote.current;
+     backToSourceNote.current = null;
+@@ -651,6 +667,7 @@ function LibraryApp() {
+     }
+     setSkill(null);
+   };
++  const [mayAnswer, setMayAnswer] = useState(() => new Map<string, string[]>());
+   const [skillQuery, setSkillQuery] = useState("");
+   useEffect(() => setSkillQuery(""), [skill]);
+   const [settings, setSettings] = useState(!!start.settings);
+@@ -682,6 +699,7 @@ function LibraryApp() {
+     // A pull can leave the name focused. Give it the same save on blur as a tap before removing the field.
+     document.querySelector<HTMLInputElement>(".phone-new-skill input:focus")?.blur();
+     searched.current = null;
++    setAsking(null);
+     flushSync(() => (setNaming(false), setSearching(true)));
+   };
+   const feedRefresh = useRef<(() => void) | null>(null);
+@@ -1124,6 +1142,19 @@ function LibraryApp() {
+   // skill's list shows some of them, and Done lists by when each was finished).
+   const pinMoves = (item: Item): MenuAction[] => (item.status === "done" || skill || tab !== "sources" ? [] : sources.pinMoves(item, pinned()));
+   const [renamingCollection, setRenamingCollection] = useState<{ collection: string; draft?: string } | null>(null);
++  // Skills and Search both get the saved skill before the next read. Otherwise the
++  // missing-skill check closes its page while the old list is still on screen.
++  const madeSkill = (made: Skill, here = true) => {
++    flushSync(() => {
++      editSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
++      if (here) setSkill(made.id);
++    });
++    if (here) focusDestination();
++    skillMade(made, notify, () => void refresh(), (id) => {
++      if (skillNow.current === id) setSkill(null);
++    });
++    void refresh();
++  };
+   const menuOf = skillMenu({
+     skills,
+     actions: skillActions(lists),
+@@ -1145,15 +1176,21 @@ function LibraryApp() {
+     // A change that takes them out of this list ends the pick; one the library refused gives it back, as on the Mac:
+     // the same tap tries again (real-use round 10).
+     const act = (run: () => Promise<boolean>) => () => (setPicking(null), void run().then((ok) => !ok && setPicking((now) => now ?? sel.map((i) => i.id))));
+-    // One that leaves them here (Done, a skill) keeps them picked for the next: picking the same pair again was
+-    // three taps (real-use round 11), and the Mac's pick stays too. A skill's page lists by To read and Done, so
+-    // there a move takes them off the tab, and the pick ends with it.
++    // Keep visible rows picked for the next action (F1141). As before, a move on the skill page ends the pick.
+     const stay = (run: () => Promise<boolean>) => () => void run();
+     const moved = skill ? act : stay;
+     if (sel.every((i) => i.archived_at)) return [{ id: "restore", label: `Restore ${what}`, run: act(() => sources.restoreMany(sel)) }];
+     const to: Item["status"] = sel.every((i) => i.status === "done") ? "reading" : "done";
+     return [
+-      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: moved(() => sources.moveMany(sel, to)) },
++      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: moved(async () => {
++        // Keep Mark done → To read available with the same rows in sight.
++        const here = destination.current;
++        const follow = tab === "sources" && !skill && !course;
++        if (follow) setPart(to === "done" ? "done" : "toread");
++        const ok = await sources.moveMany(sel, to);
++        if (follow && !ok && destination.current === here) setPart(part);
++        return ok;
++      }) },
+       ...(skills.length
+         ? [{
+             id: "skills",
+@@ -1161,7 +1198,10 @@ function LibraryApp() {
+             run: () => {},
+             sub: skills.map((k) => {
+               const all = sel.every((i) => i.skills.includes(k.id));
+-              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: stay(() => sources.fileMany(sel, k, !all)) };
++              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: () => {
++                setFiling(picking);
++                void sources.fileMany(sel, k, !all).then(() => setFiling((now) => now === picking ? null : now));
++              } };
+             }),
+           }]
+         : []),
+@@ -1170,8 +1210,6 @@ function LibraryApp() {
+       { id: "archive", label: `Archive ${what}`, danger: true, run: act(() => sources.archiveMany(sel)) },
+     ];
+   };
+-  /** The picked sources still there, in the list's order. */
+-  const many = picking ? (tab === "archive" && !skill ? archived ?? [] : items ?? []).filter((i) => picking.includes(i.id)) : [];
+   /** Sources' filter sheet: a field, then its values with how many sources each holds; a tap ticks one and the sheet stays (D286). */
+   const live = useMemo(() => (items ?? []).filter((i) => !i.archived_at), [items]);
+   const skillLabel = (id: string) => skills.find((k) => k.id === id)?.name ?? id;
+@@ -1189,42 +1227,39 @@ function LibraryApp() {
+     <button className="phone-head-tool" onClick={() => setPicking([])}>Select</button>
+   );
+   const readerOpen = !!openId && (startKnown || openId !== start.openId);
+-  const row: RowActions = {
+-    behindReader: readerOpen,
+-    skills,
+-    picked: picking,
+-    pick: (id) => setPicking((p) => (!p ? [id] : p.includes(id) ? p.filter((x) => x !== id) : [...p, id])),
+-    course: setCourse,
+-    courseMenu: (c) => [
+-      { id: "open", label: c.next && c.next !== c.lessons[0] ? "Continue" : "Open", run: () => open((c.next ?? c.lessons[0]!).id) },
+-      { id: "lessons", label: "Show lessons", run: () => setCourse(c.id) },
+-      ...(c.url ? [{ id: "original", label: "Open original", run: () => void openUrl(c.url!).catch((e) => notify(errorText(e), "error")) }] : []),
+-      { id: "archive", label: "Archive course", danger: true, divider: true, run: () => archiveCourse(c) },
+-    ],
+-    archive: (item) => (item.archived_at ? restore(item) : void archive(item)),
+-    toggle: (item) => void moveTo(item, item.status === "done" ? "reading" : "done"),
+-    // Long-press: the Mac row menu, less what needs a Finder or a keyboard.
+-    retitle: (item, t) => sources.retitle(item.id, item.title, t),
+-    menu: (item) => item.archived_at ? [
+-      { id: "open", label: "Open", run: () => open(item.id) },
+-      { id: "restore", label: "Restore", run: () => restore(item) },
+-    ] : [
+-      { id: "open", label: "Open", run: () => open(item.id) },
+-      // Each list types the new title on its own row: SwipeRow and Today's Home set what Rename… runs (F48).
+-      { id: "rename", label: "Rename…", run: () => {} },
+-      { id: "review-source", label: "Review this source", run: () => setReviewing({ pick: null, source: item.id, run: 0 }) },
+-      { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: item.id }) },
+-      { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
+-      ...pinMoves(item),
+-      { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
+-      ...(item.url ? [{ id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) }] : []),
+-      ...(skills.length
+-        ? [{ id: "skills", label: "Skills", run: () => {}, sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: item.skills.includes(k.id), run: () => void fileUnder(item, k) })) }]
+-        : []),
+-      { id: "importance", label: "Importance", run: () => {}, sub: sourceImportanceActions(item, skills, (p) => void setImportance(item, p)) },
+-      { id: "archive", label: "Archive", danger: true, divider: true, run: () => row.archive(item) },
+-    ],
++  // Search offers the Mac's choice (D80). Today's main button keeps its own one-tap start.
++  const [asking, setAsking] = useState<Today | "loading" | null>(null);
++  const askReview = () => {
++    const seen = lastToday();
++    const choices = pickerSkills(seen, skills, !skillsKnown);
++    if (!seen || !knowsDue(seen, choices)) return setAsking("loading");
++    if (asksWhat(seen, choices)) setAsking(seen);
++    else setReviewing({ pick: null, run: 0 });
+   };
++  const choosing = !!asking;
++  useEffect(() => {
++    if (!choosing) return;
++    // A late count cannot reopen a dismissed picker or start a second session.
++    const here = destination.current;
++    let left = false;
++    const start = () => {
++      setAsking(null);
++      setReviewing({ pick: null, run: 0 });
++    };
++    ore<Today>("today").then((today) => {
++      if (left) return;
++      if (destination.current !== here) return setAsking(null);
++      rememberToday(today);
++      if (asking !== "loading") setAsking(today.due ? today : null);
++      else if (asksWhat(today, pickerSkills(today, skills, !skillsKnown))) setAsking(today);
++      else start();
++    }, () => {
++      if (left || asking !== "loading") return;
++      if (destination.current !== here) setAsking(null);
++      else start();
++    });
++    return () => { left = true; };
++  }, [choosing]);
+   const endReview = () => {
+     setReviewing(null);
+     void planReminders();
+@@ -1323,6 +1358,56 @@ function LibraryApp() {
+   const shownItems = useMemo(() => (items && filters.length ? items.filter((i) => passes(i, filters)) : items), [items, filters]);
+   const skillOf = skills.find((s) => s.id === skill);
+   const courseOf = course ? lessonsOf(items ?? [], course) : [];
++  const childItems = child === "archive" ? archived : loose;
++  const mine = skill ? (items ?? []).filter((i) => i.skills.includes(skill)) : [];
++  const q = skillQuery.trim();
++  const matches = skill && q ? ranked(mine, q, searchFieldsOf(mine, skills)) : [];
++  // A skill search and a filtered list show individual lessons; otherwise a course stands for them.
++  const list = course ? courseOf : skill ? (q ? matches : mine) : child ? childItems : shownItems;
++  const grouped = !course && (skill ? !q : child ? child === "loose" : !filters.length);
++  const many = picking ? (list ?? []).filter((i) => picking.includes(i.id)
++    && (!grouped || !i.course) && (course || skill || child || inTab(i.status, part))) : [];
++  // A refused filing puts the rows back. Keep their ids only until it settles, and only for
++  // this pick: a new tap starts with the visible rows, even while the write is out.
++  const [filing, setFiling] = useState<string[] | null>(null);
++  const picked = picking && many.map((i) => i.id);
++  if (picked && picked.length !== picking?.length && picking !== filing) setPicking(picked);
++  const row: RowActions = {
++    behindReader: readerOpen,
++    skills,
++    picked,
++    pick: (id) => setPicking(picked?.includes(id) ? picked.filter((x) => x !== id) : [...(picked ?? []), id]),
++    course: setCourse,
++    courseMenu: (c) => [
++      { id: "open", label: c.next && c.next.status !== "inbox" ? "Continue" : "Open", run: () => open((c.next ?? c.lessons[0]!).id) },
++      { id: "lessons", label: "Show lessons", run: () => setCourse(c.id) },
++      ...(c.url ? [{ id: "original", label: "Open original", run: () => void openUrl(c.url!).catch((e) => notify(errorText(e), "error")) }] : []),
++      { id: "archive", label: "Archive course", danger: true, divider: true, run: () => archiveCourse(c) },
++    ],
++    archive: (item) => (item.archived_at ? restore(item) : void archive(item)),
++    toggle: (item) => void moveTo(item, item.status === "done" ? "reading" : "done"),
++    // Long-press: the Mac row menu, less what needs a Finder or a keyboard.
++    retitle: (item, t) => sources.retitle(item.id, item.title, t),
++    menu: (item, rename) => [
++      { id: "open", label: "Open", run: () => open(item.id) },
++      ...(rename ? [{ id: "select", label: "Select", run: () => row.pick(item.id) }] : []),
++      ...(item.archived_at ? [{ id: "restore", label: "Restore", run: () => restore(item) }] : [
++        // Lists supply their inline editor; Today and the overview bind Rename themselves.
++        { id: "rename", label: "Rename…", run: rename ?? (() => {}) },
++        { id: "review-source", label: "Review this source", run: () => setReviewing({ pick: null, source: item.id, run: 0 }) },
++        { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: item.id }) },
++        { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
++        ...pinMoves(item),
++        { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
++        ...(item.url ? [{ id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) }] : []),
++        ...(skills.length
++          ? [{ id: "skills", label: "Skills", run: () => {}, sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: item.skills.includes(k.id), run: () => void fileUnder(item, k) })) }]
++          : []),
++        { id: "importance", label: "Importance", run: () => {}, sub: sourceImportanceActions(item, skills, (p) => void setImportance(item, p)) },
++        { id: "archive", label: "Archive", danger: true, divider: true, run: () => row.archive(item) },
++      ]),
++    ],
++  };
+   // A skill gone from the library (deleted on the Mac) closes its page and note, as a gone source does.
+   const skillGone = skillsKnown && !!skill && !skillOf;
+   useEffect(() => void (skillGone && setSkill(null)), [skillGone]);
+@@ -1350,10 +1435,10 @@ function LibraryApp() {
+     }).then((ok) => ok || void refresh());
+   };
+ 
++  const pickBar = picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />;
+   const pushed = !!(skillOf || courseOf.length || settings || review || reader);
+   const covered = !!child || pushed;
+   comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
+-  const childItems = child === "archive" ? archived : loose;
+   // Only the page in front can announce the read.
+   const [checking, setChecking] = useState(false);
+   const tryAgain = async () => {
+@@ -1498,19 +1583,9 @@ function LibraryApp() {
+                     flushSync(() => {
+                       if (here) setNaming(false);
+                       setAttempt((current) => current === attempt ? {} : current);
+-                      if (!made) return;
+-                      editSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
+-                      if (here) setSkill(made.id);
+                     });
+                     if (!made) return newSkillRef.current?.focus({ preventScroll: true });
+-                    // Focus on its page's Back, not on <body>: the keyboard goes, and keys still have a place to act.
+-                    if (here) focusDestination();
+-                    // On the history, as on the Mac: Undo deletes it (F160).
+-                    // Undone, its page closes and focus goes to Skills.
+-                    skillMade(made, notify, () => void refresh(), (id) => {
+-                      if (skillNow.current === id) setSkill(null);
+-                    });
+-                    void refresh();
++                    madeSkill(made, here);
+                   }} />
+                 ) : (
+                   <button ref={newSkillRef} className="phone-new" onClick={startName}>
+@@ -1633,16 +1708,16 @@ function LibraryApp() {
+               importance={menuOf(skillOf).find((a) => a.id === "importance")?.sub ?? []}
+               onBringBack={() => menuOf(skillOf).find((a) => a.id === "unarchive")?.run()}
+               notify={notify}
+-              onFound={() => {}}
++              onMatches={setMayAnswer}
++              findInNote={skillFind?.query}
++              onFound={() => setSkillFind(null)}
+               sub={skillSub}
+-              onSub={(sub) => { setDirectPlan(null); setSkillSub(sub); }}
+-              phone={{ bar: skillBar, covered: !!(openId || adding || course || reviewing || settings || (skillSub && skillSub !== "note")) }}
++              onSub={(sub) => { if (sub !== "note") setSkillFind(null); setDirectPlan(null); setSkillSub(sub); }}
++              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || reviewing || settings || (skillSub && skillSub !== "note")) }}
+             >
+               {(() => {
+-                const mine = (items ?? []).filter((i) => i.skills.includes(skill));
+-                const q = skillQuery.trim();
+-                // Searched, the sources that match, best first, lessons on their own (the Mac's filter, D203).
+-                const found: Line[] = q ? ranked(mine, q, searchFieldsOf(mine, skills)).map((item) => ({ kind: "item", item })) : [];
++                const readingRow = { ...row, mayAnswer };
++                const found: Line[] = matches.map((item) => ({ kind: "item", item }));
+                 const next = linesOf(mine, "toread");
+                 const done = linesOf(mine, "done");
+                 const coming = q ? [] : waiting.filter((l) => l.skills.includes(skill));
+@@ -1650,15 +1725,16 @@ function LibraryApp() {
+                   <div className="phone-sources">
+                     <WaitingLinks links={coming} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
+                     {readStatus}
++                    {!course && pickBar}
+                     {q ? (
+-                      found.length ? <Rows lines={found} row={row} onOpen={open} /> : <p className="quiet">No sources match “{q}”.</p>
++                      found.length ? <Rows lines={found} row={readingRow} onOpen={open} /> : <p className="quiet">No sources match “{q}”.</p>
+                     ) : (
+                       <>
+                         {/* Up next as big pictures, a shelf he swipes along (Apple Books' Continue); Done as plain rows. */}
+                         <h3 className="sheet-sec">Up next</h3>
+                         {next.length ? (
+                           <ul className="phone-shelf">
+-                            {next.map((l) => <ShelfCard key={l.kind === "course" ? `course:${l.id}` : l.item.id} line={l} row={row} onOpen={open} />)}
++                            {next.map((l) => <ShelfCard key={l.kind === "course" ? `course:${l.id}` : l.item.id} line={l} row={readingRow} onOpen={open} />)}
+                           </ul>
+                         ) : readStatus || coming.length ? null : (
+                           <p className="quiet">Nothing to read. Add one with +.</p>
+@@ -1666,7 +1742,7 @@ function LibraryApp() {
+                         {done.length > 0 && (
+                           <>
+                             <h3 className="sheet-sec">Done</h3>
+-                            <Rows lines={done} row={row} onOpen={open} />
++                            <Rows lines={done} row={readingRow} onOpen={open} />
+                           </>
+                         )}
+                       </>
+@@ -1696,10 +1772,15 @@ function LibraryApp() {
+       {review}
+       {reader}
+       {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
++      {asking && asking !== "loading" && (
++        <ReviewPick today={asking} skills={pickerSkills(asking, skills, !skillsKnown)}
++          onClose={() => setAsking(null)}
++          onStart={(pick) => { setAsking(null); setReviewing({ pick, run: 0 }); }} />
++      )}
+       {searching && (
+         <Palette
+           actions={[
+-            { id: "review", label: "Start review", keywords: ["cards", "quiz"], run: () => setReviewing({ pick: null, run: 0 }) },
++            { id: "review", label: "Start review", keywords: ["cards", "quiz"], run: askReview },
+             { id: "today", label: "Today", keywords: ["home"], run: () => go("today") },
+             { id: "feed", label: "Feed", keywords: ["posts", "blogs", "newsletters"], run: () => go("feed") },
+             { id: "follow", label: "Follow a feed…", keywords: ["rss", "newsletter", "blog", "subscribe", "channel"], typed: true, run: () => setFollowing(true) },
+@@ -1714,19 +1795,29 @@ function LibraryApp() {
+           skills={skills}
+           skill={null}
+           onSkill={(id) => setSkill(id)}
+-          onSkillNote={(id) => setSkill(id)}
++          onSkillNote={(id, query) => { setSkillFind({ id, query }); setSkill(id); }}
+           onOpen={(id, at) => open(id, at, "search")}
+           left={searched}
+           onLink={{
+             follow: (url) => setFollowing(url),
+             add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),
+           }}
+-          onCreated={(s) => (void refresh(), setSkill(s.id))}
++          onCollection={(collection, rename) => {
++            flushSync(() => {
++              go("skills");
++              setRenamingCollection(rename ? { collection } : null);
++            });
++            const target = rename ? document.querySelector<HTMLInputElement>(".phone-collection-name")
++              : [...document.querySelectorAll<HTMLElement>(".phone-skills h2[tabindex]")].find((h) => h.textContent === collection);
++            target?.focus({ preventScroll: true });
++            target?.scrollIntoView({ block: "center" });
++          }}
++          onCreated={madeSkill}
+           onClose={() => setSearching(false)}
+         />
+       )}
+       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
+-      {picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
++      {(!skill || course) && pickBar}
+       {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added} onFollowed={followed}
+         onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
+       {editingSkill && skills.some((s) => s.id === editingSkill) && (
+diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
+index 5f6ba2606..dcc6eb2c5 100644
+--- a/apps/desktop/src/styles.css
++++ b/apps/desktop/src/styles.css
+@@ -3513,8 +3513,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+ .phone-finish { display: flex; justify-content: center; padding: 32px 0 96px; }
+ .phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink); border: 0; font: 500 16px var(--font); }
+ .phone-source .find-bar { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; height: 44px; }
+-.phone-source .find-bar input { font-size: 16px; }
+-.phone-source .find-bar button { width: 44px; height: 44px; }
++.phone-skill .find-bar { position: sticky; top: 0; right: auto; width: auto; max-width: none; height: 44px; }
++:is(.phone-source, .phone-skill) .find-bar input { font-size: 16px; }
++:is(.phone-source, .phone-skill) .find-bar button { width: 44px; height: 44px; }
+ .phone .mynotes-text { padding-top: 12px; }
+ .add-box .chips-button { max-width: 260px; }
+ .add-box .chips { flex-wrap: nowrap; min-width: 0; }
+@@ -4494,6 +4495,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
+ .sheet-sec { margin: 18px 0 12px; font-size: 20px; font-weight: 600; }
+ .sheet-body .phone-sources > .sheet-sec:first-of-type, .sheet-body .phone-sources > :first-child.sheet-sec { margin-top: 6px; }
+ .phone .phone-sheet .phone-sources { padding: 0; }
++.phone .phone-sheet .pick-bar { position: absolute; }
++.phone-sheet .sheet-body:has(.pick-bar) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px + (var(--type, 1) - 1) * 50px); }
++.shelf-pic .phone-pick-dot { position: absolute; top: 10px; right: 10px; }
++.shelf-pic .phone-pick-dot:not([data-on]) { background: var(--bg); }
++.phone .phone-sheet .pick-bar button:not(.pick-x) { min-width: 54px; }
+ 
+ .phone .phone-sheet .answered-toggle { min-height: 44px; }
+ 
+diff --git a/apps/desktop/test/phone-course-menu.test.ts b/apps/desktop/test/phone-course-menu.test.ts
+new file mode 100644
+index 000000000..81a39a6ec
+--- /dev/null
++++ b/apps/desktop/test/phone-course-menu.test.ts
+@@ -0,0 +1,27 @@
++import { expect, test } from "bun:test";
++import { linesOf } from "../src/lines";
++import type { Item } from "../src/ore";
++
++// Run the phone's course menu with the same grouped lessons as Sources and Reading.
++const phone = await Bun.file(new URL("../src/phone/PhoneApp.tsx", import.meta.url)).text();
++const menu = phone.match(/courseMenu: (\(c\) => \[[\s\S]*?\n    \]),/)![1]!;
++const actions = new Function("open", new Bun.Transpiler({ loader: "ts" }).transformSync("return " + menu));
++
++for (const [first, second, label, target] of [
++  ["reading", "inbox", "Continue", "1"],
++  ["done", "inbox", "Open", "2"],
++  ["done", "done", "Open", "1"],
++] as const) {
++  test(`phone course action for ${first} then ${second} is ${label} on lesson ${target} (PARITY-33)`, () => {
++    const lessons = [first, second].map((status, i) => ({
++      id: String(i + 1), status, captured_at: "2026-12-30", course: { id: "memory", title: "Memory", part: i + 1 },
++    })) as Item[];
++    const [course] = linesOf(lessons, second === "done" ? "done" : "toread");
++    const opened: string[] = [];
++    const [action, show] = actions((id: string) => opened.push(id))(course);
++    expect(show.label).toBe("Show lessons");
++    action.run();
++    expect(opened).toEqual([target]);
++    expect(action.label).toBe(label);
++  });
++}

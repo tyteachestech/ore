@@ -1,0 +1,782 @@
+diff --git a/apps/desktop/src/Exercises.tsx b/apps/desktop/src/Exercises.tsx
+index bff8bc94b..fc88b2ba2 100644
+--- a/apps/desktop/src/Exercises.tsx
++++ b/apps/desktop/src/Exercises.tsx
+@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
+ import { change } from "./change";
+ import { escTaken, Hint } from "./Hint";
+ import { is } from "./keys";
+-import { WithMenu, type MenuAction } from "./Menu";
++import { askFirst, WithMenu, type MenuAction } from "./Menu";
+ import { useMore } from "./more";
+-import { ore, opt, type CardFull } from "./ore";
++import { ore, opt, PHONE, type CardFull } from "./ore";
+ import { X } from "./icons";
+ import { EditCard, editDrafts, sameText } from "./Review";
+ import { onBackdrop, Trap } from "./Trap";
+@@ -94,7 +94,9 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
+   const cancel = () => (editing && editDrafts.delete(editing), setEditing(null));
+   const actions = (c: Card): MenuAction[] => [
+     { id: "edit-card", label: "Edit exercise", run: () => edit(c) },
+-    { id: "retire-card", label: "Retire exercise", divider: true, run: () => void retire(c) },
++    PHONE && c.state === "draft"
++      ? askFirst({ id: "retire-card", label: "Delete exercise", danger: true, divider: true, run: () => void retire(c) }, "Delete this exercise")
++      : { id: "retire-card", label: "Retire exercise", divider: true, run: () => void retire(c) },
+   ];
+   const onKeyDown = (e: ReactKeyboardEvent) => {
+     if (open && is(e.nativeEvent, "finish")) return e.preventDefault(), void save(open);
+@@ -134,7 +136,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
+                   {editing === c.id ? (
+                     <EditCard draft={draft} setDraft={setDraft} points={c.kind === "prompt"} ok={ok} busy={busy} onSave={() => void save(c)} onCancel={cancel} />
+                   ) : (
+-                    <WithMenu actions={() => actions(c)}>
++                    <WithMenu actions={() => actions(c)} hold>
+                       <button className="exercise-row" onClick={() => edit(c)}>
+                         <span className="exercise-q"><ExerciseText text={c.question} inline /></span>
+                         <span className="exercise-a"><ExerciseText text={c.answer} inline /></span>
+diff --git a/apps/desktop/src/Menu.tsx b/apps/desktop/src/Menu.tsx
+index ae2422292..61c6e07b5 100644
+--- a/apps/desktop/src/Menu.tsx
++++ b/apps/desktop/src/Menu.tsx
+@@ -347,7 +347,7 @@ export function MoreButton({ label, actions, className = "more", icon, hint = "M
+ /** On the iPhone, a row that deletes asks first (Tyler 2026-12-01, D398): the row opens a step
+  *  with the one red row that does it, as an iOS menu's Delete does, since no toast offers Undo there. The Mac
+  *  keeps the row as it is: its toast and ⌘Z are the way back. */
+-export const askFirst = (a: MenuAction, sure: string): MenuAction => (PHONE ? { ...a, run: () => {}, sub: [{ id: `${a.id}-sure`, label: sure, danger: true, run: a.run }] } : a);
++export const askFirst = (a: MenuAction, sure: string, needed = true): MenuAction => (PHONE && needed ? { ...a, run: () => {}, sub: [{ id: `${a.id}-sure`, label: sure, danger: true, run: a.run }] } : a);
+ 
+ /** On the phone the ⋯ menu is one bottom sheet that steps through (D155; Cult UI's family drawer, Apple's
+  *  action sheets): the actions as 44pt rows, each with its icon as in the Mac's menus (menu-icons.ts), and a submenu ("Skills") swaps into the same sheet behind a
+diff --git a/apps/desktop/src/Review.tsx b/apps/desktop/src/Review.tsx
+index d9ad4ea38..1ec63141b 100644
+--- a/apps/desktop/src/Review.tsx
++++ b/apps/desktop/src/Review.tsx
+@@ -86,7 +86,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+   straight?: boolean;
+   /** Review this source: only its exercises, its new ones included. */
+   source?: string;
+-  /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
++  /** Paused while he reads a passage, its keys off. On the phone the inert screen shows through a swipe back. */
+   paused?: boolean;
+   /** Under the palette or the shortcuts sheet (controls-08): its keys are theirs until they close. */
+   under?: boolean;
+@@ -998,7 +998,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+     // A full-window sheet: Tab and ⇧Tab stay on the card, never in the hidden app behind it. Let go while a
+     // layer sits over it (⌘K, ⌘/) or it is paused on a source, so that layer owns focus and Esc.
+     <Trap off={paused || under}>
+-    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
++    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused && !PHONE} data-gives-back="" data-done={done} data-steps={done + left}>
+       <div className="review-head" data-tauri-drag-region>
+         {moment && !end && (
+           // D271: a chip in the head bar, clear of the question and of every button he presses.
+diff --git a/apps/desktop/src/Shown.tsx b/apps/desktop/src/Shown.tsx
+index 1d6da30b6..33853ac02 100644
+--- a/apps/desktop/src/Shown.tsx
++++ b/apps/desktop/src/Shown.tsx
+@@ -1,7 +1,9 @@
+ import * as Popover from "@radix-ui/react-popover";
++import { useState } from "react";
+ import { PHONE } from "./ore";
+ import type { Shown } from "../../../packages/cli/src/answers";
+ import { Hint } from "./Hint";
++import { useTapCloses } from "./Menu";
+ 
+ /** Only what he has: a 0 would read as something missing, and real use is his to tell Ore or not. */
+ const rowsOf = (s: Shown) => ([
+@@ -13,9 +15,14 @@ const rowsOf = (s: Shown) => ([
+ 
+ export function ShownCounts({ value: s }: { value: Shown }) {
+   const rows = rowsOf(s);
++  const [open, setOpen] = useState<string | null>(null);
++  useTapCloses(rows.some(([label]) => label === open), () => setOpen(null));
+   if (!rows.length) return null;
+   return <span className="shown-counts">{rows.map(([label, n, hint]) => PHONE
+-    ? <Popover.Root key={label}><Popover.Trigger asChild><button type="button" className="shown-count">{label} {n}</button></Popover.Trigger><Popover.Portal><Popover.Content className="popover shown-info" sideOffset={6} collisionPadding={12} aria-label={label}>{hint}</Popover.Content></Popover.Portal></Popover.Root>
++    ? <Popover.Root key={label} open={open === label} onOpenChange={(on) => setOpen(on ? label : null)}>
++        <Popover.Trigger asChild><button type="button" className="shown-count">{label} {n}</button></Popover.Trigger>
++        <Popover.Portal><Popover.Content className="popover shown-info" sideOffset={6} collisionPadding={12} aria-label={label}>{hint}</Popover.Content></Popover.Portal>
++      </Popover.Root>
+     : <Hint key={label} text={hint}><span tabIndex={0}>{label} {n}</span></Hint>)}</span>;
+ }
+ 
+diff --git a/apps/desktop/src/SkillPage.tsx b/apps/desktop/src/SkillPage.tsx
+index 14301d347..851738a37 100644
+--- a/apps/desktop/src/SkillPage.tsx
++++ b/apps/desktop/src/SkillPage.tsx
+@@ -28,7 +28,7 @@ import { MINUTES, type Ten, type TenStep } from "./ten-minutes";
+ import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
+ import { store } from "./store";
+ import { SkillDesk } from "./skill/SkillDesk";
+-import { citesOf, plain } from "./skill/Margin";
++import { citesOf, headingsOf, plain } from "./skill/Margin";
+ import { questionActions, QuestionsView } from "./skill/QuestionsView";
+ import { useSkillRecall } from "./skill/recall-run";
+ import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
+@@ -189,17 +189,19 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+     for (const q of qs.qs ?? []) if (q.status === "open") for (const x of q.matches) m.set(x.item, [...(m.get(x.item) ?? []), questionText(q)]);
+     onMatches(m);
+   }, [qs.qs, onMatches]);
++  // Only the note's own headings count, in the same order as Recall (F2183).
++  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
+   const pinned = useRef(0);
+   const [part, setPart] = useState(0);
+   const spy = (el: HTMLElement) => {
+     if (pinned.current && Date.now() - pinned.current < 400) return;
+     pinned.current = 0;
+-    const hs = [...el.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")];
++    const hs = headingsOf(el, noteParts_);
+     const top = 86;
+     let at = 0;
+-    hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
++    hs.forEach((h, i) => { if (h && h.getBoundingClientRect().top <= top) at = i; });
+     // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
+-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
++    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h && h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
+     setPart(at);
+   };
+   useEffect(() => {
+@@ -212,7 +214,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+     };
+     el.addEventListener("scroll", on, { passive: true });
+     return () => el.removeEventListener("scroll", on);
+-  }, [noteScroll, sub]);
++  }, [noteScroll, sub, noteParts_]);
+   /** Where the overview was scrolled, for Back from the note or a try; each of those opens at its top. */
+   const homeAt = useRef(0);
+   useLayoutEffect(() => {
+@@ -222,18 +224,16 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+     if (!sub && homeAt.current > 0) return holdScroll(el, homeAt.current, restoring, "touchstart");
+     el.scrollTop = 0;
+   }, [sub]);
+-  // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
+-  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
+-  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
+-  const headings = () => pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)");
++  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: plain(p.heading) })), [noteParts_]);
++  const headings = () => noteCol.current && headingsOf(noteCol.current, noteParts_);
+   /** Opens the note, then does this once its words are drawn (its editor is made over some frames). */
+-  const openNote = (then: () => void) => {
++  const openNote = (then: () => void, target?: number) => {
+     if (onNote) return then();
+     going.current = true;
+     onSub("note");
+     const end = performance.now() + 3000;
+     const wait = () => {
+-      const drawn = editor.current && (noteParts_.length ? headings()?.length : true);
++      const drawn = editor.current && (target === undefined ? !noteParts_.length || headings()?.some(Boolean) : headings()?.[target]);
+       if (!drawn && performance.now() < end) return void requestAnimationFrame(wait);
+       then();
+       going.current = false;
+@@ -241,10 +241,12 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+     requestAnimationFrame(wait);
+   };
+   const toPart = (i: number) => openNote(() => {
++    const h = headings()?.[i];
++    if (!h) return;
+     pinned.current = Date.now();
+     setPart(i);
+-    headings()?.[i]?.scrollIntoView({ block: "start" });
+-  });
++    h.scrollIntoView({ block: "start" });
++  }, i);
+   const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
+   const tenBtn = useRef<HTMLButtonElement>(null);
+   const recall = useSkillRecall({
+@@ -622,12 +624,8 @@ export function RecallMarks({ host, parts, onRecall, last }: { host: { current:
+         const o = box.getBoundingClientRect();
+         // Each part is paired with the drawn heading of its name and level, in order: the editor draws headings the
+         // parts don't count (a toggle's, one in a quote) and a heading folded away has no box to sit beside.
+-        let k = 0;
+-        const next = [...box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")].flatMap((h) => {
+-          const depth = Number(h.tagName[1]);
+-          const i = parts.findIndex((p, j) => j >= k && p.depth === depth && plain(p.heading) === plain(h.textContent ?? ""));
+-          if (i < 0) return [];
+-          k = i + 1;
++        const next = headingsOf(box, parts).flatMap((h, i) => {
++          if (!h) return [];
+           const r = h.getBoundingClientRect();
+           if (!parts[i]!.lines.length || !r.width || !r.height) return [];
+           const words = document.createRange();
+diff --git a/apps/desktop/src/editor/KeyboardBar.tsx b/apps/desktop/src/editor/KeyboardBar.tsx
+index ee543ccec..75e76f292 100644
+--- a/apps/desktop/src/editor/KeyboardBar.tsx
++++ b/apps/desktop/src/editor/KeyboardBar.tsx
+@@ -161,7 +161,7 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
+     <div className="kb-bar" role="toolbar" aria-label="Note blocks" onMouseDown={(e) => e.preventDefault()}>
+       {/* Wider than a phone in a list: the rest scrolls under a fade, and Hide stays put at the right (Notion). */}
+       <div className="kb-scroll" ref={(el) => more(el)} onScroll={(e) => more(e.currentTarget)}>
+-      {(cell ? BUTTONS.filter((b) => b.a === "link") : BUTTONS.filter((b) => s.inList || (b.a !== "indent" && b.a !== "outdent"))).map((b) => (
++      {(cell ? BUTTONS.filter((b) => b.a === "link") : BUTTONS.filter((b) => b.a === "outdent" ? s.outdent : b.a !== "indent" || s.inList)).map((b) => (
+         <button
+           key={b.a}
+           className={`kb-btn${active(b.a) ? " on" : ""}`}
+diff --git a/apps/desktop/src/editor/kbbar.ts b/apps/desktop/src/editor/kbbar.ts
+index 29e029772..9e5665623 100644
+--- a/apps/desktop/src/editor/kbbar.ts
++++ b/apps/desktop/src/editor/kbbar.ts
+@@ -1,7 +1,8 @@
+-import { liftListItem, sinkListItem, splitListItem } from "@milkdown/kit/prose/schema-list";
++import { sinkListItem, splitListItem } from "@milkdown/kit/prose/schema-list";
+ import { chainCommands, splitBlock } from "@milkdown/kit/prose/commands";
+ import { TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
+ import { kindOf, selectedBlock, turnInto, type Kind } from "./blockops";
++import { unnest } from "./notion";
+ 
+ // The iPhone's bar over the keyboard (Notion, Bear): what a Mac does with / and keys, one tap each.
+ 
+@@ -11,12 +12,12 @@ export type BarAction = "block" | "todo" | "bullet" | "heading" | "link" | "inde
+ const TOGGLES: Partial<Record<BarAction, Kind>> = { todo: "todo", bullet: "bullet", heading: "h2" };
+ 
+ /** Which toggles are on for the caret's block, and whether it is in a list (for indent). */
+-export function barState(state: EditorState): { on: Kind | null; inList: boolean } {
++export function barState(state: EditorState): { on: Kind | null; inList: boolean; outdent: boolean } {
+   const b = selectedBlock(state);
+   const { $from } = state.selection;
+   let inList = false;
+   for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === "list_item") inList = true;
+-  return { on: b ? kindOf(state.doc, b) : null, inList };
++  return { on: b ? kindOf(state.doc, b) : null, inList, outdent: inList && unnest(state) };
+ }
+ 
+ /** The step a tap makes, or null when it does nothing there (indent outside a list). */
+@@ -35,7 +36,7 @@ export function barAction(state: EditorState, a: BarAction): Transaction | null
+   const take = (tr: Transaction) => void (out = tr);
+   const item = state.schema.nodes.list_item!;
+   if (a === "indent") sinkListItem(item)(state, take);
+-  else if (a === "outdent") liftListItem(item)(state, take);
++  else if (a === "outdent") unnest(state, take);
+   else {
+     // A new block below the caret's, with the / menu open on it; an empty line takes the / itself.
+     const { $from, empty } = state.selection;
+diff --git a/apps/desktop/src/editor/notion.ts b/apps/desktop/src/editor/notion.ts
+index b6fd415d9..9f72198c8 100644
+--- a/apps/desktop/src/editor/notion.ts
++++ b/apps/desktop/src/editor/notion.ts
+@@ -2,7 +2,7 @@ import { InputRule, undoInputRule } from "@milkdown/kit/prose/inputrules";
+ import { keydownHandler, keymap } from "@milkdown/kit/prose/keymap";
+ import { lift, setBlockType } from "@milkdown/kit/prose/commands";
+ import { Fragment, Slice, type Node as PMNode, type ResolvedPos } from "@milkdown/kit/prose/model";
+-import { splitListItem } from "@milkdown/kit/prose/schema-list";
++import { liftListItem, splitListItem } from "@milkdown/kit/prose/schema-list";
+ import { type Command, type EditorState, NodeSelection, Plugin, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
+ import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
+ import { $inputRule, $prose } from "@milkdown/kit/utils";
+@@ -350,9 +350,12 @@ const nest: Command = (state, dispatch) => {
+ 
+ /** Shift-Tab takes a nested line back out: from an item's later lines, or from a toggle's body. On an item
+  *  that is not nested it does nothing, as in Notion: it never turns the item into text. */
+-const unnest: Command = (state, dispatch) => {
++export const unnest: Command = (state, dispatch) => {
+   const { $from } = state.selection;
+-  if (inItem($from) && ($from.depth < 4 || $from.node(-3).type.name !== "list_item")) return true;
++  if (inItem($from)) {
++    if ($from.depth < 4 || $from.node(-3).type.name !== "list_item") return false;
++    return liftListItem($from.node(-1).type)(state, dispatch);
++  }
+   if (!["paragraph", "heading"].includes($from.parent.type.name) || $from.depth < 2) return false;
+   const parent = $from.node(-1);
+   const i = $from.index(-1);
+@@ -376,7 +379,8 @@ export const notionKeys = $prose(() =>
+     ArrowDown: downOutOfCode,
+     "Mod-Enter": tick,
+     Tab: (state, dispatch, view) => !!view && !menuOpen(view) && (tabInCode(state, dispatch) || nest(state, dispatch)),
+-    "Shift-Tab": unnest,
++    // Consume Shift-Tab even on a top-level item so Milkdown's fallback can't strip its marker.
++    "Shift-Tab": (state, dispatch) => unnest(state, dispatch) || inItem(state.selection.$from),
+     "Mod-z": undoInputRule,
+     ...turnKeys,
+   }),
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index c1e80020d..d9729cb49 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -1,5 +1,6 @@
+ import { addedAgain, importHistory } from "../import-actions";
+ import { sourceLists } from "../source-rows";
++import { store } from "../store";
+ // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
+ // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
+ // Everything inside the screens is the Mac app's own code.
+@@ -51,7 +52,7 @@ import { Working } from "../Working";
+ import { change, type Change } from "../change";
+ import { skillActions, sourceActions, type Lists } from "../list-actions";
+ import { motionMs } from "../glide";
+-import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeScreens, type Notify } from "../util";
++import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
+ 
+ // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
+ followAppearance();
+@@ -615,8 +616,9 @@ function LibraryApp() {
+   /** Finish has recorded the source Done: a relaunch from here on never opens Finish again (its closing moment shows). */
+   const [recorded, setRecorded] = useState(false);
+   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
+-  /** `source`: Review this source, only its exercises. */
+-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
++  /** `source`: Review this source, only its exercises. While paused on a passage, keep the Reader
++   *  that launched Review (if any) separate from the source he is looking at. */
++  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number; paused?: { before: string | null } } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+   const [reviewOver, setReviewOver] = useState(false);
+   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
+   /** The skill whose editor (name, icon, colour, collection) is open. */
+@@ -1055,6 +1057,11 @@ function LibraryApp() {
+   const backFromSource = () => {
+     const prev = backTo.current.pop();
+     if (!prev) {
++      if (reviewing?.paused) {
++        setReviewing({ ...reviewing, paused: undefined });
++        setJumpTo(undefined);
++        return setOpenId(reviewing.paused.before);
++      }
+       setSearching(!!searched.current);
+       return setOpenId(null);
+     }
+@@ -1223,10 +1230,17 @@ function LibraryApp() {
+     void planReminders();
+     setTick((t) => t + 1);
+   };
++  // As on the Mac, refresh a skill left open underneath only on exit. A swipe can beat the rating save.
++  const wasReviewing = useRef(false);
++  useEffect(() => {
++    if (wasReviewing.current && !reviewing) void store.landed(["reviews"]).then(wakeOpenScreens);
++    wasReviewing.current = !!reviewing;
++  }, [reviewing]);
+ 
+   // A full screen opens over the tabs, which stay underneath for the swipe back to reveal.
+-  const over = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
+-      <Screen className="phone-full" onBack={endReview}>
++  const paused = !!reviewing?.paused && readerOpen;
++  const review = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
++      <Screen className="phone-full" onBack={endReview} covered={paused}>
+         <Boundary onBack={endReview}>
+           <Review
+             key={reviewing.run}
+@@ -1236,22 +1250,24 @@ function LibraryApp() {
+             first={reviewing.first}
+             straight={reviewing.straight}
+             skills={skills}
++            paused={paused}
+             onOpenSource={(item, at) => {
+-              endReview();
++              setReviewing({ ...reviewing, paused: { before: openId } });
+               open(item, at);
+             }}
+             // Keep going after the mole's two minutes is a full session, as on the Mac.
+             onClose={(again) => (again ? setReviewing({ ...again, run: reviewing.run + 1 }) : endReview())}
+             onOver={setReviewOver}
+-            // A rating undone after Review closed: Today, mounted under it all along, reads its numbers again (F159).
+-            onLogged={() => setTick((t) => t + 1)}
++            // Undo or Redo after Review closed changes Today's numbers and what the open skill shows.
++            onLogged={() => (setTick((t) => t + 1), wakeOpenScreens())}
+             notify={notify}
+             // Closed, focus goes to Today's Start review (else the screen's first control), never the page (Codex sweep 3, a11y).
+             giveBack={() => [".home .home-go", ".phone-app :is(main, .phone-page) button"].map((q) => document.querySelector<HTMLElement>(q)).find(usable)}
+           />
+         </Boundary>
+       </Screen>
+-    ) : readerOpen ? (
++    ) : null;
++  const reader = readerOpen && (!review || paused) ? (
+       <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} toTabs={!searched.current} onForward={setNoting} stay={backTo.current.length > 0}>
+         {/* From the note, Back returns to the source, as the left-edge swipe does. */}
+         <Back label={noting ? "Source" : "Back"} title={noting && side === "questions" ? "Collected" : undefined} stay={noting || backTo.current.length > 0} onClick={() => (noting ? setNoting(false) : backFromSource())} />
+@@ -1278,7 +1294,7 @@ function LibraryApp() {
+               return c ? lessonsOf(items ?? [], c.id) : undefined;
+             })()}
+             onOpenLesson={(id) => open(id)}
+-            onReview={(item) => setReviewing({ pick: null, source: item.id, run: 0 })}
++            onReview={paused ? undefined : (item) => setReviewing({ pick: null, source: item.id, run: 0 })}
+             onExercises={(item) => setExercisesOf({ item: item.id })}
+             jumpTo={jumpTo}
+             blocked={false}
+@@ -1333,7 +1349,7 @@ function LibraryApp() {
+     }).then((ok) => ok || void refresh());
+   };
+ 
+-  const pushed = !!(skillOf || courseOf.length || settings || over);
++  const pushed = !!(skillOf || courseOf.length || settings || review || reader);
+   const covered = !!child || pushed;
+   comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
+   const childItems = child === "archive" ? archived : loose;
+@@ -1676,7 +1692,8 @@ function LibraryApp() {
+           <PhoneSettings switching={switching} reload={tick} notify={notify} />
+         </Screen>
+       )}
+-      {over}
++      {review}
++      {reader}
+       {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
+       {searching && (
+         <Palette
+@@ -1708,7 +1725,7 @@ function LibraryApp() {
+         />
+       )}
+       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
+-      {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
++      {picking && !review && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
+       {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added}
+         onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
+       {editingSkill && skills.some((s) => s.id === editingSkill) && (
+diff --git a/apps/desktop/src/skill/Margin.tsx b/apps/desktop/src/skill/Margin.tsx
+index cba3079be..7ff471e59 100644
+--- a/apps/desktop/src/skill/Margin.tsx
++++ b/apps/desktop/src/skill/Margin.tsx
+@@ -16,9 +16,10 @@ export function headingsOf(box: HTMLElement, parts: NotePart[]): (HTMLElement |
+   const out: (HTMLElement | undefined)[] = parts.map(() => undefined);
+   let k = 0;
+   for (const h of box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")) {
++    if (h.closest("blockquote")) continue;
+     const i = parts.findIndex((p, j) => j >= k && p.depth === Number(h.tagName[1]) && plain(p.heading) === plain(h.textContent ?? ""));
+     if (i < 0) continue;
+-    out[i] = h;
++    if (!h.closest(".toggle.closed")) out[i] = h;
+     k = i + 1;
+   }
+   return out;
+diff --git a/apps/desktop/src/skill/TriesView.tsx b/apps/desktop/src/skill/TriesView.tsx
+index 2f4264c40..ebf98bb1c 100644
+--- a/apps/desktop/src/skill/TriesView.tsx
++++ b/apps/desktop/src/skill/TriesView.tsx
+@@ -7,7 +7,7 @@ import { Grow } from "../Grow";
+ import { Hint } from "../Hint";
+ import { ArrowRight, Check, Plus } from "../icons";
+ import { keepKeysIn } from "../keys";
+-import { MoreButton, WithMenu, type MenuAction } from "../Menu";
++import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
+ import { opt, ore, PHONE, type CardFull, type Skill, type Try } from "../ore";
+ import { hasRehearsal, Rehearsal } from "../Rehearsal";
+ import { passageText } from "../text";
+@@ -26,7 +26,7 @@ export const whole = (s: string, word: string, was: string | undefined) => (s &&
+ export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item" | "id">) => void): MenuAction[] => [
+   ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
+   ...(x.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(x) }]),
+-  { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) },
++  askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) }, "Remove this try", !!x.point),
+ ];
+ 
+ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
+@@ -140,7 +140,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
+     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
+     ...(mine ? [] : [{ id: "rehearse", label: hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse", run: rehearse }]),
+     ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
+-    { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
++    askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) }, "Remove this try", !!t.point),
+   ];
+   if (rehearsing && !mine) return <div className="desk-one"><Rehearsal skill={skill} t={t} onPlan={(p) => tries.plan(t, p, true)} onClose={() => setRehearsing(false)} /></div>;
+   const enter = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+diff --git a/apps/desktop/test/exercise-menu.test.ts b/apps/desktop/test/exercise-menu.test.ts
+new file mode 100644
+index 000000000..6853b2946
+--- /dev/null
++++ b/apps/desktop/test/exercise-menu.test.ts
+@@ -0,0 +1,38 @@
++import { expect, test } from "bun:test";
++import type { MenuAction } from "../src/Menu";
++
++const sheet = await Bun.file(new URL("../src/Exercises.tsx", import.meta.url)).text();
++const menu = await Bun.file(new URL("../src/Menu.tsx", import.meta.url)).text();
++
++// Run the sheet's own actions and askFirst for both builds without changing the process's PHONE flag.
++const draw = new Function("PHONE", "retire", "card", new Bun.Transpiler({ loader: "ts" }).transformSync(`
++  ${menu.match(/export (const askFirst = .*;)/)![1]}
++  ${sheet.slice(sheet.indexOf("const actions = "), sheet.indexOf("const onKeyDown = "))}
++  return actions(card).find(a => a.id === "retire-card");
++`));
++
++test("Edit exercises asks before deleting a phone draft and retires live or Mac rows directly", () => {
++  for (const phone of [true, false]) for (const state of ["draft", "live"]) {
++    const card = { id: "B", state };
++    const removed: unknown[] = [];
++    const action: MenuAction = draw(phone, (c: unknown) => removed.push(c), card);
++    action.run();
++    if (phone && state === "draft") {
++      expect(removed).toEqual([]);
++      expect(action.label).toBe("Delete exercise");
++      expect(action.sub).toMatchObject([{ label: "Delete this exercise", danger: true }]);
++      action.sub![0]!.run();
++    } else {
++      expect(action.label).toBe("Retire exercise");
++      expect(action.sub).toBeUndefined();
++    }
++    expect(removed).toEqual([card]);
++  }
++});
++
++// phone-drag.test.ts covers the hold timer and cancellation. Check which row opts in here.
++test("an exercise row uses the phone hold menu and keeps tap to edit", () => {
++  const row = sheet.match(/<WithMenu ([^\n]+)>\s*<button className="exercise-row" (.*)>/)!;
++  expect(row[1]).toMatch(/\bhold\b/);
++  expect(row[2]).toContain("onClick={() => edit(c)}");
++});
+diff --git a/apps/desktop/test/kbbar-outdent.test.ts b/apps/desktop/test/kbbar-outdent.test.ts
+new file mode 100644
+index 000000000..7a66a2fbc
+--- /dev/null
++++ b/apps/desktop/test/kbbar-outdent.test.ts
+@@ -0,0 +1,47 @@
++import { expect, test } from "bun:test";
++import { Window } from "happy-dom";
++import { editorViewCtx } from "@milkdown/kit/core";
++import { TextSelection } from "@milkdown/kit/prose/state";
++import { undo } from "@milkdown/kit/prose/history";
++
++const w = new Window();
++for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver", "getComputedStyle"] as const) {
++  const v = w[k];
++  (globalThis as Record<string, unknown>)[k] = k === "getComputedStyle" ? w.getComputedStyle.bind(w) : v;
++}
++(globalThis as Record<string, unknown>).requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
++const { createEditor, markdownOf } = await import("../src/editor/editor");
++const { barAction, barState } = await import("../src/editor/kbbar");
++
++for (const [md, after] of [
++  ["- Keep"], ["1. Keep"], ["- [x] Keep"], ["> - Keep"],
++  ["<details><summary>T</summary>\n\n- Keep\n\n</details>"],
++  ["- Parent\n  - [x] Keep", "- Parent\n- [x] Keep"],
++  ["- Parent\n\n  Keep", "- Parent\n\nKeep"],
++] as const) {
++  test(`phone Outdent lifts one level only: ${md.replaceAll("\n", " ")}`, async () => {
++    const root = document.body.appendChild(document.createElement("div"));
++    const editor = await createEditor(root, md, () => {});
++    try {
++      editor.action((ctx) => {
++        const v = ctx.get(editorViewCtx);
++        v.state.doc.descendants((n, p) => {
++          if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
++        });
++        const tr = barAction(v.state, "outdent");
++        expect(!!tr).toBe(!!after);
++        expect(barState(v.state)).toMatchObject({ outdent: !!after });
++        if (tr && after) {
++          v.dispatch(tr);
++          expect(markdownOf(editor).trim()).toBe(after);
++          expect(v.state.selection.$from.parentOffset).toBe(2);
++          expect(undo(v.state, v.dispatch)).toBe(true);
++        }
++        expect(markdownOf(editor).trim()).toBe(md);
++      });
++    } finally {
++      await editor.destroy();
++      root.remove();
++    }
++  });
++}
+diff --git a/apps/desktop/test/phone-review.test.ts b/apps/desktop/test/phone-review.test.ts
+new file mode 100644
+index 000000000..dcc806104
+--- /dev/null
++++ b/apps/desktop/test/phone-review.test.ts
+@@ -0,0 +1,74 @@
++import { expect, test } from "bun:test";
++
++// Exercise the real screen stack and its callbacks without starting a second Review or mounting a Reader.
++const phone = await Bun.file(new URL("../src/phone/PhoneApp.tsx", import.meta.url)).text();
++const stack = phone.slice(phone.indexOf("const endReview = "), phone.indexOf("/** Sources as its filters"));
++const back = phone.slice(phone.indexOf("const backFromSource = "), phone.indexOf("// What the share"));
++const ts = new Bun.Transpiler({ loader: "tsx", tsconfig: { compilerOptions: { jsx: "react" } } });
++function app(origin: string | null, saved = Promise.resolve()) {
++  const wasReviewing = { current: false };
++  let reads = 0;
++  let reviewing = { pick: ["s"], short: true, run: 3 };
++  let openId = origin;
++  const backTo = { current: [] as string[] };
++  const noop = () => {};
++  const env = {
++    useRef: () => wasReviewing, useEffect: (effect: () => void) => effect(),
++    store: { landed: (keys: string[]) => { expect(keys).toEqual(["reviews"]); return saved; } },
++    wakeOpenScreens: () => reads++,
++    setReviewing: (value: typeof reviewing) => reviewing = value,
++    open: (id: string) => openId = id, setOpenId: (id: string | null) => openId = id,
++    backTo, searched: { current: null }, confirmed: true, skills: [], items: [],
++    setSearching: noop, setSide: noop, setNoting: noop, setJumpTo: noop, setReviewOver: noop,
++    notify: noop, planReminders: noop, setTick: noop, setFinishing: noop, setRecorded: noop,
++    noting: false, side: "note", finishing: false, jumpTo: undefined, actions: {}, targets: [], openLink: noop,
++  };
++  const render = new Function(...Object.keys(env), "reviewing", "openId", ts.transformSync(`
++    const Screen = "Screen", Back = "Back", Reader = "Reader", Boundary = "Boundary", Review = "Review";
++    const readerOpen = !!openId, views = {};
++    const React = { createElement(name, props) { views[name] = props; return props; } };
++    ${back}
++    ${stack}
++    return views;
++  `));
++  return { draw: () => render(...Object.values(env), reviewing, openId), backTo, reads: () => reads };
++}
++
++test("Open in source pauses the same phone Review through linked sources and Back restores its launch destination", () => {
++  for (const origin of [null, "original"]) {
++    const { draw, backTo } = app(origin);
++    const start = draw();
++    expect(start.Reader).toBeUndefined();
++    start.Review.onOpenSource("passage");
++    const reading = draw();
++    expect(reading.Reader.id).toBe("passage");
++    expect(reading.Review).toMatchObject({ key: 3, paused: true });
++    backTo.current.push("linked");
++    reading.Reader.onBack();
++    expect(draw().Review.paused).toBe(true);
++    draw().Screen.onBack(); // edge swipe
++    const resumed = draw();
++    expect(resumed.Reader).toBeUndefined();
++    expect(resumed.Review).toMatchObject({ key: 3, paused: false, short: true, pick: ["s"] });
++    resumed.Review.onClose();
++    expect(draw().Reader?.id ?? null).toBe(origin);
++  }
++});
++
++test("the phone refreshes an open skill after a swipe and its pending rating, and after Undo or Redo", async () => {
++  const saved = Promise.withResolvers<void>();
++  const { draw, reads } = app(null, saved.promise);
++  draw().Review.onOpenSource("passage");
++  draw().Reader.onBack();
++  draw().Review.onClose({ pick: ["s"] }); // Keep going
++  const session = draw();
++  expect(reads()).toBe(0);
++  session.Screen.onBack();
++  draw();
++  expect(reads()).toBe(0);
++  saved.resolve();
++  await saved.promise;
++  expect(reads()).toBe(1);
++  session.Review.onLogged();
++  expect(reads()).toBe(2);
++});
+diff --git a/apps/desktop/test/shown-dismiss.test.tsx b/apps/desktop/test/shown-dismiss.test.tsx
+new file mode 100644
+index 000000000..42c4af7f0
+--- /dev/null
++++ b/apps/desktop/test/shown-dismiss.test.tsx
+@@ -0,0 +1,44 @@
++import { expect, test } from "bun:test";
++import React, { act } from "react";
++import { Window } from "happy-dom";
++
++// React detects support for input events once, when the first root module loads.
++const w = new Window();
++const g = globalThis as Record<string, unknown>;
++const before = { window: g.window, document: g.document };
++Object.assign(g, { window: w, document: w.document });
++const { withRoot } = await import("./fixtures/root");
++Object.assign(g, before);
++
++// Give Shown and the menu's tap handler the phone flag without changing the Mac modules in other tests.
++const menu = await Bun.file(new URL("../src/Menu.tsx", import.meta.url)).text();
++const shown = await Bun.file(new URL("../src/Shown.tsx", import.meta.url)).text();
++const counts = new Function("React", "Popover", new Bun.Transpiler({ loader: "tsx", tsconfig: { compilerOptions: { jsx: "react" } } }).transformSync(`
++  const PHONE = true, { useEffect, useState, useRef } = React;
++  ${menu.slice(menu.indexOf("function swallowLift"), menu.indexOf("/** Opens a row's menu")).replaceAll("export ", "")}
++  ${shown.slice(shown.indexOf("const rowsOf"), shown.indexOf("/** Cumulative proof")).replaceAll("export ", "")}
++  return ShownCounts;
++`));
++
++test("a tap dismissing Explained does not open Reading, and the next tap does", () => withRoot(async (w, host, root) => {
++  // Only the trigger needs to mount: the dismissal happens on the outside button.
++  const ShownCounts = counts(React, { ...await import("@radix-ui/react-popover"), Portal: () => null });
++  let opened = 0;
++  const tap = async (el: HTMLElement) => {
++    for (const type of ["pointerdown", "pointerup", "click"]) {
++      await act(async () => {
++        el.dispatchEvent(new w.PointerEvent(type, { pointerType: "touch", bubbles: true, cancelable: true, composed: true }) as unknown as Event);
++      });
++    }
++  };
++  await act(async () => root.render(<><ShownCounts value={{ explained: 1 }} /><button id="reading" onClick={() => opened++}>Reading</button></>));
++  const reading = host.querySelector<HTMLElement>("#reading")!;
++  const trigger = host.querySelector<HTMLElement>(".shown-count")!;
++  await tap(trigger);
++  expect(trigger.getAttribute("aria-expanded")).toBe("true");
++  await tap(reading);
++  expect(opened).toBe(0);
++  expect(trigger.getAttribute("aria-expanded")).toBe("false");
++  await tap(reading);
++  expect(opened).toBe(1);
++}));
+diff --git a/apps/desktop/test/skill-contents.test.ts b/apps/desktop/test/skill-contents.test.ts
+new file mode 100644
+index 000000000..86356a1ce
+--- /dev/null
++++ b/apps/desktop/test/skill-contents.test.ts
+@@ -0,0 +1,46 @@
++import { expect, test } from "bun:test";
++import { Window } from "happy-dom";
++import { noteParts } from "../../../packages/core/src/note-parts";
++import { headingsOf, plain } from "../src/skill/Margin";
++
++const page = await Bun.file(new URL("../src/SkillPage.tsx", import.meta.url)).text();
++const box = new Window().document.createElement("div") as unknown as HTMLElement;
++
++test("Contents and Recall skip quoted headings with the same name, retaining missing and repeated part positions", () => {
++  const parts = noteParts("## First\n\n> ## Two\n\n```\n## Two\n```\n\n## Missing\n\n## **Two**\n\n### Two\n\n## Two");
++  box.innerHTML = '<div class="note-editor"><h2 id="first">First</h2><blockquote><h2>Two</h2></blockquote><h2 id="a"><strong>Two</strong></h2><h3 id="b">Two</h3><h2 id="c">Two</h2></div>';
++  expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["first", undefined, "a", "b", "c"]);
++  box.querySelector("#a")!.textContent = "Edited";
++  expect(headingsOf(box, noteParts("## First\n\n> ## Two\n\n## Edited\n\n### Two\n\n## Two")).map(h => h?.id)).toEqual(["first", "a", "b", "c"]);
++});
++
++test("phone Contents waits for the chosen heading and tracks its part after a quotation", () => {
++  const code = page.slice(page.indexOf("const parts = useMemo(() => noteParts_"), page.indexOf("const cites = useMemo"));
++  const spy = page.slice(page.indexOf("const spy = "), page.indexOf("  useEffect(", page.indexOf("const spy = ")));
++  const frames: (() => void)[] = [];
++  let part = -1;
++  const draw = new Function("box", "noteParts_", "headingsOf", "plain", "setPart", "requestAnimationFrame", new Bun.Transpiler({ loader: "ts" }).transformSync(`
++    const pageRef = { current: box }, noteCol = pageRef, editor = { current: {} }, pinned = {}, going = {};
++    const onNote = false, onSub = () => {}, useMemo = fn => fn();
++    ${code}
++    ${spy}
++    return { parts, toPart, spy, pinned, going };
++  `));
++  box.innerHTML = '<div class="note-editor"><h2>First</h2><blockquote><h2>Quoted</h2></blockquote></div>';
++  const view = draw(box, noteParts("## First\n\n> ## Quoted\n\n## **Second**"), headingsOf, plain, (i: number) => part = i, (f: () => void) => frames.push(f));
++  view.toPart(1);
++  frames.shift()!();
++  expect(view.going.current).toBe(true); // still suppress saved-scroll restoration
++  const h = box.ownerDocument.createElement("h2");
++  h.textContent = "Second";
++  let landed = false;
++  h.scrollIntoView = () => { landed = true; };
++  box.firstElementChild!.appendChild(h);
++  frames.shift()!();
++  expect(landed).toBe(true);
++  expect(view.parts[1].text).toBe("Second");
++  expect(view.going.current).toBe(false);
++  view.pinned.current = 0;
++  view.spy(box);
++  expect(part).toBe(1);
++});
+diff --git a/apps/desktop/test/try-remove.test.ts b/apps/desktop/test/try-remove.test.ts
+new file mode 100644
+index 000000000..eeb53a4d0
+--- /dev/null
++++ b/apps/desktop/test/try-remove.test.ts
+@@ -0,0 +1,32 @@
++import { expect, test } from "bun:test";
++import type { MenuAction } from "../src/Menu";
++
++const view = await Bun.file(new URL("../src/skill/TriesView.tsx", import.meta.url)).text();
++const menu = await Bun.file(new URL("../src/Menu.tsx", import.meta.url)).text();
++// Use the row and detail menus with the same plan, including the detail's navigation after a write.
++const actions = new Function("PHONE", "tries", "t", "onSub", new Bun.Transpiler({ loader: "ts" }).transformSync(`
++  ${menu.match(/export (const askFirst = .*;)/)![1]}
++  const mine = false, rehearse = () => {}, hasRehearsal = () => false;
++  ${view.slice(view.indexOf("const tryActions = "), view.indexOf("export function TriesView"))}
++  ${view.slice(view.indexOf("const actions: MenuAction[]"), view.indexOf("if (rehearsing &&"))}
++  return [tryActions(t, tries), actions].map(list => list.find(a => a.id === "delete"));
++`));
++
++for (const [index, where] of ["row", "detail"].entries()) {
++  test(`Remove from a try's ${where} asks first only for a standalone phone plan`, async () => {
++    for (const phone of [true, false]) for (const point of [true, false]) for (const ok of [true, false]) {
++      const plan = { id: "a", point, note: "Draw the tree" };
++      const events: unknown[] = [];
++      const tries = { remove: async (t: unknown) => { events.push(t); return ok; } };
++      const a: MenuAction = actions(phone, tries, plan, (s: string) => events.push(s))[index];
++      a.run();
++      if (phone && point) {
++        expect(events).toEqual([]);
++        expect(a.sub).toMatchObject([{ danger: true }]);
++        a.sub![0]!.run();
++      } else expect(a.sub).toBeUndefined();
++      await Promise.resolve();
++      expect(events).toEqual(where === "detail" && ok ? [plan, "forge"] : [plan]);
++    }
++  });
++}
