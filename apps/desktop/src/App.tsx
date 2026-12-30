@@ -1237,6 +1237,8 @@ export function App() {
         setEditing(null);
         setDeleting(null);
       };
+      // Pressed in a field: a name being typed is saved as a click away saves it, before the page goes.
+      const leave = () => (close(), inTextField(e) && (e.target as HTMLElement).blur());
       if (is(e, "palette")) {
         close();
         setPalette(!palette);
@@ -1263,10 +1265,10 @@ export function App() {
         if (is(e, "nav-back")) history.back();
         else history.forward();
       } else if (is(e, "home")) {
-        close();
+        leave();
         goHome();
       } else if (is(e, "go-feed")) {
-        close();
+        leave();
         goFeed();
       } else if (is(e, "review")) {
         close();
@@ -1293,7 +1295,7 @@ export function App() {
       } else {
         const s = TABS.find((x) => is(e, x.key));
         if (s) {
-          close();
+          leave();
           go(s.id);
         }
       }
@@ -2489,10 +2491,12 @@ export function App() {
             key={skill}
             skill={skillOf(skill)}
             onReview={(item) => startReview(null, item)}
-            sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails, actions: rowActions }}
+            sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
+            sourceMenu={rowActions}
+            onRename={(i, t) => retitle(i.id, i.title, t.trim())}
             shelf={items ? shelf : undefined}
             unread={!!listError}
-            onReviewSkill={() => startReview([skill])}
+            onReviewSkill={(short, first, straight) => startReview([skill], undefined, short, first, straight)}
             search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
             targets={targets}
             blocked={overlay}

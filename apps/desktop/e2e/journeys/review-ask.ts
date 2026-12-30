@@ -63,6 +63,7 @@ journey("review Ask: the reply shows as it is written, Stop keeps the words so f
   await emit({ stream: streams[0], reply: "Words of the run he stopped", session: "s-old" });
   await emit({ stream: streams[1], reply: "Because recalling", session: "s-live" });
   await ask.getByText("Because recalling").waitFor();
+  await Bun.sleep(2200); // a slow machine is this long over it: the sweep counts a reply being written as working
   if (await ask.getByText("Words of the run he stopped").count()) throw new Error("a stopped run's words landed on the next one");
   if (await ask.getByLabel("Thinking").count()) throw new Error("the dots stayed beside the words");
   await page.keyboard.press("Meta+.");

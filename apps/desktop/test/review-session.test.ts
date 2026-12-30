@@ -1478,3 +1478,14 @@ test("an empty return selection never names the backlog in the other skills", as
   expect(nothingDue(today({ returning: true, due: 900 }), ["one"])).toBe("Nothing is due in the skills you picked today. Exercises are ready in the others.");
   expect(nothingDue(today({ returning: false, due: 900 }), ["one"])).toContain("900 exercises wait");
 });
+
+// Month 7, all three learners: "Don't ask me these" was followed by another question about a plan in the same session.
+test("the end asks for no plan once he has turned those questions off", async () => {
+  for (const ask_plans of [true, false]) {
+    const t = await open({ queue: [due("a")] });
+    t.route((args, canned) => Promise.resolve(args[0] === "tries" ? [{ id: "t1" }] : args[0] === "settings" ? { review: { ask_plans } } : canned()));
+    await t.rate("a");
+    for (let i = 0; i < 9 && !t.s.end; i++) await tick();
+    expect(t.s.end?.tries).toEqual(ask_plans ? [{ id: "t1" }] as never : []);
+  }
+});

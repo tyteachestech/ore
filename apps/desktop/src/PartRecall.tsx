@@ -36,10 +36,12 @@ export const dropHeld = (prefix: string) => [...open.keys()].forEach((k) => k.st
 /** What he has written of a part and not compared yet, by skill and part: Esc or Note keeps it (as the warm-up does). */
 const drafts = kept<string>("ore.part-recall-drafts", 30 * 24 * 3600_000);
 
+const backSaid = (overview?: boolean) => (overview ? "Back to the overview" : "Back to the note");
+
 /** One part of the skill note written from memory, then compared with the note (D440). It takes the
  *  page: the note and the list stay out of sight until he compares, since a glance at them is the answer. The AI marks
  *  which lines came and at most two central ones he left out; never a grade (D21), never an exercise. */
-export function PartRecall({ skill, part: heading, lines: current, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten }: {
+export function PartRecall({ skill, part: heading, lines: current, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten, overview }: {
   skill: Skill;
   part: string;
   /** The part's lines as the note has them now: on the iPhone, where no AI runs, he marks what he left out among them. */
@@ -60,6 +62,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
   /** Ends the run with what it did and what might come next. */
   onRecap: () => void;
   onClose: () => void;
+  /** Started on the skill's overview, where Back goes. */
+  overview?: boolean;
   /** Inside Ten minutes (D442): each view says its step, and the way on is the session's next step. */
   ten?: { step: (s: "recall" | "read") => string; onward: string; go: () => void; onPhase: (read: boolean) => void };
 }) {
@@ -180,10 +184,10 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
 
   const back = (
     <div className="skill-bar">
-      <Hint text={<>Back to the note <kbd>Esc</kbd></>}>
+      <Hint text={<>{backSaid(overview)} <kbd>Esc</kbd></>}>
         <button className="skill-back" onClick={onClose}>
           <ArrowLeft size={14} aria-hidden="true" />
-          Note
+          {overview ? "Overview" : "Note"}
         </button>
       </Hint>
     </div>
@@ -355,7 +359,7 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
 }
 
 /** The end of a run of recalls: what it did, in his words, and what might come next, each one press away. */
-export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSource, onClose, ten }: {
+export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSource, onClose, ten, overview }: {
   skill: Skill;
   /** The end of Ten minutes, not of a run of recalls he started himself. */
   ten?: boolean;
@@ -366,6 +370,8 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   onReview?: () => void;
   onOpenSource: (id: string) => void;
   onClose: () => void;
+  /** Started on the skill's overview, where Back goes. */
+  overview?: boolean;
 }) {
   const first = useRef<HTMLButtonElement>(null);
   useFocusWhileMounted(first);
@@ -397,7 +403,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
     onDig && skill.goal && { label: "Dig: write the whole skill from memory", why: "Against your goal. The AI marks which ideas came and asks about the rest. Never a grade.", go: onDig },
     readNext && { label: `Read next: ${readNext.title}`, why: [readNext.status === "reading" ? "Reading" : "Not started", readNext.author].filter(Boolean).join(" · "), go: () => onOpenSource(readNext.id) },
     onReview && due > 0 && { label: `Review only ${skill.name}’s exercises`, why: `${run.missed.length ? "What you left out comes back best tested, not reread. · " : ""}${due} due now`, go: onReview },
-    { label: "Back to the note", why: "", go: onClose },
+    { label: backSaid(overview), why: "", go: onClose },
   ].filter((c): c is { label: string; why: string; go: () => void } => !!c);
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -409,10 +415,10 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   return (
     <section className="part-recall recap" aria-labelledby="part-recall-title">
       <div className="skill-bar">
-        <Hint text={<>Back to the note <kbd>Esc</kbd></>}>
+        <Hint text={<>{backSaid(overview)} <kbd>Esc</kbd></>}>
           <button className="skill-back" onClick={onClose}>
             <ArrowLeft size={14} aria-hidden="true" />
-            Note
+            {overview ? "Overview" : "Note"}
           </button>
         </Hint>
       </div>

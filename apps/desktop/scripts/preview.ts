@@ -63,17 +63,6 @@ if (!phone) {
   };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
 }
-// MOCK: a switch between the options.
-const now = (() => { try { return localStorage.getItem("ore.skillhome") === "now" ? "now" : "page"; } catch { return "page"; } })();
-const bar = document.createElement("div");
-bar.style.cssText = "position:fixed;z-index:99999;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border-radius:10px;background:#333;font:500 13px system-ui;box-shadow:0 4px 16px #0006";
-for (const [id, name] of [["now", "Today"], ["page", "New"]]) {
-  const b = document.createElement("button");
-  b.textContent = name; b.style.cssText = "padding:6px 12px;border-radius:7px;color:#fff;background:" + (id === now ? "#666" : "none");
-  b.onclick = () => { try { localStorage.setItem("ore.skillhome", id); } catch {} location.reload(); };
-  bar.append(b);
-}
-document.body.append(bar);
 const at = ${JSON.stringify({ mac: entry(heads.mac!), phone: entry(heads.phone!) })}[phone ? "phone" : "mac"];
 for (const href of at.css) document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href }));
 document.body.append(Object.assign(document.createElement("script"), { type: "module", src: at.js }));

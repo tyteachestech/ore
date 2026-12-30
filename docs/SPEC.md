@@ -190,7 +190,7 @@ ore notes <item>                      Source note → {item, text, path, dir} (t
 ore notes --skill <s> [...]           the same for a skill note (D41) → {skill, text, path, dir}; every option below works on it too
 ore notes <item> --attach <image> | --attach - --ext <ext>   (base64 on stdin) copy an image into images/ beside the note (unique slug name) → {..., attached: "images/<name>"}; text unchanged
 ore notes <item> --set "<text>" [--base "<text>"]   replace notes.md as given ("" empties it, file kept) → same shape + merged; with --base (the text the edit started from), a file changed since is merged line by line instead of overwritten (both versions kept where they collide, his first)
-ore notes <item> --append "<text>" --heading "<h>"   append rule below → same shape
+ore notes <item> --append "<text>" [--heading "<h>"]   append rule below → same shape
 ore diagram <item> <name> [--set]    diagrams/<name>.excalidraw → {item, name, path, scene} (scene null when absent); --set reads an Excalidraw scene from stdin (checked, atomic); --rename <new> renames the file (the note's link is the caller's to change); `--skill <s> <name>` does the same beside a skill note; --link / --follow-link manage the note's link to it
 ore diagram <item> --new             first free name `diagram-N` (no file, no link in notes.md); writes nothing
 ore status <item> inbox|reading|done [--at <iso>]   set reading status; done records finished_at (orders unseen drafts within each origin, freshest source first, D176); --at puts back the one it had (Undo of a move out of Done)
@@ -272,7 +272,7 @@ ore sync [on | code | join <recovery code> | off | status | local --confirm | hi
 ore usage                             what each AI job spent, by month: runs, tokens, dollars where the vendor gives them (read-only, no AI)
 ore doctor [--fix]                    validate files, anchors, orphans, note links that no longer resolve; --fix re-anchors highlights after doc edits
 ```
-Append rule (recall, chapter recall, `notes --append`): if the trimmed text already occurs verbatim in notes.md, nothing changes. Else, if a line `## <heading>` exists, the text goes at the end of that heading's block (before the next `## ` line or EOF) after a blank line; otherwise `## <heading>` and the text go at the end (no leading blank lines in a new file). Chapter recall needs the `<!-- chapter N -->` marker in the body.
+Append rule (recall, chapter recall, `notes --append`): if the trimmed text already occurs verbatim in notes.md, nothing changes. Else, if a line `## <heading>` exists, the text goes at the end of that heading's block (before the next `## ` line or EOF) after a blank line; otherwise `## <heading>` and the text go at the end (no leading blank lines in a new file). `notes --append` with no heading adds it to the lines before the first heading. Chapter recall needs the `<!-- chapter N -->` marker in the body.
 Links (D39): a Markdown link whose URL is `ore:item/<id>` or `ore:skill/<id>`, in the source note or a skill note; the text is his, the ID survives renames. A quote in a source note can link to its highlight with `ore:item/<id>#highlight-<annotation-id>`. It opens the passage and counts as a link to the source. A skill link opens that skill's note. AI never adds one (D34.2).
 Stats D34.8: "own words" = cards with `from: notes` or whose source annotation (latest rev) has a non-empty note; "no note" = annotation-drafted cards whose annotation has no note; `from: prequestion` items count in neither. Same retention metric, null below 10.
 
@@ -322,7 +322,7 @@ Coverage per content type, what each keeps and misses, and the plan (D96): `docs
 5. (Removed by D104; rebuild later.) Raycast extension `apps/raycast`: commands Capture as Keep, Capture as Card and Capture as Question (the selection, optional note; Research removed by D91), Add Link (frontmost browser URL or clipboard), Review Due (opens the skill flow instruction or shows the queue). Reuse patterns from `~/Desktop/projects/raycast-personal/extensions/webpage-to-markdown` and `fetch-youtube-transcript`.
 
 ## 8. v1 (Tauri app) outline
-First build (D29): `apps/desktop`. Sources list (To read, Done, filter by skill; D28), add source, reader with highlights (marks 1–4, notes; D118, D127), prequestion attempts, finish step (closed-book re-ask + free recall + AI feedback). Calls `ore … --json` (D30). Full outline:
+First build (D29): `apps/desktop`. Sources list (To read, Done, filter by skill; D28), add source, reader with highlights (marks 1–3, notes; D118, D127), prequestion attempts, finish step (closed-book re-ask + free recall + AI feedback). Calls `ore … --json` (D30). Full outline:
 Window: To read / Done tabs over the sources list, sidebar (skills; Library, Review), command palette (⌘K), reader (D27), review screen (D21), capture panel on global hotkey (URL / clipboard / selection via Swift Accessibility helper / drop). Stats per skill. Dark default, optional light reading surface.
 
 Reader rendering: react-markdown with GFM; raw HTML never renders. Images in `assets/` load from the source's folder through the asset protocol; `$$…$$` renders with KaTeX (remark-math, rehype-katex, HTML output) and stays out of the highlight skeleton and read-aloud, so a highlight across a formula still anchors (D96).

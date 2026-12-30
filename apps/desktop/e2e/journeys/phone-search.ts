@@ -12,7 +12,7 @@ journey("phone: in Settings each picked choice sits inside its frame, in the Mac
   }).map((seg) => seg.getAttribute("aria-label")));
   if (out.length) throw new Error(`choices stand out of their frame in: ${out.join(", ")}`);
   const rows = await page.locator(".phone-settings .settings-group").first().locator(".settings-row-text > :first-child").allInnerTexts();
-  if (rows.join(", ") !== "Minutes a day, Ask if a plan came up, Weekdays only, New exercises a day") throw new Error(`Daily goal reads ${rows.join(", ")}`);
+  if (rows.join(", ") !== "Minutes a day, Ask about your plans, Weekdays only, New exercises a day") throw new Error(`Daily goal reads ${rows.join(", ")}`);
   await tap(page, page.locator(".phone-back"));
 }, "phone");
 

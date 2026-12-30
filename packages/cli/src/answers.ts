@@ -58,7 +58,7 @@ export type Recap = Said<typeof recapAt>;
 /** `ore research`. */
 export type Research = Said<typeof research>;
 /** `ore notes`; `kept_from_feed` when the line he wrote kept a Feed post as a source. */
-export type Notes = NotesResult & { kept_from_feed?: boolean };
+export type Notes = NotesResult & { kept_from_feed?: boolean; /** An append: whether the note lacked it, so this put it there. */ added?: boolean };
 /** `ore diagram`. */
 export type Diagram = DiagramResult;
 /** `ore recall --feedback`, and with `--chapter`. */

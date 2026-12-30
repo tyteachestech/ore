@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
 import { failNext, answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, skillTab, startReview, TESTING, tryPage, tryRow, type TryRec, until, whatHappened } from "../harness";
 
-journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
+journey("try it: 3 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
   await select(page, "Each successful retrieval changes the memory itself");
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   const sw = page.getByRole("dialog", { name: "Highlight" }).getByRole("button", { name: "Try it" });
   await until("Try it is on", async () => (await sw.getAttribute("aria-pressed")) === "true");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
@@ -258,7 +258,7 @@ journey("try it: a plan written just before the skill page opens shows there onc
   await openSource(page, TESTING);
   await select(page, "explaining an idea aloud all count"); // a passage no other journey highlights
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Explain it aloud on the walk home");
   // Try it has saved, in the library, not only no read left in flight: on a slow runner its write was still to come, the
@@ -285,7 +285,7 @@ journey("try it: a plan written while its highlight is still being made shows on
   await hold(page, "highlight"); // the highlight itself is still being made when he goes
   await select(page, "FSRS models stability and difficulty");
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Check stability before each exam");
   await page.keyboard.press("Enter");
@@ -325,7 +325,7 @@ journey("try it: a plan typed and left unsent (he clicks away) shows on the skil
   await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
   await select(page, "what separates a story from a list of events"); // the preceding phrase has a saved try already
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
-  await page.keyboard.press("4");
+  await page.keyboard.press("3");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Outline the next talk as a spine");
   // Try it has saved, in the library: on a slow runner its write was still to come and the hold below took it (F2294, as F2284).
@@ -343,13 +343,13 @@ journey("try it: a plan typed and left unsent (he clicks away) shows on the skil
   await until("the try shows its plan once it saves", async () => (await tryRow(page, "Outline the next talk as a spine").count()) === 1);
 });
 
-journey("try it: 4 on the reading focus makes a try that shows on a skill page opened while it saves", async (page) => {
+journey("try it: 3 on the reading focus makes a try that shows on a skill page opened while it saves", async (page) => {
   await openSource(page, "A very long title about the neuroscience of habit formation");
   await page.locator(".doc").getByText("Habits form when a cue").waitFor();
   await loaded(page);
   await hold(page, "highlight");
   await page.keyboard.press("ArrowDown"); // the reading focus, on the source's first line
-  await page.keyboard.press("4"); // a try of it, in one `ore highlight --intent apply`
+  await page.keyboard.press("3"); // a try of it, in one `ore highlight --intent apply`
   await until("the try is being made", () => isHeld(page, "highlight"));
   await page.keyboard.press("Escape");
   const read = answered(page, "tries");

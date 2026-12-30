@@ -82,10 +82,11 @@ const DEFAULTS = [
   { id: "forward-alt", label: "Forward 30 seconds (second key)", group: "Video and listening", combo: "KeyL", scope: "sound" },
   { id: "slower", label: "Slower", group: "Video and listening", combo: "BracketLeft" },
   { id: "faster", label: "Faster", group: "Video and listening", combo: "BracketRight" },
-  { id: "keep", label: "Plain highlight (clear all marks)", group: "Highlight", combo: "Digit1" },
-  { id: "card", label: "Key point (nothing selected: a key point of your own, here)", group: "Highlight", combo: "Digit2" },
-  { id: "question", label: "Question", group: "Highlight", combo: "Digit3" },
-  { id: "apply", label: "Try it (a technique to try on your own work)", group: "Highlight", combo: "Digit4" },
+  // 1 2 3 are the popup's three buttons, left to right; 0 leaves none on.
+  { id: "card", label: "Key point (nothing selected: a key point of your own, here)", group: "Highlight", combo: "Digit1" },
+  { id: "question", label: "Question", group: "Highlight", combo: "Digit2" },
+  { id: "apply", label: "Try it (a technique to try on your own work)", group: "Highlight", combo: "Digit3" },
+  { id: "keep", label: "Plain highlight (clear all marks)", group: "Highlight", combo: "Digit0" },
   { id: "note", label: "Write note", group: "Highlight", combo: "Tab" },
   { id: "remove", label: "Remove highlight", group: "Highlight", combo: "Backspace" },
   // The note editor's blocks (Notion's keys): the caret's block, or the one the ⋮⋮ handle is on.
@@ -261,11 +262,11 @@ export const is = (e: KeyboardEvent, id: KeyId) => {
 };
 
 /** Keeps a key press inside a popover or menu (its arrows and letters aren't for the row under it),
- *  but lets ⌘Z and ⇧⌘Z through to the app history, so undo works wherever focus is, and from a field ⌘K and ⌘N:
- *  the box he asked for never opened, and the title he typed next went into the field. */
+ *  but lets ⌘Z and ⇧⌘Z through to the app history, so undo works wherever focus is, and from a field ⌘K and ⌘N
+ *  (the box he asked for never opened, and the title he typed next went into the field) and the keys to a page. */
 export const keepKeysIn = (e: { stopPropagation(): void; nativeEvent: KeyboardEvent }) => {
   const key = e.nativeEvent;
-  if (!is(key, "undo") && !is(key, "redo") && !(inTextField(key) && (is(key, "palette") || is(key, "add")))) e.stopPropagation();
+  if (!is(key, "undo") && !is(key, "redo") && !(inTextField(key) && (["palette", "add", "home", "go-toread", "go-done", "go-feed"] as const).some((id) => is(key, id)))) e.stopPropagation();
 };
 
 /** Whether a keydown lands in a text field, where a plain letter is typing. */

@@ -21,7 +21,7 @@ import { plainDigits } from "./small-digits.ts";
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
 // each file's stamp, including each log in a group, so same-size edits are picked up.
-const SCHEMA_VERSION = "15"; // 15: fts.chars holds B₁₂ as B12 too; 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+const SCHEMA_VERSION = "16"; // 16: no addresses of pictures in fts.body; 15: fts.chars holds B₁₂ as B12 too; 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
@@ -518,9 +518,13 @@ const spacedRuns = (s: string) => runsOf(s).map(spacedOut).join(BETWEEN);
 /** Its words with small digits, spelled with plain ones ("B₁₂" as "B12"): the index reads the two as different words. */
 const plainWords = (s: string) => (s === plainDigits(s) ? [] : (s.match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*/gu) ?? []).filter((w) => w !== plainDigits(w)).map(plainDigits));
 
+/** The address of a picture: no words of the text ("hug" found "…&size=huge_jpg"). A link's stays: without it "Ask your
+ *  library" no longer found the evidence for one of its test questions (`eval-ask.test.ts`). */
+const PICTURE_ADDRESS = /(!\[(?:\\.|[^\]\\\n])*\]\()(?:[^()\s]|\([^()\s]*\))+(?=\s*(?:"[^"\n]*")?\))/g;
+
 /** A search row, in one Unicode form (an accent typed as its own mark finds the same text, Codex sweep 4). */
 function addFts(db: Database, [kind, ref, item, title, body]: [string, string, string | null, string, string]): void {
-  const [t, b] = [title.normalize("NFC"), body.normalize("NFC")];
+  const [t, b] = [title.normalize("NFC"), body.normalize("NFC").replace(PICTURE_ADDRESS, "$1")];
   // A highlight's and a note's title is its source's, whose B₁₂ is no match of theirs.
   const words = plainWords(kind === "annotation" || kind === "notes" ? b : `${t}\n${b}`);
   db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, [spacedRuns(`${t}\n${b}`), ...words].join(BETWEEN)]);

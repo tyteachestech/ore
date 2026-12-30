@@ -30,12 +30,18 @@ export function pendingNotes(item: Pick<Item, "meta" | "dir">): string | null {
 // Append rule shared by recall, chapter recall and `ore notes --append`:
 // skip text already present verbatim; else add it at the end of the
 // `## <heading>` block, or under a new heading at the end.
+// With no heading, at the end of what stands before the first one: a note of plain lines takes it too.
 // `grows`: the text this one was written from (his earlier recall, which the quiz opens holding). When
 // the new text still holds it and the `## <heading>` block has it as a paragraph of its own, the new text
 // takes its place there (never in his other sections).
-export function appendNoteText(current: string, text: string, heading: string, grows?: string, part?: number): string {
+export function appendNoteText(current: string, text: string, heading?: string, grows?: string, part?: number): string {
   const t = text.trim();
-  if (current.includes(t)) return current;
+  // One bullet is there only as a line of its own: "- FSRS" is not in "- FSRS parameters".
+  if (/^- .*$/.test(t) ? current.split("\n").some((l) => l.trim() === t) : current.includes(t)) return current;
+  if (heading === undefined) {
+    const lines = current.split("\n"), first = partHeads(noteLines(current))[0]?.i ?? lines.length;
+    return [lines.slice(0, first).join("\n").trimEnd(), t, lines.slice(first).join("\n")].filter(Boolean).join("\n\n");
+  }
   const h = `## ${heading.trim()}`;
   const lines = current.split("\n");
   // Headings in fenced code are code: a recall never lands inside a code block.
@@ -164,18 +170,18 @@ export async function setNotes(lib: Library, ref: NoteRef, text: string, base?: 
   });
 }
 
-export async function appendNote(lib: Library, ref: NoteRef, text: string, heading: string, grows?: string, part?: number): Promise<NotesResult> {
+export async function appendNote(lib: Library, ref: NoteRef, text: string, heading?: string, grows?: string, part?: number): Promise<NotesResult & { added: boolean }> {
   if (!text.trim()) throw new Error("note text is empty");
   // An agent may pass the heading as Markdown ("## Recall"); it is written as one.
-  heading = heading.trim().replace(/^#+\s*/, "");
-  if (!heading) throw new Error("heading is empty");
+  heading = heading?.trim().replace(/^#+\s*/, "");
+  if (heading === "") throw new Error("heading is empty");
   return withLock(paths.lock(lib), () => {
     const f = noteFile(lib, ref);
     const current = read(f.path);
     const next = appendNoteText(current, text, heading, grows, part);
     if (next !== current) writeAtomic(f.path, next);
     marked(lib, f);
-    return result(lib, f, next);
+    return { ...result(lib, f, next), added: next !== current };
   });
 }
 

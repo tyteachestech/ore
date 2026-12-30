@@ -243,7 +243,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
     return ok;
   };
   /** What each goal setting is called in an Undone toast. */
-  const NAMES: Record<string, string> = { "ask-plans": "Ask if a plan came up", minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
+  const NAMES: Record<string, string> = { "ask-plans": "Ask about your plans", minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
   const setGoal = async <K extends keyof Review>(key: K, flag: string, value: Review[K]): Promise<boolean> => {
     const d = dataRef.current;
     if (!d) return false;
@@ -532,7 +532,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
             <Tabs.Content value="review" tabIndex={-1}>
               {data && (
                 <Group title="Daily goal">
-                  <Row title="Minutes a day" text="Review time that fills the ring on Home.">
+                  <Row title="Minutes a day" text="Review time that closes Home’s first step.">
                     <Seg
                       label="Minutes a day"
                       value={String(data.review.goal_minutes)}
@@ -540,7 +540,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                       onChange={(v) => void setGoal("goal_minutes", "minutes", Number(v))}
                     />
                   </Row>
-                  <Row title="Ask if a plan came up" htmlFor="ask-plans"><Switch.Root id="ask-plans" className="switch" checked={data.review.ask_plans} onCheckedChange={(v) => void setGoal("ask_plans", "ask-plans", v)}><Switch.Thumb className="switch-thumb" /></Switch.Root></Row>
+                  <Row title="Ask about your plans" htmlFor="ask-plans"><Switch.Root id="ask-plans" className="switch" checked={data.review.ask_plans} onCheckedChange={(v) => void setGoal("ask_plans", "ask-plans", v)}><Switch.Thumb className="switch-thumb" /></Switch.Root></Row>
                   <Row title="Weekdays only" text="Weekends never count against your week." htmlFor="weekdays">
                     <Switch.Root
                       id="weekdays"

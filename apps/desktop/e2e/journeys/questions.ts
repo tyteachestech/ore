@@ -375,7 +375,7 @@ journey("questions: one asked on a source in no skill is listed there; a highlig
     throw new Error("the question he asked on a source in no skill is not listed on it");
   });
   await select(page, "useful deliberate practice");
-  await page.keyboard.press("3"); // a question highlight
+  await page.keyboard.press("2"); // a question highlight
   await page.locator(".qp-line", { hasText: "useful deliberate practice" }).waitFor({ timeout: 3000 }).catch(() => {
     throw new Error("a passage marked as a question is missing from Questions until the tab is reopened");
   });
@@ -394,7 +394,7 @@ journey("questions: a highlight marked as a question joins the list even when it
   });
   await select(page, "strengthens memory more than cramming");
   await page.locator(".popup").waitFor();
-  await page.keyboard.press("3"); // a question highlight
+  await page.keyboard.press("2"); // a question highlight
   await page.locator(".qp-line", { hasText: "strengthens memory more than cramming" }).waitFor({ timeout: 4000 }).catch(() => {
     throw new Error("a passage marked as a question never joins Questions when its save lands after the list was read");
   });

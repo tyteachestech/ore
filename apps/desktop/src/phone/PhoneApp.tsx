@@ -615,7 +615,7 @@ function LibraryApp() {
   }, [skill]);
   const viaForge = !!skillSub && skillSub !== directPlan;
   const skillBack = () => {
-    if (viaForge) return setSkillSub(skillSub === "forge" ? null : "forge");
+    if (viaForge) return setSkillSub(skillSub === "forge" || skillSub === "note" ? null : "forge");
     const from = backToSourceNote.current;
     backToSourceNote.current = null;
     if (from && from.skill === skill) {
@@ -1563,7 +1563,7 @@ function LibraryApp() {
       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
-          <Back label={skillSub === "forge" ? skillOf.name : viaForge ? "Tries" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
+          <Back label={skillSub === "forge" || skillSub === "note" ? skillOf.name : viaForge ? "Tries" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
             <span className="phone-bar-tools" ref={setSkillBar} />
           </Back>
@@ -1579,9 +1579,11 @@ function LibraryApp() {
               onQuestion={(q) => open(q.item, q.id)}
               onOpenSource={(id) => open(id)}
               onOpenAt={(id, at) => open(id, at)}
-              onReviewSkill={() => setReviewing({ pick: [skill], run: 0 })}
+              onReviewSkill={(short, first, straight) => setReviewing({ pick: [skill], short, first, straight, run: 0 })}
+              sourceMenu={row.menu}
+              onRename={row.retitle}
               // What a recap offers to read next: the first of Up next, as the Sources sheet orders it.
-              shelf={items ? { toread: inListOrder(items.filter((i) => i.skills.includes(skill) && i.status !== "done")), finished: 0, archived: 0 } : undefined}
+              shelf={items ? { toread: inListOrder(items.filter((i) => i.skills.includes(skill) && i.status !== "done")), finished: items.filter((i) => i.skills.includes(skill) && i.status === "done").length, archived: 0 } : undefined}
               unread={!!sourceError}
               onAdded={() => void refresh()}
               onAddSource={() => setAdding({ skill })}
@@ -1592,7 +1594,7 @@ function LibraryApp() {
               onFound={() => {}}
               sub={skillSub}
               onSub={(sub) => { setDirectPlan(null); setSkillSub(sub); }}
-              phone={{ bar: skillBar, covered: !!(openId || adding || course || reviewing || settings || skillSub) }}
+              phone={{ bar: skillBar, covered: !!(openId || adding || course || reviewing || settings || (skillSub && skillSub !== "note")) }}
             >
               {(() => {
                 const mine = (items ?? []).filter((i) => i.skills.includes(skill));
