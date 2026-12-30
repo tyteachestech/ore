@@ -6,6 +6,7 @@ import { escTaken } from "../Hint";
 import { digLeft } from "../Dig";
 import { useTapCloses } from "../Menu";
 import { ore, type PartRecall as Recalled, type Skill } from "../ore";
+import { store } from "../store";
 import { useLibraryChanges } from "../util";
 import { DIG, type NotePart } from "../../../../packages/core/src/note-parts";
 import { day, lastDrawn } from "./drawn";
@@ -15,11 +16,14 @@ import { plain } from "./Margin";
 export function useRecalls(skill: string): Map<string, Recalled> | null {
   const [m, setM] = useState<Map<string, Recalled> | null>(null);
   const changes = useLibraryChanges();
+  // A part he has just recalled counts at once: the page under it shows how fresh each is.
+  const [again, setAgain] = useState(0);
+  useEffect(() => store.follow("recalls", () => setAgain((n) => n + 1)), []);
   useEffect(() => {
     let live = true;
     ore<Recalled[]>("recall-part", skill, "--list").then((r) => live && setM(new Map([...r].sort((a, b) => a.at.localeCompare(b.at)).map((x) => [x.part, x]))), () => live && setM((had) => had ?? new Map()));
     return () => void (live = false);
-  }, [skill, changes]);
+  }, [skill, changes, again]);
   return m;
 }
 /** What came last time, as evidence: how many of its lines, and when. */

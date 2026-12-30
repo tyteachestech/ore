@@ -1225,7 +1225,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await tap(page, retry);
   await skill.getByText("What will you do differently next time?").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
-  await skill.locator(".phone-skill-note").waitFor();
+  await skill.locator(".sh-ask").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });
   await phoneTab(page, "Sources");

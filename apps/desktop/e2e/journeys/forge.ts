@@ -164,10 +164,10 @@ journey("forge: a try typed with no passage waits, Try this now swaps it in, and
   await until("the row is gone", async () => (await row.count()) === 0);
   await page.locator(".toast").filter({ hasText: "Removed" }).getByRole("button", { name: "Undo" }).click();
   await row.waitFor();
-  // Back steps through the pages like any view: the tries he had open, then the note.
+  // Back steps through the pages like any view: the tries he had open, then the overview.
   const back = page.getByRole("button", { name: "Back", exact: true }).first();
-  for (let n = 0; n < 6 && !(await page.locator(".desk-strip").isVisible()); n++) (await back.click(), await Bun.sleep(150));
-  await page.locator(".desk-strip").waitFor();
+  for (let n = 0; n < 6 && !(await page.locator(".sh-try").isVisible()); n++) (await back.click(), await Bun.sleep(150));
+  await page.locator(".sh-try").waitFor();
 });
 
 /** The Dig at the goal, from the page's Recall. */
@@ -572,7 +572,7 @@ journey("skill page: the app reopens in the Forge or on the try he was on, as th
   if (!(await tryPage(page).locator("h1").innerText()).includes("Draw the idea")) throw new Error("it reopened on another try");
   // Another skill still opens on its own page.
   await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-  await page.locator(".desk-strip").waitFor();
+  await page.locator(".sh-try").waitFor();
 });
 
 journey("try: a plan line whose save failed is still in its field after the app is opened again (real-use round 5)", async (page) => {

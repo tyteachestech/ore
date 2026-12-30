@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import { createItem } from "../../../../packages/core/src/items";
 import type { Locator, Page } from "playwright";
-import { AGENTS, editorAwake, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab, phoneTries } from "../harness";
+import { AGENTS, editorAwake, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab, phoneTries, phoneNote } from "../harness";
 import { phoneSkillReady } from "../../scripts/bench-phone-ux";
 import { visibility } from "../../scripts/bench-ux";
 import { stepBody } from "../../scripts/nightly-walk";
@@ -16,7 +16,7 @@ journey("phone: the skill page is ready by the measure the speed check waits for
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   // This asks if the measure knows a ready page, not how fast one comes: the first skill page of a run waits on the dev
   // server to build it, over five seconds on a busy machine (F3255).
-  await page.locator(".phone-skill .phone-skill-note .ProseMirror").waitFor({ timeout: 30_000 });
+  await page.locator(".phone-skill .sh-ask").waitFor({ timeout: 30_000 });
   // The page is held off the right edge until its slide gets a frame, and a busy machine can draw none for seconds.
   await page.evaluate(() => document.getAnimations().forEach((a) => Number.isFinite(a.effect?.getComputedTiming().endTime) && a.finish()));
   await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${phoneSkillReady}); })()`) as Promise<boolean>);
@@ -27,7 +27,7 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
   await phoneTab(page, "Skills");
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { questions: "Questions are downloading." } }); });
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await page.locator(".phone-skill-tools").waitFor();
+  await page.locator(".phone-skill .sh-ask").waitFor();
   await slid(page); // Mid-slide WebKit reported a 44 pt button as 43.999992 pt at a fractional x.
   // The questions are a sheet (D438): their error and retry are there.
   const sheet = await skillSheet(page, "Questions");
@@ -76,7 +76,7 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
   await tap(page, page.locator(".phone-full .phone-back").first());
   await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill .desk-strip").waitFor();
+  await page.locator(".phone-skill .sh-try").waitFor();
   await check("the skill page with a try");
 }, "phone");
 
@@ -213,7 +213,7 @@ journey("phone: text added, undone and added again says it is back from Archived
 
 journey("phone: a skill's page is its note, its questions and sources a sheet each, and a course is one card on the shelf that opens its lessons (D228)", async (page) => {
   // Tyler 2026-11-12, iPhone parity phase 4: the phone's skill page listed only sources and a note row.
-  // D438: the note is the page; Sources and Questions open as sheets from its toolbar.
+  // The overview is the page; Reading and Questions open as sheets from their names.
   const lesson = (part: number) => `topics: []\ncourse:\n  id: memory-101\n  title: Memory 101 for people who teach\n  part: ${part}\n`;
   await macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "topics: []\n", lesson(10), () =>
     macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "topics: []\n", lesson(11), () => macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "status: inbox", "status: done", async () => {
@@ -223,7 +223,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
       const sk = page.locator(".phone-skill");
       await sk.locator(".skill-goal").waitFor();
       await sk.locator(".skill-shown").waitFor();
-      await sk.locator(".phone-skill-note [contenteditable=true]").waitFor();
+      await sk.locator(".sh-ask").waitFor();
       await slid(page);
       const wide = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".phone-skill *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className).slice(0, 3));
       if (wide.length) throw new Error(`wider than the screen: ${wide.join(", ")}`);
@@ -290,6 +290,7 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
   await tap(page, sheet.getByRole("button", { name: "Close" }));
   await sheet.waitFor({ state: "detached" });
   if ((await state()).inert) throw new Error("Close left the page out of reach");
+  await phoneNote(page);
   // With headings in the note, Contents by Back lists them and a tap goes to one.
   const note = page.locator(".phone-skill-note [contenteditable=true]");
   await tap(page, note);
@@ -332,6 +333,7 @@ const withParts = (page: Page, run: () => Promise<void>, note = PARTS_NOTE) =>
 const openLearning = async (page: Page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await phoneNote(page);
   await page.locator(".phone-skill-note h2").filter({ hasText: "Spacing" }).waitFor();
   await slid(page);
 };
@@ -354,6 +356,7 @@ journey("phone: a small drawing in a skill's note keeps to the page, and a quest
     await drawing.locator("svg").waitFor();
     const [wide, room] = await drawing.evaluate((el) => [el.scrollWidth, el.clientWidth]);
     if (wide! > room!) throw new Error(`a drawing 160 wide is blown up to ${wide} on a page of ${room}`);
+    await tap(page, page.locator(".phone-full .phone-back").first());
     const sheet = await skillSheet(page, "Questions");
     await tap(page, sheet.locator(".desk-row").filter({ hasText: "a real wish to make up" }));
     const box = (await sheet.locator(".desk-write textarea").boundingBox())!, view = (await sheet.boundingBox())!;
@@ -606,6 +609,7 @@ journey("phone: typing a long note keeps the line being typed above the keyboard
 journey("phone: typing low in a skill's note keeps the line being typed above the keyboard bar (D438)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await phoneNote(page);
   const note = page.locator(".phone-skill-note [contenteditable=true]");
   await typesAboveTheBar(page, note);
   // The note is empty again for the journeys below.
@@ -654,7 +658,7 @@ journey("phone: a note's [[ link finds the library's sources", async (page) => {
 journey("phone: a skill note's link results stay above the keyboard bar and insert on tap (F876)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  // The note is the skill's page (D438).
+  await phoneNote(page);
   const note = page.locator(".phone-skill-note [contenteditable=true]");
   await tap(page, note);
   await page.keyboard.type("Sources for this skill");
@@ -685,6 +689,7 @@ journey("phone: a skill note's link results stay above the keyboard bar and inse
 journey("phone: Back from a source opened by a link in a skill's note returns to that note (F1001)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await phoneNote(page);
   const note = page.locator(".phone-skill-note [contenteditable=true]");
   await note.waitFor();
   const link = note.getByRole("link", { name: TESTING, exact: true }).first();
@@ -1065,6 +1070,7 @@ journey("phone: a skill's note lists the notes that link to it under Linked from
   const search = page.getByRole("dialog", { name: "Search" });
   await search.locator("input").fill("Learning");
   await tap(page, search.getByRole("option", { name: /^Learning/ }).first());
+  await phoneNote(page);
   const row = page.locator(".phone-skill-note .linked-from .backlink").filter({ hasText: AGENTS }).first();
   await row.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the skill's note shows no Linked from row for the note that links to it"); });
   await tap(page, row);

@@ -4,7 +4,7 @@ import { SkillThenNow } from "../SkillThenNow";
 // drawings at the page's width with every label readable, and what belongs to a line (its source, his question, his try)
 // beside that line. A click on a drawing steps into it. The note stays laid out under the rest, so it keeps its place.
 import * as Tabs from "@radix-ui/react-tabs";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DIAGRAM_OPEN, type DiagramOpened, type NoteEditorHandle } from "../editor/NoteEditor";
 import { FindBar, onceFound } from "../Find";
 import { useTries, type Sub } from "../Forge";
@@ -261,8 +261,9 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     return () => window.removeEventListener("keydown", onKey, true);
   });
   // Esc on any of its pages is back on the overview, once what is open there has had the key. In the note's text Esc
-  // selects the block, then lets go of the text, as in the reader: the next one leaves.
-  useEffect(() => {
+  // selects the block, then lets go of the text, as in the reader: the next one leaves. Set as the page is laid out, so
+  // a recall that has just come onto it still hears Esc first.
+  useLayoutEffect(() => {
     if (home) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || blocked || escTaken(e)) return;
@@ -288,6 +289,16 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const lists: [string, string][] = [["toread", "To read"], ["done", "Done"], ...(sources?.archived || status === "archived" ? [["archived", "Archived"] as [string, string]] : [])];
   const empty = loaded && !text.trim();
   const openPart = opened ? partOf(opened.dom) : -1;
+
+  /** The parts, the Dig and the ten minutes, behind one Recall; none when there is nothing to recall yet. */
+  const recallMenu = (trigger?: ReactNode) => !canRecall(skill, parts, drawings, recall.onTen, !!text.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0) ? null : (
+    <RecallMenu
+      skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start} trigger={trigger}
+      onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
+      onWhole={skill.goal ? () => recall.whole("goal") : undefined}
+      onTen={recall.onTen}
+    />
+  );
 
   return (
     <div className="skill-page desk" data-color={skill.color} data-view={view} ref={page}>
@@ -316,15 +327,8 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           {!home && <Hint text={`Add a source to ${skill.name}`} keys="add">
             <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
           </Hint>}
-          {!skill.archived && loaded && !inFocus && !home && (!canRecall(skill, parts, drawings, recall.onTen, !!text.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0) ? (
+          {!skill.archived && loaded && !inFocus && !home && (recallMenu() ?? (
             <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
-          ) : (
-            <RecallMenu
-              skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start}
-              onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
-              onWhole={skill.goal ? () => recall.whole("goal") : undefined}
-              onTen={recall.onTen}
-            />
           ))}
         </div>
         {/* What the skill is for, straight under its name; the icon stands beside the two. */}
@@ -364,6 +368,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => show("read")} onAdd={onAddSource}
                 onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (setAsking(true), show("questions"))}
                 onNote={toNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename}
+                recallMenu={!skill.archived && loaded && recallMenu(<button className="settings-btn sh-verb desk-recall">Recall</button>)}
                 menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
               />
             ) : view === "read" ? (

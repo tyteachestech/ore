@@ -82,6 +82,8 @@ export type SkillHomeProps = {
   onRecall?: (i: number) => void;
   /** The empty note's: write what he already knows. */
   onWrite: () => void;
+  /** Every way to recall, on the Mac; the iPhone's floats over the page. */
+  recallMenu?: ReactNode;
   onRename?: (item: Item, title: string) => Promise<boolean>;
   menus: { source: (i: Item) => MenuAction[]; try: (t: Try) => MenuAction[]; question: (q: Question) => MenuAction[] };
 };
@@ -205,10 +207,10 @@ const DAY = 24 * 3600_000;
 /** How dark a part's words are drawn: full on the day he said them from memory, faint 45 days on, none if he never has. A guess. */
 const ink = (r?: PartRecall) => (r ? Math.max(0.35, 1 - (Date.now() - Date.parse(r.at)) / (45 * DAY)) : 0);
 /** The note as its page, each part's words hidden: the heading is the question, and the colour is how fresh it is. */
-function NotePage({ parts, next, ready, failed, onNote, onPart, onRecall, onWrite }: Pick<SkillHomeProps, "onNote" | "onPart" | "onRecall" | "onWrite"> & { parts: Part[]; /** The part whose Recall shows without a hover. */ next?: number; ready: boolean; failed: boolean }) {
+function NotePage({ parts, next, ready, failed, onNote, onPart, onRecall, onWrite, recallMenu }: Pick<SkillHomeProps, "onNote" | "onPart" | "onRecall" | "onWrite" | "recallMenu"> & { parts: Part[]; /** The part whose Recall shows without a hover. */ next?: number; ready: boolean; failed: boolean }) {
   return (
     <section className="sh-note" aria-label="Note">
-      <Head name="Note" Mark={NoteIcon} onAll={onNote} />
+      <Head name="Note" Mark={NoteIcon} onAll={onNote}>{recallMenu}</Head>
       {parts.length ? (
         <div className="sh-page">
           {parts.map(({ p, i, r }) => {

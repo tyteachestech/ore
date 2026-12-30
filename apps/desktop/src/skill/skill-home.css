@@ -15,7 +15,7 @@
 /* Tries: the sentence he set himself, on its own panel. */
 .sh-try { padding: 12px 18px 18px; border-radius: 16px; background: var(--bg-raised); }
 .sh-plan { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; align-items: start; }
-.sh-does { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 14px; line-height: 20px; color: var(--muted); }
+.sh-does { min-width: 0; max-width: 100%; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 14px; line-height: 20px; color: var(--muted); }
 .sh-does > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .sh-does b { font-size: 17px; line-height: 23px; font-weight: 600; color: var(--text); }
 .sh-plan p { margin: 8px 0 0; font-size: 13px; line-height: 19px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -39,7 +39,7 @@
 .sh-from .desk-pic { width: 48px; border-radius: 4px; }
 /* The note: its page with the words hidden. */
 .sh-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 10px; border-radius: 12px; background: var(--bg-raised); }
-.sh-part { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 10px; border-radius: 8px; text-align: left; }
+.sh-part { min-width: 0; overflow-wrap: anywhere; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 10px; border-radius: 8px; text-align: left; }
 .sh-part b { max-width: 100%; font-size: 13px; line-height: 18px; font-weight: 600; margin: 1px 0 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .sh-part:is(:hover, :focus-visible, [data-next]) b { max-width: calc(100% - 64px); }
 .sh-part i { height: 5px; border-radius: 2px; background: color-mix(in srgb, var(--skill) calc(var(--ink) * 72%), var(--track)); }
@@ -61,7 +61,7 @@
 /* iPhone */
 .phone .skill-page.pocket .skill-shown { flex-wrap: nowrap; justify-content: space-between; gap: 16px; }
 .phone .skill-page.pocket .shown-counts { display: grid; grid-template-columns: auto auto; gap: 0 14px; }
-.phone .skill-page.pocket .shown-count { min-height: 28px; white-space: nowrap; }
+.phone .skill-page.pocket .shown-count { white-space: nowrap; }
 .phone .skill-page.pocket .shown-line { width: 116px; height: 24px; }
 .phone .sh-lead { padding: 4px 0 0; }
 .phone .sh-lead .home-acts { flex-wrap: nowrap; }
@@ -96,4 +96,5 @@
 .desk-bar .desk-home { padding-right: 10px; }
 .sh-cell { display: grid; min-width: 0; }
 .phone .sh-open .t { -webkit-line-clamp: 3; }
+.phone .sh-open { min-height: 44px; }
 .phone .sh-cover .row-rename { height: 44px; }

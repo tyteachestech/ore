@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab, phoneTries } from "../harness";
+import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab, phoneTries, phoneNote } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -766,7 +766,7 @@ journey("phone: a try typed and left with Back is there when Tries' + opens agai
   await plan.fill("Explain one idea before opening my notes");
   await page.getByLabel("When…").fill("On the bus home");
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill-tools").waitFor();
+  await page.locator(".phone-skill .sh-ask").waitFor();
   await phoneTries(page);
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   if ((await page.getByLabel("I’ll…").inputValue()) !== "Explain one idea before opening my notes") throw new Error("the try he typed is gone");
@@ -814,7 +814,8 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   await phoneTab(page, "Skills");
   const learning = page.locator(".phone-skills button").filter({ hasText: "Learning" });
   await tap(page, learning);
-  // The skill's page is its note (D438): the page's place is the note's.
+  await phoneNote(page);
+  // The note is a page of its own: the page's place is the note's.
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText(Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long note about spacing and recall.`).join("\n"));
@@ -838,9 +839,9 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   if (small) throw new Error(`${small} of the Dig's buttons are under 44 pt`);
 }, "phone");
 
-journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, not the step before it (real-use round 9)", async (page) => {
-  // The note's step went on the history when its screen was taken away, after the slide: a ⌘Z during the slide
-  // (a keyboard on the iPhone) reached the history first and took back the rename before it.
+journey("phone: ⌘Z pressed as he leaves a skill's note undoes the note, not the step before it (real-use round 9)", async (page) => {
+  // The note's step once went on the history only when its screen was taken away: a ⌘Z just after Back (a keyboard on
+  // the iPhone) reached the history first and took back the rename before it.
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   const h1 = page.locator(".phone-skill h1").first();
@@ -849,7 +850,7 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
   await page.keyboard.press("Enter");
   await until("the rename shows", async () => (await h1.innerText()).trim() === "Learning two");
   await settled(page);
-  // The note is the skill's page (D438): it slides away with the page.
+  await phoneNote(page);
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText("Typed just before Back.");
@@ -857,11 +858,11 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
   await page.keyboard.press("Meta+z");
   await page.waitForTimeout(800);
   await settled(page);
-  const row = page.locator(".phone-skills button").filter({ hasText: /^Learning/ });
-  if (!(await row.filter({ hasText: "Learning two" }).count())) throw new Error("⌘Z during the slide took back the rename");
-  await tap(page, row.filter({ hasText: "Learning two" }));
+  if ((await h1.innerText()).trim() !== "Learning two") throw new Error("⌘Z after Back took back the rename");
+  await phoneNote(page);
   await until("the note's words are taken back out", async () => !(await editor.innerText()).includes("Typed just before Back."));
   // The rename is the next step back, which leaves the skill as the journeys below expect it.
+  await tap(page, page.locator(".phone-full .phone-back").first());
   await page.waitForTimeout(600);
   await page.keyboard.press("Meta+z");
   await until("the rename is undone", async () => (await h1.innerText()).trim() === "Learning");
@@ -870,6 +871,7 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
 journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not only on its glyph (real-use round 9)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await phoneNote(page);
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.press("Meta+a");
@@ -947,7 +949,7 @@ journey("phone: the app reopens in Tries or on the try he was on, not back on th
   await tap(page, page.locator(".phone-full .phone-back").first());
   await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill-tools").waitFor();
+  await page.locator(".phone-skill .sh-ask").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
 }, "phone");
 
