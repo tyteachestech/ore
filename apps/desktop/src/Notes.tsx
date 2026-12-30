@@ -217,18 +217,18 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
       if (!(await flush())) return false;
       const mine = saved.current;
       try {
-        // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
-        const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         const add = async () => {
           const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), ...(heading === undefined ? [] : [opt("heading", heading)]), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
           if (r.kept_from_feed) kept.current?.();
           // Typed in while it was on its way (a Dig closed over the note): his words stay, and their save merges it in.
           if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(r.text);
           else opened.current.set(key, r.text);
-          return r.text;
+          return r;
         };
+        if (stepless) return !!(await add()).added;
+        // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
+        const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
-        if (stepless) return (await add()) !== before && before !== undefined;
         if (before === undefined) return (await add(), true);
         // His typing before it is a step of its own, under this one: so it goes on first, and stays (it is saved)
         // if the append then fails.
@@ -238,7 +238,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         return await change(notify, {
           message: heading ? `Added “${heading}” to the note` : "Added to the note",
           kind: "quiet",
-          write: async (on) => (after === undefined ? void (after = await add()) : put(key, on ? after : before, on ? before : after)()),
+          write: async (on) => (after === undefined ? void (after = (await add()).text) : put(key, on ? after : before, on ? before : after)()),
         });
       } catch (e) {
         notify(errorText(e), "error");

@@ -453,6 +453,8 @@ test("Next time I'll keeps the When of a plan written in one line", async () => 
   expect(nextPlan(t, "crouch down first")).toBe("When he whines at the door, I'll crouch down first");
   expect(nextPlan(t, "I’ll crouch down first")).toBe("When he whines at the door, I'll crouch down first");
   expect(nextPlan(t, "When he is hungry, I'll feed him")).toBe("When he is hungry, I'll feed him");
+  expect(nextPlan(t, "After dinner, I will call Sam")).toBe("After dinner, I will call Sam");
+  expect(nextPlan(t, "crouch, and then I'll feed him")).toBe("When he whines at the door, I'll crouch, and then I'll feed him");
   expect(nextPlan(t, " ")).toBe("");
   // The end of a session asks by the same When.
   expect(cueOf(t)).toEqual({ when: "When he whines at the door", does: "ask for the lorry" });

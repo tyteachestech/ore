@@ -79,6 +79,9 @@ describe("prequestion attempts and free recall (D18)", () => {
     expect(add("In the moment: wait.\n\nBefore: sleep.\n")).toBe("In the moment: wait.\n\nBefore: sleep.\n\n- Mine.");
     expect(add("Lines.\n\n## Dig, 2029-10-17\n\nAll of it.")).toBe("Lines.\n\n- Mine.\n\n## Dig, 2029-10-17\n\nAll of it.");
     expect(add("```\n# code\n```")).toBe("```\n# code\n```\n\n- Mine.");
+    // It is there already only as a line of its own, not as the start of a longer one.
+    expect(add("- Mine. And more.")).toBe("- Mine. And more.\n\n- Mine.");
+    expect(add("Lines.\n  - Mine.\nMore.")).toBe("Lines.\n  - Mine.\nMore.");
   });
 
   test("his wording of a recalled part goes at the end of that part, found by its place, whatever its level (D441)", () => {

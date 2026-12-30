@@ -381,11 +381,12 @@ export const nexts = kept<string>("ore.try-next-drafts", 30 * 24 * 3600_000);
 /** A plan's line without the word its label already says ("When I…", "If they…"). */
 export const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
 
+const CUE = /^(when|whenever|if|before|after|at|on|in|during|every|each|once|while|as|next|by|until)\b/i;
 /** A plan's moment where no label says When: "When he starts whining". One that opens with its own word for a time keeps it ("On Tuesdays"). */
 export const whenSaid = (when?: string): string | undefined => {
   const said = when?.trim();
   if (!said) return undefined;
-  return /^(when|whenever|if|before|after|at|on|in|during|every|each|once|while|as|next|by|until)\b/i.test(said) ? said[0]!.toUpperCase() + said.slice(1) : `When ${said}`;
+  return CUE.test(said) ? said[0]!.toUpperCase() + said.slice(1) : `When ${said}`;
 };
 
 /** The When of a plan written in one line, up to its I'll: the one after the comma, or the only one ("When I think I'll be late, I'll text her"). */
@@ -399,10 +400,11 @@ export const cueOf = (t: Try): { when?: string; does: string } => {
   const lead = leadOf(t);
   return lead ? { when: lead.replace(/,?\s+I(?:[’']ll| will)\s+$/i, ""), does: planOf(t).slice(lead.length) } : { when: whenSaid(t.when), does: planOf(t) };
 };
-/** His next plan as it is saved: one written in a line keeps its When, as "Next time I'll" asks only for the rest. */
+/** His next plan as it is saved: one written in a line keeps its When, as "Next time I'll" asks only for the rest, unless he wrote a whole new one. */
 export const nextPlan = (t: Try, said: string): string => {
   const next = said.trim(), lead = leadOf(t);
-  return next && lead && !/^when\b/i.test(next) ? lead + next.replace(/^I(?:[’']ll| will)\s+/i, "") : next;
+  const whole = /^when\b/i.test(next) || (CUE.test(next) && /\bI(?:[’']ll| will)\s/i.test(next));
+  return next && lead && !whole ? lead + next.replace(/^I(?:[’']ll| will)\s+/i, "") : next;
 };
 
 /** What the mole says back on a use: him thinking, then his line; nothing when he has none. */

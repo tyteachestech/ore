@@ -115,12 +115,14 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
   const waits = (i: Item) => i.status !== "done" && !i.archived_at && !left(i);
   const open = reading.filter(waits);
   // A place he moved to on another day, heard of only now from his other device, is where he began today.
-  const from = Object.fromEntries(items.filter((i) => i.status !== "done" && !i.archived_at && readTo(i.id) > 0)
+  const from = Object.fromEntries(items.filter((i) => i.status !== "done" && !i.archived_at && (readTo(i.id) > 0 || i.id in (kept.from ?? {})))
     .flatMap((i) => (!kept.from || before(movedAt(i.id)) ? [[i.id, readTo(i.id)]] : i.id in kept.from ? [[i.id, kept.from[i.id]!]] : [])));
-  const read = (i: Item) => {
+  // He has read his day's share of it, whatever becomes of it after.
+  const earned = (i: Item) => {
     const at = readTo(i.id), start = from[i.id] ?? 0;
-    return i.status === "done" || today(left(i)) || kept.over === i.id || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= AT_END && start < AT_END);
+    return kept.over === i.id || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= AT_END && start < AT_END);
   };
+  const read = (i: Item) => i.status === "done" || today(left(i)) || earned(i);
   const chosen = items.find((i) => i.id === kept.read && !i.archived_at && !over(i));
   // When he finished it, or left it for the Mac's quiz.
   const ended = (i: Item) => (i.status === "done" ? i.finished_at : left(i)) ?? "";
@@ -135,7 +137,7 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
   if (item) {
     const same = item.id === kept.read;
     path.read = { item, done: read(item) };
-    if (path.read.done && item.status !== "done" && !left(item)) next.over = item.id;
+    if (item.status !== "done" && earned(item)) next.over = item.id;
     Object.assign(next, { read: item.id, from, at: same ? kept.at : new Date(now).toISOString() });
   }
   if (ask) {

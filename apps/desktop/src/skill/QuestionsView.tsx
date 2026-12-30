@@ -44,13 +44,16 @@ type Common = {
 };
 
 const opening = (words: string) => plain(words).slice(0, 48).toLowerCase();
-/** Whether the note has these words. */
+/** The sources a line is signed with. */
+const SIGNED = / \((?:(?:, )?\[[^\]]*\]\([^)]*\))+\)$/;
+/** Whether the note has these words: a few of them only as a line of their own. */
 const holds = (text: string, words: string): boolean =>
-  opening(words).length < 8 ? text.split("\n").some((l) => /^- /.test(l) && plain(l.slice(2)).toLowerCase().replace(/ \([^)]*\)$/, "") === opening(words)) : plain(text).toLowerCase().includes(opening(words));
+  opening(words).length < 8 ? text.split("\n").some((l) => /^- /.test(l) && plain(l.slice(2).replace(SIGNED, "")).toLowerCase() === opening(words)) : plain(text).toLowerCase().includes(opening(words));
 /** The part whose lines hold these words, wherever he has moved them since. */
 function partHolding(text: string, parts: NotePart[], words: string): number {
   const want = opening(words);
-  return !holds(text, words) ? -1 : parts.findIndex((p) => plain(p.lines.join(" ")).toLowerCase().includes(want));
+  if (!holds(text, words)) return -1;
+  return parts.findIndex((p) => (want.length < 8 ? p.lines.some((l) => `${plain(l).toLowerCase()} (`.startsWith(`${want} (`)) : plain(p.lines.join(" ")).toLowerCase().includes(want)));
 }
 
 export function QuestionsView({ one, query: asked, open, onOpen, asking, onAsking, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; /** The iPhone's sheet has the search in its own head. */ query?: string; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {

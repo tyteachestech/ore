@@ -46,6 +46,9 @@ test("ten minutes on in a long source closes it, wherever he began", () => {
   const { kept } = run(at(0.5));
   expect(run({ ...at(0.505), kept }).path.read?.done).toBe(false);
   expect(run({ ...at(0.511), kept }).path.read?.done).toBe(true);
+  // A look at its first page and back is no reading.
+  const top = run({ ...at(0), kept });
+  expect(run({ ...at(0.505), kept: top.kept }).path.read?.done).toBe(false);
 });
 
 test("what he reads on in instead becomes the day's reading; one he read before, or one he only opened, does not", () => {
@@ -108,6 +111,9 @@ test("reading on another day, heard of late, closes nothing today; what he read 
   const end = run({ kept, readTo: () => 0.99, movedAt: () => today });
   expect(end.path.read?.done).toBe(true);
   expect(run({ kept: end.kept, readTo: () => 0.65, movedAt: () => today }).path.read?.done).toBe(true);
+  // Also when he left it for the Mac's quiz in between.
+  const left = run({ kept: end.kept, readTo: () => 0.99, movedAt: () => today, leftAt: () => new Date(now + 1000).toISOString() });
+  expect(run({ kept: left.kept, readTo: () => 0.65, movedAt: () => new Date(now + 2000).toISOString() }).path.read?.done).toBe(true);
 });
 
 test("a finish that waits for the Mac closes the iPhone's step that day and is no reading there after, until he reads on in it", () => {

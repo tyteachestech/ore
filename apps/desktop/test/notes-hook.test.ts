@@ -40,8 +40,13 @@ let outside: string | null = null;
       return { text: disk[id!], dir: `/lib/${id}`, merged: true };
     }
     if (set?.startsWith("--set=")) disk[id!] = set.slice(6);
+    if (set?.startsWith("--append=") && outside !== null) {
+      disk[id!] += outside;
+      outside = null;
+    }
+    const was = disk[id!];
     if (set?.startsWith("--append=") && !disk[id!]!.includes(set.slice("--append=".length))) disk[id!] += `\n\n## ${args[3]!.slice("--heading=".length)}\n\n${set.slice("--append=".length)}`;
-    return { text: disk[id!], dir: `/lib/${id}`, merged: false };
+    return { text: disk[id!], dir: `/lib/${id}`, merged: false, ...(set?.startsWith("--append=") && { added: disk[id!] !== was }) };
   },
 };
 
@@ -438,7 +443,10 @@ test("an answer's line says whether it put itself in the note: one he already ha
   const put: boolean[] = [];
   await act(async () => void put.push(await notes.append("- Wait.", "Part", undefined, true)));
   await act(async () => void put.push(await notes.append("- Ask.", "Part", undefined, true)));
-  expect(put).toEqual([false, true]);
+  // One a sync brings as this is on its way is his too.
+  outside = "\n- Synced.";
+  await act(async () => void put.push(await notes.append("- Synced.", "Part", undefined, true)));
+  expect(put).toEqual([false, true, false]);
   await act(async () => root.unmount());
 });
 

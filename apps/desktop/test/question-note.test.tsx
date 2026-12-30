@@ -54,6 +54,12 @@ test("his answer goes into a note with no heading, signed with the sources of it
   expect(slot.querySelector(".desk-earned button")?.textContent).toBe("In your note");
   await show("short", "- FSRS", { status: "done", answers: [{ ts: "2029-10-05T00:00:00Z", text: "FSRS" }] });
   expect(slot.querySelector(".desk-earned button")?.textContent).toBe("In your note");
+  // Its sources after it, a year in one's name or not; and it is found in the part that has it, not one with a longer word.
+  const short = { status: "done", answers: [{ ts: "2029-10-05T00:00:00Z", text: "Wait" }] };
+  await show("cited", "## Lead\n\nKeep them waiting.\n\n## Asking\n\n- Wait ([Scheduling (2026)](ore:item/x), [GitLab](ore:item/gitlab))", short);
+  expect(slot.querySelector(".desk-earned button")?.textContent).toBe("In your note, under Asking");
+  await show("longer", "- Wait for him", short);
+  expect(slot.querySelector(".desk-put .settings-btn")).toBeTruthy();
   await show("out", "Wait.", done);
   await act(async () => slot.querySelector<HTMLButtonElement>(".desk-put .settings-btn")!.click());
   expect(put).toEqual([[`- ${answer}`, undefined, undefined]]);
