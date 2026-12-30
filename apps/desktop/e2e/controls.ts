@@ -422,7 +422,7 @@ export function sweep(phone: boolean) {
   // A press whose call is still out two seconds on (the rule is a second; two keeps a slow CI machine's ordinary
   // calls out of it), with nothing in view that says so: a toast, a working line, a bar, a busy or a switched-off control.
   // A toast counts only while it is a long step's (its Spinner): a done one's words are no wait.
-  const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .waiting';
+  const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .waiting, [aria-label="Stop the reply"]'; // the last: a reply's words come in place of its dots
   // The commands that can take long (the AI, the network, work on the Mac): apps/desktop/test/waits.test.ts's SLOW and
   // feed, less the waits that list marks background (`models`) and `dig`, whose read and slow ask can't be told apart
   // from here (its ask's status is checked there). A write that is quick in use but held by a journey is not a wait.
