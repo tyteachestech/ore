@@ -432,3 +432,41 @@ test("a use written up on the iPhone gets the mole's line when its try is opened
     await said.close();
   }
 });
+
+test("a plan's moment says When away from its label, unless it opens with a time of its own", async () => {
+  const { whenSaid } = await import("../src/Forge");
+  expect(["he starts whining", "When I pitch", "on Tuesdays", "Ifeoma calls", " ", undefined].map(whenSaid)).toEqual(["When he starts whining", "When I pitch", "On Tuesdays", "When Ifeoma calls", undefined, undefined]);
+});
+
+test("Next time I'll keeps the When of a plan written in one line", async () => {
+  const { nextPlan } = await import("../src/Forge");
+  const t = { note: "When he whines at the door, I'll ask for the lorry" } as never;
+  expect(nextPlan(t, "crouch down first")).toBe("When he whines at the door, I'll crouch down first");
+  expect(nextPlan(t, "I’ll crouch down first")).toBe("When he whines at the door, I'll crouch down first");
+  expect(nextPlan(t, "When he is hungry, I'll feed him")).toBe("When he is hungry, I'll feed him");
+  expect(nextPlan(t, " ")).toBe("");
+  expect(nextPlan({ note: "ask for the lorry", when: "he whines" } as never, "crouch")).toBe("crouch");
+});
+
+test("in Review, going on saves what he wrote about the use, once, and a save that fails keeps him and his words there", async () => {
+  const { Did, drafts } = await import("../src/Forge");
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const saved: unknown[][] = [];
+  let closed = 0, ok = false;
+  await act(async () => root.render(<TooltipProvider><Did keeps t={{ id: "go-on", status: "open", note: "Ask" } as never} skip="Start review" onward="Start review" onSave={async (...a) => (saved.push(a), ok)} onClose={() => void closed++} /></TooltipProvider>));
+  const go = () => act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Start review")!.click());
+  const box = at.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(box, "He stopped at once");
+    box.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  await go();
+  expect([saved, closed, drafts.get("go-on")]).toEqual([[["He stopped at once", false, undefined]], 0, "He stopped at once"]);
+  ok = true;
+  await go();
+  expect([saved.length, closed, drafts.get("go-on")]).toEqual([2, 1, undefined]);
+  await act(async () => root.unmount());
+  at.remove();
+});

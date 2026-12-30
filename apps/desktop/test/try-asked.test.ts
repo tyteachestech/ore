@@ -1,6 +1,6 @@
 import { beforeEach, expect, setSystemTime, test } from "bun:test";
 import { dropAhead } from "../src/ahead";
-import { askable, askedToday, checkIn, markAsked, markPlanAsked, planToSay, plansAhead, plansFor, resting, REST_DAYS } from "../src/try-asked";
+import { askable, askedToday, checkIn, firstAsked, markAsked, markPlanAsked, planToSay, plansAhead, plansFor, resting, REST_DAYS } from "../src/try-asked";
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -74,4 +74,14 @@ test("the check-in uses the plans the picker asked for, and asks for them itself
     dropAhead();
     g.window = window;
   }
+});
+
+test("the plan on today's path is the one asked about; without it, the one left alone longest", () => {
+  const t = (id: string, ts: string) => ({ id, ts, note: "Ask first" }) as never;
+  const plans = [t("new", "2026-12-20"), t("old", "2026-12-01"), t("mid", "2026-12-10")];
+  expect(firstAsked(plans)?.id).toBe("old");
+  store.set("ore.path", JSON.stringify({ day: new Date().toLocaleDateString("sv"), plan: "new" }));
+  expect([firstAsked(plans)?.id, planToSay(plans)?.id]).toEqual(["new", "new"]);
+  store.set("ore.path", JSON.stringify({ day: "2000-01-01", plan: "new" }));
+  expect(firstAsked(plans)?.id).toBe("old");
 });

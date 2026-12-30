@@ -4,7 +4,7 @@ import { markHabit } from "../try-progress";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { askDig, DigPopup, digResult, useDigAsked } from "../Dig";
 import { Formulas } from "../ExerciseText";
-import { Did, planOf, TryLine, type Tries } from "../Forge";
+import { Did, planOf, TryLine, whenSaid, type Tries } from "../Forge";
 import type { useNotes } from "../Notes";
 import { ore, type Item, type PartRecall as Recalled, type Skill, type Try } from "../ore";
 import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "../PartRecall";
@@ -171,7 +171,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
         <section className="part-recall ten-try" aria-labelledby="part-recall-title">
           <p className="eyebrow">{tenStep(ten, "try")} · Your try</p>
           <h2 id="part-recall-title"><TryLine t={nowTry} /></h2>
-          {nowTry.when && <p className="quiet">{nowTry.when}</p>}
+          {nowTry.when && <p className="quiet">{whenSaid(nowTry.when)}</p>}
           {!nowTry.point && planOf(nowTry) && <p className="quiet">“<Formulas text={passageText(nowTry.exact, true)} />”</p>}
           <p className="part-ask">Did it come up?</p>
           <Did

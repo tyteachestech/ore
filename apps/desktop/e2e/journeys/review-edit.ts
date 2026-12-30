@@ -391,12 +391,12 @@ journey("review: the end asks for the plan he is on from memory, Enter shows the
     await page.locator(".side-item").first().waitFor();
     await toEnd();
     const plan = page.locator(".end-plan");
-    await plan.filter({ hasText: "What’s your plan for Habits?" }).waitFor();
+    await plan.filter({ hasText: "When I lock up at night, what’s your plan?" }).waitFor();
     if ((await plan.innerText()).includes("Shoes by the door")) throw new Error("the plan he should say from memory is on screen");
     await until("the field has the keys", () => plan.locator("textarea").evaluate((el) => el === document.activeElement));
     await page.keyboard.type("Put my shoes out at night");
     await page.keyboard.press("Enter");
-    await plan.filter({ hasText: "I lock up at night" }).filter({ hasText: "Shoes by the door" }).filter({ hasText: "Put my shoes out at night" }).waitFor();
+    await plan.filter({ hasText: "Shoes by the door" }).filter({ hasText: "Put my shoes out at night" }).waitFor();
     await page.keyboard.press("Enter");
     await page.locator(".review").waitFor({ state: "detached" });
     await toEnd();

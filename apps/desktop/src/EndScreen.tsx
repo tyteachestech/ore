@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AheadLine } from "./DayLine";
 import { endMood, endSays, endVoice, sessionLine, recallLine, weeksAgo } from "./end-says";
 import { ExerciseText } from "./ExerciseText";
-import { bare, planOf, Stone, usesOf } from "./Forge";
+import { planOf, Stone, usesOf, whenSaid } from "./Forge";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
 import { waiting } from "./Home";
@@ -43,7 +43,7 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
   );
 }
 
-/** The plan he is on, said from memory, then beside the real one (D476). He compares them himself:
+/** The plan he is on, said from memory from its When (the cue that says which plan, and that must bring it back), then beside the real one (D476). He compares them himself:
  *  nothing is graded or kept. An empty ↵ is Done, so skipping it is the press that ends any session. */
 function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone: () => void; onShown: () => void }) {
   const [v, setV] = useState("");
@@ -61,10 +61,10 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone:
   const show = () => (setShown(true), onShown());
   return (
     <section className="end-plan" aria-label="Your plan, from memory">
-      <p ref={ask} className="end-plan-ask" data-color={skill?.color}><Stone uses={usesOf(t)} size={16} /> <span>What’s your plan{skill && <> for <SkillSaid skill={skill} /></>}? Say it from memory.</span></p>
+      <p ref={ask} className="end-plan-ask" data-color={skill?.color}><Stone uses={usesOf(t)} size={16} /> <span>{t.when ? <>{whenSaid(t.when)}, what’s your plan?</> : <>What’s your plan{skill && <> for <SkillSaid skill={skill} /></>}?</>} Say it from memory.</span></p>
       {!shown ? (
         <>
-          <Grow className="field" aria-label="Your plan, from memory" placeholder={t.when ? "When…, I’ll…" : "I’ll…"} value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}
+          <Grow className="field" aria-label="Your plan, from memory" placeholder="I’ll…" value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}
             onKeyDown={(e) => {
               keepKeysIn(e);
               if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -76,7 +76,6 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone:
       ) : (
         <dl ref={real}>
           {v.trim() && <><dt>You said</dt><dd>{v.trim()}</dd></>}
-          {t.when && <><dt>When</dt><dd data-plan>{bare(t.when, "When")}</dd></>}
           <dt>I’ll</dt><dd data-plan>{planOf(t)}</dd>
         </dl>
       )}

@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { askAhead, orAhead } from "./ahead";
 import { planOf } from "./Forge";
+import { loadPath } from "./home-path";
+import type { ReviewSettings } from "../../../packages/cli/src/answers";
 import { ore, type Try } from "./ore";
 import { pickArgs } from "./review-session";
 import { kept, load, save, useLibraryChanges } from "./util";
@@ -52,13 +54,15 @@ export function markAsked(id: string) {
 /** Worth asking about now: not asked today, and not just written up. */
 export const askable = (t: Pick<Try, "id" | "uses" | "done_at">, now = Date.now()) => !askedToday(t.id) && !resting(t, now);
 
-/** Whether Ore may ask about his plans at all: Settings › Review › Ask if a plan came up. No until it is read. */
+/** Whether Ore may ask about his plans at all: Settings › Review › Ask about your plans. No if it can't be read. */
+export const asksPlans = () => ore<{ review: ReviewSettings }>("settings").then((d) => d?.review?.ask_plans !== false, () => false);
+/** The same for a screen: no until it is read. */
 export function useAsksPlans(): boolean {
   const [enabled, setEnabled] = useState(false);
   const changes = useLibraryChanges();
   useEffect(() => {
     let live = true;
-    void ore<{ review: import("../../../packages/cli/src/answers").ReviewSettings }>("settings").then(d => { if (live) setEnabled(d?.review?.ask_plans !== false); }, () => {});
+    void asksPlans().then((yes) => { if (live) setEnabled(yes); });
     return () => { live = false; };
   }, [changes]);
   return enabled;
@@ -73,10 +77,15 @@ export function useAskable(t: Pick<Try, "id" | "uses" | "done_at"> | undefined):
 /** Tries whose plan the end of a review asked for from memory, said or skipped, for as long as each then rests. */
 const planAsked = kept<true>("ore.try-plan-asked", REST_DAYS * 86_400_000);
 export const markPlanAsked = (id: string) => planAsked.set(id, true);
-/** The one to ask for now (D476): new, or not used for REST_DAYS. First the one the check-in would
- *  ask about, so a session that began on a try ends on it. */
+/** The plan to ask about first, one rule for every place that asks: the one on today's path, so Home and Review speak of the
+ *  same plan, then the one he has left alone longest. */
+export const firstAsked = (tries: Try[]): Try | undefined => {
+  const todays = loadPath(dayOf(Date.now())).plan;
+  return tries.find((t) => t.id === todays) ?? [...tries].sort((a, b) => a.ts.localeCompare(b.ts))[0];
+};
+/** The one to ask for now (D476): new, or not used for REST_DAYS. */
 export const planToSay = (tries: Try[]): Try | undefined =>
-  tries.filter((t) => planOf(t) && !resting(t) && !planAsked.get(t.id)).sort((a, b) => a.ts.localeCompare(b.ts))[0];
+  firstAsked(tries.filter((t) => planOf(t) && !resting(t) && !planAsked.get(t.id)));
 
 /** Review's check-in comes once a day (D324). */
 const CHECKED_IN = "ore.try-checkin";

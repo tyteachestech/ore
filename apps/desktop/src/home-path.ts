@@ -1,7 +1,7 @@
 import { localDay } from "../../../packages/core/src/ids";
 import { planOf } from "./Forge";
 import type { Item, Question, Skill, Try } from "./ore";
-import { load, save } from "./util";
+import { kept, load, save } from "./util";
 
 // Today's path on Home: after the review, one thing to read, one question to settle and one plan to use. They are
 // chosen once a day and kept, so a step he has done stands closed until tomorrow and nothing takes its place. Only the
@@ -70,32 +70,61 @@ export const lengthOf = (item: Pick<Item, "words" | "type" | "video">) => (item.
 /** From where a source counts as nearly read: a few minutes end it, so it goes first. */
 const NEARLY = 0.7;
 
+/** The words of an exercise Home opens on: a long case is cut off there before it asks anything, so only what it asks
+ *  shows. Whole when it is short, or when a cut could split a formula or code. */
+export function asking(question: string): string {
+  if (question.length <= 150 || /[$`]/.test(question)) return question;
+  const said = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment(question.trim())].map((s) => s.segment.trim()).filter(Boolean);
+  const at = said.findLastIndex((s) => /\?["”’')]*$/.test(s));
+  return at < 0 ? question : said.slice(at).join(" ");
+}
+
+/** From where a source stands at its end, and only Finish is left. */
+export const AT_END = 0.98;
+
+/** On the iPhone a finish whose quiz waits for the Mac leaves the source unfinished, with nothing more to do in it there
+ *  (D78.3): when he left it so, by source. */
+const forMac = kept<string>("ore.quiz-on-mac", 90 * 86_400_000);
+export const leftForMac = (id: string) => void forMac.set(id, new Date().toISOString());
+export const leftAt = (id: string) => forMac.get(id) ?? "";
+
 /** Today's steps, and what to keep of the choice. `reading`: what he is reading, newest first. `ready`: his questions
  *  and plans are read; until then only what was already chosen shows, so nothing swaps under him. `movedAt`: when he
- *  last read on in a source, as an ISO time. */
-export function todaysPath({ items, reading, skills, questions, tries, kept, readTo, movedAt, ready, now = Date.now() }: {
-  items: Item[]; reading: Item[]; skills: Skill[]; questions: Question[]; tries: Try[]; kept: Kept; readTo: (id: string) => number; movedAt: (id: string) => string; ready: boolean; now?: number;
+ *  last read on in a source, as an ISO time. `leftAt`: when he last left one for the Mac's quiz. */
+export function todaysPath({ items, reading, skills, questions, tries, kept, readTo, movedAt, leftAt = () => "", ready, now = Date.now() }: {
+  items: Item[]; reading: Item[]; skills: Skill[]; questions: Question[]; tries: Try[]; kept: Kept; readTo: (id: string) => number; movedAt: (id: string) => string; leftAt?: (id: string) => string; ready: boolean; now?: number;
 }): { path: Path; kept: Kept } {
   const today = (ts?: string) => !!ts && localDay(ts) === kept.day;
+  // What he did on another day, heard of only now from his other device, is no step of today's.
+  const before = (ts?: string) => !!ts && !today(ts);
   const next: Kept = { day: kept.day };
   const path: Path = {};
 
-  const settled = (q: Question) => q.status === "done" || q.answers.some((a) => today(a.ts));
-  const was = questions.find((q) => q.id === kept.ask);
+  const pieceToday = (q: Question) => q.answers.some((a) => today(a.ts));
+  const settled = (q: Question) => q.status === "done" || pieceToday(q);
+  const was = questions.find((q) => q.id === kept.ask && !(q.status === "done" && before(q.ts) && !pieceToday(q)));
   const wasSkill = was && skillOf(was, items, skills);
   const ask = was && wasSkill ? { q: was, skill: wasSkill } : ready ? questionToSettle(questions.filter((q) => !settled(q)), items, skills, now) : undefined;
 
   const may = (i: Item) => !!ask && ask.q.matches.some((m) => m.item === i.id) && !ask.q.answers.some((a) => a.item === i.id);
-  const waits = (i: Item) => i.status !== "done" && !i.archived_at;
+  // Left for the Mac's quiz, and not read on in since.
+  const left = (i: Item) => (i.status !== "done" && leftAt(i.id) >= movedAt(i.id) ? leftAt(i.id) : "");
+  const over = (i: Item) => (i.status === "done" ? before(i.finished_at) : before(left(i)));
+  const waits = (i: Item) => i.status !== "done" && !i.archived_at && !left(i);
   const open = reading.filter(waits);
   const from = kept.from ?? Object.fromEntries(items.filter((i) => waits(i) && readTo(i.id) > 0).map((i) => [i.id, readTo(i.id)]));
-  const read = (i: Item) => i.status === "done" || (readTo(i.id) - (from[i.id] ?? 0)) * lengthOf(i) >= SITTING_MIN;
-  const chosen = items.find((i) => i.id === kept.read && !i.archived_at);
+  const read = (i: Item) => {
+    const at = readTo(i.id), start = from[i.id] ?? 0;
+    return i.status === "done" || today(left(i)) || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= AT_END && start < AT_END);
+  };
+  const chosen = items.find((i) => i.id === kept.read && !i.archived_at && !over(i));
+  const finished = items.filter((i) => i.status === "done" && !i.archived_at && today(i.finished_at)).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0];
   // Opened only to check something is not read on in, and a reading he has done stays. One he read to its end counts too.
   const instead = chosen && !read(chosen)
-    ? items.filter((i) => !i.archived_at && !i.preview && movedAt(i.id) > (kept.at ?? "")).sort((a, b) => movedAt(b.id).localeCompare(movedAt(a.id)))[0] : undefined;
+    ? finished ?? items.filter((i) => !i.archived_at && !i.preview && !over(i) && movedAt(i.id) > (kept.at ?? "")).sort((a, b) => movedAt(b.id).localeCompare(movedAt(a.id)))[0] : undefined;
+  const begun = (i: Item) => i.status === "reading" || readTo(i.id) > 0;
   const item = instead ?? chosen
-    ?? (ready ? open.find(may) ?? open.find((i) => i.status === "reading" && readTo(i.id) >= NEARLY) ?? open[0] ?? items.find((i) => waits(i) && may(i)) : undefined);
+    ?? (ready ? finished ?? open.find(may) ?? open.find((i) => i.status === "reading" && readTo(i.id) >= NEARLY) ?? open.find(begun) ?? open[0] ?? items.find((i) => waits(i) && may(i)) : undefined);
   if (item) {
     const same = item.id === kept.read;
     path.read = { item, done: read(item) };
@@ -106,11 +135,14 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
     next.ask = ask.q.id;
   }
 
-  const used = (t: Try) => t.status === "done" || (t.uses ?? []).some((u) => today(u.ts));
-  const plan = tries.find((t) => t.id === kept.plan) ?? (ready ? tryInPlay(tries.filter((t) => !used(t)), skills) : undefined);
+  const useToday = (t: Try) => t.uses?.findLast((u) => today(u.ts));
+  const used = (t: Try) => t.status === "done" || !!useToday(t);
+  const plan = tries.find((t) => t.id === kept.plan && !(t.status === "done" && before(t.done_at))) ?? (ready ? tryInPlay(tries.filter((t) => !used(t)), skills) : undefined);
   const skill = plan && skillFor(plan, items, skills);
   if (plan && skill) {
-    path.plan = { t: plan, skill, done: used(plan) };
+    // A use can leave him with another plan, which is tomorrow's: the closed step says the one he used.
+    const use = plan.status === "open" ? useToday(plan) : undefined;
+    path.plan = { t: use?.plan ? { ...plan, note: use.plan, when: use.when } : plan, skill, done: used(plan) };
     next.plan = plan.id;
   }
   return { path, kept: next };

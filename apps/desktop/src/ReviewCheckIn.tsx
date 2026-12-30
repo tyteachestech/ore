@@ -1,14 +1,13 @@
 import { TryMark } from "./skill/Marks";
 import { clearTryMoment } from "./TryMoment";
 import { canBecomeHabit, habitAsked, markHabit } from "./try-progress";
-import type { ReviewSettings } from "../../../packages/cli/src/answers";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
-import { amendUse, askMole, Did, planOf, TryLine, writeUse } from "./Forge";
+import { amendUse, askMole, Did, planOf, TryLine, whenSaid, writeUse } from "./Forge";
 import { ore, type Skill, type Try } from "./ore";
-import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
+import { askable, asksPlans, checkedIn, checkIn, firstAsked, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
 import { Formulas } from "./ExerciseText";
 import { passageText } from "./text";
@@ -17,8 +16,8 @@ import { useLate, Working } from "./Working";
 
 const dayOf = (ts: string | number) => new Date(ts).toLocaleDateString("sv");
 
-/** Before a full Review (D324), ask about the active plan he has left alone
- *  longest, once a day, leaving out one asked today or just written up (try-asked.ts). A slow or failed check must not trap him here. Start
+/** Before a full Review (D324), ask about the plan on today's path, else the
+ *  active one he has left alone longest, once a day, leaving out one asked today or just written up (try-asked.ts). A slow or failed check must not trap him here. Start
  *  the actual session only after he passes this point, with a fresh queue. */
 export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, children }: {
   pick: string[] | null;
@@ -42,11 +41,10 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, 
     // An immediately discarded mount (Strict Mode) starts no library read.
     queueMicrotask(async () => {
       if (!live) return;
-      const enabled = await ore<{ review: ReviewSettings }>("settings").then(d => d.review.ask_plans !== false, () => false);
-      const plans = enabled ? await plansFor(pick) : [];
+      const plans = await asksPlans() ? await plansFor(pick) : [];
       if (!live) return;
       const today = dayOf(Date.now());
-      setPlan(plans.filter(x => dayOf(x.ts) < today && askable(x)).sort((a, b) => a.ts.localeCompare(b.ts))[0] ?? null);
+      setPlan(firstAsked(plans.filter(x => dayOf(x.ts) < today && askable(x))) ?? null);
     });
     return () => { live = false; };
   }, [waiting, pick]);
@@ -147,7 +145,7 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; c
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
-    const ok = await change(notify, { message: "Changed “Ask if a plan came up”", kind: "quiet",
+    const ok = await change(notify, { message: "Ore won’t ask about your plans. Settings › Review turns it back on.", kind: "made",
       write: on => ore("goal", `--ask-plans=${!on}`) });
     saving.current = false;
     setBusy(false);
@@ -157,10 +155,10 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; c
     <div className="checkin" data-try={t.id} data-color={color}>
       <p className="checkin-ask"><TryMark t={t} size={20} />{used ? "How did it go?" : habit ? "Is this just how you work now?" : "Did it come up?"}</p>
       <h1 className="checkin-plan"><TryLine t={t} /></h1>
-      {t.when && <p className="checkin-when">{t.when}</p>}
+      {t.when && <p className="checkin-when">{whenSaid(t.when)}</p>}
       {!t.point && planOf(t) && <p className="checkin-when said">“<Formulas text={passageText(t.exact, true)} />”</p>}
       {busy && <Working label="Saving…" />}
-      {used ? <Did t={t} skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
+      {used ? <Did t={t} keeps skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
         <button className="pill-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
         <Hint text={<>{habit ? "Still practising" : "Not yet"} <kbd>Esc</kbd></>}><button className="settings-btn" onClick={habit ? pass : notYet}>{habit ? "Still practising" : "Not yet"}</button></Hint>
         <button className="quiz-ghost" disabled={busy} onClick={() => void disable()}>Don’t ask me these</button>

@@ -97,7 +97,7 @@ test("the end asks for the plan he is on from memory, shows the real one beside 
   g.localStorage = undefined;
   const { markPlanAsked } = await import("../src/try-asked");
   const s = await mount(saying([trying()], { skill: "ai", goal: "Explain it" }));
-  expect(text(s.body, ".end-plan-ask")).toContain("What’s your plan for Writing?");
+  expect(text(s.body, ".end-plan-ask")).toContain("When I open a call, what’s your plan?");
   expect(s.body.textContent).not.toContain("Ask what they need"); // from memory
   expect(s.q(".review-dig")).toBe(0); // one ask at a time
   expect(document.activeElement).toBe(inBox(s) as never);
@@ -106,7 +106,7 @@ test("the end asks for the plan he is on from memory, shows the real one beside 
     inBox(s).dispatchEvent(new w.Event("input", { bubbles: true }) as never);
   });
   await act(async () => void inBox(s).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as never));
-  expect([...s.body.querySelectorAll(".end-plan dd")].map((d) => d.textContent)).toEqual(["Ask first", "I open a call", "Ask what they need"]);
+  expect([...s.body.querySelectorAll(".end-plan dd")].map((d) => d.textContent)).toEqual(["Ask first", "Ask what they need"]);
   expect(document.activeElement?.className).toContain("quiz-go");
   await s.done();
   const again = await mount(saying([trying()]));

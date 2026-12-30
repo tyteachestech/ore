@@ -381,6 +381,21 @@ export const nexts = kept<string>("ore.try-next-drafts", 30 * 24 * 3600_000);
 /** A plan's line without the word its label already says ("When I…", "If they…"). */
 export const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
 
+/** A plan's moment where no label says When: "When he starts whining". One that opens with its own word for a time keeps it ("On Tuesdays"). */
+export const whenSaid = (when?: string): string | undefined => {
+  const said = when?.trim();
+  if (!said) return undefined;
+  return /^(when|whenever|if|before|after|at|on|in|during|every|each|once|while|as|next|by|until)\b/i.test(said) ? said[0]!.toUpperCase() + said.slice(1) : `When ${said}`;
+};
+
+/** His next plan as it is saved: one written in a line ("When he whines, I'll…") keeps its When, as "Next time I'll" asks
+ *  only for the rest. */
+export const nextPlan = (t: Try, said: string): string => {
+  const next = said.trim();
+  const lead = !t.when && /^when\b.+?,?\s+I(?:[’']ll| will)\s+/is.exec(planOf(t))?.[0];
+  return next && lead && !/^when\b/i.test(next) ? lead + next.replace(/^I(?:[’']ll| will)\s+/i, "") : next;
+};
+
 /** What the mole says back on a use: him thinking, then his line; nothing when he has none. */
 export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boolean; spoke: boolean }) =>
   text ? (
@@ -397,14 +412,14 @@ export const keepField = (e: { preventDefault: () => void }) => e.preventDefault
  *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
  *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
  *  closes and keeps both drafts. */
-export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t: Try; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
+export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps }: { t: Try; /** Going on saves what he wrote, for a use that is already saved ("Start review"). */ keeps?: boolean; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
   /** Saved: the plan from here on, over what the mole says back. */
   const [saved, setSaved] = useState<string | null>(null);
   // ⌘Z puts his two answers back in their fields, and ⇧⌘Z saves them again. Words he changed in between stay.
   const told = useRef<{ use: string; v: string; next: string; plan: string } | null>(null);
-  const planned = next.trim() && next.trim() !== (t.note ?? "") ? next.trim() : undefined;
+  const planned = next.trim() && nextPlan(t, next) !== (t.note ?? "") ? nextPlan(t, next) : undefined;
   useEffect(() => {
     const heard = (which: string, stands: boolean) => {
       const was = told.current;
@@ -426,7 +441,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t:
   // Announce and dim both actions while the write is out. Keep focus on the one he pressed if it fails.
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
-  const save = (mine: boolean) => {
+  const save = (mine: boolean, goOn = false) => {
     if (saving.current) return;
     saving.current = true;
     told.current = null;
@@ -440,13 +455,14 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t:
       if (!mine) nexts.delete(t.id); // a tool has no next plan: the words wait for "Try it again"
       if (!field.current) return;
       // The mole answers words, and only the Mac's AI writes his line.
-      if (text && !mine && !PHONE) {
-        told.current = { use: keyOf(t.id, text, planned), v, next, plan: next.trim() || planOf(t) };
+      if (text && !mine && !PHONE && !goOn) {
+        told.current = { use: keyOf(t.id, text, planned), v, next, plan: planned ?? planOf(t) };
         setSaved(told.current.plan);
       }
       else onClose();
     });
   };
+  const leave = () => (keeps && (v.trim() || planned) ? save(false, true) : onClose());
   if (saved !== null) return <Told t={t} plan={saved} onward={onward} onClose={onClose} onEscape={onEscape} />;
   // A thing done once can end here too, and what he wrote last time is in front of him (D465).
   const last = t.uses?.findLast((u) => u.reflection)?.reflection;
@@ -458,7 +474,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t:
       if (!e.repeat) enter();
     } else if (e.key === "Escape") {
       e.preventDefault();
-      (onEscape ?? onClose)();
+      (onEscape ?? leave)();
     }
   };
   return (
@@ -485,7 +501,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t:
           <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>Part of how I work</button>
         </Hint>
         <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
-          <button className="settings-btn" onClick={onSkip ?? onClose}>{skip}</button>
+          <button className="settings-btn" aria-disabled={(keeps && pending) || undefined} onClick={onSkip ?? leave}>{skip}</button>
         </Hint>
       </div>
     </div>

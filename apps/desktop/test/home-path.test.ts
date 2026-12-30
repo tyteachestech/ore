@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { todaysPath } from "../src/home-path";
+import { asking, todaysPath } from "../src/home-path";
 import type { Item, Question, Skill, Try } from "../src/ore";
 
 const now = Date.parse("2026-12-29T15:00:00"), day = "2026-12-29", today = new Date(now).toISOString();
@@ -77,4 +77,58 @@ test("a step whose source, question or plan is gone gets another; before they ar
   expect([path.read?.item.id, path.ask?.q.id, path.plan?.t.id]).toEqual(["b", "q", "t"]);
   const early = run({ kept, ready: false }).path;
   expect([early.read?.item.id, early.ask, early.plan]).toEqual(["a", undefined, undefined]);
+});
+
+const yesterday = new Date(now - 86_400_000).toISOString();
+test("a source he finished today is today's reading, whichever it is and whenever the path is chosen", () => {
+  const items = [a, { ...b, status: "done", finished_at: today } as Item, c], reading = [a];
+  expect(run({ items, reading }).path.read).toMatchObject({ item: { id: "b" }, done: true });
+  expect(run({ items, reading, kept: { day, read: "a", from: {}, at: yesterday } }).path.read).toMatchObject({ item: { id: "b" }, done: true });
+  // One finished before today leaves the day's reading open.
+  expect(run({ items: [a, { ...b, status: "done", finished_at: yesterday } as Item], reading }).path.read).toMatchObject({ item: { id: "a" }, done: false });
+});
+
+test("a short source read to its end today closes the step; one that stood at its end this morning does not", () => {
+  const { kept } = run({ readTo: () => 0.7 });
+  expect(run({ kept, readTo: () => 0.97 }).path.read?.done).toBe(false);
+  expect(run({ kept, readTo: () => 0.98 }).path.read?.done).toBe(true);
+  const end = run({ readTo: () => 0.99 });
+  expect(run({ kept: end.kept, readTo: () => 1 }).path.read?.done).toBe(false);
+});
+
+test("a finish that waits for the Mac closes the iPhone's step that day and is no reading there after, until he reads on in it", () => {
+  const { kept } = run({ readTo: () => 0.99 });
+  const waits = (at: string, moved = "") => ({ readTo: () => 0.99, leftAt: (id: string) => (id === "a" ? at : ""), movedAt: (id: string) => (id === "a" ? moved : "") });
+  expect(run({ kept, ...waits(today) }).path.read).toMatchObject({ item: { id: "a" }, done: true });
+  expect(run(waits(yesterday, yesterday)).path.read?.item.id).toBe("b");
+  expect(run({ kept: { ...kept, read: "a" }, ...waits(yesterday, yesterday) }).path.read?.item.id).toBe("b");
+  expect(run(waits(yesterday, today)).path.read?.item.id).toBe("a");
+});
+
+test("what was done before today never opens the day ticked, though it was chosen before the other device said so", () => {
+  const kept = { day, read: "a", from: {}, at: today, ask: "q1", plan: "t1" };
+  const { path } = run({
+    kept, reading: [b], items: [{ ...a, status: "done", finished_at: yesterday } as Item, b],
+    questions: [ask("q1", { item: "b", status: "done", answers: [{ ts: yesterday, text: "So" }] }), ask("q2", { item: "b" })],
+    tries: [plan("t1", { status: "done", done_at: yesterday }), plan("t2", { item: "b" })],
+  });
+  expect([path.read?.item.id, path.ask?.q.id, path.plan?.t.id]).toEqual(["b", "q2", "t2"]);
+});
+
+test("a plan used today says the plan he used, not the one it left him with", () => {
+  const next = plan("t1", { note: "Wait longer", when: "at noon", uses: [{ ts: today, plan: "Wait", when: "at ten" }] });
+  expect(run({ kept: { day, plan: "t1" }, tries: [next] }).path.plan).toMatchObject({ t: { id: "t1", note: "Wait", when: "at ten" }, done: true });
+});
+
+test("the source he is in the middle of comes before one he has just added and never opened", () => {
+  expect(run({ reading: [c, a, b] }).path.read?.item.id).toBe("a");
+  expect(run({ reading: [c] }).path.read?.item.id).toBe("c");
+});
+
+test("Home opens on what a long case asks, not on its first lines", () => {
+  const asks = "Which part of this plan would GitLab's handbook call a mistake, and why?";
+  const long = `A support lead plans: "I'll meet Noor every week and let her set the agenda. But when she brings up moving into data work, I'll change the subject." ${asks}`;
+  expect(asking(long)).toBe(asks);
+  expect(asking(`${long} Answer in two lines.`)).toBe(`${asks} Answer in two lines.`);
+  for (const whole of ["What is spacing? Say why.", `${long} It costs $5.`, long.replace("?", ".")]) expect(asking(whole)).toBe(whole);
 });

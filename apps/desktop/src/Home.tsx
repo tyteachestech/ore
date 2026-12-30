@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { useOpening, useOpenThings } from "./HomeNow";
-import { lengthOf, loadPath, savePath, todaysPath } from "./home-path";
-import { TryLine } from "./Forge";
+import { asking, AT_END, leftAt, lengthOf, loadPath, savePath, todaysPath } from "./home-path";
+import { TryLine, whenSaid } from "./Forge";
 import { Check, KeyPointOff } from "./icons";
 import { questionText } from "./Questions";
 import { QuestionMark, TryMark } from "./skill/Marks";
@@ -79,7 +79,7 @@ const movedAt = (id: string) => load(`ore.moved.${id}`) ?? "";
  *  its whole length, "22 min". At its end and not finished yet, that Finish waits. Nothing for a source with no text to count. */
 export function timeLeft(item: Pick<Item, "words" | "type" | "video">, at: number, fresh = false): string | null {
   if (!item.words) return null;
-  if (at >= 0.98) return "Ready to finish";
+  if (at >= AT_END) return "Ready to finish";
   const min = Math.max(1, Math.round(lengthOf(item) * (1 - Math.min(1, Math.max(0, at)))));
   const span = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
   return fresh ? span : `${span} left`;
@@ -280,7 +280,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   // Last time's skills will do: a read of them that fails never leaves him with nothing to read.
   const ready = !!open && itemsReady && (!skillsLoading || skills.length > 0);
   const { path, kept: keep } = todaysPath({
-    items, skills, kept, readTo, movedAt, now, questions: open?.questions ?? [], tries: open?.tries ?? [], ready,
+    items, skills, kept, readTo, movedAt, leftAt, now, questions: open?.questions ?? [], tries: open?.tries ?? [], ready,
     // An archived skill's sources wait off Home too (D173).
     reading: continueReading(items, now).filter((i) => !archivedOnly(i.skills, skills)),
   });
@@ -378,8 +378,10 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const opening = useLate(waitingForToday, 300);
   const elapsed = today ? minutesText(today.active_ms, today.counts ? today.goal_ms : 0) : "";
   const message = today && !(empty && today.due === 0) ? subline(today, empty, !!read) : "";
+  // Before his first exercise there is nothing to recall, and a tick there would say he had done something.
+  const recall = !!today && !empty && (!!today.exercises || !!today.active_ms || !!today.due || (itemsReady && !path.read && !!items.length));
   const steps = [
-    ...(today && !empty ? [{ kind: "review" as const, done: reviewed }] : []),
+    ...(recall ? [{ kind: "review" as const, done: reviewed }] : []),
     ...(path.read && (today || error) ? [{ kind: "read" as const, done: path.read.done }] : []),
     ...(path.ask && (today || error) ? [{ kind: "ask" as const, done: path.ask.done }] : []),
     ...(path.plan && (today || error) ? [{ kind: "plan" as const, done: path.plan.done }] : []),
@@ -428,7 +430,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
           the one button; a step he has done closes to a line, and the way on from it fills. */}
       {steps.length > 0 && (
       <section className="home-path" aria-label="Today" data-moved={!!moved || undefined}>
-        {today && !empty && (
+        {recall && today && (
           <div className="home-step" {...frame("review")} data-color={first && !reviewed ? firstSkill?.color : undefined}>
             {node(firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />, reviewed && today.counts)}
             <div className="home-text">
@@ -436,7 +438,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
               {reviewed ? (
                 <p className="home-title"><span>{message}</span></p>
               ) : first ? (
-                <button className="home-title home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`}><span><ExerciseText text={first.question} inline /></span></button>
+                <button className="home-title home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`}><span><ExerciseText text={asking(first.question)} inline /></span></button>
               ) : (
                 <p className={`home-title${waits ? " waits" : ""}`}>{waits ? "" : "Review"}</p>
               )}
@@ -489,7 +491,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
                     <button className="home-title home-open" onClick={() => onOpenSource(read.id)}><span>{doneWord(path.read!.done)}{read.title}</span></button>
                   )}
                   {!path.read!.done && <Sub what={read.course?.title ?? (read.author?.trim() || siteOf(read.url))} time={PHONE && leftText} />}
-                  {on === "read" && <div className="home-acts"><button className="pill-btn home-go" onClick={() => onOpenSource(read.id)}>{unopened(read) ? "Read" : "Keep reading"}</button></div>}
+                  {on === "read" && <div className="home-acts"><button className="pill-btn home-go" onClick={() => onOpenSource(read.id)}>{unopened(read) ? "Read" : at >= AT_END ? "Finish" : "Keep reading"}</button></div>}
                 </div>
                 {!PHONE && leftText}
                 {sourceMenu && <MoreButton label="Source actions" actions={() => actionsFor(read)} hoverOnly />}
@@ -516,7 +518,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
             {node(<TryMark t={path.plan.t} size={20} />, path.plan.done)}
             <div className="home-text">
               <button className="home-title home-open" onClick={goPlan}><span>{doneWord(path.plan.done)}<TryLine t={path.plan.t} /></span></button>
-              {!path.plan.done && <Sub what={path.plan.t.when || <SkillSaid skill={path.plan.skill} />} />}
+              {!path.plan.done && <Sub what={whenSaid(path.plan.t.when) || <SkillSaid skill={path.plan.skill} />} />}
               {on === "plan" && <div className="home-acts"><button className="pill-btn home-go" onClick={goPlan}>Open plan</button></div>}
             </div>
           </div>

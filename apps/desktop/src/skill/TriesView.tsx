@@ -2,7 +2,7 @@
 // change in place; under it, what happened the last time, and the line he takes from it into the next.
 import { useEffect, useRef, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
-import { AddTry, bare, drafts, keepField, MoleLine, planSettled, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
+import { AddTry, bare, drafts, keepField, MoleLine, planSettled, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, whenSaid, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { ArrowRight, Check, Plus } from "../icons";
@@ -58,7 +58,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
               <WithMenu key={x.id} actions={rowActions(x)} hold>
               <button className="desk-row" data-kind="try" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
                 <TryMark t={x} size={22} />
-                <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{x.when}</span>}</span>
+                <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{whenSaid(x.when)}</span>}</span>
               </button>
               </WithMenu>
             ))}
