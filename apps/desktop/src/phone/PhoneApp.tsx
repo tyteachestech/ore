@@ -81,7 +81,7 @@ const Pop = createContext<(done: () => void) => void>((done) => done());
  *  the way (or with a flick) and it slides off and goes back, otherwise it springs back. A screen
  *  with a second page (a source and its note, `.reader`) pages instead: from the right edge to the
  *  note, and from the left edge back to the source, each keeping its scroll. */
-function Screen({ onBack, onForward, stay, className, children, covered, locked }: { covered?: boolean; locked?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Tries back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
+function Screen({ onBack, onForward, stay, className, children, covered, locked, toTabs }: { toTabs?: boolean; covered?: boolean; locked?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Tries back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const edge = useRef<"left" | "right">("left");
   const strip = useRef<HTMLElement | null>(null);
@@ -109,9 +109,32 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked 
     // taken away: a ⌘Z during the slide took back the step before it (real-use round 9).
     void settleOpenNotes();
     const going = el && slide(el, `translateX(${dx}px)`, "translateX(100%)");
+    const below = under();
+    const tabs = toTabs && !locked && below?.matches(".phone-shell") ? below : null;
+    if (tabs) {
+      tabs.inert = false;
+      tabs.removeAttribute("aria-hidden");
+      tabs.querySelector<HTMLElement>(".phone-tabs [aria-current=page]")?.focus({ preventScroll: true });
+    }
     if (!el || !going) return done();
     leaving.current = true;
-    slide(under(), underAt(dx), "none");
+    slide(below, underAt(dx), "none");
+    if (tabs) {
+      // The exposed part of the tabs is live. Keep the moving surface over the rest,
+      // with its controls out of reach. Finish Back before the next action can open
+      // another source (or the same Settings), even if the slide hasn't landed yet.
+      el.setAttribute("aria-hidden", "true");
+      for (const child of el.children) if (child instanceof HTMLElement) child.inert = true;
+      const untilGone = new AbortController();
+      const finish = () => {
+        if (untilGone.signal.aborted) return;
+        untilGone.abort();
+        if (el.isConnected) flushSync(done);
+      };
+      for (const event of ["pointerdown", "keydown", "click"]) tabs.addEventListener(event, finish, { capture: true, signal: untilGone.signal });
+      going.finished.then(finish, finish);
+      return;
+    }
     // Held off screen until React takes it away; put back if it is still here (a close that was refused).
     el.style.transform = "translateX(100%)";
     const gone = () => {
@@ -120,10 +143,10 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked 
     };
     // A slide that was cut short still closes.
     going.finished.then(gone, gone);
-  }, []);
+  }, [toTabs, locked]);
   useHorizontalDrag(ref, {
     accept: (t) => {
-      if (locked) return false;
+      if (locked || leaving.current) return false;
       const pages = onForward ? ref.current?.querySelector<HTMLElement>(".reader") : null;
       const noting = !!pages?.classList.contains("noting");
       if (t.clientX <= 24) edge.current = "left";
@@ -1082,7 +1105,8 @@ function LibraryApp() {
   const sources = sourceActions(lists);
   /** Archive from the source's menu: back to the list at once, with Undo, as on the Mac. */
   const archive = (item: Item) => {
-    setOpenId(null);
+    // A swipe finishes after the row slides away. He may already be reading another source.
+    setOpenId((id) => id === item.id ? null : id);
     void sources.archive(item);
   };
   const restore = (item: Item) => void sources.restore(item);
@@ -1228,7 +1252,7 @@ function LibraryApp() {
         </Boundary>
       </Screen>
     ) : readerOpen ? (
-      <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} onForward={setNoting} stay={backTo.current.length > 0}>
+      <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} toTabs={!searched.current} onForward={setNoting} stay={backTo.current.length > 0}>
         {/* From the note, Back returns to the source, as the left-edge swipe does. */}
         <Back label={noting ? "Source" : "Back"} title={noting && side === "questions" ? "Collected" : undefined} stay={noting || backTo.current.length > 0} onClick={() => (noting ? setNoting(false) : backFromSource())} />
         <Boundary onBack={() => ((backTo.current = []), setOpenId(null))}>
@@ -1539,7 +1563,7 @@ function LibraryApp() {
         </div>
       </div>
       {child && (
-        <Screen className="phone-full phone-sublist" onBack={closeList} covered={pushed}>
+        <Screen className="phone-full phone-sublist" toTabs onBack={closeList} covered={pushed}>
           <Back label={TAB_NAMES[rootTab]} title={TAB_NAMES[child]} onClick={closeList}>
             {add}
             <button className="phone-icon" aria-label="Search" onClick={search}>
@@ -1563,7 +1587,7 @@ function LibraryApp() {
       )}
       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
-        <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
+        <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={viaForge}>
           <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
             <span className="phone-bar-tools" ref={setSkillBar} />
@@ -1639,7 +1663,7 @@ function LibraryApp() {
       )}
       {/* A course's lessons in order, pushed over the list its row was in; a lesson opens over it. */}
       {courseOf.length > 0 && (
-        <Screen className="phone-full" onBack={() => setCourse(null)}>
+        <Screen className="phone-full" toTabs onBack={() => setCourse(null)}>
           <Back label={skillOf?.name ?? TAB_NAMES[tab]} title={courseOf[0]!.course!.title} onClick={() => setCourse(null)} />
           <div className="phone-page">
             <SourceList title={courseOf[0]!.course!.title} items={courseOf} onOpen={open} row={row} flat />
@@ -1647,7 +1671,7 @@ function LibraryApp() {
         </Screen>
       )}
       {settings && (
-        <Screen className="phone-full" locked={switching} onBack={() => setSettings(false)}>
+        <Screen className="phone-full" toTabs locked={switching} onBack={() => setSettings(false)}>
           <Back label={TAB_NAMES[tab]} title="Settings" disabled={switching} onClick={() => setSettings(false)} />
           <PhoneSettings switching={switching} reload={tick} notify={notify} />
         </Screen>

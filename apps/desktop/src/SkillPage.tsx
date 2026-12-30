@@ -50,7 +50,7 @@ export type Props = {
   /** The Mac's: a cover dragged onto a sidebar skill. */
   drop?: SkillDrop;
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
-  search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
+  search: { value: string; set: (v: string, input?: InputEvent) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
   blocked: boolean;
   onOpen: (t: Omit<LinkTarget, "title">) => void;

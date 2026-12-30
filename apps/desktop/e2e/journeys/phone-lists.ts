@@ -873,6 +873,28 @@ const WATCH_PUSHES = `window.__pushes = []; new MutationObserver((all) => { for 
 
 const pushes = (page: Page) => page.evaluate(() => (window as unknown as { __pushes: boolean[] }).__pushes);
 
+journey("phone: Back hands focus and the first exposed tap to the tabs during the slide", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
+  await slid(page);
+  // Hold the slide with Sources exposed and Settings still over the right edge.
+  const point = await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>(".phone-back")!.click();
+    for (const el of document.querySelectorAll(".phone-full, .phone-shell")) {
+      for (const a of el.getAnimations()) {
+        a.pause();
+        a.currentTime = 80;
+      }
+    }
+    const r = document.querySelector(".phone-tabs button:nth-child(3)")!.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  if (!await page.locator(".phone-tabs [aria-current=page]:focus").count()) throw new Error("Back left focus off the tabs");
+  await page.touchscreen.tap(point.x, point.y);
+  await page.locator(".phone-full, .phone-shell").evaluateAll((els) => els.forEach((e) => e.getAnimations().forEach((a) => a.finish())));
+  await page.locator(".phone-full").waitFor({ state: "detached" });
+  if (await page.locator(".phone-tabs [aria-current=page]").innerText() !== "Sources") throw new Error("the first tap on Sources was lost");
+}, "phone");
+
 journey("phone: a screen he opens slides in from the right and Back slides it away; the one he left open is just there at launch (D331)", async (page) => {
   await readToday(page, AGENTS);
   await page.addInitScript(WATCH_PUSHES);
@@ -1158,6 +1180,24 @@ journey("phone: Sources narrows by kind and skill from Filter, each a tag under 
   await until("AI's source alone", async () => (await rows()) === 1 && (await page.locator(".phone-sources li").innerText()).includes(AGENTS));
   await tap(page, tags.first());
   await until("every source is back", async () => (await rows()) === all);
+}, "phone");
+
+journey("phone: a swipe finishing Archive leaves the source opened just above it in the Reader", async (page) => {
+  await phoneTab(page, "Sources");
+  const rows = page.locator(".phone-sources li button:has(.phone-lined)");
+  const archived = await rows.nth(1).locator(".phone-lined > span").innerText();
+  const first = (await rows.first().boundingBox())!;
+  const second = (await rows.nth(1).boundingBox())!;
+  const y = second.y + second.height / 2;
+  await swipe(page, [320, y], [80, y]);
+  await page.touchscreen.tap(195, first.y + first.height / 2);
+  await page.locator(".phone-source").waitFor();
+  await slid(page);
+  await tap(page, page.locator(".phone-source .phone-back"));
+  await page.locator(".phone-source").waitFor({ state: "detached" });
+  await rows.filter({ hasText: archived }).waitFor({ state: "detached" });
+  await page.keyboard.press("Meta+z");
+  await rows.filter({ hasText: archived }).waitFor();
 }, "phone");
 
 journey("phone: Select picks several sources and the bar at the foot archives them as one step, with one Undo (F494, D283)", async (page) => {

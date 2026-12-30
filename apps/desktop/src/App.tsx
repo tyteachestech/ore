@@ -1331,6 +1331,13 @@ export function App() {
    *  finds it), then sources whose text, highlights or note match (`ore search`), each with its line. */
   const filterRef = useRef<HTMLInputElement>(null);
   const q = query.trim();
+  const pasted = useRef<string | null>(null);
+  const searchSources = (value: string, input?: InputEvent) => {
+    const next = value.trim();
+    pasted.current = next !== q && input?.inputType === "insertFromPaste" && !input.isComposing ? next : null;
+    setQuery(value);
+    setCursor(null);
+  };
   /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
    *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
    *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
@@ -1357,6 +1364,8 @@ export function App() {
   const flushWanted = useRef(0);
   useEffect(() => {
     if (!q || !sourcesReady) return;
+    const paste = pasted.current === q;
+    pasted.current = null;
     let live = true;
     const t = setTimeout(() => {
       oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
@@ -1370,7 +1379,7 @@ export function App() {
         },
         (e) => live && setHits({ q, snip: new Map(), at: new Map(), error: errorText(e) }),
       );
-    }, 120);
+    }, paste ? 0 : 120);
     return () => {
       live = false;
       clearTimeout(t);
@@ -2324,10 +2333,7 @@ export function App() {
               placeholder={filters.length ? "" : "Search"}
               spellCheck={false}
               aria-label="Search sources"
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setCursor(null);
-              }}
+              onChange={(e) => searchSources(e.target.value, e.nativeEvent as InputEvent)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   e.preventDefault();
@@ -2531,7 +2537,7 @@ export function App() {
             shelf={items ? shelf : undefined}
             unread={!!listError}
             onReviewSkill={(short, first, straight) => startReview([skill], undefined, short, first, straight)}
-            search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
+            search={{ value: query, set: searchSources, keys: searchKeys }}
             targets={targets}
             blocked={overlay}
             onOpen={openLink}

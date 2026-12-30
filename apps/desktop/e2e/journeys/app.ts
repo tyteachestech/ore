@@ -792,6 +792,22 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
   await until("⌘Z takes that back too", async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === AGENTS));
 });
 
+journey("Reader: Source actions stays under the pointer as the sidebar slides shut", async (page) => {
+  await openSource(page, TESTING);
+  if (await page.locator(".mynotes").count()) {
+    await page.locator(".panel-toggle").first().click();
+    await page.locator(".morph-sheet").waitFor({ state: "detached" });
+  }
+  await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  const actions = page.locator('.reader-tools [aria-label="Source actions"]');
+  const box = (await actions.boundingBox())!;
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  await page.locator(".morph-sheet").waitFor();
+  const hit = await actions.evaluate((button, r) => button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)), box);
+  if (!hit) throw new Error("Source actions moved with the text while its right edge stayed put");
+  await page.keyboard.press("Escape");
+});
+
 journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D461)", async (page) => {
   // Long enough that no machine is slow enough to outlast it: only the next press or key ends a slide here.
   await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
