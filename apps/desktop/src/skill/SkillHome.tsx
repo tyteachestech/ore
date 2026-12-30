@@ -82,7 +82,7 @@ export type SkillHomeProps = {
   onRecall?: (i: number) => void;
   /** The empty note's: write what he already knows. */
   onWrite: () => void;
-  /** Every way to recall, on the Mac; the iPhone's floats over the page. */
+  /** Every way to recall: a part, the Dig, the ten minutes. */
   recallMenu?: ReactNode;
   onRename?: (item: Item, title: string) => Promise<boolean>;
   menus: { source: (i: Item) => MenuAction[]; try: (t: Try) => MenuAction[]; question: (q: Question) => MenuAction[] };

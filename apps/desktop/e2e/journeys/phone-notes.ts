@@ -172,7 +172,7 @@ journey("phone: a text add finishing after its sheet was closed leaves the next 
 journey("phone: text added, undone and added again says it is back from Archived, with Undo, as on the Mac (F555)", async (page) => {
   // Codex test of #519 (E3): the phone said only "Already here", with no Undo for bringing it back.
   const add = async (name = "Add a source") => {
-    await tap(page, page.getByRole("button", { name, exact: true }));
+    await tap(page, page.getByRole("button", { name, exact: true }).last()); // over a skill, the sheet's own
     await page.locator(".add-link .field").fill("Interleaving notes\n\nMix problem kinds in one sitting.");
     await page.locator(".add-link .field").press("Enter");
     await page.locator(".add-link").waitFor({ state: "detached" });
@@ -764,7 +764,7 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   await slid(page);
   await skillSheet(page, "Reading");
-  await tap(page, page.getByRole("button", { name: "Add a source to Learning", exact: true }));
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Add a source to Learning", exact: true }));
   await page.locator(".add-link .field").fill("https://example.com/articles/spacing-phone");
   await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".toast").filter({ hasText: "Added “Spacing on the phone” to Learning, back from Archived" }).waitFor();

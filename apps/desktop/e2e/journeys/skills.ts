@@ -1060,6 +1060,7 @@ journey("delete skill: with its note open and just edited, ⌘Z still puts the s
     await page.reload();
     const row = page.locator(".sidebar .side-item", { hasText: "Tended lately" }).first();
     await row.click();
+    await skillTab(page, "Note");
     const note = page.locator(".note-editor [contenteditable=true]").first();
     await until("the skill's note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
     await page.keyboard.type("Use exit tickets to decide what to teach next.");

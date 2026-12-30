@@ -73,6 +73,7 @@ journey("notes: a click on the empty space under a note puts the caret on a new 
 journey("notes: the selection bar's Turn into opens its list and turns the paragraph into a heading (WebKit)", async (page) => {
   // Codex UX sweep 15: the list's focus counted as leaving the note, so the bar and its list closed at once.
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   const pm = page.locator(".skill-note .ProseMirror");
   await pm.waitFor();
   await pm.click();
@@ -552,6 +553,7 @@ journey("Linked from: a linking skill renamed from the sidebar shows its new nam
   await ore(["notes", "--skill=habits", `--set=${was}\n\nSee [Learning](ore:skill/learning) for the plan${", and the day it starts".repeat(12)}.`]);
   try {
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await skillTab(page, "Note");
     const from = page.locator(".linked-from .backlink .from");
     const named = async (name: string) => (await from.allInnerTexts()).some((t) => t.startsWith(`${name} notes`));
     await from.filter({ hasText: /^Habits notes/ }).waitFor();
@@ -594,6 +596,7 @@ journey("skill note: coming back to a long note puts it where he left it", async
   await page.waitForTimeout(100);
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   await page.getByText("Line 80 of a long note.").waitFor();
   await until("the note is where he left it", async () => Math.abs((await col.evaluate((el) => el.scrollTop)) - 900) <= 1);
   await ore(["notes", "--skill=learning", `--set=${was}`]);

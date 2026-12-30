@@ -824,15 +824,18 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await note.evaluate((e) => { e.scrollTop = 600; e.dispatchEvent(new Event("scroll")); });
   await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.locator(".phone-skill .sh-ask").waitFor();
+  await tap(page, page.locator(".phone-full .phone-back").first());
   await note.waitFor({ state: "detached" });
   await tap(page, learning);
+  await phoneNote(page);
   await until("it opens where he was", () => note.evaluate((e) => e.scrollTop > 500));
-  await note.evaluate((e) => (e.scrollTop = 0));
+  await tap(page, page.locator(".phone-full .phone-back").first());
   // The Dig, from the skill's goal (the seed sets none: he writes one first).
   await tap(page, page.getByRole("button", { name: /What could you show you can do\?/ }).first());
   await page.keyboard.insertText("Explain retrieval practice to a beginner");
   await page.keyboard.press("Enter");
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Recall" }));
+  await tap(page, page.locator(".sh-note .sh-head").getByRole("button", { name: "Recall", exact: true }));
   await tap(page, page.getByRole("button", { name: /^Dig/ }));
   await page.getByLabel("What you remember").fill("Testing beats rereading.");
   const small = await page.locator(".skill-recall").evaluate((root) => [...root.querySelectorAll<HTMLElement>(".skill-recall-close, .skill-recall-foot button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.height < 44).length);

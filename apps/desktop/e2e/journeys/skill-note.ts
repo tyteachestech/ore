@@ -109,6 +109,9 @@ journey("skill overview: a part recalled from it comes back to it, filled, and i
     await page.keyboard.press("Escape");
     await until("Esc is back on the overview, on that part", () => parts.first().evaluate((e) => e === document.activeElement));
     await page.keyboard.press("Enter");
+    // The journeys' AI is canned and keeps nothing, so the recall it would keep is kept here; the page reads it again.
+    const lines = RECALL_NOTE.split("## ")[1]!.split("\n").slice(1).filter((l) => l.trim()).map((l) => l.replace(/^- /, ""));
+    await ore("recall-part", "learning", "--part", "Retrieval", "--text", "Pulling it out of memory is what makes it stick.", "--left-out", JSON.stringify({ lines, left_out: [] }));
     await page.keyboard.press("Meta+Enter");
     await page.locator(".part-compare li.left-out").waitFor();
     await page.getByRole("button", { name: "End with a recap" }).click();
@@ -456,10 +459,11 @@ journey("skill page at its worst: an empty skill says what each part is for; wor
   const cover = page.locator("button.sh-cover");
   await cover.locator(".t", { hasText: "Retrieval" }).waitFor();
   if (!/Not started/.test(await cover.locator(".s").innerText())) throw new Error(`where he is in it: ${await cover.locator(".s").innerText()}`);
-  /** Anything whose words run past its own box and are cut there with no "…" to say so. */
+  /** Anything whose words run past its own box and are cut there with no "…" to say so (a row of Questions is drawn 10 px
+   *  wider than its section on purpose). */
   const out = (sel: string) => page.locator(sel).first().evaluate((box) =>
     [box, ...box.querySelectorAll<HTMLElement>("*")]
-      .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== "ellipsis" && !(e instanceof SVGElement))
+      .filter((e) => e.clientWidth > 0 && !e.matches(".sh-asks") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== "ellipsis" && !(e instanceof SVGElement))
       .map((e) => `${e.tagName}.${e.getAttribute("class")}`).slice(0, 3));
   const fits = async (sel: string) => { const o = await out(sel); if (o.length) throw new Error(`${sel} runs out of its box: ${o.join(", ")}`); };
   for (const s of [".sh-does", ".sh-open", ".sh-part"]) await page.locator(s, { hasText: "practice" }).waitFor();

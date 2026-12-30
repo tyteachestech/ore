@@ -261,12 +261,11 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     return () => window.removeEventListener("keydown", onKey, true);
   });
   // Esc on any of its pages is back on the overview, once what is open there has had the key. In the note's text Esc
-  // selects the block, then lets go of the text, as in the reader: the next one leaves. Set as the page is laid out, so
-  // a recall that has just come onto it still hears Esc first.
-  useLayoutEffect(() => {
+  // selects the block, then lets go of the text, as in the reader: the next one leaves.
+  useEffect(() => {
     if (home) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || blocked || escTaken(e)) return;
+      if (e.key !== "Escape" || e.defaultPrevented || blocked || inFocus || escTaken(e)) return; // a recall has its own Esc
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='menu'], [role='dialog']") || document.querySelector("[data-radix-popper-content-wrapper]")) return;
       e.preventDefault();
       toHome();

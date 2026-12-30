@@ -894,7 +894,7 @@ journey("phone: a correction to a saved answer shows when its question is left a
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await skillSheet(page, "Questions");
-  await tap(page, page.getByRole("button", { name: "Ask a question" }));
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Ask a question" }));
   await page.getByRole("textbox", { name: "New question" }).fill(q);
   await page.keyboard.press("Enter");
   const head = page.locator(".phone-sheet .desk-row").filter({ hasText: q });

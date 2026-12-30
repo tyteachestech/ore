@@ -257,6 +257,13 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
         <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} />
       </div>
     );
+  const canMenu = !skill.archived && canRecall(skill, noteParts_, [], recall.onTen, !!notes.text?.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0);
+  const recallMenu = (trigger: ReactNode) => (
+    <RecallMenu
+      skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
+      onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen} trigger={trigger}
+    />
+  );
   return (
     <div
       className="skill-page pocket" data-note={onNote || undefined}
@@ -308,6 +315,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
               onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource}
               onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
               onNote={() => onSub("note")} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? () => onSub("note") : () => recall.whole("warm")} onRename={onRename}
+              recallMenu={canMenu && loaded && recallMenu(<button ref={tenBtn} className="settings-btn sh-verb">Recall</button>)}
               menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
             />
           ) : <>
@@ -331,15 +339,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             </button>,
             phone.bar,
           )}
-          {!skill.archived && canRecall(skill, noteParts_, [], recall.onTen, !!notes.text?.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0) && (
+          {canMenu && (
             // Under his thumb, over the note.
-            <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>
-              <RecallMenu
-                skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
-                onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen}
-                trigger={<button ref={tenBtn}><Pickaxe size={20} aria-hidden="true" />Recall</button>}
-              />
-            </nav>
+            <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>{recallMenu(<button ref={tenBtn}><Pickaxe size={20} aria-hidden="true" />Recall</button>)}</nav>
           )}
           </>}
           {/* A recall, its recap or Ten minutes: a full sheet over the note, which stays out of sight until he compares (D441). */}

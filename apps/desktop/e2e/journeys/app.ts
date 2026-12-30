@@ -473,7 +473,8 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await page.locator("textarea.skill-goal").waitFor();
   await page.keyboard.press("Escape");
   await until("focus is back on the goal", () => on(was));
-  await page.getByRole("textbox", { name: "Skill note" }).waitFor({ state: "attached" });
+  await skillTab(page, "Note");
+  await page.getByRole("textbox", { name: "Skill note" }).waitFor();
   await skillTab(page, "Questions");
   const add = page.getByRole("button", { name: "Ask a question" }).first();
   await add.focus();
@@ -1061,7 +1062,7 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
   const row = page.locator(".row").filter({ hasText: TESTING }).first();
   await row.hover();
   await measure(row.locator(".kind-line"));
-  await skillTab(page, "Note");
+  await page.locator(".desk-home").click();
   const strength = page.locator(".skill-shown");
   await strength.hover();
   await measure(strength.locator(".shown-counts > span").first());
