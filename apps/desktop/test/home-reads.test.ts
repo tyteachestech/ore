@@ -12,6 +12,7 @@ function home(rereadLocal = async () => {}, store = createStore()) {
   const end = source.indexOf("  const [picking, setPicking]", start);
   if (start < 0 || end < 0) throw new Error("Home read callbacks not found");
   const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(source.slice(start, end));
+  const settled = () => new Promise((r) => setImmediate(r));
   type Snapshot = { goal_minutes: number };
   const state: unknown[] = [];
   let cached: Snapshot | null = null;
@@ -28,7 +29,7 @@ function home(rereadLocal = async () => {}, store = createStore()) {
     useEffect(fn: () => void | (() => void)) { const cleanup = fn(); if (cleanup) cleanups.push(cleanup); },
     useLayoutEffect(fn: () => void) { fn(); },
     useLibraryChanges: () => 0, useDay: () => "2026-11-24", reload: 0,
-    store, rereadLocal,
+    store, rereadLocal, letGo: () => undefined,
     ore: () => new Promise<Snapshot>((resolve, reject) => replies.push({ resolve, reject })),
     lastToday: () => cached,
     rememberToday: (t: Snapshot) => { cached = t; },
@@ -37,8 +38,8 @@ function home(rereadLocal = async () => {}, store = createStore()) {
   const refresh: (retry?: boolean) => void = new Function(...Object.keys(deps), code + "; return refresh;")(...Object.values(deps));
   return {
     refresh, store, asked: () => replies.length,
-    reply: async (n: number, minutes: number) => { replies[n]!.resolve({ goal_minutes: minutes }); await Promise.resolve(); },
-    fail: async (n: number) => { replies[n]!.reject(new Error("Today unavailable")); await Promise.resolve(); },
+    reply: async (n: number, minutes: number) => { replies[n]!.resolve({ goal_minutes: minutes }); await settled(); },
+    fail: async (n: number) => { replies[n]!.reject(new Error("Today unavailable")); await settled(); },
     shown: () => state[0], error: () => state[1], cached: () => cached,
     unmount: () => cleanups.forEach((cleanup) => cleanup()),
   };

@@ -50,7 +50,7 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", () => 
       // The window's own blur (he left the app mid-press), not that of the control he was on before.
       if (e.type === "blur" && e.target !== window) return;
       // A move with nothing down: macOS kept the pointer-up to itself (the window was dragged by its top).
-      if (e.type === "pointermove" && (e as PointerEvent).buttons) return;
+      if (e.type === "pointermove" && (e as MouseEvent).buttons) return;
       for (const t of ends) window.removeEventListener(t, up, true);
       // The click comes just after; on the iPhone a moment later.
       setTimeout(() => (press = undefined, ok()), 50);

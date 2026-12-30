@@ -107,6 +107,11 @@ journey("Home: missing due skills leave focus on the first thing to read", async
       const on = await page.evaluate(() => (document.activeElement!.matches(".home-read .home-open") ? "" : document.activeElement!.closest("section")?.className ?? "no section"));
       if (on) throw new Error(`with ${late || "nothing"} read late, focus is not on today's reading but in ${on}`);
     }
+    // One that can't be read at all: the focus goes to a source he can open, not nowhere.
+    await page.evaluate(() => (sessionStorage.late = ""));
+    await page.addInitScript('window.__ORE_FAIL = { "ls --all": "The library is busy." }');
+    await page.reload();
+    await until("with the sources unread, a source from last time has focus", () => page.evaluate(() => !!document.activeElement?.closest(".home-source, .home-thing")));
   } finally {
     await page.unroute(path);
   }
