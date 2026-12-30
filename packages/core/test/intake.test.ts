@@ -216,6 +216,19 @@ describe("import coverage: web pages", () => {
       expect(await withPart('<div><h2>Further Reading</h2><p><a href="/flood">The flood of 1994</a> by Ana Ruiz, 12 May 2024</p><p><a href="/boats">Boats on the upper river</a> by Ben Lee, 3 June 2024</p></div>', "end")).not.toContain("Boats on the upper river");
       expect(await withPart('<div><h2>Further Reading</h2><p>By Ana Ruiz, 12 May 2024: <a href="/flood">The flood</a></p><p>By Ben Lee, 3 June 2024: <a href="/boats">Boats on the upper river</a></p></div>', "end")).not.toContain("Boats on the upper river");
     });
+    test("code in an editor that runs it stays", async () => {
+      const editor = '<div><label><span class="sr-only">Code editor:</span><div><pre aria-hidden="true"><div>&lt;b&gt;4&lt;/b&gt;</div><div>&amp;amp;</div></pre><textarea>&lt;b&gt;4&lt;/b&gt;\n&amp;amp;\n</textarea></div></label></div>';
+      expect(await withPart(editor)).toContain("```\n<b>4</b>\n&amp;\n```");
+      expect(await withPart("<textarea>Write to us</textarea>")).not.toContain("Write to us");
+    });
+    test("a paid post that stops at the site's box is refused, not saved half-read", async () => {
+      expect(withPart('<div class="paywall" data-testid="paywall"><h2>This post is for paid subscribers</h2></div>', "end")).rejects.toThrow("the rest is for paid subscribers");
+    });
+    test("a site that gives every page its own name: the heading the address names is the title", async () => {
+      const page = web("parts-in-odd-boxes.html").replace(/<title>[^<]*/, "<title>The River Book").replace(/<h1[^>]*>[\s\S]*?<\/h1>/, '<h1><a href="/">The River Book</a></h1><h2>III. Gauges</h2>');
+      expect((await htmlToDoc(page, "https://rivers.example/gauges")).title).toBe("III. Gauges");
+      expect((await htmlToDoc(page, "https://rivers.example/2026")).title).toBe("The River Book");
+    });
     test("the title leaves out the site's part when the heading holds a button's words too", async () => {
       const page = web("parts-in-odd-boxes.html").replace(/<title>[^<]*/, "<title>Reading a river gauge &nbsp;|&nbsp; Articles &nbsp;|&nbsp; rivers.example").replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "<h1>Reading a river gauge <div hidden>Stay organized with collections</div></h1>");
       expect((await htmlToDoc(page, "https://rivers.example/gauge/")).title).toBe("Reading a river gauge");
@@ -2796,6 +2809,7 @@ describe("import coverage: junk is refused with the next step", () => {
 
   test("refusal keeps real short pages", () => {
     expect(refusal("Prompt engineering overview", "word ".repeat(240), "docs.claude.com")).toBeNull();
+    expect(refusal("Human Verification", "Ebooks About Blog ".repeat(30), "x.org")).toMatch(/bot check/);
     expect(refusal("Client Challenge", "A required part of this site couldn’t load.", "x.org")).toMatch(/bot check/);
     expect(refusal("Account", "Log in to continue reading", "x.org")).toMatch(/signed-in/);
   });
@@ -3704,6 +3718,8 @@ describe("import coverage: files", () => {
     // One word that is no login is who wrote it, and a place under the title is no one.
     const by = async (Author: string, under = "Spring term") => (await pdfToDoc(drawn([[[28, "Principles of Counting Boats"], [13, under, { down: 24 }], ...dusk(4)]], { Title: "Microsoft Word - boats.doc", Author }))).author;
     expect([await by("王小明"), await by("UNICEF", "A report by UNICEF"), await by("JSMITH")]).toEqual(["王小明", "UNICEF", undefined]);
+    const made = async (Author: string, under = "Spring term") => (await pdfToDoc(drawn([[[28, "Principles of Counting Boats"], [13, under, { down: 24 }], ...dusk(4)]], { Title: "Principles of Counting Boats", Author }))).author;
+    expect([await made("adamarsh"), await made("marsh", "by marsh"), await made("Mikako")]).toEqual([undefined, "marsh", "Mikako"]);
     expect([await by("", "Silver Spring, MD"), await by("", "Ada M. Marsh, MD")]).toEqual([undefined, "Ada M. Marsh"]);
   });
 

@@ -141,6 +141,18 @@ function liveBoxes(document: Document) {
   }
 }
 
+/** An editor in the page that runs its code: a text box with the same code drawn under it, which the page hides from screen
+ *  readers (react-simple-code-editor). The code went with the box. */
+function liveEditors(document: Document) {
+  for (const box of document.querySelectorAll("textarea")) {
+    const drawn = [...box.parentElement!.children].find((e) => e.matches('pre[aria-hidden="true"]'));
+    if (!drawn || !box.textContent?.trim()) continue;
+    const pre = document.createElement("pre");
+    pre.append(Object.assign(document.createElement("code"), { innerHTML: box.textContent.trimEnd().replace(/</g, "&lt;") })); // the parser leaves a text box's "&lt;" as written
+    (box.closest("label") ?? box.parentElement!).replaceWith(pre);
+  }
+}
+
 /** The code of a Quarto page's live cells (R or Python run in the browser), which it keeps in a script and draws in an editor. */
 function liveCells(document: Document, html: string) {
   for (const [, kind, data] of html.matchAll(/\b(qwebr|qpyodide)CellDetails\s*=\s*(\[\{.*\}\]);?[ \t]*(?:\n|<)/g)) {
@@ -902,6 +914,11 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   // A chapter of a book that gives every page the book's name (bookdown): the one heading that isn't a link to the book.
   const own = [...new Set(h1.filter((h) => !page.book.map(flat).includes(h) && !mast.includes(h) && !/\s[¶#]$/.test(h)))];
   if (own.length === 1 && page.book.some((h) => same(flat(h), flat(title)))) return own[0]!;
+  // Every page of the site has the site's name and nothing else for a title: the heading its address names is the page's
+  // ("III. Config" at 12factor.net/config).
+  const slug = letters(URL.parse(page.url)?.pathname.split("/").filter(Boolean).at(-1)?.replace(/\.\w{2,5}$/, "") ?? "");
+  const named = slug.length >= 4 && mast.some((h) => same(h, flat(title))) && own.length === 0 ? page.h2.map(flat).find((h) => letters(h).includes(slug)) : undefined;
+  if (named) return named;
   const isSite = (part: string) => {
     if (mast.some((h) => same(h, part))) return true;
     const name = letters(part);
@@ -2752,6 +2769,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   // Its other pages without a text of their own (a course's front page), and who teaches the course.
   const course = ocw && !lecture && !document.querySelector("main") && document.querySelector("#course-main-content");
   const gallery = ocw ? document.querySelectorAll(".video-gallery-card").length : 0;
+  // Substack sends the start of a paid post and this box where the rest would be; a subscriber's page has no such box.
+  if (document.querySelector('.paywall[data-testid="paywall"]')) throw new IncompletePage(`${new URL(url).host} only shows the start of this post to visitors: the rest is for paid subscribers. If you subscribe, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
   if (gallery) throw new IncompletePage(`That page is a list of ${gallery} videos, with no text of its own. Open the one you want on ${new URL(url).host} and add its own page.`);
   const lecturer = lecture && [...document.querySelectorAll(".video-page .description p")].map((p) => p.textContent!.match(/^\s*(?:Instructor|Speaker|Lecturer):\s*(\S.*?)\s*$/)?.[1]).find(Boolean);
   const teachers = cleanAuthor(lecturer) ?? (ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim()))]) : undefined);
@@ -2828,6 +2847,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     videoLinks(document as unknown as Document, url);
     liveBoxes(document as unknown as Document);
     liveCells(document as unknown as Document, html);
+    liveEditors(document as unknown as Document);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
     markCards(document as unknown as Document);
