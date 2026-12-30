@@ -21,7 +21,7 @@ import { archivedOnly } from "./Skills";
 import { KindMark } from "./Thumb";
 import { siteOf } from "./details";
 import { Roll } from "./Roll";
-import { count, errorText, load, useKeptScroll, useDay, useLibraryChanges } from "./util";
+import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
 import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
 import { pointer, RowSensor, skillUnder } from "./drag";
@@ -90,6 +90,9 @@ export function rowLine(item: Pick<Item, "words" | "type" | "video" | "status" |
   const left = item.status === "done" ? null : timeLeft(item, at, at <= 0);
   return [left, item.author?.trim()].filter(Boolean).join(" · ");
 }
+
+/** The room today's question and the line under it took, in px, for the next launch to hold while it is read. */
+const ROOM = "ore.today-room";
 
 /** Back restores the step that led away from Home (Finder). */
 let focusOnBack: string | null = null;
@@ -206,6 +209,23 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const first = useOpening(canStart ? today : null, chosen, blocked, reload);
   // From today's numbers while the skills are read, or its name would come late and push the buttons down.
   const firstSkill = [...skills, ...choices].find((s) => s.id === first?.skill);
+  const said = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(() => Number(load(ROOM)) || 0);
+  const [moved, setMoved] = useState(false);
+  // A question that takes other room than was held moves the buttons under it: they go for a moment, so a finger on its
+  // way to one presses nothing.
+  useLayoutEffect(() => {
+    const took = said.current?.getBoundingClientRect().height;
+    if (!first || !took || Math.abs(took - room) < 0.1) return;
+    setRoom(took);
+    save(ROOM, String(took));
+    if (room) setMoved(true);
+  }, [first?.question, firstSkill?.name, room]);
+  useEffect(() => {
+    if (!moved) return;
+    const t = setTimeout(() => setMoved(false), 300);
+    return () => clearTimeout(t);
+  }, [moved, room]);
   const start = useCallback((straight = false) => onReview(chosen, false, first?.id, straight), [onReview, chosen, first]);
 
   // ↵ does the step he is on (D58) unless focus is on something that takes Enter itself.
@@ -360,6 +380,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     ...(path.ask && (today || error) ? [{ kind: "ask" as const, done: path.ask.done }] : []),
     ...(path.plan && (today || error) ? [{ kind: "plan" as const, done: path.plan.done }] : []),
   ];
+  const waits = !reviewed && canStart && first === undefined;
   // While the day's numbers can't be read, Try again is the one thing to press.
   const on = today ? steps.find((s) => !s.done)?.kind : undefined;
   /** One step's frame. How full the way on from it is: whole once it is done, and the review's by its minutes. */
@@ -408,16 +429,18 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
           <div className="home-step" {...frame("review")} data-color={first && !reviewed ? firstSkill?.color : undefined}>
             {node(firstSkill ? <SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot /> : <KeyPointOff size={16} />, reviewed && today.counts)}
             <div className="home-text">
+              <div className="home-said" ref={reviewed ? undefined : said} style={waits ? { minHeight: room } : undefined}>
               {reviewed ? (
                 <p className="home-title"><span>{message}</span></p>
               ) : first ? (
                 <button className="home-title home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`}><span><ExerciseText text={first.question} inline /></span></button>
               ) : (
-                <p className={`home-title${first === undefined && canStart ? " waits" : ""}`}>{first === undefined && canStart ? "" : "Review"}</p>
+                <p className={`home-title${waits ? " waits" : ""}`}>{waits ? "" : "Review"}</p>
               )}
               <Sub what={!reviewed && firstSkill?.name} time={PHONE && minutesDone} />
+              </div>
               {canStart && (
-                <div className="home-acts">
+                <div className="home-acts" data-away={moved || (waits && !room) || undefined}>
                   {/* The due count stays in the hint (D65.4). Past the goal, or on a day off, it is there and leads nowhere. */}
                   <Hint text={today.returning ? "Start review" : `Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
                     <button className={reviewed ? "settings-btn home-quiet" : "pill-btn home-go"} onClick={() => start()}>Start review</button>

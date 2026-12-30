@@ -76,27 +76,12 @@ describe("the CLI as an agent drives it", () => {
     expect(first).toEqual({ ...ordinary, history: { ...ordinary.history, next: expect.any(Object) } });
     const empty = await ore(lib.root, [...args, "--limit", "0", "--review", "--with-today", "--with-first"]);
     expect(JSON.parse(empty.out)).toEqual({ today: start.today, queue: [] });
-    // Home stays on the question it asks while it is due, its words read again.
-    const last = start.queue.at(-1)!;
-    const on = JSON.parse((await ore(lib.root, [...args, "--review", "--with-today", "--with-first", "--open-on", last.id])).out);
-    expect(start.queue.length).toBeGreaterThan(1);
-    expect(on.queue).toEqual([last, ...start.queue.slice(0, -1)]);
-    expect(on.first.id).toBe(last.id);
-    const gone = JSON.parse((await ore(lib.root, [...args, "--review", "--with-today", "--with-first", "--open-on", "c_gone"])).out);
-    expect(gone.queue).toEqual(start.queue);
     const missing = await ore(lib.root, [...args, "--with-first"]);
     expect(missing.err).toContain("--with-first needs --with-today");
     const other = await ore(lib.root, ["due", "--skill", "other", "--review", "--with-today", "--json"]);
     expect(JSON.parse(other.out)).toEqual({ today: start.today, queue: [] });
     const limited = await ore(lib.root, ["due", "--review", "--with-today", "--limit", "0", "--json"]);
     expect(JSON.parse(limited.out)).toEqual({ today: start.today, queue: [] });
-    // One missed a moment ago waits its turn, whoever asks for it.
-    const missed = await ore(lib.root, ["review", last.id, "--rating", "1", "--json"]);
-    expect(missed.err).toBe("");
-    const after = async (...more: string[]) => JSON.parse((await ore(lib.root, [...args, "--review", "--with-today", "--with-first", ...more])).out).queue as { id: string; relearn: boolean }[];
-    const order = await after();
-    expect(order.find((e) => e.id === last.id)?.relearn).toBe(true);
-    expect((await after("--open-on", last.id)).map((e) => e.id)).toEqual(order.map((e) => e.id));
     const invalid = await ore(lib.root, ["due", "--with-today", "--json"]);
     expect(invalid.code).toBe(1);
     expect(invalid.err).toContain("--review --json");

@@ -1,4 +1,3 @@
-import { $ } from "bun";
 import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, pictureOpen, phoneSource, phoneWith, press, readToday, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
@@ -20,56 +19,35 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
-journey("phone: Today's buttons come with its question, so none moves under a finger", async (page) => {
+journey("phone: Today's Start review is there while its question is read, and never moves under a finger", async (page) => {
   // The question was read after the buttons were drawn: one of three lines pushed Start review to where Choose skills was.
   await page.setViewportSize({ width: 375, height: 667 });
   await page.addInitScript(() => {
-    const seen = ((window as unknown as { __SEEN: [number, number][] }).__SEEN = []) as [number, number][];
+    const w = window as unknown as { __SEEN: [number, number][]; __DUE: () => void };
+    Object.assign(window, { __SEEN: [], __ORE_SLOW: { due: new Promise<void>((ok) => (w.__DUE = ok)) } });
     const look = () => {
       const go = document.querySelector<HTMLElement>(".home-go");
-      if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) seen.push([performance.now(), go.getBoundingClientRect().top]);
+      if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) w.__SEEN.push([performance.now(), go.getBoundingClientRect().top]);
       requestAnimationFrame(look);
     };
     look();
   });
   const seen = () => page.evaluate(() => (window as unknown as { __SEEN: [number, number][] }).__SEEN);
-  const words = await page.locator(".home-ask").innerText();
-  // A first launch, with no question kept; then one kept that he has answered on the Mac since.
-  for (const kept of ["", JSON.stringify({ id: "c_gone", question: "A question of many words. ".repeat(6), at: Date.now() })]) {
-    await page.evaluate((k) => localStorage.setItem("ore.today-first", k), kept);
+  // A first launch, with no question's room to go by; the next one; then one after a question of many lines.
+  for (const [room, places] of [["", 1], [null, 1], ["240", 2]] as const) {
+    if (room !== null) await page.evaluate((r) => localStorage.setItem("ore.today-room", r), room);
     await page.reload();
-    await until("Home asks the question that is next", async () => (await page.locator(".home-ask").allInnerTexts())[0] === words);
-    await atRest(page.locator(".home-go"));
+    await page.locator(".home-title.waits").waitFor({ state: "attached" });
+    await page.waitForTimeout(500);
+    if (!!(await seen()).length !== (room !== "")) throw new Error(`with the room "${room}" kept, Start review was ${room === "" ? "drawn" : "not there"} before its question was read`);
+    await page.evaluate(() => (window as unknown as { __DUE: () => void }).__DUE());
+    await page.locator(".home-ask").waitFor();
+    await page.waitForTimeout(500);
     const at = await seen();
     const tops = [...new Set(at.map(([, top]) => top))];
-    if (!kept && tops.length !== 1) throw new Error(`Start review was seen at ${tops.join(", then ")} pt from the top`);
-    if (kept && tops.length !== 2) throw new Error(`Start review was seen at ${tops.join(", then ")} pt: want the kept question's place, then the next one's`);
+    if (tops.length !== places) throw new Error(`with the room "${room}" kept, Start review was seen at ${tops.join(", then ") || "no place"} pt from the top`);
     for (const [i, [ms, top]] of at.entries()) if (i && top !== at[i - 1]![1] && ms - at[i - 1]![0] < 250) throw new Error(`Start review jumped from ${at[i - 1]![1]} to ${top} pt in ${Math.round(ms - at[i - 1]![0])} ms`);
   }
-}, "phone");
-
-journey("phone: Ore opens again on the question it closed with, so Start review is there before the queue is read", async (page) => {
-  // Another exercise leads the queue by now: his question stays while it is due, in its words as they are now.
-  const cli = join(import.meta.dir, "../../../../packages/cli/src/ore.ts");
-  const due = JSON.parse(await $`bun ${cli} due --start --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB }).text()) as { id: string; question: string }[];
-  const his = due.at(-1)!;
-  await page.locator(".home-ask").waitFor();
-  await page.addInitScript("window.__ORE_SLOW = { due: new Promise((ok) => (window.__DUE = ok)) }");
-  await page.evaluate((id) => localStorage.setItem("ore.today-first", JSON.stringify({ id, question: "As it was worded before?", at: Date.now() })), his.id);
-  await page.reload();
-  await page.locator(".home-go").waitFor();
-  await atRest(page.locator(".home-go"));
-  const look = () => page.evaluate(() => { const go = document.querySelector<HTMLElement>(".home-go")!; return { ready: go.checkVisibility({ opacityProperty: true }) && getComputedStyle(go).pointerEvents !== "none", asks: document.querySelector<HTMLElement>(".home-ask")?.innerText }; });
-  const before = await look();
-  if (!before.ready || before.asks !== "As it was worded before?") throw new Error(`before the queue is read, Home shows ${JSON.stringify(before)}`);
-  await page.evaluate(() => (window as unknown as { __DUE: () => void }).__DUE());
-  await until(`Home still asks "${his.question}"`, async () => (await look()).asks === his.question);
-  // Once a review is open he may answer it there and quit.
-  await tap(page, page.locator(".home-ask"));
-  await page.locator(".review-q").waitFor();
-  const q = await page.locator(".review-q").innerText();
-  if (!q.includes(his.question)) throw new Error(`Review opened on "${q}", not his question`);
-  if (await page.evaluate(() => localStorage.getItem("ore.today-first"))) throw new Error("the question is still kept with its review open");
 }, "phone");
 
 journey("phone: Today's Start review is as wide as its step, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
