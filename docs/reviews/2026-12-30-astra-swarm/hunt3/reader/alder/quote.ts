@@ -1,0 +1,34 @@
+import {createRequire} from "node:module";
+import assert from "node:assert/strict";
+const desktop = createRequire(process.cwd() + "/apps/desktop/package.json");
+const {Window} = desktop("happy-dom");
+const {createElement} = desktop("react");
+const {renderToStaticMarkup} = desktop("react-dom/server");
+const Markdown = desktop("react-markdown").default;
+const win = new Window();
+for (const k of ["document","NodeFilter","Node","Range","HTMLElement"]) globalThis[k] = win[k];
+const {indexText,sourceSkeleton,sourceQuote,passagesIn}=await import("../../../apps/desktop/src/text");
+const {snapRange}=await import("../../../apps/desktop/src/snap");
+const {citeQuote}=await import("../../../apps/desktop/src/cite");
+let bad=0;
+for (const body of ["Open [the guide](https://example.org/manual) and practise.", "Read *the chapter* again.", "See **the list** below.","Read the chapter again."]){
+  const root=document.createElement("article");
+  root.innerHTML=renderToStaticMarkup(createElement(Markdown,{skipHtml:true},body));
+  document.body.appendChild(root);
+  const para=root.querySelector("p");
+  const first=para.querySelector("a,em,strong")?.firstChild ?? para.firstChild;
+  const range=document.createRange();
+  range.setStart(first, first.data.indexOf(" ")+1);
+  range.setEnd(para.lastChild,para.lastChild.data.length);
+  const r=snapRange(range);
+  const q=sourceQuote(sourceSkeleton(body),body,indexText(root),r);
+  assert.ok(q);
+  const collected=passagesIn(body)(q.exact,q.start);
+  const copy=citeQuote(q.exact,{title:"How to practise"});
+  const expected=r.toString();
+  console.log({expected,collected,q,copy});
+  assert.equal(collected,expected);
+  if(copy.text.split("\n")[0]!=="> "+expected||!copy.html.includes("<p>"+expected+"</p>"))bad++;
+  root.remove();
+}
+assert.equal(bad,0,"Copy with source should quote the selected words without unmatched Markdown or a hidden link destination");
