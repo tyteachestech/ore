@@ -155,6 +155,8 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     },
     async list() {
       const out: string[] = [];
+      // Before and after: a folder put back while the rest is being listed was listed without its files.
+      whole();
       walk(lib.root, out);
       whole();
       // An offloaded directory hides its children. They did not disappear from the other device.
