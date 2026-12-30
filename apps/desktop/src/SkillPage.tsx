@@ -33,6 +33,7 @@ import { questionActions, QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
 import { toFirstRow } from "./skill/rows";
+import type { SkillDrop } from "./SkillDrops";
 import { SkillHome, useSkillOpening } from "./skill/SkillHome";
 import { TriesView, tryActions } from "./skill/TriesView";
 
@@ -45,6 +46,8 @@ export type Props = {
   /** A source's menu, as its row in the lists has it, and Rename… typed on its cover. */
   sourceMenu?: (i: Item) => MenuAction[];
   onRename?: (i: Item, title: string) => Promise<boolean>;
+  /** The Mac's: a cover dragged onto a sidebar skill. */
+  drop?: SkillDrop;
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];

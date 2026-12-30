@@ -73,6 +73,7 @@ import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
 import { keepListScroll } from "./list-scroll";
+import type { SkillDrop } from "./SkillDrops";
 import { forgetView, openOnNote } from "./skill/SkillDesk";
 import { count, errorText, focusQuietly, inOrder, inQuotes, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
@@ -1503,6 +1504,14 @@ export function App() {
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
 
+  /** A source dragged from Home or a skill's overview onto a sidebar skill. */
+  const skillDrop: SkillDrop = {
+    onDragSkill: setHomeDrop,
+    onDropOnSkill: (i, id) => {
+      const k = skills.find((x) => x.id === id);
+      if (k && !i.skills.includes(k.id)) void fileSource(i, k);
+    },
+  };
   /** Open original / Reveal in Finder for a source. The reader handles its own keys (it knows when recall is closed-book). */
   const original = useCallback(
     (item: Item, how: "open" | "reveal") => void (how === "open" ? openOriginal(item) : revealInFinder(item)).catch((e) => notify(errorText(e), "error")),
@@ -2496,6 +2505,7 @@ export function App() {
             sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
             sourceMenu={rowActions}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
+            drop={skillDrop}
             shelf={items ? shelf : undefined}
             unread={!!listError}
             onReviewSkill={(short, first, straight) => startReview([skill], undefined, short, first, straight)}
@@ -2538,11 +2548,7 @@ export function App() {
             // (D232, D234), so its menu shows them as the lists' do.
             sourceMenu={rowActions}
             onCopy={(i) => copySources([i])}
-            onDragSkill={setHomeDrop}
-            onDropOnSkill={(i, id) => {
-              const k = skills.find((x) => x.id === id);
-              if (k && !i.skills.includes(k.id)) void fileSource(i, k);
-            }}
+            {...skillDrop}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
             onRetry={reload}
           />

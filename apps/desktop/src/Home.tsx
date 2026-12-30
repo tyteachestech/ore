@@ -25,8 +25,7 @@ import { siteOf } from "./details";
 import { Roll } from "./Roll";
 import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
-import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
-import { pointer, RowSensor, skillUnder } from "./drag";
+import { SkillDrops, useSkillDrag } from "./SkillDrops";
 import { TitleField } from "./TitleField";
 import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
@@ -312,12 +311,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   // Only a whole choice is kept: one made before his sources or questions were read would lose this morning's.
   useEffect(() => { if (ready) savePath(JSON.parse(chose)); }, [chose, ready]);
   const actionsFor = (i: Item) => (sourceMenu ? withRename(sourceMenu(i), i) : []);
-  // A row drags onto a sidebar skill to file it there, as in the lists (F10).
-  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 6 } }));
-  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
-  const dragged = drag && items.find((i) => i.id === drag.id);
-  // A skill lit by a drag goes dark if Home leaves mid-drag (dnd-kit then fires neither end nor cancel).
-  useEffect(() => () => onDragSkill?.(null), [onDragSkill]);
 
   // The source lists' keys on a source here (D232, D234): Rename, Pin, Archive, Open original, Reveal and Copy path act on
   // it while it has focus, as its menu does.
@@ -476,19 +469,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       )}
       {/* One short way through the day: recall, read, settle a question, then use it. The step he is on is large and has
           the one button; a step he has done closes to a line, and the way on from it fills. */}
-      <DndContext
-        sensors={sensors}
-        accessibility={{ container: document.body }}
-        onDragStart={(e) => { const p = e.activatorEvent as PointerEvent; setDrag({ id: String(e.active.id), x: p.clientX, y: p.clientY }); }}
-        onDragMove={() => (setDrag((d) => d && { ...d, ...pointer! }), onDragSkill?.(skillUnder()))}
-        onDragEnd={() => {
-          const skill = skillUnder();
-          if (dragged && skill) onDropOnSkill?.(dragged, skill);
-          setDrag(null);
-          onDragSkill?.(null);
-        }}
-        onDragCancel={() => (setDrag(null), onDragSkill?.(null))}
-      >
+      <SkillDrops items={items} onDragSkill={onDragSkill} onDropOnSkill={onDropOnSkill}>
       {/* The path comes first for the keys and VoiceOver, and where there is one column; on a wide window it stands on the
           right, with the sources to go back to in the main column (Tyler, 2026-12-30). */}
       <div className="home-room">
@@ -570,9 +551,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       )}
       </div>
       </div>
-      {/* Follows the pointer, beside it, so the skill under it stays visible (as the lists' ghost does). */}
-      {drag && dragged && <div className="row-ghost" style={{ left: drag.x + 14, top: drag.y + 10 }}>{dragged.title}</div>}
-      </DndContext>
+      </SkillDrops>
       {/* After the whole path and its question, so neither moves it from under the pointer as it comes in. */}
       {today && open && itemsReady && !(today.due > 0 && (canStart ? first === undefined : skillsLoading)) && <Unreadable list={today.unreadable} />}
       {picking && today && (
@@ -638,12 +617,7 @@ function Unreadable({ list }: { list: Today["unreadable"] }) {
 /** A source here, which drags onto a sidebar skill (F10); a click still opens it, as the drag starts
  *  only after the pointer moves 6px. The menu's trigger passes its ref and pointer-down too; both run. */
 function HomeRow({ id, drags, children, ref, ...props }: { id: string; drags: boolean; children: ReactNode; ref?: Ref<HTMLDivElement> } & Omit<HTMLAttributes<HTMLDivElement>, "id">) {
-  const { setNodeRef, listeners } = useDraggable({ id, disabled: !drags });
-  const setRef = (el: HTMLDivElement | null) => {
-    setNodeRef(el);
-    if (typeof ref === "function") ref(el);
-    else if (ref) ref.current = el;
-  };
+  const { setRef, press } = useSkillDrag(id, drags, ref);
   return (
     <div
       ref={setRef}
@@ -651,7 +625,7 @@ function HomeRow({ id, drags, children, ref, ...props }: { id: string; drags: bo
       {...props}
       onPointerDown={(e) => {
         props.onPointerDown?.(e);
-        listeners?.onPointerDown?.(e);
+        press(e);
       }}
       // A right-click on the row's bare space (beside its title, between its lines) is on the row, as in Finder:
       // focus goes to its title first, so the menu hands focus back to the row and not to nothing (F433).

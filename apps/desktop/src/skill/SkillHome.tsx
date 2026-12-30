@@ -2,7 +2,7 @@
 // stands large; then each kind of thing in the shape that suits it: his try as a panel with its steps, his reading as
 // covers, his questions beside the sources that may answer them, his note as a page with its words hidden. Each name
 // opens the whole of it.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { askAhead } from "../ahead";
 import { ExerciseText } from "../ExerciseText";
@@ -15,6 +15,7 @@ import { WithMenu, type MenuAction } from "../Menu";
 import type { Item, PartRecall, Question, ReviewOpening, Skill, Try } from "../ore";
 import { questionText } from "../Questions";
 import { openingArgs, pickArgs } from "../review-session";
+import { SkillDrops, useSkillDrag, type SkillDrop } from "../SkillDrops";
 import { store } from "../store";
 import { TitleField } from "../TitleField";
 import { useLibraryChanges } from "../util";
@@ -89,6 +90,8 @@ export type SkillHomeProps = {
   /** Every way to recall: a part, the Dig, the ten minutes. */
   recallMenu?: ReactNode;
   onRename?: (item: Item, title: string) => Promise<boolean>;
+  /** The Mac's: a cover dragged onto a sidebar skill is filed there. */
+  drop?: SkillDrop;
   menus: { source: (i: Item) => MenuAction[]; try: (t: Try) => MenuAction[]; question: (q: Question) => MenuAction[] };
 };
 
@@ -143,8 +146,17 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
   );
 }
 
+/** A source as its cover. */
+function Cover({ item: i, drags, ref, ...props }: { item: Item; drags: boolean; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const { setRef, press } = useSkillDrag(i.id, drags, ref);
+  return (
+    <button ref={setRef} className="sh-cover" data-id={i.id} {...props} onPointerDown={(e) => (props.onPointerDown?.(e), press(e))}>
+      <Picture item={i} /><span className="t">{i.title}</span><span className="s">{howFar(i)}</span>
+    </button>
+  );
+}
 /** What there is to read, as a shelf of covers. */
-function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus, blocked }: Pick<SkillHomeProps, "skill" | "onRead" | "onReading" | "onAdd" | "onRename" | "menus" | "blocked"> & { /** Undefined until read. */ reads: Item[] | undefined; failed: boolean }) {
+function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus, blocked, drop }: Pick<SkillHomeProps, "skill" | "onRead" | "onReading" | "onAdd" | "onRename" | "menus" | "blocked" | "drop"> & { /** Undefined until read. */ reads: Item[] | undefined; failed: boolean }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const shelf = useRef<HTMLDivElement>(null);
   const actions = (i: Item) => menus.source(i).flatMap((a) => (a.id !== "rename" ? [a] : onRename ? [{ ...a, run: () => setRenaming(i.id) }] : []));
@@ -161,7 +173,7 @@ function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus
     <section className="sh-read" aria-label="Reading">
       <Head name="Reading" Mark={BookOpen} onAll={onReading} onNew={onAdd} newLabel={`Add a source to ${skill.name}`} />
       {reads?.length ? (
-        <div className="sh-shelf" ref={shelf}>
+        <SkillDrops items={reads} {...drop}><div className="sh-shelf" ref={shelf}>
           {reads.map((i) => renaming === i.id ? (
             <div key={i.id} className="sh-cover">
               <Picture item={i} />
@@ -172,10 +184,10 @@ function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus
             </div>
           ) : (
             <WithMenu key={i.id} actions={() => actions(i)} hold>
-              <button className="sh-cover" data-id={i.id} onClick={() => onRead(i.id)} onKeyDown={(e) => onKeys(e, i)}><Picture item={i} /><span className="t">{i.title}</span><span className="s">{howFar(i)}</span></button>
+              <Cover item={i} drags={!!drop && !renaming} onClick={() => onRead(i.id)} onKeyDown={(e) => onKeys(e, i)} />
             </WithMenu>
           ))}
-        </div>
+        </div></SkillDrops>
       ) : failed ? <Go onClick={onReading}>Your sources didn’t load</Go> : reads && <First onClick={onAdd}>Add something to read</First>}
     </section>
   );

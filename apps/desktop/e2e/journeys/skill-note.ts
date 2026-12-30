@@ -467,6 +467,21 @@ journey("skill overview: a cover's keys act on that source alone; Reading and Qu
     const paths = await copied();
     if (paths.length !== 1 || !paths[0]!.includes(id!)) throw new Error(`copied ${JSON.stringify(paths)}, not only ${id}`);
 
+    // Dragged onto a sidebar skill it isn't under, a cover is filed there, as a row in the lists is; the drop never opens it.
+    const from = (await cover.boundingBox())!, onto = page.locator(".sidebar .side-item[data-drop-skill='habits']"), box = (await onto.boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 20, from.y + 30, { steps: 4 });
+    await page.locator(".row-ghost").waitFor();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
+    await until("the skill under the pointer is lit", async () => (await onto.getAttribute("class"))?.includes("drop-on") ?? false);
+    await page.mouse.up();
+    const filed = async () => ((await ore("ls")) as { id: string; skills: string[] }[]).find((i) => i.id === id)!.skills.includes("habits");
+    await until("the cover is filed under Habits", filed);
+    if ((await view(page)) !== "home") throw new Error("the drop opened the source");
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z takes it back", async () => !(await filed()));
+
     for (const [name, to] of [["Reading", ".list"], ["Questions", ".desk-pane"]] as const) {
       await page.locator(`.sh-name[data-to="${name}"]`).focus();
       await page.keyboard.press("Enter");
