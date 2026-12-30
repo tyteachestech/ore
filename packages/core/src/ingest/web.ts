@@ -929,6 +929,8 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   // is the course, and the lecture is a heading under it.
   const parts = t.split(/\s+\|\s+/);
   const heading = parts.slice(1, -1).find((p) => h1.some((h) => same(h, p)) && !isSite(p));
+  // Google's docs put a button's words in the heading ("Web Vitals Stay organized with collections…"), over "Web Vitals | Articles".
+  if (parts.length > 1 && h1.some((h) => h.length > t.length && h.toLowerCase().startsWith(`${parts[0]!.toLowerCase()} `) && !h.toLowerCase().includes(parts[1]!.toLowerCase()))) return parts[0]!;
   if (heading) return page.h2.map(flat).some((h) => same(h, parts[0]!)) ? parts[0]! : heading;
   const cut = t.match(new RegExp(`^(.+)\\s+${DASH}\\s+(.+)$`));
   // A title that leaves out what the page is under ("Types", headed "Galaxy Types").
@@ -1578,6 +1580,26 @@ function lastSections(doc: Document) {
     }
   }
 }
+
+/** The works an article names at its end: the extractor took a list of them for the site's links to more pages (Econlib's
+ *  "Further Reading"). A work has words of its own beside any link, and a year; the site's links to its other pages have neither. */
+function worksNamed(doc: Document) {
+  for (const h of doc.querySelectorAll("h2, h3, h4")) {
+    if (!/^\s*(?:further reading|references|(?:selected )?bibliography|works cited|sources)\s*:?\s*$/i.test(h.textContent ?? "")) continue;
+    let said = "";
+    for (let e = h.nextElementSibling; e && !(/^H[1-6]$/.test(e.tagName) && e.tagName <= h.tagName); e = e.nextElementSibling) said += ` ${ownWords(e)}`;
+    if ((said.match(/\p{L}{2,}/gu) ?? []).length < 5 || !/\b(?:1[5-9]|20)\d\d\b/.test(said)) continue;
+    h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
+    // The line on the author goes with all that follows it, so a list in its own box goes in front.
+    const box = h.parentElement!;
+    let before = box.previousElementSibling;
+    while (before && !before.textContent!.trim()) before = before.previousElementSibling;
+    if (box.firstElementChild === h && /^about the authors?$/i.test(before?.querySelector("h2, h3, h4")?.textContent?.trim() ?? "")) before!.before(box);
+  }
+}
+
+/** What an element says outside its links. */
+const ownWords = (e: Element): string => (e.tagName === "A" ? "" : Array.from(e.childNodes, (n) => (n.nodeType === 3 ? n.textContent : n.nodeType === 1 ? ownWords(n as Element) : "")).join(" "));
 
 /** A heading on two lines is one heading: the extractor joined the lines with nothing between ("Headtwo"). */
 function headingBreaks(doc: Document) {
@@ -2748,6 +2770,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell; LibreTexts' number for the page ("Page ID 4520").
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, #pageNumberHolder, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // The year in a copyright line is not the page's date.
+    for (const t of document.querySelectorAll("time")) if (/(?:©|\bcopyright\b)[^\p{L}]*$/iu.test(t.previousSibling?.textContent ?? "")) t.replaceWith(t.textContent ?? "");
     // A Tumblr post's list of who liked and shared it.
     for (const e of document.querySelectorAll('ol.notes > li.note[class*="tumblelog_"]')) e.remove();
     // A pop-up the page keeps hidden until a click: the extractor took MIT OpenCourseWare's notice for a short page's hidden text.
@@ -2872,7 +2896,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     }
     const { places, heads } = linkedPlaces(document as unknown as Document);
     // Its id may hold a word of a site's box too ("representation.metadata"); the links to it are read by now.
-    for (const s of document.querySelectorAll(".section-content[id]")) if (IN_PARTS.test(s.textContent ?? "")) s.removeAttribute("id");
+    // So may one made from its heading: Sphinx's `handling-errors-for-yield-fixture` read as an error message.
+    const letters = (t: string | null | undefined) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    for (const s of document.querySelectorAll(".section-content[id]")) if (IN_PARTS.test(s.textContent ?? "") || (letters(s.id) && letters(s.querySelector("h2, h3, h4, h5, h6, summary")?.textContent).startsWith(letters(s.id)))) s.removeAttribute("id");
     // A paper's title with its footnote on it ("ReasonersThanks: Work done while at…") stood under the title again.
     for (const n of document.querySelectorAll(".ltx_title_document .ltx_pubnotes, .ltx_title_document .ltx_note")) n.remove();
     paperFront(document as unknown as Document);
@@ -2928,6 +2954,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       if (links.length > 2 && Array.from(links).reduce((n, a) => n + letters(a), 0) * 2 < letters(list)) (links[0]!.closest("sup") ?? links[0]!).before(Object.assign(document.createElement("code"), { textContent: POINT }));
     }
     lastSections(document as unknown as Document);
+    worksNamed(document as unknown as Document);
     // A figure's picture in a span (OpenStax, arXiv): the extractor sets its description under it as a caption, a line the page doesn't show.
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });

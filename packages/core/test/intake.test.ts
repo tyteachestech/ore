@@ -203,6 +203,23 @@ describe("import coverage: web pages", () => {
       expect(await withPart('<div class="cards"><a class="anchor-card" href="#recording"><h3>Recording gauges</h3><p>A pen and a float</p></a><a class="anchor-card" href="#flow"><h3>From height to flow</h3><p>How to draw the curve</p></a></div>')).not.toContain("### From height to flow");
       expect(await withPart('<a href="#top"><h3>Back to the top</h3></a>')).toBe(await withPart('<a href="#top"><b></b></a>'));
     });
+    test("a section whose id is made from its heading stays, though the id holds a word of a site's box", async () => {
+      expect(await withPart('<section id="handling-errors-for-a-stuck-pen"><h2>Handling errors for a stuck pen</h2><p>Lift the pen and mark the gap on the paper.</p></section>')).toContain("## Handling errors for a stuck pen\n\nLift the pen and mark the gap on the paper.");
+    });
+    test("the works an article names at its end stay, also after a line on its author; the site's own links to more pages go", async () => {
+      const author = "<hr><div><h2>About the Author</h2><div><p>Ana Ruiz is the editor of this almanac. She was formerly a gauge reader on the upper river.</p></div></div>";
+      const works = "<div><h2>Further Reading</h2><div>Lee, Ben. <i>Rivers in Flood.</i> London: Weir, 1994.</div><div>Moor, Ida. “Staffs.” In <i>The Gauge Book.</i> Vol. 3, pp. 4–15.</div></div>";
+      for (const end of [works, `${author}<hr>${works}`]) expect(await withPart(end, "end")).toEndWith("## Further Reading\n\nLee, Ben. *Rivers in Flood.* London: Weir, 1994.\n\nMoor, Ida. “Staffs.” In *The Gauge Book.* Vol. 3, pp. 4–15.\n");
+      expect(await withPart('<div><h2>Further Reading</h2><p><a href="/flood">The flood of 1994</a></p><p><a href="/boats">Boats on the upper river</a></p></div>', "end")).not.toContain("Boats on the upper river");
+    });
+    test("the title leaves out the site's part when the heading holds a button's words too", async () => {
+      const page = web("parts-in-odd-boxes.html").replace(/<title>[^<]*/, "<title>Reading a river gauge &nbsp;|&nbsp; Articles &nbsp;|&nbsp; rivers.example").replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "<h1>Reading a river gauge <div>Stay organized with collections</div></h1>");
+      expect((await htmlToDoc(page, "https://rivers.example/gauge/")).title).toBe("Reading a river gauge");
+    });
+    test("the year in a copyright line is not the page's date", async () => {
+      const page = web("parts-in-odd-boxes.html").replace(/<meta property="article:published_time"[^>]*>/, "").replace("</body>", '<footer>Copyright © <time datetime="2026">2026</time> Rivers</footer></body>');
+      expect((await htmlToDoc(page, "https://rivers.example/gauge/")).published).toBeUndefined();
+    });
     test("a figure's hidden twin, share links and boxed credit stay as they were", async () => {
       expect(await withPart('<figure><div style="display:none"><img src="/phone.png" alt="Small"></div><div><img src="/desk.png" alt="Large"></div><figcaption>The flow</figcaption></figure>')).not.toContain("![Small]");
       const shared = await withPart('<figure><img src="/weir.png" alt="A weir"><ul class="share"><li><a href="https://x.com/share">Tweet</a></li></ul><p class="sr-only">Open image in viewer</p><figcaption><div>The bridge in flood</div><div>Photo by Ana Ruiz</div></figcaption></figure>');
@@ -243,6 +260,7 @@ describe("import coverage: web pages", () => {
     test("WordPress's link to an author's other posts is no second author", () => {
       expect(cleanAuthor("Ana Ruiz, View all posts by Ana Ruiz")).toBe("Ana Ruiz");
       expect(cleanAuthor("View all posts by Ana Ruiz, Ben Lee")).toBe("Ana Ruiz, Ben Lee");
+      expect(cleanAuthor("Ana Ruiz, More about Ana ↬")).toBe("Ana Ruiz");
       expect(cleanAuthor("Ana Ruiz (View all posts by Ana Ruiz)")).toBe("Ana Ruiz");
       expect(cleanAuthor("Ana Ruiz | View all posts by Ana Ruiz, Bo Li, View all posts by Bo Li")).toBe("Ana Ruiz, Bo Li");
     });
