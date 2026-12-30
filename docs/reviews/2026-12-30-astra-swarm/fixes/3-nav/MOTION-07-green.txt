@@ -1,0 +1,48 @@
+{ before: [ 1213, 24 ] }
+{ t: 0, x: 1213, hit: 'Source actions', moving: true }
+{ t: 33, x: 1213, hit: 'Source actions', moving: true }
+{ t: 75, x: 1213, hit: 'Source actions', moving: true }
+{ t: 130, x: 1213, hit: 'Source actions', moving: true }
+{ t: 300, x: 1213, hit: 'Source actions', moving: true }
+PASS
+{ before: [ 1213, 24 ] }
+{ t: 0, x: 1213, hit: 'Source actions', moving: true }
+{ t: 33, x: 1213, hit: 'Source actions', moving: true }
+{ t: 75, x: 1213, hit: 'Source actions', moving: true }
+{ t: 130, x: 1213, hit: 'Source actions', moving: true }
+{ t: 300, x: 1213, hit: 'Source actions', moving: true }
+PASS
+{ before: [ 1213, 24 ] }
+{ t: 0, x: 1213, hit: 'Source actions', moving: true }
+{ t: 33, x: 1213, hit: 'Source actions', moving: true }
+{ t: 75, x: 1213, hit: 'Source actions', moving: true }
+{ t: 130, x: 1213, hit: 'Source actions', moving: true }
+{ t: 300, x: 1213, hit: 'Source actions', moving: true }
+PASS
+{ before: [ 1213, 24 ] }
+[ [ 48, 1213, 'Source actions' ] ]
+{ before: [ 1213, 24 ] }
+[
+  [ 47, 1213, 'Source actions' ],
+  [ 81, 1125, undefined ],
+  [ 97, 1056, undefined ],
+  [ 114, 997, undefined ],
+  [ 131, 955, undefined ],
+  [ 147, 923, undefined ],
+  [ 164, 902, undefined ],
+  [ 180, 888, undefined ],
+  [ 197, 877, undefined ],
+  [ 214, 871, undefined ],
+  [ 231, 866, undefined ],
+  [ 247, 863, undefined ],
+  [ 264, 861, undefined ],
+  [ 280, 860, undefined ],
+  [ 314, 859, undefined ]
+]
+{ before: [ 1213, 24 ] }
+{ t: 0, x: 1213, hit: 'Source actions', moving: false }
+{ t: 33, x: 1213, hit: 'Source actions', moving: false }
+{ t: 75, x: 1213, hit: 'Source actions', moving: false }
+{ t: 130, x: 1213, hit: 'Source actions', moving: false }
+{ t: 300, x: 1213, hit: 'Source actions', moving: false }
+PASS

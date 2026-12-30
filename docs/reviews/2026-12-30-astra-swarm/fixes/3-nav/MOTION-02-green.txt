@@ -1,0 +1,130 @@
+Injected updated PhoneApp
+{
+  focus: 'Today',
+  tabFocus: true,
+  shield: 'true',
+  screen: 374.7967834472656
+}
+{
+  hit: {
+    frontX: 374.7967834472656,
+    tabRight: 227.84527587890625,
+    inert: false,
+    hit: 'Sources'
+  },
+  active: 'Sources'
+}
+PASS
+Injected updated PhoneApp
+{
+  focus: 'Today',
+  tabFocus: true,
+  shield: 'true',
+  screen: 374.7967834472656
+}
+{
+  hit: {
+    frontX: 374.7967834472656,
+    tabRight: 227.84527587890625,
+    inert: false,
+    hit: 'Sources'
+  },
+  active: 'Sources'
+}
+PASS
+Injected updated PhoneApp
+{
+  focus: 'Today',
+  tabFocus: true,
+  shield: undefined,
+  screen: undefined
+}
+{
+  hit: {
+    frontX: undefined,
+    tabRight: 232.40625,
+    inert: false,
+    hit: 'Sources'
+  },
+  active: 'Sources'
+}
+Incorrectly expected a moving shield with motion off. See the separate reduced motion check below.
+Injected updated PhoneApp
+{
+  focus: 'Today',
+  tabFocus: true,
+  shield: 'true',
+  screen: 363.6319885253906
+}
+{
+  hit: {
+    frontX: 371.17828369140625,
+    tabRight: 226.75973510742188,
+    inert: false,
+    hit: 'Sources'
+  },
+  active: 'Sources'
+}
+{
+  focus: 'Today',
+  tabFocus: true,
+  shield: 'true',
+  screen: 364.2974853515625
+}
+{
+  hit: {
+    frontX: 367.4012451171875,
+    tabRight: 225.62661743164062,
+    inert: false,
+    hit: 'Sources'
+  },
+  active: 'Sources'
+}
+{
+  focus: 'Today',
+  tabFocus: true,
+  shield: 'true',
+  screen: 363.6319885253906
+}
+{
+  hit: {
+    frontX: 366.8092041015625,
+    tabRight: 225.44900512695312,
+    inert: false,
+    hit: 'Sources'
+  },
+  active: 'Sources'
+}
+PASS
+Injected updated PhoneApp
+{
+  firstHit: {
+    x: 192,
+    front: 381.8165588378906,
+    right: 229.9512176513672,
+    inert: false,
+    target: 'Sources'
+  },
+  active: 'Sources'
+}
+Injected updated PhoneApp
+{
+  focus: 'Today',
+  tabFocus: true,
+  shield: undefined,
+  screen: undefined
+}
+{
+  hit: {
+    frontX: undefined,
+    tabRight: 232.40625,
+    inert: false,
+    hit: 'Sources'
+  },
+  active: 'Sources'
+}
+PASS
+Injected updated PhoneApp
+Settings remains 1
+Reader remains A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build
+PASS

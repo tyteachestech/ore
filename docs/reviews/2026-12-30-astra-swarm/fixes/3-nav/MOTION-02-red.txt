@@ -1,0 +1,47 @@
+{
+  hit: {
+    frontX: 374.7967834472656,
+    tabRight: 227.84527587890625,
+    inert: true,
+    hit: 'phone-app'
+  },
+  active: 'Today'
+}
+RED
+{
+  hit: {
+    frontX: 374.7967834472656,
+    tabRight: 227.84527587890625,
+    inert: true,
+    hit: 'phone-app'
+  },
+  active: 'Today'
+}
+RED
+{
+  firstHit: {
+    x: 191,
+    front: 379.3869934082031,
+    right: 229.22235107421875,
+    inert: true,
+    target: 'phone-app'
+  },
+  active: 'Today'
+}
+settled second tap Sources
+{
+  focus: '\n    TodayWhat',
+  tabFocus: false,
+  shield: null,
+  screen: 374.7967834472656
+}
+{
+  hit: {
+    frontX: 374.7967834472656,
+    tabRight: 227.84527587890625,
+    inert: true,
+    hit: 'phone-app'
+  },
+  active: 'Today'
+}
+RED

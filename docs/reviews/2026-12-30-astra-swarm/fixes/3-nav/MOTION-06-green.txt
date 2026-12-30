@@ -1,0 +1,161 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/motion.test.ts:
+(pass) curves are only defined as tokens [0.33ms]
+(pass) no transition or animation of 400ms or less carries its own duration [0.46ms]
+(pass) the spring is kept for moments: nothing that opens, slides or toggles uses it [30.61ms]
+(pass) standing buttons give once under a press (F3236) [34.27ms]
+
+apps/desktop/test/collected-pop.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) Collected (all) keeps the focused button through repeated +1 and expiry [12.27ms]
+(pass) Collected (one) keeps the focused button through repeated +1 and expiry [1.48ms]
+
+apps/desktop/test/highlights.test.ts:
+(pass) a new highlight shows at once under a stand-in, and answers to either id once it is saved [5.42ms]
+(pass) a type and a note given before the save lands are kept through it, and written to the saved highlight in order [11.88ms]
+(pass) ⌘Z right after a drag takes the new highlight back once its save is in, whole, and ⇧⌘Z brings it back [11.52ms]
+(pass) a passage already highlighted gives that highlight back: no second one, its step resizes the original [5.18ms]
+(pass) a highlight whose save fails leaves the list and the history [5.15ms]
+(pass) a type that fails to save goes back to what it was, off the history, and says why [5.40ms]
+(pass) clearing every mark that fails to save brings them all back [5.21ms]
+(pass) a type's Undo writes the old type after it, and one that fails is the history's to report [10.30ms]
+(pass) the same type again changes nothing on the history [5.21ms]
+(pass) a note that fails to save is kept for the next time its highlight opens [6.45ms]
+(pass) a removed highlight goes at once with its step held for the write, and comes back if the write fails [9.23ms]
+(pass) a fresh highlight he drops leaves no step behind [6.42ms]
+(pass) a key point typed with nothing selected shows at once, then is the saved one with its step; a failed save takes it off [7.77ms]
+(pass) a looked-up mark shows at once and stays when its save fails [5.18ms]
+(pass) writes to one highlight go out one at a time, in the order he made them [9.07ms]
+(pass) a read again keeps his copy of a highlight until every write to it has landed [7.84ms]
+(pass) a read again keeps a highlight still being made, and lists it once when its save has landed [5.13ms]
+(pass) a highlight saved while the library was being read stays when that older read arrives [6.45ms]
+(pass) a highlight grown over a passage keeps its new span when an older read arrives [5.28ms]
+(pass) a highlight he removed stays gone, and one ⌘Z brought back stays, when the library is read again before the write lands [7.74ms]
+(pass) ⌘Z right after a drag over a passage already highlighted leaves that older highlight alone [5.19ms]
+(pass) a highlight removed from the list while it is still saving is removed under its saved id [6.48ms]
+(pass) a typed key point still saving takes a change under its saved id [9.07ms]
+(pass) a typed key point removed while it is still saving goes, and stays gone [6.45ms]
+(pass) a highlight removed twice while it is still saving, or taken back with ⌘Z first, is removed once [6.43ms]
+(pass) a typed key point takes what the library saved when he changed nothing meanwhile [3.87ms]
+(pass) a type set on a new highlight while it saves stays when the save gives back the highlight already there [6.45ms]
+(pass) a change or a removal that landed while an older read was out stays when that read arrives [7.75ms]
+(pass) another source opened takes the library's list whole [3.85ms]
+(pass) the closing count waits for every change still saving, the ones begun meanwhile too [10.51ms]
+(pass) Undo after removing a highlight restores it with the note that was still saving [7.82ms]
+(pass) a failed earlier highlight intent edit leaves the newer successful edit visible [6.32ms]
+(pass) a failed earlier highlight note edit leaves the newer successful edit visible [6.41ms]
+(pass) a failed highlight type edit cannot roll back a later choice of the same type [7.72ms]
+(pass) an older note failure on a stand-in cannot hide an edit under its saved id [6.39ms]
+(pass) Undo of a note change leaves a note restored since, and says so [6.46ms]
+(pass) a note the library kept above another window's shows as stored, and its Undo leaves both and says so [6.51ms]
+(pass) one passage can request practice, ask a question and plan a try before its first save lands [10.35ms]
+(pass) a failed plan save and a merged question leave the note and each other alone, even after hiding the fields [11.62ms]
+(pass) extending a try with a key point keeps the plan and shows the new mark from the save [3.83ms]
+(pass) undoing an extension by shortcut takes back its new Try it in the same step and preserves a later Question [6.45ms]
+(pass) the colour a highlight changes from and to is the one on the page: several marks read as plain [3.86ms]
+
+apps/desktop/test/collected-count.test.ts:
+(pass) one of a type is singular, more are plural [0.03ms]
+(pass) a counted thing: one lesson, two lessons, 1,200 words [1.02ms]
+
+ 50 pass
+ 0 fail
+ 230 expect() calls
+Ran 50 tests across 4 files. [566.00ms]
+{ focused: true }
+{
+  pressLog: [
+    [ 'mousedown', 1505, 1025, 24, 'collected-chip card pop', true ],
+    [ 'mouseup', 1791, 1025, 24, 'collected-chip card', true ],
+    [ 'click', 1791, 1025, 24, 'collected-chip card', true ]
+  ],
+  old: true,
+  panel: 'Source note\n' +
+    'Collected\n' +
+    'Key points\n' +
+    'Clear\n' +
+    'What the testing effect is\n' +
+    'after one'
+}
+PASS
+{ width: 491 }
+{ focused: true }
+{
+  pressLog: [
+    [ 'mousedown', 1505, 494, 24, 'collected-chip all pop', true ],
+    [ 'mouseup', 1793, 494, 24, 'collected-chip all', true ],
+    [ 'click', 1793, 494, 24, 'collected-chip all', true ]
+  ],
+  old: true,
+  panel: 'Source note\n' +
+    'Collected\n' +
+    'Key point\n' +
+    'Question\n' +
+    'Filter\n' +
+    'What the testing effect is\n'
+}
+PASS
+{ width: 491 }
+{ focused: true }
+{
+  pressLog: [
+    [ 'mousedown', 1514, 494, 24, 'collected-chip all pop', true ],
+    [ 'mouseup', 1785, 494, 24, 'collected-chip all', true ],
+    [ 'click', 1785, 494, 24, 'collected-chip all', true ]
+  ],
+  old: true,
+  panel: 'Source note\n' +
+    'Collected\n' +
+    'Key point\n' +
+    'Question\n' +
+    'Filter\n' +
+    'What the testing effect is\n'
+}
+PASS
+{ focused: true }
+{
+  pressLog: [
+    [ 'mousedown', 1505, 1025, 24, 'collected-chip card pop', true ],
+    [ 'mouseup', 1791, 1025, 24, 'collected-chip card', true ],
+    [ 'click', 1791, 1025, 24, 'collected-chip card', true ]
+  ],
+  old: true,
+  panel: 'Source note\n' +
+    'Collected\n' +
+    'Key points\n' +
+    'Clear\n' +
+    'What the testing effect is\n' +
+    'after one'
+}
+PASS
+{
+  pressLog: [
+    [ 'mousedown', 'collected-chip card pop', true ],
+    [ 'mouseup', 'collected-chip card', true ],
+    [ 'click', 'collected-chip card', true ]
+  ],
+  old: true,
+  panel: 'Source note\n' +
+    'Collected\n' +
+    'Key points\n' +
+    'Clear\n' +
+    'What the testing effect is\n' +
+    'after one'
+}
+PASS
+{
+  pressLog: [
+    [ 'mousedown', 'collected-chip card pop', true ],
+    [ 'mouseup', 'collected-chip card', true ],
+    [ 'click', 'collected-chip card', true ]
+  ],
+  old: true,
+  panel: 'Source note\n' +
+    'Collected\n' +
+    'Key points\n' +
+    'Clear\n' +
+    'What the testing effect is\n' +
+    'after one'
+}
+PASS

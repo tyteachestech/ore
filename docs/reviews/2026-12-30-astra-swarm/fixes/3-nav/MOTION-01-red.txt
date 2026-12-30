@@ -1,0 +1,31 @@
+{
+  first: 'Lecture 4 the testing effect',
+  second: 'A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build',
+  callbacks: 0,
+  info: {
+    events: [ false, true, false ],
+    title: undefined,
+    top: 'Lecture 4 the testing effect',
+    toast: undefined
+  },
+  remains: false
+}
+RED
+{
+  first: 'Lecture 4 the testing effect',
+  second: 'A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build',
+  callbacks: 0,
+  info: {
+    events: [ false, true, false ],
+    title: undefined,
+    top: 'Lecture 4 the testing effect',
+    toast: undefined
+  },
+  remains: false
+}
+Time from release to new press 97
+in Archive 1
+after Undo 0 [
+  'Undone: Archived “A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build”'
+]
+RED

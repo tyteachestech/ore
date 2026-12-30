@@ -1,0 +1,121 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+(pass) iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return [2342.23ms]
+
+ 1 pass
+ 10 filtered out
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [2.38s]
+Simulated rows; fixed [
+  { first: 37, n: 40, end: 189, total: 189, full: 77 },
+  { first: 31, n: 40, end: 189, total: 189, full: 68 },
+  { first: 21, n: 40, end: 189, total: 189, full: 59 },
+  { first: 26, n: 40, end: 189, total: 189, full: 62 },
+  { first: 21, n: 40, end: 189, total: 189, full: 57 }
+] final accessible options 189
+AX names in order 189 true elected]:
+      - text: Source 189 The trade-off is speed now against
+      - mark: durability
+      - text: later, and
+      - mark: durability
+      - text: usually wins.
+ArrowUp text item sample187
+ArrowDown text item sample188
+Home text item sample0
+ArrowDown text item sample1
+End text item sample188
+opened sample188
+Simulated rows; all [
+  { first: 73, n: 189, end: 1, total: 189, full: 73 },
+  { first: 54, n: 189, end: 1, total: 189, full: 54 },
+  { first: 56, n: 189, end: 1, total: 189, full: 56 },
+  { first: 58, n: 189, end: 1, total: 189, full: 58 },
+  { first: 54, n: 189, end: 1, total: 189, full: 55 }
+] final accessible options 189
+AX names in order 189 true y wins.":
+      - text: Source 189 The trade-off is speed now against
+      - mark: durability
+      - text: later, and
+      - mark: durability
+      - text: usually wins.
+Simulated rows; all [
+  { first: 68, n: 189, end: 1, total: 189, full: 68 },
+  { first: 55, n: 189, end: 1, total: 189, full: 55 },
+  { first: 53, n: 189, end: 1, total: 189, full: 53 },
+  { first: 54, n: 189, end: 1, total: 189, full: 54 },
+  { first: 62, n: 189, end: 1, total: 189, full: 62 }
+] final accessible options 189
+AX names in order 189 true y wins.":
+      - text: Source 189 The trade-off is speed now against
+      - mark: durability
+      - text: later, and
+      - mark: durability
+      - text: usually wins.
+Simulated rows; auto [
+  { first: 32, n: 40, end: 1, total: 189, full: 66 },
+  { first: 20, n: 40, end: 1, total: 189, full: 51 },
+  { first: 22, n: 40, end: 1, total: 189, full: 54 },
+  { first: 23, n: 40, end: 1, total: 189, full: 56 },
+  { first: 24, n: 40, end: 1, total: 189, full: 49 }
+] final accessible options 189
+AX names in order 189 true y wins.":
+      - text: Source 189 The trade-off is speed now against
+      - mark: durability
+      - text: later, and
+      - mark: durability
+      - text: usually wins.
+opened sample188
+Simulated rows; fixed [
+  { first: 34, n: 40, end: 189, total: 189, full: 71 },
+  { first: 21, n: 40, end: 189, total: 189, full: 53 },
+  { first: 19, n: 40, end: 189, total: 189, full: 49 },
+  { first: 21, n: 40, end: 189, total: 189, full: 51 },
+  { first: 20, n: 40, end: 189, total: 189, full: 52 }
+] final accessible options 189
+AX names in order 189 true elected]:
+      - text: Source 189 The trade-off is speed now against
+      - mark: durability
+      - text: later, and
+      - mark: durability
+      - text: usually wins.
+ArrowUp text item sample187
+ArrowDown text item sample188
+Home text item sample0
+ArrowDown text item sample1
+End text item sample188
+opened sample188
+Simulated rows; auto [
+  { first: 32, n: 40, end: 1, total: 189, full: 65 },
+  { first: 21, n: 40, end: 1, total: 189, full: 52 },
+  { first: 19, n: 40, end: 1, total: 189, full: 50 },
+  { first: 23, n: 40, end: 1, total: 189, full: 55 },
+  { first: 20, n: 40, end: 1, total: 189, full: 50 }
+] final accessible options 189
+AX names in order 189 true y wins.":
+      - text: Source 189 The trade-off is speed now against
+      - mark: durability
+      - text: later, and
+      - mark: durability
+      - text: usually wins.
+opened sample188
+Replacing during append [
+  { before: 40, delay: 6, remaining: 0, latest: true },
+  { before: 40, delay: 10, remaining: 0, latest: true },
+  { before: 40, delay: 4, remaining: 0, latest: true },
+  { before: 40, delay: 5, remaining: 0, latest: true },
+  { before: 40, delay: 13, remaining: 0, latest: true }
+]
+Back restored value and expanded matches familiarity true
+PASS
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+(pass) iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return [2301.43ms]
+
+ 1 pass
+ 10 filtered out
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [2.34s]

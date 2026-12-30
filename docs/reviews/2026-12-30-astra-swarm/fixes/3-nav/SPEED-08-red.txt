@@ -1,0 +1,59 @@
+Simulated rows; batch [
+  { first: 19, n: 16, end: 16, total: 189 },
+  { first: 13, n: 16, end: 16, total: 189 },
+  { first: 12, n: 16, end: 16, total: 189 },
+  { first: 14, n: 16, end: 16, total: 189 },
+  { first: 11, n: 16, end: 16, total: 189 }
+] final accessible options 189
+RED: first End did not select the last result
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+17 |   ["search-results", "iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return"],
+18 |   ["tab", "Mac sheets recover a lost ⌥Tab at the first or last reachable control"],
+19 | ] as const) test(name, async () => {
+20 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/native-interaction.tsx"), mode], { env: { ...process.env, VITE_PHONE: mode === "tab" ? "0" : "1" }, stdout: "pipe", stderr: "pipe" });
+21 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+22 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 297 |   await act(async () => {
++ 298 |     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, "durability");
++ 299 |     field.dispatchEvent(new w.InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }) as unknown as Event);
++ 300 |   });
++ 301 |   await act(async () => { await Bun.sleep(10); });
++ 302 |   assert.ok(first > 0 && first < hits.length, `first paint waited for ${first} rows`);
++                ^
++ AssertionError: first paint waited for 189 rows
++  generatedMessage: false,
++      actual: false,
++    expected: true,
++    operator: "==",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at searchResults (~/Developer/ore-swarm-fix-3/apps/desktop/test/fixtures/native-interaction.tsx:302:10)
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 23
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/native-interaction.test.ts:22:51)
+(fail) iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return [345.75ms]
+
+ 0 pass
+ 10 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [385.00ms]

@@ -1,0 +1,78 @@
+sources 23 0 2 6 0 []
+filterKey 12 0 2 4 0 []
+filterPaste 191 1 4 2 0 [["search --query=familiarity --sources --within",124,181,null]]
+searchKey 17 0 3 6 2 []
+paste 215 1 6 22 4 [["search --query=familiarity --fold",153,208,null]]
+sources 25 0 3 6 0 []
+filterKey 13 0 2 4 0 []
+filterPaste 190 1 4 2 0 [["search --query=familiarity --sources --within",124,181,null]]
+searchKey 15 0 3 6 2 []
+paste 215 1 6 22 4 [["search --query=familiarity --fold",152,209,null]]
+sources 25 0 3 6 0 []
+filterKey 17 0 2 4 0 []
+filterPaste 192 1 4 2 0 [["search --query=familiarity --sources --within",124,184,null]]
+searchKey 11 0 3 6 2 []
+paste 215 1 6 22 4 [["search --query=familiarity --fold",152,208,null]]
+sources 24 0 3 6 0 []
+filterKey 16 0 2 4 0 []
+filterPaste 192 1 4 2 0 [["search --query=familiarity --sources --within",124,184,null]]
+searchKey 15 0 3 6 2 []
+paste 215 1 6 22 4 [["search --query=familiarity --fold",153,208,null]]
+sources 22 0 3 6 0 []
+filterKey 16 0 2 4 0 []
+filterPaste 194 1 4 2 0 [["search --query=familiarity --sources --within",125,180,null]]
+searchKey 15 0 3 6 2 []
+paste 213 1 6 22 4 [["search --query=familiarity --fold",152,206,null]]
+sources 9 0 2 0 0 []
+searchKey 12 1 5 9 2 [["run",7,null,null],["excerpt",null,8,null]]
+paste 171 1 6 22 4 [["run",153,null,null],["search",null,159,null]]
+sources 19 0 2 0 0 []
+searchKey 9 1 5 9 2 [["run",5,null,null],["excerpt",null,5,null]]
+paste 167 1 6 22 4 [["run",152,null,null],["search",null,153,null]]
+sources 16 0 2 0 0 []
+searchKey 9 1 5 9 2 [["run",5,null,null],["excerpt",null,6,null]]
+paste 171 1 6 22 4 [["run",152,null,null],["search",null,154,null]]
+sources 16 0 2 0 0 []
+searchKey 8 1 5 9 2 [["run",5,null,null],["excerpt",null,5,null]]
+paste 173 1 6 22 4 [["run",154,null,null],["search",null,155,null]]
+sources 15 0 2 0 0 []
+searchKey 8 1 5 9 2 [["run",5,null,null],["excerpt",null,5,null]]
+paste 159 1 6 22 4 [["run",153,null,null],["search",null,155,null]]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/palette-text.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) ⌘K lists a source that matches only in its text, however many matches the sources found by title have [423.19ms]
+(pass) ⌘K lists a source once for its matches in the text, so one with many never hides the others; → shows the rest and folds them [279.11ms]
+(pass) ⌘K previews only the selected source and ignores a late answer for the preceding choice [5.09ms]
+220 |     await edit("composing", "insertFromPaste", true);
+221 |     await advance(50);
+222 |     expect(queries).toEqual([]);
+223 |     await edit("first");
+224 |     await advance(1);
+225 |     expect(queries).toEqual(["--query=first"]);
+                          ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "--query=first",
+- ]
++ []
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/palette-text.test.tsx:225:21)
+(fail) a completed paste searches once without the typing delay and a replacement owns the result [3.89ms]
+
+ 3 pass
+ 1 fail
+ 25 expect() calls
+Ran 4 tests across 1 file. [810.00ms]
+skill filter [
+  {
+    time: 124,
+    args: [ 'search', '--query=familiarity', '--sources', '--within' ]
+  }
+]
+RED

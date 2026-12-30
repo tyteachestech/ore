@@ -1,0 +1,21 @@
+{ before: [ 1213, 24 ] }
+{ t: 0, x: 1317, hit: 'Hide the source', moving: true }
+{ t: 33, x: 1272.0262451171875, hit: 'Finish', moving: true }
+{ t: 75, x: 1236.3603515625, hit: 'Finish', moving: true }
+{ t: 130, x: 1219.0263671875, hit: 'Source actions', moving: true }
+{ t: 300, x: 1213, hit: 'Source actions', moving: true }
+RED
+{ before: [ 1213, 24 ] }
+{ t: 0, x: 1317, hit: 'Hide the source', moving: true }
+{ t: 33, x: 1272.0262451171875, hit: 'Finish', moving: true }
+{ t: 75, x: 1236.3603515625, hit: 'Finish', moving: true }
+{ t: 130, x: 1219.0263671875, hit: 'Source actions', moving: true }
+{ t: 300, x: 1213, hit: 'Source actions', moving: true }
+RED
+{ before: [ 1213, 24 ] }
+{ t: 0, x: 1317, hit: 'Hide the source', moving: true }
+{ t: 33, x: 1272.0262451171875, hit: 'Finish', moving: true }
+{ t: 75, x: 1236.3603515625, hit: 'Finish', moving: true }
+{ t: 130, x: 1219.0263671875, hit: 'Source actions', moving: true }
+{ t: 300, x: 1213, hit: 'Source actions', moving: true }
+RED

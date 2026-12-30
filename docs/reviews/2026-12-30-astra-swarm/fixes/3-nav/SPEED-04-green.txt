@@ -1,0 +1,189 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/search-landing.test.ts:
+(pass) a text match lands on words the source holds: the query when it is there as typed, else the stretch of the snippet that holds what matched [0.40ms]
+(pass) B12 as typed lands on the source's own B₁₂ [0.06ms]
+(pass) landing carries the passage after the words, on a line of its own [0.07ms]
+(pass) a match found without its accent lands Find on the word as the source spells it (F591) [0.18ms]
+
+apps/desktop/test/palette-marks.test.ts:
+(pass) Search marks the words that matched in a title, at a word's start first, once each (Obsidian's search) [1.91ms]
+(pass) Search lists a source once for its matches in the text, in the order the first of each came, the rest under it (Obsidian's search) [0.10ms]
+
+apps/desktop/test/palette-text.test.tsx:
+(pass) ⌘K lists a source that matches only in its text, however many matches the sources found by title have [292.20ms]
+(pass) ⌘K lists a source once for its matches in the text, so one with many never hides the others; → shows the rest and folds them [276.95ms]
+(pass) ⌘K previews only the selected source and ignores a late answer for the preceding choice [5.31ms]
+(pass) a completed paste searches once without the typing delay and a replacement owns the result [4.60ms]
+
+apps/desktop/test/palette.test.ts:
+(pass) a title matches only when every query word is in it [0.03ms]
+(pass) C# and C++ match as words, not as every title with a c-word [0.01ms]
+(pass) a word start ranks above a match inside a word, and the title's first word above both [0.01ms]
+(pass) accents fold both ways, as Raycast and Linear match them [0.02ms]
+(pass) a query of emoji or other non-letters matches the titles that hold it [0.05ms]
+(pass) punctuation alone matches nothing, so : . - never list every “Go to skill: …” [0.03ms]
+(pass) a title that is the query ranks above one that starts with it
+(pass) Ask your library in ⌘K > a query that reads as a question puts Ask first; a title-like query leaves it last [0.03ms]
+(pass) only a source listed by its title loses its row in “In the text” [0.03ms]
+(pass) a search snippet shows the source's words without its Markdown [2.54ms]
+(pass) a search snippet shows a link as its words, whole or cut by the snippet's edge [0.32ms]
+(pass) a search snippet leaves out footnote marks and italics' stars, whole or cut by its edge [0.14ms]
+(pass) a search snippet draws a formula, reads a table's cells and leaves out Markdown's backslashes (month rehearsal, book M51, papers M21) [0.39ms]
+(pass) a link in ⌘K > the query is a link with its scheme, a www. or a path; words, a bare dotted word, a question and a file name are not [0.22ms]
+(pass) a link in ⌘K > a site's front page or a feed's own link leads with Follow, at once; an article leads with Add [0.14ms]
+(pass) a link in ⌘K > no feed found: only Add; the feed's own link: only Follow; a link already in the library opens [0.05ms]
+(pass) an exercise found by its answer says its question first (month rehearsal, course M18) [0.03ms]
+
+apps/desktop/test/source-filters.test.ts:
+(pass) All sources filters (D286) > values in a field widen, fields narrow together [0.05ms]
+(pass) All sources filters (D286) > unfiled sources are found under No skill [0.07ms]
+(pass) All sources filters (D286) > a field's values list most sources first, an author without one left out [0.02ms]
+(pass) All sources filters (D286) > picking toggles, and a field with nothing picked goes [0.06ms]
+(pass) All sources filters (D286) > All sources shows the Filter word and the tags in its search, and the empty list says so [0.20ms]
+(pass) filters after review (D286) > unticking a chip's last value keeps its list open until it closes [0.21ms]
+(pass) filters after review (D286) > an open course lists only its lessons the filters keep [0.08ms]
+(pass) filters after review (D286) > a filter that hides picked sources lets go of the pick [0.07ms]
+(pass) filters after review (D286) > a closed chip builds no option list [0.02ms]
+(pass) a file that imports as an article shows and filters as what its kept original is [0.07ms]
+
+apps/desktop/test/palette-rank.test.ts:
+(pass) ⌘K order > a skill's exact name leads, then names that start with it, then words, then aliases (Tyler, 2026-12-04: “ai”) [0.18ms]
+(pass) ⌘K order > two letters inside a word never match: “ai” is not in Play Rain, Rain gardens or Explaining [0.22ms]
+(pass) ⌘K order > an action named exactly leads over sources that hold the word [0.16ms]
+(pass) ⌘K order > typing an action's name finds it even when a source starts with the same word [0.06ms]
+(pass) ⌘K order > a word that only starts a later word ranks below a name that starts with it [0.06ms]
+(pass) ⌘K order > three letters or more still match inside a word, ranked below word starts [0.10ms]
+(pass) ⌘K order > an acronym finds the name it spells, below names that hold the letters as a word [0.05ms]
+(pass) ⌘K order > C++ is a word, not every name with a c [0.05ms]
+(pass) ⌘K order > Chinese and Japanese, written without spaces, match inside a name at any length [0.12ms]
+(pass) ⌘K order > an alias alone is enough to find an action, but never ranks it above a name that matches [0.15ms]
+(pass) ⌘K order > “skill” lists the skills by their “Go to skill”, below any name that holds the word [0.09ms]
+(pass) ⌘K order > an author or skill finds a source only below every name match [0.07ms]
+(pass) ⌘K order > case, accents, spaces and trailing punctuation never change the order [0.27ms]
+(pass) ⌘K order > words in any order still find the name, below the order it is written in
+(pass) nameRank tiers > “ai” in “AI”
+(pass) nameRank tiers > “tutor chat” in “Tutor chat…”
+(pass) nameRank tiers > “self help” in “Self-help”
+(pass) nameRank tiers > “cafe” in “Café”
+(pass) nameRank tiers > “ai” in “AI Snake Oil”
+(pass) nameRank tiers > “ai sn” in “AI Snake Oil”
+(pass) nameRank tiers > “ai” in “Aims of education”
+(pass) nameRank tiers > “ai” in “The AI Revolution”
+(pass) nameRank tiers > “revolution ai” in “The AI Revolution”
+(pass) nameRank tiers > “prompt” in “Teleprompters”
+(pass) nameRank tiers > “ml” in “Machine Learning”
+(pass) nameRank tiers > “ai” in “Play Rain”
+(pass) nameRank tiers > “ai” in “Explaining things”
+(pass) nameRank tiers > “section” in “Notes on spaced repetition”
+(pass) nameRank tiers > “testing nope” in “The Testing Effect”
+(pass) nameRank tiers > “” in “Anything”
+(pass) nameRank tiers > “:” in “Go to skill: AI”
+(pass) nameRank tiers > “🔥” in “🔥📚”
+(pass) nameRank tiers > “🔥” in “🔥”
+(pass) nameRank tiers > “学习” in “机器学习”
+(pass) an alias counts below every name match, and above a source found by its other fields [0.03ms]
+(pass) a source found by its author, skill or a typo ranks below every name match, and a refused short match stays out [0.03ms]
+(pass) a source filed under AI is found by “ai” even when its title has the letters inside a word (code review) [0.02ms]
+(pass) a word starts after an underscore, as in the lists' search: “ur” finds io_uring (code review)
+
+apps/desktop/test/course-filters.test.ts:
+(pass) course kind filters show matching lessons in their own tabs on both devices [3.47ms]
+(pass) course author filters show matching lessons in their own tabs on both devices [0.04ms]
+(pass) unfiltered courses stay grouped until every lesson is done; Archive stays flat [0.08ms]
+
+apps/desktop/test/phone-search.test.ts:
+(pass) iPhone search excludes the contents of unsaved previews and archived sources [4.64ms]
+(pass) an exact title comes before an earlier body match on the phone [1.50ms]
+(pass) opening a result doesn't put another of its source's matches first: the text leads, then what he marked in turn (month rehearsal, thinker M20) [3.35ms]
+(pass) finds a word in a source's text, marked in its snippet [0.52ms]
+(pass) the start of a word finds it, as FTS5's prefix query does [0.51ms]
+(pass) the kind, ref and item columns aren't searched [0.18ms]
+(pass) a word inside Japanese is found from its letters side by side, as on the Mac (Codex sweep 4) [1.05ms]
+(pass) a word is found without its accent or in another letter case, Greek and Cyrillic too, as on the Mac (F590) [1.59ms]
+(pass) the phone preserves literal quote and star characters in an exact title [0.36ms]
+(pass) reading exercises on the phone asks SQLite for column names once and keeps the reviewed state [1.18ms]
+(pass) a phone index rebuild prepares each batch write once and releases it even if the batch fails [1.10ms]
+(pass) a hyphenated word is one word on the phone too, and a highlight's snippet is its own words, not Ore's label [0.63ms]
+
+ 90 pass
+ 0 fail
+ 289 expect() calls
+Ran 90 tests across 8 files. [864.00ms]
+sources 24 0 3 6 0 []
+filterKey 17 0 2 4 0 []
+filterPaste 75 1 4 2 0 [["search --query=familiarity --sources --within",5,67,null]]
+searchKey 6 0 3 6 2 []
+paste 75 1 6 22 4 [["search --query=familiarity --fold",4,61,null]]
+sources 27 0 3 6 0 []
+filterKey 12 0 2 4 0 []
+filterPaste 75 1 4 2 0 [["search --query=familiarity --sources --within",4,65,null]]
+searchKey 16 0 3 6 2 []
+paste 70 1 6 22 4 [["search --query=familiarity --fold",4,63,null]]
+sources 25 0 2 6 0 []
+filterKey 11 0 2 4 0 []
+filterPaste 89 1 4 2 0 [["search --query=familiarity --sources --within",5,73,null]]
+searchKey 16 0 3 6 2 []
+paste 68 1 6 22 4 [["search --query=familiarity --fold",3,61,null]]
+sources 22 0 3 6 0 []
+filterKey 18 0 2 4 0 []
+filterPaste 74 1 4 2 0 [["search --query=familiarity --sources --within",6,67,null]]
+searchKey 6 0 3 6 2 []
+paste 74 1 6 22 4 [["search --query=familiarity --fold",4,60,null]]
+sources 25 0 3 6 0 []
+filterKey 16 0 2 4 0 []
+filterPaste 73 1 4 2 0 [["search --query=familiarity --sources --within",6,65,null]]
+searchKey 12 0 3 6 2 []
+paste 80 1 6 22 4 [["search --query=familiarity --fold",4,62,null]]
+sources 20 0 3 6 0 []
+filterKey 9 0 2 4 0 []
+filterPaste 70 1 3 2 0 [["search --query=familiarity --sources --within",5,65,null]]
+searchKey 6 0 3 6 2 []
+paste 77 1 6 22 4 [["search --query=familiarity --fold",4,60,null]]
+Injected updated PhoneApp
+sources 10 0 2 0 0 []
+searchKey 13 1 5 9 2 [["run",8,null,null],["excerpt",null,9,null]]
+paste 16 1 6 22 4 [["run",3,null,null],["search",null,9,null]]
+sources 18 0 2 0 0 []
+searchKey 9 1 5 9 2 [["run",5,null,null],["excerpt",null,6,null]]
+paste 20 1 6 22 4 [["run",3,null,null],["search",null,4,null]]
+sources 7 0 2 0 0 []
+searchKey 9 1 5 9 2 [["run",5,null,null],["excerpt",null,5,null]]
+paste 9 1 6 22 4 [["run",3,null,null],["search",null,5,null]]
+sources 7 0 2 0 0 []
+searchKey 8 1 5 9 2 [["run",5,null,null],["excerpt",null,5,null]]
+paste 17 1 6 22 4 [["run",2,null,null],["search",null,3,null]]
+sources 19 0 2 0 0 []
+searchKey 8 1 5 9 2 [["run",4,null,null],["excerpt",null,5,null]]
+paste 19 1 6 22 4 [["run",3,null,null],["search",null,4,null]]
+Injected updated PhoneApp
+sources 10 0 2 0 0 []
+searchKey 13 1 5 9 2 [["run",8,null,null],["excerpt",null,9,null]]
+paste 22 1 6 22 4 [["run",4,null,null],["search",null,11,null]]
+skill filter [
+  {
+    time: 5,
+    args: [ 'search', '--query=familiarity', '--sources', '--within' ]
+  }
+]
+PASS
+Injected updated PhoneApp
+failed paste Couldn’t search the text: busy
+[
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '…fluency: the text feels familiar, and familiarity is easily mistaken for knowing…\n' +
+    'Learning\n' +
+    'Teaching'
+]
+Return The Testing Effect: Why Retrieval Beats Rereading
+PASS
+Injected updated PhoneApp
+failed paste Couldn’t search the text: busy
+[
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '…fluency: the text feels familiar, and familiarity is easily mistaken for knowing…\n' +
+    'Learning\n' +
+    'Teaching'
+]
+Return The Testing Effect: Why Retrieval Beats Rereading
+PASS

@@ -1,0 +1,103 @@
+{
+  pressLog: [
+    [ 'mousedown', 'collected-chip card pop', true ],
+    [ 'mouseup', 'collected-chip card', false ]
+  ],
+  old: false,
+  panel: undefined
+}
+RED
+{
+  pressLog: [
+    [ 'mousedown', 'collected-chip card pop', true ],
+    [ 'mouseup', 'collected-chip card', false ]
+  ],
+  old: false,
+  panel: undefined
+}
+RED
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/collected-pop.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+43 |     await act(async () => button.focus());
+44 |     await show(3);
+45 |     expect(box.querySelector(".plus") !== plus).toBe(true);
+46 |     await act(async () => void jest.advanceTimersByTime(1800));
+47 |     expect(box.querySelector(".plus")).toBeNull();
+48 |     expect(button.isConnected && document.activeElement === button).toBe(true);
+                                                                         ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/collected-pop.test.tsx:48:69)
+(fail) Collected (all) keeps the focused button through repeated +1 and expiry [13.96ms]
+43 |     await act(async () => button.focus());
+44 |     await show(3);
+45 |     expect(box.querySelector(".plus") !== plus).toBe(true);
+46 |     await act(async () => void jest.advanceTimersByTime(1800));
+47 |     expect(box.querySelector(".plus")).toBeNull();
+48 |     expect(button.isConnected && document.activeElement === button).toBe(true);
+                                                                         ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/collected-pop.test.tsx:48:69)
+(fail) Collected (one) keeps the focused button through repeated +1 and expiry [1.54ms]
+
+ 0 pass
+ 2 fail
+ 8 expect() calls
+Ran 2 tests across 1 file. [374.00ms]
+{ width: 491 }
+{ focused: false }
+{
+  pressLog: [
+    [ 'mousedown', 1505, 494, 24, 'collected-chip all pop', true ],
+    [ 'mouseup', 1792, 494, 24, 'collected-chip all', false ]
+  ],
+  old: false,
+  panel: undefined
+}
+RED
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/collected-pop.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+41 |     await act(async () => button.focus());
+42 |     await show(3);
+43 |     expect(box.querySelector(".plus") !== plus).toBe(true);
+44 |     await act(async () => void jest.advanceTimersByTime(1800));
+45 |     expect(box.querySelector(".plus")).toBeNull();
+46 |     expect(button.isConnected && document.activeElement === button).toBe(true);
+                                                                         ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/collected-pop.test.tsx:46:69)
+(fail) Collected (all) keeps the focused button through repeated +1 and expiry [13.83ms]
+41 |     await act(async () => button.focus());
+42 |     await show(3);
+43 |     expect(box.querySelector(".plus") !== plus).toBe(true);
+44 |     await act(async () => void jest.advanceTimersByTime(1800));
+45 |     expect(box.querySelector(".plus")).toBeNull();
+46 |     expect(button.isConnected && document.activeElement === button).toBe(true);
+                                                                         ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/collected-pop.test.tsx:46:69)
+(fail) Collected (one) keeps the focused button through repeated +1 and expiry [1.66ms]
+
+ 0 pass
+ 2 fail
+ 8 expect() calls
+Ran 2 tests across 1 file. [544.00ms]
