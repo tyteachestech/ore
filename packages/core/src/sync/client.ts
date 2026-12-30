@@ -223,28 +223,14 @@ export interface Device {
   progress?: (done: number, of: number) => Promise<void> | void;
 }
 
-/** Files held back in this pull must not be sent back as edits or deletes. `wrote`: the paths this sync wrote. */
-const held = new WeakMap<Result, { ids: Set<string>; wrote: Set<string>; problem?: string }>();
-const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set(), wrote: new Set() }).get(result)!;
+/** Files held back in this pull must not be sent back as edits or deletes. */
+const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
+const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
 
 /** What the server took is saved this long after, even while the next call stalls: an app closed part way would
  *  forget it, and the next sync would double a line he added or bring back a file he deleted. Not after every file,
  *  since a big library's state is megabytes. */
 const SAVE_AFTER = 10_000;
-
-/** The files here that sync, once they show the library is still whole. A file that synced and is no longer listed is
- *  sent as a delete, so a folder that lost everything (a volume not mounted, a restore cut off, a folder made again by
- *  `ore init`) would delete the library on every device. Every library has skills.yaml and nothing in Ore removes it;
- *  `ore init` writes only top-level files, so a fresh folder holds none of the rest. A file this very sync wrote says
- *  nothing: a pull can write into the empty folder that took the lost one's place. */
-async function listed(d: Device, result: Result): Promise<string[]> {
-  const here = (await d.files.list()).filter(synced);
-  const has = new Set(here);
-  const known = Object.values(d.state.files).filter((f) => f.hash !== null);
-  const inFolders = known.filter((f) => f.path.includes("/") && !heldBack(result).wrote.has(f.path));
-  if ((known.some((f) => f.path === SETTINGS) && !has.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => has.has(f.path)))) throw new Error(LIBRARY_GONE);
-  return here;
-}
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
@@ -252,8 +238,16 @@ const ROUNDS = 5;
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
-  // Before a pull can write into a lost folder and make it look alive.
-  if (Object.keys(device.state.files).length) await listed(device, result);
+  // A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
+  // mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so it
+  // stops here, before a pull can write into it and make it look alive. Every library has skills.yaml and nothing
+  // in Ore removes it; `ore init` writes only top-level files, so a fresh folder holds none of the rest.
+  const known = Object.values(device.state.files).filter((f) => f.hash !== null);
+  const inFolders = known.filter((f) => f.path.includes("/"));
+  if (known.some((f) => f.path === SETTINGS) || inFolders.length >= MANY) {
+    const listed = new Set(await device.files.list());
+    if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
+  }
   let timer: ReturnType<typeof setTimeout> | undefined, over = false;
   const saveSoon = () => {
     if (!over) timer ??= setTimeout(async () => {
@@ -437,7 +431,6 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
     throw e;
   }
   result.changed++;
-  if (bytes) heldBack(result).wrote.add(path);
   return true;
 }
 
@@ -446,8 +439,7 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
  *  version was merged here, to send again. */
 async function push(d: Device, result: Result, saveSoon: () => void): Promise<boolean> {
   const here = new Map<string, string>();
-  // Looked at again here: the library can go while the pull waits on the server.
-  for (const path of await listed(d, result)) here.set(await fileId(d.keys, path), path);
+  for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
   let again = false;
   for (const id of [...gone, ...here.keys()]) {

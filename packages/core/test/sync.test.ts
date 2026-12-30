@@ -1085,7 +1085,7 @@ describe("a library that lost its files", () => {
 
   // The Mac's real folder. A pull that wrote into a lost one made it again, and the rest of it then passed for deleted.
   describe("on the Mac", async () => {
-    const { mkdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
+    const { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
     const start: Record<string, string> = { "skills.yaml": "skills: []\n", "reviews/2026.jsonl": "{}\n", "sessions/2026-12.jsonl": "{}\n" };
     for (const top of ["items", "cards"]) for (let i = 0; i < 3; i++) start[`${top}/s${i}/doc.md`] = `${top} ${i}\n`;
     async function linkedFolder() {
@@ -1126,7 +1126,7 @@ describe("a library that lost its files", () => {
       expect(await Bun.file(join(lib.root, "items/new/doc.md")).text()).toBe("new\n");
     });
 
-    test.each([["stays away", false, false], ["comes back empty", true, false], ["comes back empty and takes a new edit", true, true]])("exercises that go while the Mac waits on the server, in a folder that %s, are never sent as deletes", async (_, again, edit) => {
+    test("exercises whose folder is swapped for an empty one while the Mac waits on the server are never sent as deletes, and come back in step once it is put back", async () => {
       const server = standIn();
       const only: Record<string, string> = { "skills.yaml": "skills: []\n" };
       for (let i = 0; i < 12; i++) only[`cards/c${i}.md`] = `question: ${i}\n`;
@@ -1138,26 +1138,30 @@ describe("a library that lost its files", () => {
       const run = (remote = server.remote) =>
         sync({ keys: phone!.d.keys, remote, files: folderFiles(lib, Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]))), state });
       await run();
-      if (edit) {
-        phone!.map.set("cards/c0.md", enc.encode((only["cards/c0.md"] = "question: edited on the phone\n")));
-        await sync(phone!.d);
-      }
       const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
-      const waiting = { ...server.remote, changes: async (since: number) => {
-        const answer = await server.remote.changes(since);
+      const swapped = { ...server.remote, changes: async (since: number) => {
         renameSync(cards, away);
-        if (again) mkdirSync(cards);
-        return answer;
+        mkdirSync(cards);
+        return server.remote.changes(since);
       } };
-      await expect(run(waiting)).rejects.toThrow(LIBRARY_GONE);
-      expect(deletes(server)).toBe(0);
+      const back = () => (rmSync(cards, { recursive: true }), renameSync(away, cards));
+      // Nothing to pull, then an edit and a new exercise that a pull would write into the empty folder.
+      await expect(run(swapped)).rejects.toThrow(LIBRARY_GONE);
+      await expect(run()).rejects.toThrow(LIBRARY_GONE);
+      back();
+      phone!.map.set("cards/c0.md", enc.encode("question: edited on the phone\n"));
+      phone!.map.set("cards/new.md", enc.encode("question: new\n"));
       await sync(phone!.d);
-      expect(phone!.text()).toMatchObject(only);
-      // Put back, sync goes on.
-      rmSync(cards, { recursive: true, force: true });
-      renameSync(away, cards);
+      await expect(run(swapped)).rejects.toThrow(LIBRARY_GONE);
+      await expect(run()).rejects.toThrow(LIBRARY_GONE);
+      expect(readdirSync(cards)).toEqual([]);
+      back();
       await run();
+      await sync(phone!.d);
       expect(deletes(server)).toBe(0);
+      const now = { ...only, "cards/c0.md": "question: edited on the phone\n", "cards/new.md": "question: new\n" };
+      expect(phone!.text()).toMatchObject(now);
+      for (const [path, text] of Object.entries(now)) expect(await Bun.file(join(lib.root, path)).text()).toBe(text);
     });
 
     test("a folder that goes during the Mac's very first pull is never sent as deletes", async () => {

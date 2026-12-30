@@ -43,6 +43,12 @@ function onDisk<T>(path: string, operation: () => T): T {
   }
 }
 
+/** Which file or folder stands at a path, whatever it is called or holds. */
+export function identity(path: string) {
+  const s = lstatSync(path, { bigint: true });
+  return [s.dev, s.ino, s.birthtimeNs].join(":");
+}
+
 /** Settings, sources, exercises, reviews, session times and skill notes. Ore never removes these, and its deletes
  *  leave the folders standing, empty: one that is gone was moved or lost. */
 const OWN = ["skills.yaml", "items", "cards", "reviews", "sessions", "skills"];
@@ -61,10 +67,25 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   const had = new Set(known.map((p) => p.split("/")[0]!));
   // A file read or written now is known from now on: a first pull that finds the same file here takes it without a write.
   const seen = new Set(known);
-  const see = (p: string) => (seen.add(p), had.add(p.split("/")[0]!));
+  // The folders this sync began with. An empty one made in a lost one's place has the name only.
+  const began = new Map<string, string>();
+  const see = (p: string) => (seen.add(p), had.add(p.split("/")[0]!), whole([p.split("/")[0]!]));
   const whole = (tops = OWN) => {
-    for (const top of tops) if (OWN.includes(top) && had.has(top) && !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top)))) throw new Error(LIBRARY_GONE);
+    for (const top of tops) {
+      if (!OWN.includes(top) || !had.has(top)) continue;
+      const full = join(lib.root, top);
+      if (!existsSync(full)) {
+        if (away(top) || existsSync(standIn(full))) continue;
+        throw new Error(LIBRARY_GONE);
+      }
+      if (top === "skills.yaml") continue; // Every save makes it a new file.
+      const id = identity(full);
+      if (began.has(top) && began.get(top) !== id) throw new Error(LIBRARY_GONE);
+      began.set(top, id);
+    }
   };
+  // What is gone already is said at the first list or read.
+  for (const top of OWN) if (existsSync(join(lib.root, top))) whole([top]);
   const at = (p: string) => {
     whole(["skills.yaml", p.split("/")[0]!]);
     const full = join(lib.root, p);
