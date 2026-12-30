@@ -27,8 +27,8 @@
 .home-said { display: grid; justify-items: start; min-width: 0; width: 100%; align-content: start; }
 .home-said[style] { align-content: end; }
 .home-said:not([style]) > .home-title.waits { min-height: 80px; }
-.home-acts[data-away], .home-path[data-moved] .home-acts { opacity: 0; }
-.home-acts[data-away], .home-path[data-moved] * { pointer-events: none; }
+.home-acts[data-away], .home-cols[data-moved] .home-acts { opacity: 0; }
+.home-acts[data-away], .home-cols[data-moved] * { pointer-events: none; }
 .home-ask { animation: home-ask-in var(--t-3) var(--ease-out); }
 @keyframes home-ask-in { from { opacity: 0; } }
 .home-sub { max-width: 100%; margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
@@ -42,16 +42,16 @@
 .home-acts .home-quiet:hover { color: var(--text); background: var(--bg-hover); }
 .home-time { margin: 0; padding-top: 12px; font: 500 13px/20px var(--font); letter-spacing: 0; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .home-time > span { display: flex; gap: 0.28em; }
-.home-step .row-rename { justify-self: stretch; height: 40px; padding: 0 10px; margin-left: -10px; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font-size: 17px; color: var(--text); }
+.home-source .row-rename { justify-self: stretch; height: 40px; padding: 0 10px; margin-left: -10px; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font-size: 17px; color: var(--text); }
 /* Its ⋯ takes the place of how long is left while the pointer is on it (Linear). */
-.home-read > .more { position: absolute; right: 0; top: 9px; width: 26px; height: 26px; border-radius: 6px; display: none; place-items: center; color: var(--muted); }
-.home-read > .more:hover, .home-read > .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
-.home-read > .more:is(:focus-visible, [aria-expanded="true"]) { display: grid; }
+.home-source > .more { position: absolute; right: 0; top: 9px; width: 26px; height: 26px; border-radius: 6px; display: none; place-items: center; color: var(--muted); }
+.home-source > .more:hover, .home-source > .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
+.home-source > .more:is(:focus-visible, [aria-expanded="true"]) { display: grid; }
 .home-read:has(> .more:is(:focus-visible, [aria-expanded="true"])) > .home-time { visibility: hidden; }
 @media (hover: hover) {
   .home-step:is(.home-read, .home-thing):hover > .home-node { background: var(--bg-active); color: var(--text); }
   .home-step[data-done]:is(.home-read, .home-thing):hover .home-title { color: var(--text); }
-  :root:not(.phone) .home-read:hover > .more { display: grid; }
+  :root:not(.phone) .home-source:hover > .more { display: grid; }
   :root:not(.phone) .home-read:hover > .home-time { visibility: hidden; }
 }
 .home-unreadable { display: block; margin-top: 44px; padding: 0; border-radius: 4px; color: var(--muted); font-size: 14px; text-align: left; width: 100%; }
@@ -82,5 +82,61 @@
 .phone .home-step .home-acts .home-quiet { height: auto; min-height: 44px; padding: 0 12px; font-size: calc(15px * var(--type, 1)); }
 .phone .home-step:is(.home-read, .home-thing):active > .home-node { background: var(--bg-active); }
 .phone .home-error .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
-.phone .home-read { -webkit-touch-callout: none; }
+.phone .home-source { -webkit-touch-callout: none; }
 @media (prefers-reduced-motion: reduce) { .home-ask { animation: none; } .home-step::after { transition: none; } }
+
+/* Jump back in: the sources to go back to, each with its picture. The third column is its pin's, and its ⋯'s on hover. */
+.home-jump { max-width: 720px; margin: 48px auto 0; }
+.home-jump h2 { margin: 0 0 14px; font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; }
+.jump-row { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) 26px; column-gap: 16px; align-items: center; padding: 9px 10px; margin-inline: -10px; border-radius: 10px; }
+.jump-row .thumb { width: 96px; height: 54px; border-radius: 6px; object-fit: cover; color: var(--muted); }
+.jump-title { max-width: 100%; border-radius: 4px; text-align: left; font-size: 15px; font-weight: 500; line-height: 20px; }
+.jump-title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.jump-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+/* What doesn't fit on the one line goes whole, never cut: who made it goes before how long is left. */
+.jump-sub { display: flex; flex-wrap: wrap; gap: 0 10px; height: 20px; overflow: hidden; margin: 2px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
+.jump-sub b { font-weight: 600; color: var(--text); }
+.jump-pin { justify-self: center; color: var(--muted); }
+.jump-row > .more { right: 10px; top: calc(50% - 13px); }
+.jump-row:has(> .more:is(:focus-visible, [aria-expanded="true"])) > .jump-pin { visibility: hidden; }
+@media (hover: hover) {
+  .jump-row:hover { background: var(--bg-hover); }
+  :root:not(.phone) .jump-row:hover > .jump-pin { visibility: hidden; }
+}
+
+/* Beside each other: the sources in the main column, today's path a raised panel on the right, its steps a size down. */
+.home-room { container-type: inline-size; }
+.home-cols[data-beside] { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 48px; align-items: start; max-width: min(1040px, 100% - 72px); /* clear of the mole in the corner */ margin-inline: auto; padding-top: 44px; }
+[data-beside] > .home-jump { order: -1; margin: 0; max-width: none; }
+[data-beside] > .home-path { max-width: none; margin: 0; padding: 22px 20px 24px; border-radius: 14px; background: var(--bg-raised); }
+[data-beside] .home-step { --node: 32px; column-gap: 14px; padding-bottom: 28px; }
+[data-beside] .home-step[data-last] { padding-bottom: 0; }
+[data-beside] .home-node { background: var(--bg-active); }
+[data-beside] .home-node > svg { width: 16px; height: 16px; }
+[data-beside] .home-title { font-size: 15px; line-height: 20px; }
+[data-beside] .home-step[data-on] .home-title { font-size: 22px; line-height: 28px; }
+[data-beside] .home-sub { font-size: 13px; }
+[data-beside] .home-sub { display: flex; flex-wrap: wrap; column-gap: 10px; }
+[data-beside] .home-sub > .home-time { padding: 0; font: inherit; }
+/* The review's minutes go over its question. */
+[data-beside] [data-step="review"] > .home-time { grid-column: 2; grid-row: 1; padding: 0 0 6px; }
+[data-beside] [data-step="review"] > .home-text { grid-column: 2; grid-row: 2; min-height: 0; }
+[data-beside] [data-step="review"] > .home-node { grid-row: 1 / span 2; }
+[data-beside] .home-read > .home-text { padding-right: 28px; }
+[data-beside] .home-read > .more { top: 3px; }
+[data-beside] .home-acts { gap: 6px; margin-top: 16px; }
+[data-beside] .home-acts .settings-btn { background: var(--bg-active); }
+[data-beside] .home-acts .bare { margin-left: -12px; }
+@container (max-width: 860px) {
+  .home-cols[data-beside] { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
+  [data-beside] > .home-jump { order: 0; }
+}
+
+.phone .home-jump { margin-top: 44px; padding-bottom: 24px; }
+.phone .home-jump h2 { font-size: calc(20px * var(--type, 1)); line-height: 1.3; }
+.phone .jump-row { grid-template-columns: 96px minmax(0, 1fr) auto; column-gap: 14px; }
+.phone .jump-row:active { background: var(--bg-hover); }
+.phone .jump-title { font-size: calc(17px * var(--type, 1)); line-height: 1.3; }
+.phone .jump-title::after { content: ""; position: absolute; inset: 0; }
+.phone .jump-title > span { -webkit-line-clamp: 3; }
+.phone .jump-sub { height: 1.35em; font-size: calc(15px * var(--type, 1)); line-height: 1.35; }

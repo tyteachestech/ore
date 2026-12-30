@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { continueReading, timeLeft } from "../src/Home";
+import { continueReading, jumpBack, timeLeft } from "../src/Home";
 import { fitOf } from "../src/Thumb";
-import type { Item } from "../src/ore";
+import type { Item, Skill } from "../src/ore";
 
 const item = (id: string, title: string, opened_at?: string): Item =>
   ({ id, title, type: "article", dir: `/lib/${id}`, captured_at: "2026-10-01T00:00:00.000Z", status: "reading", skills: [], opened_at }) as unknown as Item;
@@ -79,4 +79,20 @@ test("a picture sits in the wide box by its own shape: wide fills, a page shows 
   expect(fitOf("article", 600, 1700)).toBe("top"); // a tall capture
   expect(fitOf("epub", 400, 600)).toBe("whole");
   expect(fitOf("article", 600, 600)).toBe("whole"); // a show's art
+});
+
+test("Jump back in: his pins in his order, then what he last opened, without today's reading or what is put away", () => {
+  const at = (id: string, day: number, more: object = {}) => ({ ...item(id, id, `2026-11-${10 + day}T09:00:00.000Z`), ...more }) as Item;
+  const items = [
+    at("a", 9), at("b", 8), at("c", 7), at("today", 6), at("parked", 5, { skills: ["old"] }),
+    at("pin2", 1, { pinned_at: "2026-11-02T00:00:00.000Z", status: "done" }), at("pin1", 2, { pinned_at: "2026-11-01T00:00:00.000Z" }),
+    at("gone", 4, { pinned_at: "2026-11-01T00:00:00.000Z", archived_at: "2026-11-03T00:00:00.000Z" }),
+  ];
+  const skills = [{ id: "old", name: "Old", archived: true }] as unknown as Skill[];
+  const list = (all: Item[], most = 6) => jumpBack(all, continueReading(all), skills, "today", most).map((i) => i.id);
+  expect(list(items)).toEqual(["pin1", "pin2", "a", "b", "c"]);
+  // Many pins never hide what he just opened; with nothing else to show they take every row.
+  const pins = [1, 2, 3, 4, 5, 6, 7].map((n) => at(`p${n}`, 0, { pinned_at: `2026-10-0${n}T00:00:00.000Z` }));
+  expect(list([...pins, at("a", 9), at("b", 8), at("c", 7)])).toEqual(["p1", "p2", "p3", "p4", "a", "b"]);
+  expect(list(pins)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
 });
