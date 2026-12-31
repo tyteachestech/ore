@@ -24,3 +24,17 @@ test("the iPhone's icon set is in git and every phone build copies it into the X
   const conf = JSON.parse(readFileSync(join(phone, "tauri.conf.json"), "utf8"));
   expect(conf.build.beforeBuildCommand).toContain("cp src-tauri/icons/ios/*.png src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/");
 });
+
+// Packed by hand with PNGs in its two smallest slots, icon.icns showed as coloured noise at 16 and 32 px; and without
+// a compiled Assets.car macOS puts a light frame round the icon at those sizes (F3439).
+test("the Mac's small icons are in the form macOS reads, and its compiled icon ships with the app", () => {
+  for (const app of ["desktop", "phone"]) {
+    const icns = readFileSync(join(import.meta.dir, "../..", app, "src-tauri/icons/icon.icns")), types: string[] = [];
+    for (let at = 8; at < icns.length; at += icns.readUInt32BE(at + 4)) types.push(icns.toString("ascii", at, at + 4));
+    expect({ app, png16or32: types.filter((t) => t === "icp4" || t === "icp5") }).toEqual({ app, png16or32: [] });
+  }
+  const mac = join(import.meta.dir, "../src-tauri");
+  expect(readFileSync(join(mac, "icons/Assets.car")).length).toBeGreaterThan(0);
+  expect(JSON.parse(readFileSync(join(mac, "tauri.conf.json"), "utf8")).bundle.resources).toEqual({ "icons/Assets.car": "Assets.car" });
+  expect(readFileSync(join(mac, "Info.plist"), "utf8")).toMatch(/<key>CFBundleIconName<\/key>\s*<string>AppIcon<\/string>/);
+});

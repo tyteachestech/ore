@@ -214,6 +214,7 @@ async function localRetry(mode: string) {
     run: async (args: string[]) => {
       if (mode !== "feed") {
         if (args[0] === "notes") return { text: "", dir: "/lib/skills/ai" };
+        if (args[0] === "tries") return { tries: [], warning: null };
         if (args[0] !== "questions") return [];
         assert.ok(args.includes("--with-status"));
         const exact = args.includes("--skill=ai") ? fs.readFileSync("/lib/" + path, "utf8") : "Other skill";
