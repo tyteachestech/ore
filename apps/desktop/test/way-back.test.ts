@@ -257,7 +257,7 @@ test("a highlight on what he looked up is still that after the page reflowed und
   expect(s.w.looking).toBe(true);
 });
 
-test("the rest after one look-up, told once the next has begun but not scrolled, doesn't end the trip (F-new-rest-between-looks)", () => {
+test("the rest after one look-up, told once the next has begun but not scrolled, doesn't end the trip (F3544)", () => {
   const w = wayBack(() => 800);
   w.put(1000, 0);
   w.jump(1000, 1000, true); // a question's passage, on the same screen
