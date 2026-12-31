@@ -1,13 +1,14 @@
 # Compiles the iPhone app (apps/phone: the Rust shell, its Swift, the share extension) for the Simulator, so phone
 # code that won't build is caught before merge. Also checks file picking with local fixtures. No signing or device. macOS
-# runners cost more, so it runs only when the phone's own code changes; the phone's web bundle is test.yml's job.
+# runners cost more, so it runs only when the phone's own code changes (not the
+# script that puts it on Tyler's iPhone, which this build never runs); the phone's web bundle is test.yml's job.
 name: phone
 on:
   pull_request:
-    paths: [apps/phone/**, .github/workflows/phone.yml]
+    paths: [apps/phone/**, "!apps/phone/**/*.md", "!apps/phone/scripts/install.ts", .github/workflows/phone.yml]
   push:
     branches: [master]
-    paths: [apps/phone/**, .github/workflows/phone.yml]
+    paths: [apps/phone/**, "!apps/phone/**/*.md", "!apps/phone/scripts/install.ts", .github/workflows/phone.yml]
 concurrency:
   group: phone-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

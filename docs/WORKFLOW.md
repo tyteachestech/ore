@@ -38,7 +38,7 @@ A merge updates the source checkout. The everyday Mac app and the iPhone's follo
 - **Pulls, commits and merges install nothing themselves.** Only the job below does. Pause pulls while Tyler or a tester is using the checkout.
 
 ## Promote, roll back, publish
-- **The Mac and the iPhone follow master.** A launchd job (`apps/desktop/scripts/auto-update.ts`) looks every 5 minutes. When a merge has changed the app, it takes the newest green commit that holds the change. He can be using the Mac: only an open Ore waits, until nobody has touched the Mac for 3 minutes and nothing plays. Then it closes Ore, runs `app:promote` and opens Ore again.
+- **The Mac and the iPhone follow master.** A launchd job (`apps/desktop/scripts/auto-update.ts`) looks every 5 minutes. When a merge has changed the app, it takes the newest green commit that holds the change. A merge whose checks are still running it builds at once, and installs when they pass. He can be using the Mac: only an open Ore waits, until nobody has touched the Mac for 3 minutes and nothing plays. Then it closes Ore for a few seconds, runs `app:promote` on the build it already made and opens Ore again.
   - `bun run auto-update status` says what the last pass did or waits for; the log is `~/Library/Caches/ore/auto-update.log`. `install` turns it on, `uninstall` off.
   - The iPhone's needs only the phone in reach and Ore not running there. It keeps no way back.
   - The speed check runs after an install, not before it: once per build, when the Mac is unlocked, lit, quiet and left alone. Two misses put a notification on his Mac and a line in `status`, and hold nothing back. A build that breaks off twice gets only the line. `bun run app:speed` runs it by hand.
@@ -46,7 +46,7 @@ A merge updates the source checkout. The everyday Mac app and the iPhone's follo
   - `app:rollback` pauses it. Fix master first, then `bun run auto-update install`.
 - **Promote the Mac build by hand.** From a clean `~/Developer/ore` on master, run `bun run app:promote "$(git rev-parse HEAD)"` and quit Ore before it finishes. `--check` verifies without installing.
   - It takes any commit of master whose full `test.yml` and `bench.yml` runs there are green, unless the installed build is newer. A merge whose test run was cancelled for a newer one can't be installed: take the next one that is green. Merges can go on meanwhile.
-  - It builds from a fresh clone and runs the bundle and release checks.
+  - It builds from a fresh clone, unless `app:prepare <sha>` already did, and runs the bundle and release checks.
   - It swaps the app atomically, keeping the old one for `bun run app:rollback <sha>`.
 
   Every step: [promote.md](guides/promote.md).

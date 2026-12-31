@@ -2,7 +2,7 @@
 // candidate's CLI are real. GitHub, the heavy builds and system tools stay offline.
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, renameSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, renameSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { promote, type Run } from "../scripts/promote";
@@ -36,12 +36,12 @@ function fixture() {
   });
   const ci = {
     master: "identical", // how master compares with the candidate, in GitHub's words
-    test: result(["test", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)]),
+    test: result(["test", "test (another day)", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)]),
     bench: result(["bench", "stress"]),
     cloud: result(["image"]),
     missing: "",
   };
-  const local = { fail: "", rewritten: false, running: false, busy: false, alone: false, checks: [] as string[], swaps: 0, pull: () => {} };
+  const local = { fail: "", rewritten: false, running: false, busy: false, alone: false, checks: [] as string[], steps: [] as string[], swaps: 0, pull: () => {} };
   const run: Run = (cmd, opts = {}) => {
     if (cmd[0] === "git") {
       const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
@@ -62,7 +62,7 @@ function fixture() {
     }
     if (cmd[0] === "lsappinfo") return local.running ? "open" : "";
     if (cmd[0] === "swiftc") {
-      if (!local.swaps++) expect(local.checks).toEqual([]); // before the build, not after it
+      if (!local.swaps++ && !existsSync(`${work}-prepare`)) expect(local.checks).toEqual([]); // before the build, not after it
       return "";
     }
     if (cmd[0] === "ditto") {
@@ -98,6 +98,7 @@ function fixture() {
       const { cwd, env: build } = opts;
       expect(cwd).not.toBe(repo);
       expect(cwd).toStartWith(work);
+      local.steps.push(cmd[1] === "run" ? cmd[2]! : cmd[1]!);
       expect(readFileSync(join(cwd!, "version"), "utf8")).toBe("new");
       expect(build?.ORE_CLOUD_URL).toBe("http://127.0.0.1:9");
       expect(build?.ORE_SYNC_HOME).toStartWith(build!.HOME!);
@@ -198,6 +199,33 @@ test("a WebKit smoke failure leaves the working app alone", async () => {
   const { sha, local, go, read } = fixture();
   local.fail = "run release:check";
   await expect(go("promote", sha)).rejects.toThrow("failed run release:check");
+  expect(read()).toBe("old");
+});
+
+test("a build made ahead needs no green checks, installs nothing, and goes on later without building again", async () => {
+  const { sha, ci, local, go, read, work } = fixture();
+  ci.test.status = "in_progress";
+  await go("prepare", sha);
+  expect(read()).toBe("old");
+  await expect(go("promote", sha)).rejects.toThrow("test.yml");
+  expect(read()).toBe("old");
+  ci.test.status = "completed";
+  local.steps = [];
+  await go("promote", sha);
+  expect(read()).toContain("new");
+  expect(local.steps).toEqual(["audit", "apps/desktop/scripts/check-bundle.ts"]);
+  expect(existsSync(`${work}-prepare`)).toBe(false);
+  await go("rollback", sha);
+});
+
+test("a build made ahead that changed since, or has a new advisory, is refused", async () => {
+  const { sha, local, go, read, work } = fixture();
+  await go("prepare", sha);
+  local.fail = "audit --audit-level=high";
+  await expect(go("promote", sha)).rejects.toThrow("failed audit");
+  local.fail = "";
+  writeFileSync(join(`${work}-prepare`, sha, "Ore.app/Contents/MacOS/ore-cli"), "changed");
+  await expect(go("promote", sha)).rejects.toThrow("changed");
   expect(read()).toBe("old");
 });
 

@@ -8,8 +8,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { checkMaster, execute, isSlow, type Run } from "./master-checks";
-import { installedBuild } from "./promote";
+import { checkMaster, execute, isSlow, underway, type Run } from "./master-checks";
+import { installedBuild, isReady } from "./promote";
 
 const LABEL = "com.tylerpoelking.ore.auto-update";
 const APP_ID = "com.tylerpoelking.ore";
@@ -84,8 +84,7 @@ async function install(sha: string, wasOpen: boolean, m: Machine) {
   try {
     for (let i = 0; wasOpen && i < 30 && open(); i++) await m.sleep(1000);
     if (open()) throw new Error(wasOpen ? "Ore didn't close." : "Ore was just opened.");
-    // Behind whatever he is doing.
-    run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:promote", sha], { cwd: repo, live: true });
+    run(["caffeinate", "-i", "bun", "run", "app:promote", sha], { cwd: repo, live: true });
   } finally {
     if (wasOpen) run(["open", "-g", join(m.applications, "Ore.app")]);
   }
@@ -118,33 +117,49 @@ export async function pass(m: Machine): Promise<string> {
     const sha = newest.slice(0, 10).find((c) => {
       try { checkMaster(c, run); return true; } catch (e) { why ||= (e as Error).message; }
     });
-    return { sha, why: `waiting: ${why}` };
+    return { sha, why: `waiting: ${why}`, newest };
   };
   /** Installs it, unless it failed too often. `inTheWay`: he, or the Mac, had other things to do, which says nothing
    *  about the build. */
-  const attempt = async (device: Device, sha: string, work: () => unknown, inTheWay: () => boolean) => {
+  const attempt = async (device: Device, sha: string, work: () => unknown, inTheWay: () => boolean, done = "installed") => {
     const memory = recall();
     const short = sha.slice(0, 9), was = memory.failed?.[device], times = was?.sha === sha ? was.times : 0;
     const busy = !!speedWaits(run) || loaded(run);
     if (times - (was?.busy && !busy ? 1 : 0) >= TRIES) return `${short} failed ${times} times, so it waits for the next merge: see the log`;
     try {
       await work();
-      return `installed ${short}`;
+      return `${done} ${short}`;
     } catch (e) {
       if (!inTheWay()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: { sha, times: times + 1, busy } } }));
-      return `${short} was not installed. ${(e as Error).message}`;
+      return `${short} was not ${done}. ${(e as Error).message}`;
     }
   };
 
-  let tried = false; // an install, in this pass
+  let tried = false; // to build or install one, in this pass
   const mac = async () => {
     const { sha: installed } = installedBuild(m.applications, m.releases, run);
     // A build app:promote didn't install doesn't say its age, so only master's newest is surely not older.
     const next = installed ? due(installed, APP) : green([git("rev-parse", "HEAD")]);
     if (!next) return "up to date";
-    // Asked after GitHub, which takes a while: he may have opened Ore, or come back to it.
-    const { sha } = next, wasOpen = oreOpen(run), busy = installWaits(wasOpen, run);
+    const ready = (c: string) => isReady(join(cache, "promote"), c);
+    // A newer one whose checks are going will be green in minutes: build that, beside them. One already built goes on now.
+    const newer = next.newest.slice(0, next.sha ? next.newest.indexOf(next.sha) : 10);
+    const soon = next.sha && ready(next.sha) ? undefined : newer.find((c) => underway(c, run));
+    const sha = soon ?? next.sha;
     if (!sha) return next.why;
+    if (!ready(sha)) {
+      tried = true;
+      // Behind whatever he is doing, and Ore can stay open.
+      const said = await attempt("Mac", sha, () => run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:prepare", sha], { cwd: repo, live: true }), () => !!crowded(), "built");
+      if (!said.startsWith("built")) return said;
+    }
+    if (soon) {
+      tried = true; // the speed check would hold this one up
+      for (let i = 0; i < 60 && underway(soon, run); i++) await m.sleep(20_000);
+      try { checkMaster(soon, run); } catch (e) { return `waiting: ${(e as Error).message}`; }
+    }
+    // Asked last: he may have opened Ore, or come back to it.
+    const wasOpen = oreOpen(run), busy = installWaits(wasOpen, run);
     if (busy) return `waiting: ${busy}`;
     // An Ore this closed is open again by the time it is asked; one he opened himself refuses the exchange.
     tried = true;

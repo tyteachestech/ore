@@ -40,8 +40,8 @@ function mac() {
   for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
   for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
   const old = "a".repeat(40), sha = "b".repeat(40);
-  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false };
-  const did: string[] = [], warned: string[] = [];
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, build: () => {}, running: [] as string[], phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false, checked: () => {} };
+  const did: string[] = [], built: string[] = [], warned: string[] = [];
   let asked = "";
   const run: Run = (cmd) => {
     const c = cmd.join(" ");
@@ -70,10 +70,14 @@ function mac() {
     if (c.startsWith("bun apps/desktop/scripts/mac-load.ts")) { if (is.crowded || (is.testing && c.endsWith("--alone"))) throw new Error("wait for them"); return ""; }
     if (cmd[0] === "codesign") return "";
     if (c.startsWith("gh api")) return "ahead";
+    if (c.startsWith("gh run list") && c.includes("status,conclusion")) {
+      const of = cmd[cmd.indexOf("--commit") + 1]!;
+      return JSON.stringify([is.running.includes(of) ? { status: "in_progress", conclusion: "" } : { status: "completed", conclusion: is.red.includes(of) ? "failure" : "success" }]);
+    }
     if (c.startsWith("gh run list")) { asked = cmd[cmd.indexOf("--commit") + 1]!; if (is.back) is.idle = 1; return JSON.stringify([{ databaseId: c.includes("test.yml") ? 1 : 2 }]); }
     if (c.startsWith("gh run view")) {
-      const jobs = (cmd[3] === "1" ? ["test", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)] : ["bench", "stress"]).map((name) => ({ name, status: "completed", conclusion: "success" }));
-      return JSON.stringify({ headSha: asked, headBranch: "master", event: "push", status: "completed", conclusion: is.red.includes(asked) ? "failure" : "success", jobs });
+      const jobs = (cmd[3] === "1" ? ["test", "test (another day)", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)] : ["bench", "stress"]).map((name) => ({ name, status: "completed", conclusion: "success" }));
+      return JSON.stringify({ headSha: asked, headBranch: "master", event: "push", status: is.running.includes(asked) ? "in_progress" : "completed", conclusion: is.red.includes(asked) ? "failure" : "success", jobs });
     }
     if (cmd[0] === "lsappinfo") {
       const now = is.open;
@@ -84,6 +88,14 @@ function mac() {
     if (c.includes("display notification")) { warned.push(c); return ""; }
     if (c === "caffeinate -di bun run app:speed") { did.push("speed"); is.speed(); return ""; }
     if (cmd[0] === "osascript") { did.push("quit"); is.open = !is.closes; return ""; }
+    if (c.startsWith("caffeinate -i nice -n 10 bun run app:prepare ")) {
+      built.push(cmd.at(-1)!);
+      is.build();
+      const at = join(root, "cache/promote-prepare", cmd.at(-1)!);
+      mkdirSync(at, { recursive: true });
+      writeFileSync(join(at, "built"), "");
+      return "";
+    }
     if (cmd[0] === "caffeinate") {
       did.push(`promote ${cmd.at(-1)}`);
       is.promote();
@@ -97,7 +109,7 @@ function mac() {
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   mkdirSync(join(at.releases, old));
   writeFileSync(join(at.releases, old, "receipt.json"), JSON.stringify({ sha: old, after: `${hash("ore")}.${hash("ore-cli")}` }));
-  return { is, did, warned, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async () => {} }) };
+  return { is, did, built, warned, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async (ms) => { if (ms === 20_000) is.checked(); } }) };
 }
 
 test("automatic installs: an open Ore he has left closes, the checked install runs, and Ore opens again", async () => {
@@ -207,6 +219,43 @@ test("automatic installs: coming back while a check runs doesn't count against t
   const { is, go } = mac();
   is.promote = () => { is.idle = 1; throw new Error("Quit Ore before changing builds."); };
   for (let i = 0; i < 3; i++) { is.idle = 600; expect(await go()).toContain("Quit Ore"); }
+});
+
+test("automatic installs: a merge is built beside its checks and goes on once they pass; a red one doesn't", async () => {
+  for (const red of [false, true]) {
+    const { is, did, built, sha, go } = mac();
+    const older = "9".repeat(40);
+    is.newer = [sha, older];
+    is.running = [sha];
+    is.open = false;
+    let looks = 0;
+    is.checked = () => { if (++looks === 3) { is.running = []; if (red) is.red = [sha]; } };
+    const said = await go();
+    expect(looks).toBe(3);
+    if (red) expect(said).toContain("has not passed");
+    else expect(said).toStartWith("Mac: installed bbbbbbbbb");
+    expect([built, did]).toEqual([[sha], red ? [] : [`promote ${sha}`]]);
+  }
+});
+
+test("automatic installs: with Ore open the build is made once and waits, so leaving Ore costs seconds", async () => {
+  const { is, did, built, sha, go } = mac();
+  is.idle = 0;
+  for (let i = 0; i < 3; i++) expect(await go()).toContain("Mac: waiting: Ore is open");
+  expect([built, did]).toEqual([[sha], []]);
+  is.idle = 600;
+  await go();
+  expect(did).toEqual(["quit", `promote ${sha}`, "open"]);
+});
+
+test("automatic installs: a build that fails twice is left alone, and Ore never closes for it", async () => {
+  const { is, did, built, go } = mac();
+  is.locked = true;
+  is.build = () => { throw new Error("cargo"); };
+  expect(await go()).toContain("was not built. cargo");
+  await go();
+  expect(await go()).toContain("waits for the next merge");
+  expect([built.length, did.length]).toEqual([2, 0]);
 });
 
 test("automatic installs: opening Ore while a check runs doesn't count against the build", async () => {
@@ -320,7 +369,7 @@ test("automatic installs: the iPhone gets it too, also while he uses the Mac wit
   const { is, did, sha, go } = mac();
   is.idle = 0;
   is.phone = BEHIND;
-  expect(await go()).toBe(`Mac: waiting: Ore is open; iPhone: installed ${sha.slice(0, 9)}; speed check: waiting: the Mac is in use`);
+  expect(await go()).toBe(`Mac: waiting: Ore is open; iPhone: installed ${sha.slice(0, 9)}`);
   expect(did).toEqual(["phone"]);
 });
 

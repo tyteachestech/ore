@@ -67,16 +67,22 @@ function verify(app: string, run: Run) {
 
 // Fetch just this revision. A normal checkout's ignored .env files, previous
 // dist, device fixtures and cached Nightly must not supply candidate evidence.
-function copy(sha: string, scratch: string, machine: Machine) {
-  const { repo, run } = machine;
-  const cwd = join(scratch, "source"), home = join(scratch, "home");
-  const lib = join(home, "library"), target = join(scratch, "target");
-  mkdirSync(home);
+function copy(sha: string, scratch: string, { repo, run }: Machine) {
+  const at = place(scratch), { cwd } = at;
+  mkdirSync(at.env.HOME);
   mkdirSync(cwd);
   git(cwd, run, "init", "--quiet", "--initial-branch=master");
   git(cwd, run, "fetch", "--quiet", "--no-tags", "--depth=1", "--", repo, sha);
   git(cwd, run, "reset", "--quiet", "--hard", "FETCH_HEAD");
   exact(sha, cwd, run);
+  run(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], at.opts);
+  return at;
+}
+
+/** Where a build's copy lives in its folder, and what its steps run with. */
+function place(scratch: string) {
+  const cwd = join(scratch, "source"), home = join(scratch, "home");
+  const lib = join(home, "library"), target = join(scratch, "target");
   // Only carry the toolchain, browser location and app sounds across the boundary.
   const env = {
     PATH: process.env.PATH, HOME: home, TMPDIR: home, CI: "true", CARGO_TARGET_DIR: target,
@@ -87,23 +93,50 @@ function copy(sha: string, scratch: string, machine: Machine) {
     ORE_LIBRARY: lib, ...testSyncEnv(lib, {}), ORE_NO_ENRICH: "1",
   };
   const opts = { cwd, env, live: true };
-  run(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], opts);
   return { cwd, env, target, opts };
 }
+
+const audit = (run: Run, opts: Parameters<Run>[1]) => run(["bun", "audit", "--audit-level=high"], opts);
 
 function build(sha: string, scratch: string, machine: Machine) {
   const { run } = machine;
   const { cwd, env, target, opts } = copy(sha, scratch, machine);
-  run(["bun", "audit", "--audit-level=high"], opts);
+  audit(run, opts);
   run(["bun", "run", "app:build"], opts);
   const app = join(target, "release/bundle/macos/Ore.app");
   const fingerprint = verify(app, run);
   const cli = join(app, "Contents/MacOS/ore-cli");
   run(["bun", "run", "release:check"], { ...opts, env: { ...env, ORE_BRIDGE_BIN: cli } });
   exact(sha, cwd, run);
-  // A copy has its own filesystem identity. Its signed helper must start from that exact location.
-  const checkStaged = (copy: string) => run(["bun", "apps/desktop/scripts/check-bundle.ts", copy], opts);
-  return { app, fingerprint, checkStaged };
+  return { app, fingerprint, checkStaged: staged(run, opts) };
+}
+
+// A copy has its own filesystem identity. Its signed helper must start from that exact location.
+const staged = (run: Run, opts: Parameters<Run>[1]) => (copy: string) => run(["bun", "apps/desktop/scripts/check-bundle.ts", copy], opts);
+
+/** The folder a build made ahead waits in, with its source for the last checks: only the newest is kept. */
+export const readyAt = (work: string, sha: string) => join(`${work}-prepare`, sha);
+export const isReady = (work: string, sha: string) => existsSync(join(readyAt(work, sha), "built"));
+
+/** Builds and checks a commit ahead of its install, so Ore closes for seconds and the build runs beside GitHub's checks
+ *  instead of after them. It installs nothing, and app:promote asks GitHub, the audit and the hashes again. */
+function prepare(sha: string, scratch: string, machine: Machine) {
+  const { app, fingerprint } = build(sha, scratch, machine);
+  const at = readyAt(machine.work, sha);
+  renameSync(app, join(scratch, "Ore.app"));
+  rmSync(place(scratch).target, { recursive: true });
+  renameSync(scratch, at);
+  writeFileSync(join(at, "built"), fingerprint);
+}
+
+function prepared(sha: string, { work, run }: Machine): ReturnType<typeof build> | undefined {
+  if (!isReady(work, sha)) return;
+  const at = readyAt(work, sha), { cwd, opts } = place(at), app = join(at, "Ore.app");
+  const fingerprint = readFileSync(join(at, "built"), "utf8");
+  if (verify(app, run) !== fingerprint) throw new Error(`The build waiting at ${at} changed. Remove that folder to build again.`);
+  exact(sha, cwd, run);
+  audit(run, opts); // days may have passed
+  return { app, fingerprint, checkStaged: staged(run, opts) };
 }
 
 /** Times the installed build: a Nightly of the same commit, on the installed app's own CLI. It needs a quiet Mac, so it
@@ -172,18 +205,19 @@ function exchange(sha: string, scratch: string, machine: Machine, candidate?: Re
 
 export async function promote(args: string[], machine: Machine) {
   const [action, sha, flag] = args;
-  const timing = action === "speed" && args.length === 1;
+  const timing = action === "speed" && args.length === 1, ahead = action === "prepare";
   const valid = args.length === 2 || (action === "promote" && flag === "--check" && args.length === 3);
-  if (!timing && (!valid || (action !== "promote" && action !== "rollback") || !sha || !/^[a-f0-9]{40}$/.test(sha)))
+  if (!timing && (!valid || (action !== "promote" && !ahead && action !== "rollback") || !sha || !/^[a-f0-9]{40}$/.test(sha)))
     throw new Error("Use bun run app:promote <full master SHA> [--check], bun run app:rollback <full promoted SHA> or bun run app:speed.");
   // A build needs memory, and the timing a Mac to itself. Going back must work when the Mac is at its worst.
   if (action !== "rollback") machine.run(["bun", "apps/desktop/scripts/mac-load.ts", "check", ...(timing ? ["--alone"] : [])], { cwd: machine.repo, live: true });
-  const { state } = machine, work = timing ? `${machine.work}-speed` : machine.work;
+  // The timing and a build ahead take minutes and change nothing, so each has its own lock and folder: going back never
+  // waits for them.
+  const { state } = machine, aside = timing || ahead, work = aside ? `${machine.work}-${action}` : machine.work;
   mkdirSync(state, { recursive: true, mode: 0o700 });
   if (realpathSync(state) !== state || lstatSync(state).uid !== process.getuid?.() || (lstatSync(state).mode & 0o077))
     throw new Error(`Expected a private release folder at ${state}.`);
-  // The timing takes minutes and changes nothing, so its own lock and folder: going back never waits for it.
-  await withLock(join(state, timing ? "speed.lock" : "promotion.lock"), () => {
+  await withLock(join(state, aside ? `${action}.lock` : "promotion.lock"), () => {
     // Its own folder, not the Mac's temporary one. Each start of ore-cli reads the folders above the one it starts in,
     // so 69,000 entries left there by other programs failed the speed check of a build that was no slower (F3251).
     // A killed run leaves its build, which may still be going: clear it, and never build at the same path.
@@ -193,6 +227,10 @@ export async function promote(args: string[], machine: Machine) {
     try {
       if (timing) return speed(scratch, machine);
       if (!sha) return; // refused above
+      if (ahead) {
+        checkout(sha, machine);
+        return prepare(sha, scratch, machine);
+      }
       // Compiled before the long build: a merge pulled into this checkout meanwhile must not change what runs.
       machine.run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", join(scratch, "swap")]);
       if (action === "rollback") {
@@ -203,9 +241,12 @@ export async function promote(args: string[], machine: Machine) {
       checkout(sha, machine);
       const installed = flag === "--check" ? undefined : notOlder(sha, machine);
       checkMaster(sha, machine.run);
-      const candidate = build(sha, scratch, machine);
+      const candidate = prepared(sha, machine) ?? build(sha, scratch, machine);
       if (flag === "--check") checkMaster(sha, machine.run);
-      else exchange(sha, scratch, machine, candidate, installed);
+      else {
+        exchange(sha, scratch, machine, candidate, installed);
+        rmSync(`${machine.work}-prepare`, { recursive: true, force: true });
+      }
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -222,6 +263,7 @@ if (import.meta.main) {
     });
     const [action, sha, flag] = args;
     if (action === "speed") console.log("The installed build is within its speed limits.");
+    else if (action === "prepare") console.log(`Built ${sha} ahead. bun run app:promote ${sha} installs it.`);
     else if (action === "rollback") console.log(`Restored the Ore build before ${sha}. Automatic installs are paused until bun run auto-update install.`);
     else if (flag === "--check") console.log(`Checked ${sha}. Everyday builds are unchanged.`);
     else console.log(`Installed ${sha}. To undo, quit Ore and run bun run app:rollback ${sha}`);

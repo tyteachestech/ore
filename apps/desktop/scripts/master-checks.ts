@@ -25,7 +25,7 @@ export function checkMaster(sha: string, run: Run, cloud = false) {
   const gh = (...args: string[]) => JSON.parse(run(["gh", "run", ...args, "--repo", `github.com/${repo}`]));
   const complete = (r?: { status: string; conclusion: string }) => r?.status === "completed" && r.conclusion === "success";
   const checks = {
-    "test.yml": ["test", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)],
+    "test.yml": ["test", "test (another day)", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)],
     "bench.yml": ["bench", "stress"],
     ...(cloud ? { "cloud.yml": ["image"] } : {}),
   };
@@ -48,6 +48,14 @@ export function checkMaster(sha: string, run: Run, cloud = false) {
   const against = masterFrom(sha, run);
   if (against !== "identical" && (cloud || against !== "ahead"))
     throw new Error(cloud ? "Master moved. Check the new candidate before publishing it." : `${sha} is not in master's history.`);
+}
+
+/** Whether a commit's own runs on master are going and none has failed: worth building while they finish. A run still in
+ *  line may give its place to a newer merge's, so it doesn't count. */
+export function underway(sha: string, run: Run) {
+  const runs = ["test.yml", "bench.yml"].map((workflow) =>
+    JSON.parse(run(["gh", "run", "list", "--workflow", workflow, "--branch", "master", "--commit", sha, "--limit", "1", "--json", "status,conclusion", "--repo", `github.com/${repo}`]))[0] as { status: string; conclusion: string } | undefined);
+  return runs.some((r) => r?.status === "in_progress") && runs.every((r) => r?.status === "in_progress" || r?.conclusion === "success");
 }
 
 /** The workflow checks the selected SHA again against current master after the image and tests. */
