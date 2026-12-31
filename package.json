@@ -12,6 +12,7 @@
     "lint": "oxlint -c apps/desktop/.oxlintrc.json --deny-warnings apps/desktop/src",
     "app:build": "bun run --cwd apps/desktop app:build",
     "app:promote": "bun apps/desktop/scripts/promote.ts promote",
+    "app:speed": "bun apps/desktop/scripts/promote.ts speed",
     "app:rollback": "bun apps/desktop/scripts/promote.ts rollback",
     "intake:live": "bun packages/core/scripts/intake-live.ts",
     "corpus": "bun packages/core/corpus/run.ts",

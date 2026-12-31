@@ -88,7 +88,7 @@ function main() {
   const iphone = what === "build" ? undefined : pickIphone(devicectl(["list", "devices"]));
   if (what !== "build" && !iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
 
-  const why = check(true);
+  const why = check();
   if (why) throw new Error(why);
   const build = Number(sh(["git", "rev-list", "--count", "HEAD"])), head = sh(["git", "rev-parse", "HEAD"]);
   // A development fixture must never be baked into a signed archive.
