@@ -972,6 +972,9 @@ journey("Settings: wrapping to the last match keeps search, Close and the active
     for (let i = 0; i < 4; i++) { await input.press("ArrowDown"); await page.waitForTimeout(120); }
     const on = await list.locator('[aria-selected="true"]').evaluate((el) => [...el.parentElement!.children].indexOf(el));
     if (on !== lit + 5) throw new Error(`five presses down from match ${lit + 1} light match ${on + 1}`);
+    // His own scroll under a resting pointer does choose: the match that comes under it is lit.
+    await page.mouse.wheel(0, 200);
+    await until("the match scrolled under the pointer is lit", () => list.evaluate((el, was) => el.scrollTop > 0 && [...el.children].findIndex((c) => c.matches(':hover[aria-selected="true"]')) !== -1 && el.querySelector('[aria-selected="true"]') !== el.children[was], on));
     await input.fill("shortcut key");
     await input.fill("shortcut");
     await input.press("ArrowUp");

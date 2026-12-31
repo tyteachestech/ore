@@ -144,7 +144,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
 
   const [query, setQuery] = useState("");
   const [hit, setHit] = useState(0);
-  const pointed = useRef(false); // the pointer chose the match: the list never moves under it
+  const pointed = useRef(false); // the pointer or the wheel moved last, not a key: the list stays where he has it
   const results = searchSettings(query);
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -362,7 +362,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
             )}
           </label>
           {searching && (results.length ? (
-            <div ref={more} className="settings-results" id="settings-results" role="listbox" aria-label="Settings found">
+            <div ref={more} className="settings-results" id="settings-results" role="listbox" aria-label="Settings found" onWheel={() => void (pointed.current = true)}>
               {results.map((r, i) => (
                 <div
                   key={`${r.section}-${r.key ?? r.title}`}
@@ -371,7 +371,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   aria-selected={i === hit}
                   className="settings-result"
                   ref={i === hit ? (el) => void (pointed.current || el?.scrollIntoView({ block: "nearest" })) : undefined}
-                  onMouseMove={() => i !== hit && pointerMoved() && ((pointed.current = true), setHit(i))}
+                  onMouseMove={() => i !== hit && (pointed.current || pointerMoved()) && ((pointed.current = true), setHit(i))}
                   // The field keeps focus, so ↑↓ go on working after a click misses.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jump(r)}
