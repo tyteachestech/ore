@@ -1838,7 +1838,8 @@ journey("All sources: a bare icon shows even the first 2% read", async (page) =>
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.locator(".home").waitFor();
   await sources.click();
-  const line = page.locator(`#${id} .thumb-line`);
+  // Once the row has its menus: it is first drawn without them, and that one is gone a moment later (F-new-light-row).
+  const line = page.locator(`#${id}[data-menu-row] .thumb-line`);
   await line.waitFor();
   if (!await line.evaluate((el) => parseFloat(getComputedStyle(el, "::after").width) >= 1 && getComputedStyle(el.parentElement!).borderRadius === "0px"))
     throw new Error("The icon clips the start of the reading line");
