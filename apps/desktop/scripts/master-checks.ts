@@ -4,10 +4,10 @@ import { spawnSync } from "node:child_process";
 export const SLOW = 75;
 export const isSlow = (e: unknown) => (e as { status?: number }).status === SLOW;
 
-export type Run = (cmd: string[], opts?: { cwd?: string; env?: NodeJS.ProcessEnv; live?: boolean }) => string;
+export type Run = (cmd: string[], opts?: { cwd?: string; env?: NodeJS.ProcessEnv; live?: boolean; timeout?: number }) => string;
 
-export const execute: Run = (cmd, { cwd, env, live } = {}) => {
-  const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd, env, encoding: "utf8", stdio: live ? "inherit" : "pipe" });
+export const execute: Run = (cmd, { cwd, env, live, timeout } = {}) => {
+  const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd, env, timeout, encoding: "utf8", stdio: live ? "inherit" : "pipe" });
   if (r.status !== 0) throw Object.assign(new Error(`${cmd.join(" ")} failed. ${r.error?.message ?? r.stderr ?? ""}`.trim()), { status: r.status });
   return (r.stdout ?? "").trim();
 };

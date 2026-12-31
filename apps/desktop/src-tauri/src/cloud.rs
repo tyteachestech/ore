@@ -2,8 +2,8 @@
 // a port of its own on 127.0.0.1, opens Ore Cloud's /auth/apple/web in the browser with that port and the SHA-256 of a
 // secret it keeps; after Apple, Ore Cloud sends the browser back to that port with a one-time code, which the app
 // trades with the secret for the session (packages/cloud/src/web.ts). The session is kept in a file only he can
-// read, never in the web view: the shell makes every call that needs it. Not the Keychain: the app is signed ad hoc
-// on each install (auto-update), and the Keychain would ask him for his password after every update.
+// read, never in the web view: the shell makes every call that needs it. Not the Keychain: it would ask him
+// for his password after every update of a build signed without a certificate, as a download is.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
