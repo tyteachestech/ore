@@ -22,7 +22,7 @@ const TRIES = 2;
 const KEEP = 3;
 
 export type Machine = { repo: string; cache: string; applications: string; releases: string; run: Run; sleep: (ms: number) => Promise<void> };
-type Memory = { said?: string; speed?: { sha: string; missed: number; broke: number; ok?: boolean }; failed?: Partial<Record<Device, { sha: string; times: number; busy?: boolean }>> };
+type Memory = { said?: string; speed?: { sha: string; missed: number; broke: number; ok?: boolean }; failed?: Partial<Record<Device, Record<string, { times: number; busy?: boolean }>>> };
 type Device = "Mac" | "iPhone";
 
 /** What each app is built from. A merge of docs or tests alone installs nothing, and has no bench run to go by. */
@@ -127,14 +127,15 @@ export async function pass(m: Machine): Promise<string> {
    *  about the build. */
   const attempt = async (device: Device, sha: string, work: () => unknown, inTheWay: () => boolean, done = "installed") => {
     const memory = recall();
-    const short = sha.slice(0, 9), was = memory.failed?.[device], times = was?.sha === sha ? was.times : 0;
+    const short = sha.slice(0, 9), failed = memory.failed?.[device] ?? {}, was = failed[sha], times = was?.times ?? 0;
     const busy = !!speedWaits(run) || loaded(run);
     if (times - (was?.busy && !busy ? 1 : 0) >= TRIES) return `${short} failed ${times} times, so it waits for the next merge: see the log`;
     try {
       await work();
       return `${done} ${short}`;
     } catch (e) {
-      if (!inTheWay()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: { sha, times: times + 1, busy } } }));
+      // By commit: one pass can try two. Only the last few can still be due.
+      if (!inTheWay()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: Object.fromEntries(Object.entries({ ...failed, [sha]: { times: times + 1, busy } }).slice(-10)) } }));
       return `${short} was not ${done}. ${(e as Error).message}`;
     }
   };
@@ -145,28 +146,33 @@ export async function pass(m: Machine): Promise<string> {
     // A build app:promote didn't install doesn't say its age, so only master's newest is surely not older.
     const next = installed ? due(installed, APP) : green([git("rev-parse", "HEAD")]);
     if (!next) return "up to date";
+    /** Undefined when GitHub doesn't answer. */
+    const going = (c: string) => { try { return underway(c, run); } catch { return undefined; } };
     const ready = (c: string) => isReady(join(cache, "promote"), c);
     // A newer one whose checks are going will be green in minutes: build that, beside them. One already built goes on now.
     const newer = next.newest.slice(0, next.sha ? next.newest.indexOf(next.sha) : 10);
-    const soon = next.sha && ready(next.sha) ? undefined : newer.find((c) => underway(c, run));
+    const soon = next.sha && ready(next.sha) ? undefined : newer.find(going);
     /** Builds it, and waits for checks still going. Returns why it can't go on, or nothing. */
     const holds = async (c: string) => {
       if (!ready(c)) {
         tried = true;
         // Behind whatever he is doing, and Ore can stay open.
-        const said = await attempt("Mac", c, () => run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:prepare", c], { cwd: repo, live: true }), () => !!crowded(), "built");
+        const said = await attempt("Mac", c, () => run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:prepare", c], { cwd: repo, live: true }), () => !!halted(), "built");
         if (!said.startsWith("built")) return said;
       }
       if (c !== soon) return;
       tried = true; // the speed check would hold this one up
-      for (let i = 0; i < 60 && underway(c, run); i++) await m.sleep(20_000);
+      for (let i = 0; i < 60 && going(c) !== false; i++) await m.sleep(20_000);
       try { checkMaster(c, run); } catch (e) { return `waiting: ${(e as Error).message}`; }
     };
     let sha: string | undefined, why = next.why;
     for (const c of [soon, next.sha]) {
       if (!c) continue;
+      const no = halted();
+      if (no) return no;
       const held = await holds(c);
       if (!held) { sha = c; break; }
+      if (ready(c) && going(c) !== false) return held; // building another would throw this one away
       why = held; // the green one before it can still go on
     }
     if (!sha) return why;
@@ -196,12 +202,12 @@ export async function pass(m: Machine): Promise<string> {
     // It is built from the checkout as it stands, so nothing unchecked may have come after the green commit.
     if (git("diff", "--name-only", next.sha, "HEAD", "--", ...PHONE_APP)) return "waiting: master's newest is still being checked";
     if (now.includes("Ore is open on the iPhone")) return "waiting: Ore is open there";
-    const head = git("rev-parse", "HEAD"), full = crowded(); // the Mac's own install may just have ended
-    if (full) return full;
+    const head = git("rev-parse", "HEAD"), no = halted(); // the Mac's turn may have taken half an hour
+    if (no) return no;
     return attempt("iPhone", next.sha, () => {
       run(["bun", "install", "--frozen-lockfile"], { cwd: repo });
       run(["nice", "-n", "10", "bun", "run", "phone:install", "--install-if-closed"], { cwd: repo, live: true });
-    }, () => status() === undefined || isOpen() || git("rev-parse", "HEAD") !== head || !!crowded());
+    }, () => status() === undefined || isOpen() || git("rev-parse", "HEAD") !== head || !!halted());
   };
   /** Times the build now installed, once, when the Mac is quiet. It holds nothing up: a miss is timed again, since a
    *  busy moment can cause one, and the second is a warning that stays until the next build. */

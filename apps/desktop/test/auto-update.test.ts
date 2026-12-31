@@ -40,7 +40,7 @@ function mac() {
   for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
   for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
   const old = "a".repeat(40), sha = "b".repeat(40);
-  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, build: () => {}, running: [] as string[], phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false, moved: false, checked: () => {} };
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, build: () => {}, running: [] as string[], phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false, moved: false, offline: false, checked: () => {} };
   const did: string[] = [], built: string[] = [], warned: string[] = [];
   let asked = "";
   const run: Run = (cmd) => {
@@ -71,6 +71,7 @@ function mac() {
     if (cmd[0] === "codesign") return "";
     if (c.startsWith("gh api")) return is.moved ? "ahead" : "identical";
     if (c.startsWith("gh run list") && c.includes("status,conclusion")) {
+      if (is.offline) throw new Error("HTTP 502");
       const of = cmd[cmd.indexOf("--commit") + 1]!;
       return JSON.stringify([is.running.includes(of) ? { status: "in_progress", conclusion: "" } : { status: "completed", conclusion: is.red.includes(of) ? "failure" : "success" }]);
     }
@@ -252,6 +253,17 @@ test("automatic installs: a rollback, or work begun in the checkout, while a bui
   }
 });
 
+test("automatic installs: that stops the iPhone's too, which is built from the checkout as it stands", async () => {
+  for (const change of [(m: ReturnType<typeof mac>) => writeFileSync(join(m.releases, "paused"), "x"), (m: ReturnType<typeof mac>) => { m.is.dirty = " M a"; }]) {
+    const m = mac();
+    m.is.phone = "The phone runs build 1122, 3 commits behind this checkout (1125).";
+    m.is.running = [m.sha];
+    m.is.checked = () => { m.is.running = []; change(m); };
+    await m.go();
+    expect(m.did).toEqual([]);
+  }
+});
+
 test("automatic installs: when the newest merge turns out red, the green one before it goes on in the same pass", async () => {
   const { is, did, built, sha, go } = mac();
   const newest = "c".repeat(40);
@@ -261,6 +273,48 @@ test("automatic installs: when the newest merge turns out red, the green one bef
   await go();
   expect(built).toEqual([newest, sha]);
   expect(did).toContain(`promote ${sha}`);
+});
+
+test("automatic installs: checks that outlast the wait keep the build made beside them, and Ore isn't closed for an older one", async () => {
+  const { is, did, built, go } = mac();
+  const newest = "c".repeat(40);
+  is.newer.unshift(newest);
+  is.running = [newest];
+  expect(await go()).toContain("Mac: waiting: ");
+  expect([built, did]).toEqual([[newest], []]);
+  is.running = [];
+  await go();
+  expect([built, did]).toEqual([[newest], ["quit", `promote ${newest}`, "open"]]);
+});
+
+test("automatic installs: one unanswered question to GitHub doesn't end the wait", async () => {
+  const { is, did, sha, go } = mac();
+  is.running = [sha];
+  let looks = 0;
+  is.checked = () => { is.offline = ++looks === 1; if (looks === 2) is.running = []; };
+  expect(await go()).toStartWith("Mac: installed");
+  expect(did).toContain(`promote ${sha}`);
+});
+
+test("automatic installs: once work begins in the checkout, a red merge starts no other build", async () => {
+  const { is, built, go } = mac();
+  const newest = "c".repeat(40);
+  is.newer.unshift(newest);
+  is.running = [newest];
+  is.checked = () => { is.running = []; is.red = [newest]; is.dirty = " M a"; };
+  expect(await go()).toContain("clean master");
+  expect(built).toEqual([newest]);
+});
+
+test("automatic installs: a newer build's failure doesn't bring back one that failed twice", async () => {
+  const { is, built, sha, go } = mac();
+  const newest = "c".repeat(40);
+  is.build = () => { throw new Error("cargo"); };
+  await go(); await go();
+  is.newer.unshift(newest);
+  is.running = [newest];
+  for (let i = 0; i < 3; i++) await go();
+  expect(built).toEqual([sha, sha, newest, newest]);
 });
 
 test("automatic installs: with Ore open the build is made once and waits, so leaving Ore costs seconds", async () => {
