@@ -468,6 +468,8 @@ journey("skill overview: a cover's keys act on that source alone; Reading and Qu
     if (paths.length !== 1 || !paths[0]!.includes(id!)) throw new Error(`copied ${JSON.stringify(paths)}, not only ${id}`);
 
     // Dragged onto a sidebar skill it isn't under, a cover is filed there, as a row in the lists is; the drop never opens it.
+    // Measured once the try over it is in: past a second the covers no longer wait for it (F-new-cover-moved).
+    await page.locator(".sh-try .sh-does").waitFor();
     const from = (await cover.boundingBox())!, onto = page.locator(".sidebar .side-item[data-drop-skill='habits']"), box = (await onto.boundingBox())!;
     await page.mouse.move(from.x + 20, from.y + 20);
     await page.mouse.down();
