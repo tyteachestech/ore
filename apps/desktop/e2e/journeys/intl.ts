@@ -57,11 +57,14 @@ for (const [key, title] of Object.entries(TITLES)) {
       });
       if (!wide) throw new Error("the table doesn't scroll sideways, so this checks nothing");
       await page.keyboard.press("Meta+f");
-      await page.getByLabel(/^Find in /).fill((await last.innerText()).trim());
-      await until("the last cell's match is inside the table's box", () => last.evaluate((td) => {
-        const box = td.closest("table")!.getBoundingClientRect(), r = td.getBoundingClientRect();
-        return r.left >= box.left - 1 && r.right <= box.right + 1;
-      }));
+      // The middle one too: its row opens with an English word, but the table runs right to left, so nothing is pinned.
+      for (const cell of [last, page.locator(".doc table tr:last-child td:nth-child(2)").first()]) {
+        await page.getByLabel(/^Find in /).fill((await cell.innerText()).trim());
+        await until("the cell's match is inside the table's box", () => cell.evaluate((td) => {
+          const box = td.closest("table")!.getBoundingClientRect(), r = td.getBoundingClientRect();
+          return r.left >= box.left - 1 && r.right <= box.right + 1;
+        }));
+      }
     }
     if (key === "japanese") {
       // Left to right, a table's first column stays put over the rest: Find's match never hides under it.

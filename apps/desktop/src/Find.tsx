@@ -170,8 +170,9 @@ function reveal(r: Range) {
   }
   // Sideways too: a table's far column, the end of a long line of code. A table's first column stays put over the rest.
   const at = r.startContainer.parentElement, first = at?.closest("tr")?.firstElementChild;
-  const css = first && !first.contains(at) ? getComputedStyle(first) : null;
-  const pinned = css?.position === "sticky" && css.direction === "ltr" ? first : null; // right to left, it scrolls away with the rest
+  const table = first?.closest("table");
+  // Right to left, it scrolls away with the rest.
+  const pinned = first && table && !first.contains(at) && getComputedStyle(first).position === "sticky" && getComputedStyle(table).direction === "ltr" ? first : null;
   for (let el = r.startContainer.parentElement; el; el = el.parentElement) {
     if (el.scrollWidth <= el.clientWidth || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
     const box = el.getBoundingClientRect(), rect = r.getBoundingClientRect();

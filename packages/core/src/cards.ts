@@ -215,7 +215,7 @@ function sourceCards(lib: Library, item: string, readOnly: boolean): Card[] {
       requireLocal(original);
       text = readFileSync(original, "utf8");
     } catch { /* still busy */ }
-    try { if (text.trim()) parseCardFile(original, text); } catch { damaged = true; }
+    try { if (text) parseCardFile(original, text); } catch { damaged = true; }
     throw new Error(damaged ? `The exercise file cards/${basename(original)} is damaged. Mend it and try again.` : `The original exercise ${f.meta.id} could not be read. Try again in a moment.`);
   }
   return readable(mine.map(f => f.path), (path) => parsed.get(path) ?? readCardFile(path));

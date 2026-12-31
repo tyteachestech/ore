@@ -135,8 +135,10 @@ test("a source is filed with its exercise when that exercise's file was renamed 
 test("a damaged exercise beside its copy names the file to mend, and its source can still be listed", async () => {
   const { lib, a, card } = await pair();
   copyFileSync(card.path, card.path.replace(/\.md$/, " 2.md"));
-  writeFileSync(card.path, "---\nid: [\n---\n");
-  expect(() => listCards(lib, a)).toThrow(`cards/${card.meta.id}.md is damaged`);
+  for (const text of ["\n", "---\nid: [\n---\n"]) {
+    writeFileSync(card.path, text);
+    expect(() => listCards(lib, a)).toThrow(`cards/${card.meta.id}.md is damaged`);
+  }
   expect(listCards(lib, a, { readOnly: true }).map((c) => c.meta.id)).toEqual([card.meta.id]);
 });
 
