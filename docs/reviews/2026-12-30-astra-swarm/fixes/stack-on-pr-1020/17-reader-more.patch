@@ -1,0 +1,217 @@
+diff --git a/apps/desktop/e2e/journeys/intl.ts b/apps/desktop/e2e/journeys/intl.ts
+index 9df84392d..a8fb1e150 100644
+--- a/apps/desktop/e2e/journeys/intl.ts
++++ b/apps/desktop/e2e/journeys/intl.ts
+@@ -3,7 +3,7 @@
+ // episode and a photographed page. Each journey reaches a screen with those on it, so the every-control sweep
+ // (e2e/controls.ts) sees them there, and `layout` (harness.ts) looks for what such text breaks.
+ import { LONG_WORD, SKILLS, TITLES } from "../../scripts/mock/intl-text";
+-import { journey, layout, reveal, startReview } from "../harness";
++import { journey, layout, reveal, startReview, until } from "../harness";
+ 
+ journey("other languages: Home, the sidebar and All sources hold every name inside the window", async (page) => {
+   await page.locator(".home-path").waitFor();
+@@ -27,6 +27,41 @@ for (const [key, title] of Object.entries(TITLES)) {
+       const cols = await page.locator(".doc table").evaluateAll((ts) => ts.map((t) => getComputedStyle(t).direction));
+       if (cols.some((d) => d !== "rtl")) throw new Error(`the ${key} source's table has its columns ${cols}`);
+     }
++    if (key === "arabic") {
++      // The open highlight's handles stand at the letters it starts and ends on: here it starts on the right.
++      const para = page.locator(".doc p").filter({ hasText: "ممارسة الاسترجاع" }).first();
++      await para.evaluate((el) => el.scrollIntoView({ block: "center" }));
++      const letter = (i: number) => para.evaluate((el, i) => {
++        const r = new Range();
++        r.setStart(el.firstChild!, i);
++        r.setEnd(el.firstChild!, i + 1);
++        const { left, right, top, height } = r.getBoundingClientRect();
++        return { left, right, y: top + height / 2 };
++      }, i);
++      const hit = await letter(3);
++      await page.mouse.click((hit.left + hit.right) / 2, hit.y);
++      const start = page.locator(".grab-edge.start"), end = page.locator(".grab-edge.end");
++      await start.waitFor();
++      const words = (await start.getAttribute("aria-valuetext"))!;
++      const mid = async (l: typeof start) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
++      const off = [(await mid(start)) - (await letter(0)).right, (await mid(end)) - (await letter(words.length - 1)).left];
++      if (off.some((d) => Math.abs(d) > 3)) throw new Error(`the highlight's handles stand ${off.map(Math.round)} px from its first and last letters`);
++      await page.keyboard.press("Escape");
++      // Find brings a match past the edge of a table's box into sight.
++      const last = page.locator(".doc table tr:last-child td:last-child").first();
++      const wide = await last.evaluate((td) => {
++        const box = td.closest("table")!;
++        box.style.width = "120px"; // narrower than its columns, so it scrolls sideways
++        return box.scrollWidth > box.clientWidth + 40;
++      });
++      if (!wide) throw new Error("the table doesn't scroll sideways, so this checks nothing");
++      await page.keyboard.press("Meta+f");
++      await page.getByLabel(/^Find in /).fill((await last.innerText()).trim());
++      await until("the last cell's match is inside the table's box", () => last.evaluate((td) => {
++        const box = td.closest("table")!.getBoundingClientRect(), r = td.getBoundingClientRect();
++        return r.left >= box.left - 1 && r.right <= box.right + 1;
++      }));
++    }
+   });
+ }
+ 
+diff --git a/apps/desktop/src/Find.tsx b/apps/desktop/src/Find.tsx
+index 4bfb98544..4e2623563 100644
+--- a/apps/desktop/src/Find.tsx
++++ b/apps/desktop/src/Find.tsx
+@@ -168,6 +168,12 @@ function reveal(r: Range) {
+     if (rect.top >= v.top && rect.bottom <= v.bottom) continue;
+     el.scrollTop += rect.top - (v.top + (v.bottom - v.top) / 3);
+   }
++  // Sideways too: a table's far column, the end of a long line of code. A third of the way in clears a pinned first column.
++  for (let el = r.startContainer.parentElement; el; el = el.parentElement) {
++    if (el.scrollWidth <= el.clientWidth || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
++    const box = el.getBoundingClientRect(), rect = r.getBoundingClientRect();
++    if (rect.left < box.left || rect.right > box.right) el.scrollLeft += rect.left - (box.left + box.width / 3);
++  }
+ }
+ 
+ /** The text counted again: `on`, the match he is on, wherever it now comes in the list; gone, the one at its count. */
+@@ -309,6 +315,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
+         value={query}
+         onChange={(e) => onQuery(e.target.value)}
+         onKeyDown={(e) => {
++          // A key that picks or drops a word being composed (Japanese, Chinese) is the keyboard's.
++          if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
+           const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+           if (plain && (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+             e.preventDefault();
+diff --git a/apps/desktop/src/Grab.tsx b/apps/desktop/src/Grab.tsx
+index 5f31aeb21..a8fff8d5c 100644
+--- a/apps/desktop/src/Grab.tsx
++++ b/apps/desktop/src/Grab.tsx
+@@ -26,7 +26,26 @@ function spotsOf(range: Range, box: DOMRect): Record<Side, Spot> | null {
+   const b = rects.at(-1);
+   if (!a || !b) return null;
+   const at = (r: DOMRect, x: number): Spot => ({ left: x - box.left, top: r.top - box.top, height: r.height, visibility: inBox(r, range) ? undefined : "hidden" });
+-  return { start: at(a, a.left), end: at(b, b.right) };
++  const first = letterOf(range, "start"), last = letterOf(range, "end");
++  return {
++    start: first ? at(first.rect, first.rtl ? first.rect.right : first.rect.left) : at(a, a.left),
++    end: last ? at(last.rect, last.rtl ? last.rect.left : last.rect.right) : at(b, b.right),
++  };
++}
++
++const RTL = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
++/** The letter a highlight starts or ends on, and which way it runs: a mark or space with no way of its own runs as
++ *  its paragraph does, a digit left to right. Null at a formula, which has no letter here. */
++function letterOf(range: Range, side: Side): { rect: DOMRect; rtl: boolean } | null {
++  const [node, i] = side === "start" ? [range.startContainer, range.startOffset] : [range.endContainer, range.endOffset - 1];
++  const c = node.nodeType === Node.TEXT_NODE ? (node as Text).data[i] : undefined;
++  if (!c) return null;
++  const one = document.createRange();
++  one.setStart(node, i);
++  one.setEnd(node, i + 1);
++  const rect = one.getBoundingClientRect();
++  if (!rect.width || !rect.height) return null;
++  return { rect, rtl: RTL.test(c) || (!/[\p{L}\p{N}]/u.test(c) && getComputedStyle(node.parentElement!).direction === "rtl") };
+ }
+ 
+ export function Grab(p: {
+diff --git a/apps/desktop/src/reading.ts b/apps/desktop/src/reading.ts
+index 0d6c2e9ca..4a285876c 100644
+--- a/apps/desktop/src/reading.ts
++++ b/apps/desktop/src/reading.ts
+@@ -125,7 +125,12 @@ const blocksIn = (doc: Element): NodeListOf<HTMLElement> =>
+  *  blocks still run down the page in order. */
+ function topOf(el: HTMLElement): number {
+   const fold = foldOf(el);
+-  if (!fold) return rectOf(el).top;
++  if (!fold) {
++    const top = rectOf(el).top;
++    // A tall table scrolls in a box of its own: a row past the box's foot counts as at that foot, over the text after it.
++    const box = el.tagName === "TR" ? el.closest("table") : null;
++    return box ? Math.min(top, rectOf(box).bottom) : top;
++  }
+   const row = fold.previousElementSibling;
+   return row ? rectOf(row).bottom : fold.parentElement ? rectOf(fold.parentElement).top : 0;
+ }
+@@ -157,6 +162,8 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
+   }
+   // Under a shut row he is reading the text before it.
+   while (found >= 0 && blocks[found]!.closest("[hidden]")) found--;
++  // Between the table and the text after it: its last row that shows.
++  while (blocks[found]?.tagName === "TR" && rectOf(blocks[found]!).top > topOf(blocks[found]!)) found--;
+   // A picture among a paragraph's words (a formula, in a book) is no place of its own: the paragraph is.
+   while (blocks[found]?.tagName === "IMG" && blocks[found]!.parentElement?.closest(BLOCKS)?.textContent.trim()) found--;
+   const el = blocks[found];
+diff --git a/apps/desktop/test/find-bar.test.tsx b/apps/desktop/test/find-bar.test.tsx
+new file mode 100644
+index 000000000..c0570d7c3
+--- /dev/null
++++ b/apps/desktop/test/find-bar.test.tsx
+@@ -0,0 +1,40 @@
++import { expect, test } from "bun:test";
++import { act } from "react";
++import { FindBar } from "../src/Find";
++import { HintProvider } from "../src/Hint";
++import { withRoot } from "./fixtures/root";
++
++const bar = (html: string, query: string, check: (t: { doc: HTMLElement; input: HTMLInputElement; count: () => string | null | undefined; closed: () => number; press: (key: string, more?: object) => Promise<boolean> }) => Promise<void>) =>
++  withRoot(async (w, slot, root) => {
++    Object.assign(globalThis, { NodeFilter: w.NodeFilter, Range: w.Range });
++    // Painting is the browser's: happy-dom has no highlights to paint.
++    Object.assign(CSS, { highlights: new Map() });
++    Object.assign(globalThis, { Highlight: class extends Set { constructor(...ranges: Range[]) { super(ranges); } } });
++    const doc = document.createElement("article");
++    doc.innerHTML = html;
++    document.body.append(doc);
++    let closed = 0;
++    await act(async () => root.render(<HintProvider><FindBar roots={() => [doc]} scope="source" within={null} query={query} onQuery={() => {}} focus={0} onClose={() => closed++} /></HintProvider>));
++    const input = slot.querySelector("input")!;
++    await check({
++      doc, input, closed: () => closed, count: () => slot.querySelector(".find-count")?.textContent,
++      press: async (key, more = {}) => {
++        let kept = true;
++        await act(async () => { kept = input.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more })); });
++        return kept;
++      },
++    });
++  });
++
++test("choosing Japanese text in Find is the keyboard's: its arrows, Return and Esc neither step nor close", () =>
++  bar("<p>記憶 記憶 記憶</p>", "記憶", async ({ press, count, closed }) => {
++    expect(count()).toBe("1/3");
++    expect(await press("ArrowDown", { isComposing: true })).toBe(true);
++    expect(await press("Enter", { keyCode: 229 })).toBe(true);
++    expect(await press("Escape", { isComposing: true })).toBe(true);
++    expect([count(), closed()]).toEqual(["1/3", 0]);
++    await press("Enter");
++    expect(count()).toBe("2/3");
++    await press("Escape");
++    expect(closed()).toBe(1);
++  }));
+diff --git a/apps/desktop/test/reading.test.ts b/apps/desktop/test/reading.test.ts
+index a09aefca8..0d74faf9a 100644
+--- a/apps/desktop/test/reading.test.ts
++++ b/apps/desktop/test/reading.test.ts
+@@ -46,6 +46,26 @@ describe("reading page", () => {
+     expect(top).toBe(3 * 150 + 0.4 * 150);
+   });
+ 
++  test("the rows a tall table hides in its own box are no place: bigger text keeps the paragraph under the table", () => {
++    const scroll = document.createElement("div"), doc = document.createElement("article"), table = document.createElement("table");
++    scroll.append(doc);
++    doc.append(table);
++    let line = 100;
++    let top = 401; // just past the table's box, on the first paragraph
++    const at = (el: HTMLElement, y: () => number, h: () => number) => (el.getBoundingClientRect = () => ({ top: y() - top, bottom: y() + h() - top, height: h() }) as DOMRect);
++    at(table, () => 0, () => 400); // 60 rows in a box 400 px tall
++    for (let i = 0; i < 60; i++) at(table.appendChild(document.createElement("tr")), () => i * line, () => line);
++    for (let i = 0; i < 10; i++) at(doc.appendChild(document.createElement("p")), () => 400 + i * line, () => line);
++    scroll.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
++    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
++    expect(placeAt(scroll, doc)).toBe("60:0.01");
++    top = 750;
++    const restore = placeOf(scroll, doc);
++    line = 150;
++    restore();
++    expect(top).toBe(400 + 3.5 * 150);
++  });
++
+   // F444: the place was saved as a distance down the page, which pictures above it change as they
+   // load (or don't: a picture far above stays unloaded). Saved as the passage at the top, it is the same passage again.
+   test("a saved place is the block at the top and how far into it, and goes back there whatever the heights above it now are", () => {
