@@ -76,8 +76,8 @@ export function highlights(io: {
   let list: Annotation[] = [];
   /** A stand-in → the save that will give its id. */
   const making = new Map<string, Promise<Annotation>>();
-  /** Highlights he already had that he selected words of again, with the way back to the words each held before. */
-  const there = new Map<string, (() => Promise<unknown>) | undefined>();
+  /** Highlights he already had that he selected words of again. */
+  const there = new Set<string>();
   /** Selections made only to point, on their way out: one selected over again meanwhile is still nothing he had. */
   const dropped = new Set<string>();
   /** A stand-in → the id its save came back with, from the moment it lands. */
@@ -433,7 +433,8 @@ export function highlights(io: {
             const added = draft.intent !== "keep" && !hasMark(was, draft.intent) && hasMark(ann, draft.intent) ? draft.intent : undefined;
             if (added || was.start !== ann.start || was.end !== ann.end) savedStep = spanStep(ann.id, was, ann, on.moved, added);
             else forget();
-            if (!dropped.has(ann.id)) there.set(ann.id, savedStep && (() => (forget(), act("remove")())));
+            if (dropped.has(ann.id)) forget();
+            else there.add(ann.id);
           } else savedStep = step(ann.id, ann);
           const row = list.find((a) => a.id === tmp);
           // A type or note he gave the stand-in meanwhile is being written to the one already there: shown on it too.
@@ -515,12 +516,6 @@ export function highlights(io: {
     })()),
     /** Whether words he selected turned out to be this highlight, already in the library: never one to drop unasked. */
     existed: (id: string) => there.has(id),
-    /** He only pointed at words of it: it goes back to the ones it had, with no step left behind. */
-    unpoint: async (id: string) => {
-      const back = there.get(id);
-      there.set(id, undefined);
-      await back?.().catch((e) => io.notify(errorText(e), "error"));
-    },
     /** Takes a fresh highlight's step off the history: it goes with something else (the text it marked is cut). */
     forget: (rid: string) => steps.get(rid)?.(),
     /** Marks a highlight looked up; quiet, since the Explain popover is what he is looking at. */

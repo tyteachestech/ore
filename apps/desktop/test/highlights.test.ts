@@ -99,27 +99,15 @@ test("words selected inside a highlight he has answer as that one, never as a ne
   expect(t.hl.existed("b")).toBe(false);
 });
 
-test("words selected past a highlight's end only to point give back the words they added, and leave no step", async () => {
-  const t = open([ann("a", { exact: "one two", start: 0, end: 7 })]);
-  const { save } = making(t);
-  save.ok({ ...ann("a", { exact: "one two three", start: 0, end: 13, rev: 2 }), had: ann("a", { exact: "one two", start: 0, end: 7 }) });
-  await tick();
-  expect(t.hl.find("a")!.exact).toBe("one two three");
-  void t.hl.unpoint("a");
-  (await t.last("annotate a --exact=one two --start 0")).ok(ann("a", { exact: "one two", start: 0, end: 7, rev: 3 }));
-  await tick();
-  expect([t.hl.find("a")!.exact, t.steps[0]!.forgotten]).toEqual(["one two", true]);
-});
-
 test("a selection made only to point, made again before the first is gone, is still nothing he had", async () => {
   const t = open();
   const first = making(t), second = making(t, "pending-2");
   first.save.ok(ann("a"));
   await tick();
   void t.hl.remove("a", false);
-  second.save.ok({ ...ann("a"), had: ann("a") });
+  second.save.ok({ ...ann("a", { end: 9 }), had: ann("a") });
   await tick();
-  expect(t.hl.existed("a")).toBe(false);
+  expect([t.hl.existed("a"), t.steps[1]!.forgotten]).toEqual([false, true]);
 });
 
 test("a type and a note given before the save lands are kept through it, and written to the saved highlight in order", async () => {
