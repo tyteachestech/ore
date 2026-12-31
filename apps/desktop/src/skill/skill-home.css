@@ -60,13 +60,12 @@
 .desk-home { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
 .desk-home:hover { background: var(--bg-hover); color: var(--text); }
 /* iPhone */
-.phone .skill-page.pocket .skill-shown { flex-wrap: nowrap; justify-content: space-between; gap: 16px; }
+.phone .skill-page.pocket .skill-shown { justify-content: space-between; gap: 16px; }
 .phone .skill-page.pocket .shown-counts { display: grid; grid-template-columns: auto auto; gap: 0 14px; }
-.phone .skill-page.pocket .shown-count { white-space: nowrap; }
+.phone .skill-page.pocket .shown-count { text-wrap: balance; }
 .phone .skill-page.pocket .shown-line { width: 116px; height: 24px; }
 .phone .sh-lead { padding: 4px 0 0; }
-.phone .sh-lead .home-acts { flex-wrap: nowrap; }
-.phone .sh-lead .home-acts > .home-go { flex: 1; }
+.phone .sh-lead .home-acts > .home-go { flex: 1 1 auto; }
 .phone .sh-ask { min-height: 44px; }
 .phone .sh-does { min-height: 44px; justify-content: center; font-size: 15px; line-height: 20px; }
 .phone .sh-plan p { font-size: 15px; line-height: 21px; }
@@ -82,7 +81,7 @@
 .phone .sh-head .icon-btn { width: 44px; height: 44px; }
 .phone .sh-verb { min-height: 44px; font-size: 15px; }
 .phone .sh-first { min-height: 48px; font-size: 16px; }
-.phone .sh-lead .home-title { font-size: 26px; line-height: 32px; }
+.phone .sh-lead .home-title { font-size: 26px; line-height: 1.23; }
 .phone .sh-lead .home-go { min-height: 48px; }
 .phone .sh-shelf { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }
 .phone .sh-cover { flex: 0 0 68%; scroll-snap-align: start; }
@@ -92,9 +91,9 @@
 .phone .sh-part b { font-size: 15px; line-height: 20px; }
 .skill-page .home-acts > button { height: 36px; border-radius: 10px; font-size: 14px; }
 .skill-page .home-acts .home-go { padding-inline: 16px; }
-.phone .skill-page .home-acts > button { min-height: 44px; }
+.phone .skill-page .home-acts > button { height: auto; min-height: 44px; }
 .skill-page .sh-verb { display: inline-flex; align-items: center; justify-content: center; line-height: 1; min-height: 0; padding-block: 0; }
-.phone .skill-page .sh-verb { min-height: 44px; }
+.phone .skill-page .sh-verb { height: auto; min-height: 44px; }
 .desk-bar .desk-home { padding-right: 10px; }
 .sh-cell { display: grid; min-width: 0; }
 .phone .sh-open .t { -webkit-line-clamp: 3; }

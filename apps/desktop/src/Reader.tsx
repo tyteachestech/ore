@@ -4119,8 +4119,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const end = rects.at(-1);
     // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
     if (!first || !end || end.bottom > window.innerHeight) return;
+    // A message such as “Added” sits above the bar. Older toasts peek out above the newest.
+    let top = bar.getBoundingClientRect().top;
+    for (const toast of document.querySelectorAll(".toasts .toast")) top = Math.min(top, toast.getBoundingClientRect().top);
     const by = Math.min(
-      end.bottom + HANDLE - bar.getBoundingClientRect().top,
+      end.bottom + HANDLE - top,
       scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
       // A tall selection keeps its start on screen.
       first.top - scroller.getBoundingClientRect().top - HANDLE,

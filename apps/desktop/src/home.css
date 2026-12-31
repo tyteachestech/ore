@@ -83,6 +83,7 @@
 .phone .home-step:is(.home-read, .home-thing):active > .home-node { background: var(--bg-active); }
 .phone .home-error .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .phone .home-source { -webkit-touch-callout: none; }
+.phone .home-source .row-rename { min-width: 0; width: calc(100% + 10px); height: 44px; }
 @media (prefers-reduced-motion: reduce) { .home-ask { animation: none; } .home-step::after { transition: none; } }
 
 /* Jump back in: the sources to go back to, each with its picture. The third column is its pin's, and its ⋯'s on hover. */

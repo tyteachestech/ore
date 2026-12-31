@@ -204,3 +204,20 @@ test("the quiet words on a picked menu row and a picked Settings result keep the
   d.body.append(muted);
   for (const e of [d.querySelector(".sub")!, d.querySelector("small")!]) expect(w.getComputedStyle(e).color).toBe(w.getComputedStyle(muted).color);
 });
+
+test("An empty review picker box has 3:1 contrast on both themes and devices", () => {
+  // happy-dom drops fractional borders. Resolve the border ink as text on the same panel.
+  const border = css.match(/\.pick-box \{[^}]*border: [\d.]+px solid (var\(--[\w-]+\));/)?.[1];
+  expect(border).toBeDefined();
+  for (const phone of [false, true]) {
+    const w = screen(undefined, phone);
+    const d = w.document;
+    d.body.innerHTML = `<div class="panel review-pick" style="color: ${border}"></div>`;
+    for (const theme of ["light", "dark"]) {
+      d.documentElement.dataset.theme = theme;
+      const panel = w.getComputedStyle(d.querySelector(".review-pick")!);
+      expect(contrast(panel.color, panel.backgroundColor)).toBeGreaterThanOrEqual(3);
+    }
+    w.close();
+  }
+});
