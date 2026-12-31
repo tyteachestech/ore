@@ -12,3 +12,6 @@ A cut-off area resumes with `codex exec resume <session>`, or starts again with 
 | scale | - | waiting |  of  |
 | listen | - | waiting |  of  |
 | modes | - | waiting |  of  |
+
+## Held, 30 December 19:13 ET
+Tyler said to hold off until the Codex window resets. Done: newbugs, reader. Not started: notes, feedadd, keys, scale, listen, modes; the check of the Reader findings (check/checker3-intl-prompt.md).

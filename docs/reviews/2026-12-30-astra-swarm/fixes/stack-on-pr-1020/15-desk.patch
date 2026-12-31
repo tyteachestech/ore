@@ -119,10 +119,10 @@ index 000273517..353aa07ca 100644
 +  await input.press("Escape");
 +});
 diff --git a/apps/desktop/e2e/journeys/skill-note.ts b/apps/desktop/e2e/journeys/skill-note.ts
-index 312014dc4..26a132d5b 100644
+index a56aae7bd..2ba9a0365 100644
 --- a/apps/desktop/e2e/journeys/skill-note.ts
 +++ b/apps/desktop/e2e/journeys/skill-note.ts
-@@ -753,3 +753,18 @@ journey("skill page: an answer goes in a part, never in a kept Dig; Reading's ke
+@@ -759,3 +759,18 @@ journey("skill page: an answer goes in a part, never in a kept Dig; Reading's ke
      await page.locator(".desk-earned button", { hasText: "In your note, under Last" }).waitFor();
    });
  });
@@ -142,7 +142,7 @@ index 312014dc4..26a132d5b 100644
 +  if ((await top()) !== before) throw new Error("Showing Recall moved the next heading");
 +});
 diff --git a/apps/desktop/src/App.tsx b/apps/desktop/src/App.tsx
-index eca86daf9..d51b96aa9 100644
+index b5e30a809..dfb22ac9d 100644
 --- a/apps/desktop/src/App.tsx
 +++ b/apps/desktop/src/App.tsx
 @@ -1,3 +1,4 @@
@@ -270,7 +270,7 @@ index 236328b8d..1e9d42ad3 100644
    .home-cols[data-beside] { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
    [data-beside] > .home-jump { order: 0; }
 diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
-index 83f116ee9..8da593f80 100644
+index bc0143632..604d17d62 100644
 --- a/apps/desktop/src/phone/PhoneApp.tsx
 +++ b/apps/desktop/src/phone/PhoneApp.tsx
 @@ -6,7 +6,7 @@ import { store } from "../store";

@@ -40,7 +40,7 @@ index 1dd936cd3..af6a4159f 100644
          if (d.scene?.elements.length && desk()) return (fit = fitter(m, d.scene)), fit();
          return d.scene && d.scene.elements.length ? m.preview(d.scene) : null;
 diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
-index 2d0c581be..83f116ee9 100644
+index a41730768..bc0143632 100644
 --- a/apps/desktop/src/phone/PhoneApp.tsx
 +++ b/apps/desktop/src/phone/PhoneApp.tsx
 @@ -41,7 +41,7 @@ import { TitleField } from "../TitleField";
@@ -335,7 +335,7 @@ index d3d727aae..9c171be13 100644
  
  export function findCard(lib: Library, ref: string): Card {
 diff --git a/packages/core/src/db.ts b/packages/core/src/db.ts
-index 9c5bb8d94..55813dd9a 100644
+index ef232bed0..c7cb03586 100644
 --- a/packages/core/src/db.ts
 +++ b/packages/core/src/db.ts
 @@ -895,7 +895,7 @@ export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (

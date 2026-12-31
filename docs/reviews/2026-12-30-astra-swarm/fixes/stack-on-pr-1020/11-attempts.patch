@@ -199,10 +199,10 @@ index 2e3e9b279..5ea4fbc7d 100644
    ];
    if (!did.length) did.push("Nothing done this time. Your note is as you left it.");
 diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
-index e889ed673..ce5eec957 100644
+index cc6bf031b..739e3cf4e 100644
 --- a/apps/desktop/src/Reader.tsx
 +++ b/apps/desktop/src/Reader.tsx
-@@ -5059,9 +5059,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+@@ -5066,9 +5066,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                          if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
                        }}
                        onKeyDown={(e) => {
@@ -294,10 +294,10 @@ index 8ab64b9ce..ab083eb1e 100644
                e.preventDefault();
                commit();
 diff --git a/apps/desktop/src/SkillPage.tsx b/apps/desktop/src/SkillPage.tsx
-index 7b3106faa..b61d2a874 100644
+index 365cfa0df..dd2878cbd 100644
 --- a/apps/desktop/src/SkillPage.tsx
 +++ b/apps/desktop/src/SkillPage.tsx
-@@ -253,6 +253,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+@@ -254,6 +254,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
    const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
    const tenBtn = useRef<HTMLButtonElement>(null);
    const recall = useSkillRecall({
@@ -449,10 +449,10 @@ index 061a20d66..4d0064794 100644
      delete: store.delete,
    };
 diff --git a/apps/desktop/src/skill/SkillDesk.tsx b/apps/desktop/src/skill/SkillDesk.tsx
-index 7b5ee6d7d..60cc83d6a 100644
+index 15d7ef107..30a61d017 100644
 --- a/apps/desktop/src/skill/SkillDesk.tsx
 +++ b/apps/desktop/src/skill/SkillDesk.tsx
-@@ -233,6 +233,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
+@@ -234,6 +234,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
    /** Where the recall that is on was started: it takes that page's place, and waits there if he goes to another. */
    const [recallOn, setRecallOn] = useHeld<"home" | "note">(`recall on ${skill.id}`, "note");
    const recall = useSkillRecall({

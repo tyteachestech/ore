@@ -13,10 +13,10 @@ index 2315a5d84..1d4b8028d 100644
        // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
        // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F2849).
 diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
-index ce5eec957..61faf1561 100644
+index 739e3cf4e..541aa971d 100644
 --- a/apps/desktop/src/Reader.tsx
 +++ b/apps/desktop/src/Reader.tsx
-@@ -4107,8 +4107,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+@@ -4114,8 +4114,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
      const end = rects.at(-1);
      // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
      if (!first || !end || end.bottom > window.innerHeight) return;
