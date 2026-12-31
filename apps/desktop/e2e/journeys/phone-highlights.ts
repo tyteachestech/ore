@@ -190,6 +190,7 @@ journey("phone: Play from here over words he has highlighted plays and leaves th
   await page.touchscreen.tap(195, 120);
   await page.locator(".popup").waitFor({ state: "detached" });
   await until("it is kept", async () => (await marks()).length === had.length + 1);
+  const kept = (await marks()).sort().join(" | ");
   // Selected again past its end, and played before the save answers.
   await page.evaluate(() => {
     const out = Promise.withResolvers<void>();
@@ -200,8 +201,17 @@ journey("phone: Play from here over words he has highlighted plays and leaves th
   await page.locator(".popup").waitFor({ state: "detached" });
   await page.evaluate(() => (Object.assign(window, { __ORE_SLOW: {} }) as unknown as { letHighlight: () => void }).letHighlight());
   await page.waitForTimeout(800);
-  const left = await marks();
-  if (left.length !== had.length + 1) throw new Error(`the highlights are now: ${left.join(" | ")}`);
+  const same = async (when: string) => {
+    const left = (await marks()).sort().join(" | ");
+    if (left !== kept) throw new Error(`${when}, the highlights were ${kept} and are ${left}`);
+  };
+  await same("played before the save answered");
+  await pick(1, 4);
+  await page.waitForTimeout(600);
+  await tap(page, play);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await page.waitForTimeout(600);
+  await same("played after it");
 }, "phone");
 
 journey("phone: lift offers settled words at once, but a moved handle still has to settle", async (page) => {

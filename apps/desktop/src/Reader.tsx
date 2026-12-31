@@ -2724,7 +2724,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       saved: (ann, was) => {
         if (!was || was.start !== ann.start || was.end !== ann.end) tick.saved();
         keptFromFeed(ann);
-        if (fresh.current === tmp) fresh.current = was ? null : ann.id; // one he had is not a selection to drop
+        if (fresh.current === tmp) fresh.current = ann.id;
         const r = ranges.current.get(tmp);
         // Grown or moved on another screen since this one drew it, it is where the library had it.
         const drawn = annOf(ann.id);
@@ -2955,7 +2955,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const id = popup.id;
     const only = keptOnly(id);
     // Its last words are saved first, so an Undo brings them back with it.
-    if (undoable) keepNote();
+    if (undoable && !only) keepNote();
     else for (const field of FIELDS) unsavedNotes.delete(draftKey(id, field));
     closePopup(false);
     let rid: string;
@@ -2965,7 +2965,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       return; // creating it failed; already cleaned up
     }
     // The words he only pointed with were part of a highlight he has: that one stays, its note too.
-    if (!undoable && hl.existed(rid)) return;
+    if (!undoable && hl.existed(rid)) return hl.unpoint(rid);
     // The one that kept a post goes quietly: an Undo would put a highlight on a post that is no longer kept.
     await hl.remove(rid, undoable && !only);
     if (only) await letGo();
@@ -2975,10 +2975,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   async function removeSaved(id: string) {
     const only = keptOnly(id);
     if (popup?.id === id) {
-      keepNote();
+      if (!only) keepNote();
       closePopup(false);
     }
-    await hl.remove(id, !only);
+    const rid = await realId(id).catch(() => null); // after the note, which waits for the same save
+    if (!rid) return;
+    await hl.remove(rid, !only);
     if (only) await letGo();
   }
 
@@ -3096,7 +3098,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const t = id ? spokenAt(id) : null;
     if (!id || t === null) return;
     const ann = annOf(id);
-    const drop = popup?.id === id && sameId(fresh.current, id) && ann?.intent === "keep" && !written(ann, popup);
+    const pop = popup?.id === id && sameId(fresh.current, id) ? popup : null;
+    // One he had keeps its marks and its note, and only gives back the words this selection added.
+    const drop = pop && (hl.existed(idOf(id)) ? FIELDS.every((f) => pop.words[f] === pop.was[f]) : ann?.intent === "keep" && !written(ann, pop));
     seekTo(t, true);
     if (drop) void remove(false);
     else if (popup) closePopup();
