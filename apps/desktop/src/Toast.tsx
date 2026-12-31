@@ -118,8 +118,8 @@ export function useToast() {
         void settleOpenNotes();
         stepMade(step);
         history.current.push(step);
-        // What was undone before it can no longer be redone, so a toast still up stops offering Redo.
-        if (list.current.some((x) => x.offer === "redo")) commit(list.current.map((x) => (x.offer === "redo" ? { ...x, offer: undefined, step: undefined } : x)));
+        // Hide a displaced Redo while the new step saves. A failed write can give it back.
+        if (list.current.some((x) => x.offer === "redo")) commit([...list.current]);
       }
       // On the iPhone a change that worked says nothing (Tyler 2026-12-01, D398): a shake or a
       // three-finger swipe takes it back, as in Mail and Notes, and a toast after every move was more noise than
@@ -130,18 +130,22 @@ export function useToast() {
       // its result in place, as an add's does. A quiet one lets the slot's toast go (a save that failed has since landed).
       if (slot) commit(list.current.filter((x) => x.slot !== slot || (as !== "quiet" && x.kind === "progress")));
       // A slot's toast never takes the place of another step's running one (rehearsal 2026-11-15).
-      if (as !== "quiet") show({ message, kind: as, offer: step && !PHONE ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? (x) => x.slot === slot : undefined);
-      else setSaid((was) => (was === message ? `${message}\u00a0` : message));
+      const announce = () => setSaid((was) => (was === message ? `${message}\u00a0` : message));
+      if (as === "quiet") announce();
+      else if (as !== "pending") show({ message, kind: as, offer: step && !PHONE ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? (x) => x.slot === slot : undefined);
       const forget = () => {
         if (!step) return;
         history.current.forget(step);
         const t = list.current.find((x) => x.step === step);
         if (t) commit(list.current.map((x) => (x === t ? { ...x, offer: undefined, step: undefined } : x)));
+        else if (list.current.some((x) => x.offer === "redo")) commit([...list.current]);
       };
       const hold = (write: Promise<unknown>) => {
         if (!step) return;
         history.current.hold(step, write);
-        write.catch(forget);
+        write.then(() => {
+          if (as === "pending" && history.current.holds(step)) announce();
+        }, forget);
       };
       // Finish puts its step on the history at the write, but shows it only after the panel closes.
       const reveal = (message: string) => {
@@ -433,7 +437,7 @@ export function useToast() {
               </button>
             </Hint>
           )}
-          {t.offer === "redo" && (
+          {t.offer === "redo" && t.step && history.current.canRepeat(t.step) && (
             <Hint text="Redo" keys="redo">
               <button className="toast-undo" onClick={() => redoOne(t.step)}>
                 Redo

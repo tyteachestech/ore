@@ -71,6 +71,8 @@ export class Stale extends Error {}
 export class History {
   private past: Step[] = [];
   private future: Step[] = [];
+  // Only the latest push can give back what it displaced if its first write fails.
+  private displaced?: { step: Step; oldest?: Step; future: Step[]; branch: number };
   /** Called whenever what ⌘Z or ⇧⌘Z would take changes (the iPhone tells its shake and swipe gestures, F161). */
   onChange?: () => void;
 
@@ -116,7 +118,10 @@ export class History {
   hold(step: Step, write: Promise<unknown>) {
     step.pending = write;
     write.then(
-      () => step.pending === write && (step.pending = undefined),
+      () => {
+        if (step.pending === write) step.pending = undefined;
+        if (this.displaced?.step === step) this.displaced = undefined;
+      },
       () => this.forget(step),
     );
   }
@@ -130,6 +135,7 @@ export class History {
       const [from, to] = what === "undo" ? [this.future, this.past] : [this.past, this.future];
       const drop = (list: Step[]) => void (list.includes(step) && list.splice(list.indexOf(step), 1));
       drop(from);
+      if (this.displaced) drop(this.displaced.future);
       if (e instanceof Stale) drop(to);
       // Back where it was, under anything he did since; a redo he has done something new after is over.
       else if (!to.includes(step) && (what === "undo" || branch === this.branch)) to.splice(to.findLastIndex((s) => under.includes(s)) + 1, 0, step);
@@ -145,9 +151,10 @@ export class History {
   push(step: Step) {
     stepAt = ++tick;
     forgetTyping();
+    this.branch++;
+    this.displaced = { step, oldest: this.past.at(-LIMIT), future: this.future, branch: this.branch };
     this.past = [...this.past.slice(1 - LIMIT), step];
     this.future = [];
-    this.branch++;
     this.onChange?.();
   }
 
@@ -202,6 +209,17 @@ export class History {
   forget(step: Step) {
     this.past = this.past.filter((s) => s !== step);
     this.future = this.future.filter((s) => s !== step);
+    const lost = this.displaced;
+    if (lost?.step === step) {
+      this.displaced = undefined;
+      if (step.pending) {
+        if (lost.oldest) this.past.unshift(lost.oldest);
+        if (lost.branch === this.branch) this.future.unshift(...lost.future);
+      }
+    } else if (lost) {
+      if (lost.oldest === step) lost.oldest = undefined;
+      lost.future = lost.future.filter((s) => s !== step);
+    }
     this.onChange?.();
   }
 
@@ -215,6 +233,7 @@ export class History {
 
   /** Whether `step` can still be taken back: not undone, forgotten, or let go past the limit. */
   holds = (step: Step) => this.past.includes(step);
+  canRepeat = (step: Step) => this.future.includes(step);
   get canUndo() {
     return this.past.length > 0;
   }

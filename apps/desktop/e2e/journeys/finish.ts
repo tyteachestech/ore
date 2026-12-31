@@ -527,6 +527,17 @@ journey("prequestions: a Try again still running when he leaves and opens the so
   await fail({ __ORE_SLOW: {} });
 });
 
+journey("one Escape closes Finish while the Close quiz hint is showing", async (page) => {
+  await openSource(page, AGENTS);
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  const recall = page.getByLabel("Free recall");
+  await recall.waitFor();
+  await page.getByRole("button", { name: "Close quiz" }).hover();
+  await page.getByRole("tooltip").filter({ hasText: "your answers are kept" }).waitFor();
+  await page.keyboard.press("Escape");
+  await recall.waitFor({ state: "hidden" });
+});
+
 journey("quiz check: one click makes a passage a key point, and marks a highlight already there", async (page) => {
   await openSource(page, TESTING);
   // A chip shows only while its count is above 0.

@@ -454,7 +454,7 @@ export function useTutorChat(notify: Notify) {
     const written = () => window.dispatchEvent(new CustomEvent("ore:note-written", { detail: item }));
     try {
       // Only the append itself knows what the note held when it took the lock, also on Redo.
-      const append = () => ore<AppendedNote>("notes", item, opt("append", lines), opt("heading", "From the tutor"));
+      const append = () => ore<AppendedNote>("notes", item, opt("append", lines), opt("heading", "From the tutor"), "--with-before");
       let change = await whileOut(append());
       written();
       if (!change.added) return notify("Already in your note", "info");

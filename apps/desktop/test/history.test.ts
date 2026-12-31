@@ -187,6 +187,38 @@ const slow = () => {
   return { p, land, fail };
 };
 
+test("a refused edge move leaves all 50 older steps available to Undo", async () => {
+  const h = new History();
+  for (let i = 1; i <= 50; i++) h.push(step(String(i)));
+  const edge = step("Moved the highlight’s edge");
+  const write = slow();
+  h.push(edge);
+  h.hold(edge, write.p);
+  expect(h.undo()).toBe(edge);
+  write.fail(new Error("disk full"));
+  await Bun.sleep(0);
+  expect(h.canRedo).toBe(false);
+  for (let i = 50; i >= 1; i--) expect(h.undo()?.message).toBe(String(i));
+  await Bun.sleep(0);
+});
+
+test("a refused edge move restores Redo unless a newer edit replaced it", async () => {
+  for (const edit of [false, true]) {
+    const h = new History();
+    h.push(step("point"));
+    h.undo();
+    const edge = step("edge");
+    const write = slow();
+    h.push(edge);
+    h.hold(edge, write.p);
+    if (edit) h.push(step("note"));
+    write.fail(new Error("disk full"));
+    await Bun.sleep(0);
+    expect(h.redoName).toBe(edit ? undefined : "point");
+    expect(h.undoName).toBe(edit ? "note" : undefined);
+  }
+});
+
 test("a held step's undo and redo wait for its write, then run in the order asked (review of #442)", async () => {
   log.length = 0;
   const h = new History();

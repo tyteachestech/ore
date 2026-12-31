@@ -674,8 +674,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   notes: {
-    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" [--heading "<h>" [--at <n>]] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
-    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, at: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
+    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" [--heading "<h>" [--at <n>]] [--with-before] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name. Use --with-before to return the previous text for Undo), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
+    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, "with-before": { type: "boolean" }, heading: { type: "string" }, at: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       const skill = str(f.skill);
@@ -694,6 +694,7 @@ export const itemCommands: Record<string, Command> = {
         [f.set, f.base] = [sent.set, sent.base];
       }
       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");
+      if (f["with-before"] && f.append === undefined) throw new Error("--with-before goes with --append");
       if (f.heading !== undefined && f.append === undefined) throw new Error("--heading goes with --append");
       if (f.at !== undefined && f.heading === undefined) throw new Error("--at goes with --heading");
       if (f.base !== undefined && f.set === undefined) throw new Error("--base goes with --set");
@@ -706,6 +707,8 @@ export const itemCommands: Record<string, Command> = {
         f.set !== undefined ? await setNotes(lib, note, str(f.set) ?? "", f.base === undefined ? undefined : (str(f.base) ?? ""))
         : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", f.heading === undefined ? undefined : str(f.heading) ?? "", undefined, place(f.at))
         : getNotes(lib, note);
+      // Only Tutor needs the text from inside the append lock. Keep other replies to one copy of the note.
+      if (!f["with-before"] && "before" in r0) delete r0.before;
       // A line in a Feed post's note keeps the post (an emptied note doesn't).
       const kept = typeof note === "string" && (f.set !== undefined || f.append !== undefined) && r0.text.trim() !== "" && (await keptFromFeed(lib, findItem(lib, note)));
       const r = kept ? { ...r0, kept_from_feed: true } : r0;

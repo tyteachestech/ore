@@ -42,6 +42,23 @@ function saved(lib: Library): Record<string, string> {
   return files;
 }
 
+test("notes --append sends the previous text only when requested for Tutor Undo", async () => {
+  const lib = await tempLibrary();
+  const note = ["notes", "--skill=learning"];
+  const before = "## Retrieval\n\n" + "Recall it without peeking. Then look for gaps.\n".repeat(1000);
+  await ore(lib, [...note, "--set", before]);
+  const { data } = await ore(lib, [...note, "--append=My wording.", "--heading=Retrieval", "--at=1"]);
+  expect(data.added).toBe(true);
+  expect(data.text).toBe(before + "\nMy wording.");
+  expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThan(Buffer.byteLength(JSON.stringify(data.text)) + 512);
+  expect("before" in data).toBe(false);
+
+  const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Recall helps." });
+  await ore(lib, ["notes", item.meta.id, "--set=My line."]);
+  const quote = await ore(lib, ["notes", item.meta.id, "--append=> Try first.", "--heading=From the tutor", "--with-before"]);
+  expect(quote.data).toMatchObject({ added: true, before: "My line.", text: "My line.\n\n## From the tutor\n\n> Try first." });
+});
+
 test("try validates the expected plan lines and never echoes them on failure", async () => {
   const lib = await tempLibrary();
   const { id } = (await ore(lib, ["try", "--skill=learning", "--plan=Private words"])).data;

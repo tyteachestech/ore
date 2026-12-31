@@ -17,7 +17,8 @@ import { localDay } from "../../../packages/core/src/ids";
  *  and a quiet one takes it away (what failed has since been saved). */
 /** `made`: an `info` whose result he can't see where he is (a source added, an exercise made from a cell): the
  *  iPhone, which keeps a change that worked quiet (D398), still says it. */
-export type Notify = (message: string, kind?: "info" | "made" | "error" | "progress" | "quiet", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
+/** `pending`: like quiet, but VoiceOver waits for the step's `hold(write)` to succeed. */
+export type Notify = (message: string, kind?: "info" | "made" | "error" | "progress" | "quiet" | "pending", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
 /** What `notify` returns: call it to take the step off the history; `undo()` takes the step back as ⌘Z would
  *  (a screen's own Undo button), so it can be redone and a failure is reported the same way. `hold(write)`: the
  *  step went on the history before its own write landed (so a ⌘Z meanwhile takes back this step, not the one before

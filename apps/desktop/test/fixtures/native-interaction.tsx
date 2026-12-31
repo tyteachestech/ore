@@ -1,4 +1,4 @@
-import { mock } from "bun:test";
+import { mock, spyOn } from "bun:test";
 import { strict as assert } from "node:assert";
 import { Window } from "happy-dom";
 import { act, useRef } from "react";
@@ -274,8 +274,9 @@ async function localRetry(mode: string) {
   assert.equal(reads, 4);
 }
 
-async function searchResults() {
-  const { Profiler } = await import("react");
+async function searchResults(early: boolean) {
+  const react = await import("react");
+  const { Profiler } = react;
   const { Palette } = await import("../../src/Palette");
   const hits = Array.from({ length: 189 }, (_, n) => ({ kind: "item", ref: String(n), title: `Report ${n}`, snippet: "Choosing [durability]" }));
   let answered!: () => void;
@@ -285,6 +286,8 @@ async function searchResults() {
   const rows = () => host.querySelectorAll('[role="option"][data-value^="text "]');
   const none = () => {};
   const opened: string[] = [];
+  // Hold LongList's background draw so End has to reach the last option from the first batch.
+  const deferred = early ? spyOn(react, "startTransition").mockImplementation(() => {}) : undefined;
   let first = 0;
   const count = () => { if (!first) first = rows().length; };
   await act(async () => root.render(
@@ -303,12 +306,16 @@ async function searchResults() {
   });
   await act(async () => { await searched; });
   assert.ok(first > 0 && first < hits.length, `first paint waited for ${first} rows`);
-  assert.equal(rows().length, hits.length, "every option is available without scrolling");
+  if (deferred) {
+    assert.equal(rows().length, first);
+    deferred.mockRestore();
+  } else assert.equal(rows().length, hits.length, "every option is available without scrolling");
   await press("End");
+  assert.equal(rows().length, hits.length);
   assert.equal(rows()[hits.length - 1]!.getAttribute("aria-selected"), "true");
-  await press("ArrowUp");
+  if (!early) await press("ArrowUp");
   await press("Enter");
-  assert.deepEqual(opened, [hits.at(-2)!.ref]);
+  assert.deepEqual(opened, [hits.at(early ? -1 : -2)!.ref]);
 }
 
 async function searchBack() {
@@ -474,7 +481,11 @@ try {
   if (["feed", "questions", "questions-note"].includes(process.argv[2]!)) await localRetry(process.argv[2]!);
   else if (process.argv[2] === "pull") await pullSearch();
   else if (process.argv[2] === "deferred") await deferredSwipe();
-  else if (process.argv[2] === "search-results") await searchResults();
+  else if (process.argv[2] === "search-results") {
+    await searchResults(false);
+    await act(async () => root.render(null));
+    await searchResults(true);
+  }
   else if (process.argv[2] === "search-back") await searchBack();
   else if (process.argv[2] === "reading-search") await readingSearch();
   else if (process.argv[2] === "note-find") await noteFind();
