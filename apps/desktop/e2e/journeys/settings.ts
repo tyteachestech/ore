@@ -954,6 +954,29 @@ journey("Settings: wrapping to the last match keeps search, Close and the active
   for (const width of [780, 779]) {
     await page.setViewportSize({ width, height: 480 });
     await input.fill("shortcut");
+    await until("the matches under the list's foot are said by its fade", () => page.locator(".settings-results").evaluate((el) =>
+      el.scrollHeight > el.clientHeight + 40 && getComputedStyle(el, "::after").position === "sticky" && getComputedStyle(el, "::after").opacity === "1"));
+    const list = page.locator(".settings-results"), top = () => list.evaluate((el) => el.scrollTop);
+    // Pointing at the match by the foot lights it and moves nothing under the pointer.
+    const box = (await list.boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + box.height - 20);
+    await page.mouse.move(box.x + 24, box.y + box.height - 18);
+    await until("the match under the pointer is lit", () => list.evaluate((el) => !!el.querySelector('.settings-result:hover[aria-selected="true"]')));
+    if (await top()) throw new Error("the list moved under the pointer");
+    const lit = await list.locator('[aria-selected="true"]').evaluate((el) => [...el.parentElement!.children].indexOf(el));
+    // The arrows bring the next one clear of the fade.
+    await input.press("ArrowDown");
+    await until("the match the arrows chose is clear of the fade", () => list.evaluate((el) =>
+      el.scrollTop > 0 && el.querySelector('[aria-selected="true"]')!.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom - 31));
+    // The pointer still rests on the list: what scrolls under it never takes the match back (WebKit sends a mousemove then).
+    for (let i = 0; i < 4; i++) { await input.press("ArrowDown"); await page.waitForTimeout(120); }
+    const on = await list.locator('[aria-selected="true"]').evaluate((el) => [...el.parentElement!.children].indexOf(el));
+    if (on !== lit + 5) throw new Error(`five presses down from match ${lit + 1} light match ${on + 1}`);
+    // His own scroll under a resting pointer does choose: the match that comes under it is lit.
+    await page.mouse.wheel(0, 200);
+    await until("the match scrolled under the pointer is lit", () => list.evaluate((el, was) => el.scrollTop > 0 && [...el.children].findIndex((c) => c.matches(':hover[aria-selected="true"]')) !== -1 && el.querySelector('[aria-selected="true"]') !== el.children[was], on));
+    await input.fill("shortcut key");
+    await input.fill("shortcut");
     await input.press("ArrowUp");
     await until("the last match is visible with the focused query", () => input.evaluate((field) => {
       const pane = field.closest(".settings-side")!;

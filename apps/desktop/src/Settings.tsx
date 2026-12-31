@@ -19,6 +19,7 @@ import { ore, opt, PHONE, type SyncHistory, type SyncStatus } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
 import { more } from "./more";
+import { pointerMoved } from "./pointer";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
 import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
@@ -143,6 +144,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
 
   const [query, setQuery] = useState("");
   const [hit, setHit] = useState(0);
+  const pointed = useRef(false); // the pointer or the wheel moved last, not a key: the list stays where he has it
   const results = searchSettings(query);
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -210,6 +212,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!results.length) return;
       e.preventDefault();
+      pointed.current = false;
       setHit((h) => (h + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
     } else if (e.key === "Enter" && results[hit]) {
       e.preventDefault();
@@ -347,7 +350,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
               aria-expanded={searching && results.length > 0}
               aria-controls={searching && results.length ? "settings-results" : undefined}
               aria-activedescendant={searching && results[hit] ? `settings-result-${hit}` : undefined}
-              onChange={(e) => (setQuery(e.target.value), setHit(0))}
+              onChange={(e) => ((pointed.current = false), setQuery(e.target.value), setHit(0))}
               onKeyDown={onSearchKey}
             />
             {query && (
@@ -359,7 +362,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
             )}
           </label>
           {searching && (results.length ? (
-            <div className="settings-results" id="settings-results" role="listbox" aria-label="Settings found">
+            <div ref={more} className="settings-results" id="settings-results" role="listbox" aria-label="Settings found" onWheel={() => void (pointed.current = true)}>
               {results.map((r, i) => (
                 <div
                   key={`${r.section}-${r.key ?? r.title}`}
@@ -367,8 +370,8 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   role="option"
                   aria-selected={i === hit}
                   className="settings-result"
-                  ref={i === hit ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
-                  onMouseMove={() => i !== hit && setHit(i)}
+                  ref={i === hit ? (el) => void (pointed.current || el?.scrollIntoView({ block: "nearest" })) : undefined}
+                  onMouseMove={() => i !== hit && (pointed.current || pointerMoved()) && ((pointed.current = true), setHit(i))}
                   // The field keeps focus, so ↑↓ go on working after a click misses.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jump(r)}
