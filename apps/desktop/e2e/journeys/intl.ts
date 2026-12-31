@@ -3,7 +3,7 @@
 // episode and a photographed page. Each journey reaches a screen with those on it, so the every-control sweep
 // (e2e/controls.ts) sees them there, and `layout` (harness.ts) looks for what such text breaks.
 import { LONG_WORD, SKILLS, TITLES } from "../../scripts/mock/intl-text";
-import { journey, layout, reveal, startReview } from "../harness";
+import { journey, layout, reveal, startReview, until } from "../harness";
 
 journey("other languages: Home, the sidebar and All sources hold every name inside the window", async (page) => {
   await page.locator(".home-path").waitFor();
@@ -26,6 +26,41 @@ for (const [key, title] of Object.entries(TITLES)) {
       // A table's columns run the way its words do: the first one on the right.
       const cols = await page.locator(".doc table").evaluateAll((ts) => ts.map((t) => getComputedStyle(t).direction));
       if (cols.some((d) => d !== "rtl")) throw new Error(`the ${key} source's table has its columns ${cols}`);
+    }
+    if (key === "arabic") {
+      // The open highlight's handles stand at the letters it starts and ends on: here it starts on the right.
+      const para = page.locator(".doc p").filter({ hasText: "ممارسة الاسترجاع" }).first();
+      await para.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const letter = (i: number) => para.evaluate((el, i) => {
+        const r = new Range();
+        r.setStart(el.firstChild!, i);
+        r.setEnd(el.firstChild!, i + 1);
+        const { left, right, top, height } = r.getBoundingClientRect();
+        return { left, right, y: top + height / 2 };
+      }, i);
+      const hit = await letter(3);
+      await page.mouse.click((hit.left + hit.right) / 2, hit.y);
+      const start = page.locator(".grab-edge.start"), end = page.locator(".grab-edge.end");
+      await start.waitFor();
+      const words = (await start.getAttribute("aria-valuetext"))!;
+      const mid = async (l: typeof start) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
+      const off = [(await mid(start)) - (await letter(0)).right, (await mid(end)) - (await letter(words.length - 1)).left];
+      if (off.some((d) => Math.abs(d) > 3)) throw new Error(`the highlight's handles stand ${off.map(Math.round)} px from its first and last letters`);
+      await page.keyboard.press("Escape");
+      // Find brings a match past the edge of a table's box into sight.
+      const last = page.locator(".doc table tr:last-child td:last-child").first();
+      const wide = await last.evaluate((td) => {
+        const box = td.closest("table")!;
+        box.style.width = "120px"; // narrower than its columns, so it scrolls sideways
+        return box.scrollWidth > box.clientWidth + 40;
+      });
+      if (!wide) throw new Error("the table doesn't scroll sideways, so this checks nothing");
+      await page.keyboard.press("Meta+f");
+      await page.getByLabel(/^Find in /).fill((await last.innerText()).trim());
+      await until("the last cell's match is inside the table's box", () => last.evaluate((td) => {
+        const box = td.closest("table")!.getBoundingClientRect(), r = td.getBoundingClientRect();
+        return r.left >= box.left - 1 && r.right <= box.right + 1;
+      }));
     }
   });
 }

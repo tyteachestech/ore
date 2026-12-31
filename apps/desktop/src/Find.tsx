@@ -168,6 +168,12 @@ function reveal(r: Range) {
     if (rect.top >= v.top && rect.bottom <= v.bottom) continue;
     el.scrollTop += rect.top - (v.top + (v.bottom - v.top) / 3);
   }
+  // Sideways too: a table's far column, the end of a long line of code. A third of the way in clears a pinned first column.
+  for (let el = r.startContainer.parentElement; el; el = el.parentElement) {
+    if (el.scrollWidth <= el.clientWidth || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
+    const box = el.getBoundingClientRect(), rect = r.getBoundingClientRect();
+    if (rect.left < box.left || rect.right > box.right) el.scrollLeft += rect.left - (box.left + box.width / 3);
+  }
 }
 
 /** The text counted again: `on`, the match he is on, wherever it now comes in the list; gone, the one at its count. */
@@ -309,6 +315,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
+          // A key that picks or drops a word being composed (Japanese, Chinese) is the keyboard's.
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
           const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
           if (plain && (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
             e.preventDefault();

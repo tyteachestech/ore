@@ -139,3 +139,19 @@ test("a damaged exercise beside its copy names the file to mend, and its source 
   expect(() => listCards(lib, a)).toThrow(`cards/${card.meta.id}.md is damaged`);
   expect(listCards(lib, a, { readOnly: true }).map((c) => c.meta.id)).toEqual([card.meta.id]);
 });
+
+test("an original busy only for a moment is never called damaged", async () => {
+  const { lib, a, card } = await pair();
+  copyFileSync(card.path, card.path.replace(/\.md$/, " 2.md"));
+  const { result } = readProbe(lib, `
+    let once = true;
+    mock.module("node:fs", () => ({ ...fs, readFileSync(p, ...args) {
+      if (once && p === ${JSON.stringify(card.path)}) { once = false; throw Object.assign(Error("busy"), { code: "EBUSY" }); }
+      return read(p, ...args);
+    }}));
+    const { listCards } = await import(core + "cards.ts");
+    let result = "listed";
+    try { listCards(lib, "${a}"); } catch (e) { result = e.message; }
+  `);
+  expect(result).toBe(`The original exercise ${card.meta.id} could not be read. Try again in a moment.`);
+});

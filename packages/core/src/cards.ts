@@ -205,9 +205,15 @@ function sourceCards(lib: Library, item: string, readOnly: boolean): Card[] {
     // On a Mac the original also answers to its name in lower case: then it is the file just read.
     const read = (path: string) => path === original || (path.toLowerCase() === original.toLowerCase() && statSync(path).ino === there?.ino);
     if (!there || knownCards.some(c => read(c.path))) continue;
+    // Damaged only if its words are here and don't read as an exercise: a file busy a moment ago is worth another try.
     let damaged = false;
-    try { damaged = !!readFileSync(original, "utf8").trim(); } catch { /* busy: worth another try */ }
-    throw new Error(damaged ? `The exercise file cards/${basename(original)} is damaged. Mend it, or remove it to use its copy.` : `The original exercise ${f.meta.id} could not be read. Try again in a moment.`);
+    try {
+      requireLocal(original);
+      readCardFile(original);
+    } catch (e) {
+      damaged = !(e as NodeJS.ErrnoException).code && localStat(original)!.size > 0;
+    }
+    throw new Error(damaged ? `The exercise file cards/${basename(original)} is damaged. Mend it and try again.` : `The original exercise ${f.meta.id} could not be read. Try again in a moment.`);
   }
   return readable(mine.map(f => f.path), (path) => parsed.get(path) ?? readCardFile(path));
 }

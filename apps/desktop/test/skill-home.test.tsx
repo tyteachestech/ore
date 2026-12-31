@@ -1,65 +1,31 @@
-import { expect, jest, test } from "bun:test";
+import { expect, test } from "bun:test";
+import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { act } from "react";
-import { HintProvider } from "../src/Hint";
-import type { Question, Skill } from "../src/ore";
+import type { Item, Skill, Try } from "../src/ore";
 import { SkillHome, type SkillHomeProps } from "../src/skill/SkillHome";
 import { withRoot } from "./fixtures/root";
 
-const ok = { sources: false, tries: false, questions: false, note: false };
-const noop = () => {};
-const overview: SkillHomeProps = {
-  skill: { id: "writing", name: "Writing" } as Skill, first: null, toread: [], past: 0,
-  questions: [], tries: [], parts: [], written: false, since: 0, recalls: [], failed: ok, blocked: false,
-  onReview: noop, onRead: noop, onReading: noop, onAdd: noop, onTry: noop, onTries: noop,
-  onQuestion: noop, onQuestions: noop, onAsk: noop, onNote: noop, onPart: noop, onWrite: noop,
+const nothing = () => {};
+const source = { id: "source", title: "Story spine", status: "reading", type: "article", words: 300, skills: ["learning"] } as unknown as Item;
+/** Everything on the page read, with one source and no tries. */
+const loaded: SkillHomeProps = {
+  skill: { id: "learning", name: "Learning" } as Skill, first: null, toread: [source], past: 0, questions: [], tries: [] as Try[], parts: [], written: false, since: 0, recalls: [],
+  failed: { sources: false, tries: false, questions: false, note: false }, blocked: false,
+  onReview: nothing, onRead: nothing, onReading: nothing, onAdd: nothing, onTry: nothing, onTries: nothing, onQuestion: nothing, onQuestions: nothing, onAsk: nothing, onNote: nothing, onPart: nothing, onWrite: nothing,
   menus: { source: () => [], try: () => [], question: () => [] },
 };
 
-test("Tries and Questions show their own delayed waits until each loads or fails", () => withRoot(async (_, slot, root) => {
-  const show = (props: Partial<SkillHomeProps>) => act(async () => root.render(
-    <HintProvider><SkillHome {...overview} {...props} /></HintProvider>
-  ));
-  const waits = () => [...slot.querySelectorAll("[role=status]")].map((s) => s.textContent);
-  jest.useFakeTimers();
-  try {
-    await show({ tries: null, questions: null });
-    expect(waits()).toEqual([]);
-    await act(async () => void jest.advanceTimersByTime(500));
-    expect(waits()).toEqual(["Loading tries…", "Loading questions…"]);
-    await show({ tries: null });
-    expect(waits()).toEqual(["Loading tries…"]);
-    expect(slot.querySelector(".sh-asks .sh-first")?.textContent).toBe("Ask a question");
-    await show({ questions: null });
-    await act(async () => void jest.advanceTimersByTime(500));
-    expect(waits()).toEqual(["Loading questions…"]);
-    expect(slot.querySelector(".sh-try .sh-first")?.textContent).toBe("Plan something to try");
-    await show({ tries: null, questions: null, failed: { ...ok, questions: true, tries: true } });
-    expect(waits()).toEqual([]);
-    expect(slot.querySelector(".sh-asks .sh-first")?.textContent).toBe("Your questions didn’t load");
-    expect(slot.querySelector(".sh-try .sh-first")?.textContent).toBe("Your tries didn’t load");
-  } finally {
-    jest.useRealTimers();
-  }
-}));
-
-test("Questions offers Ask once, including when every question is done", () => withRoot(async (_, slot, root) => {
-  const check = async (questions: SkillHomeProps["questions"], failed: boolean, invitation: boolean) => {
-    await act(async () => root.render(<HintProvider>
-      <SkillHome {...overview} questions={questions} failed={{ ...ok, questions: failed }} />
-    </HintProvider>));
-    const buttons = [...slot.querySelectorAll<HTMLButtonElement>(".sh-asks button")];
-    const ask = buttons.filter((b) => (b.getAttribute("aria-label") || b.textContent) === "Ask a question");
-    expect(ask).toHaveLength(1);
-    expect(ask[0]!.matches(".sh-first")).toBe(invitation);
-    expect(slot.querySelector(".sh-asks .sh-name")?.textContent).toBe("Questions");
+test("a skill's covers wait for the next thing and the tries over them, so none moves from under his press", () => withRoot(async (_w, slot, root) => {
+  const covers = async (props: Partial<SkillHomeProps>) => {
+    await act(async () => root.render(<TooltipProvider><SkillHome {...loaded} {...props} /></TooltipProvider>));
+    return slot.querySelectorAll("button.sh-cover").length;
   };
-  const q: Question = {
-    id: "q", item: "item", item_title: "Practice", rev: 1, ts: "2026-12-30T12:00:00Z", intent: "question", status: "open",
-    exact: "Why?", prefix: "", suffix: "", start: 0, end: 4, typed: true, answers: [], matches: [],
-  };
-  await check([], false, true);
-  await check([{ ...q, status: "done" }], false, true);
-  await check([q], false, false);
-  await check(null, false, false);
-  await check(null, true, false);
+  expect(await covers({ tries: null })).toBe(0);
+  expect(await covers({ first: undefined })).toBe(0);
+  expect(await covers({})).toBe(1);
+  // Tries that can't be read hold nothing back, and a slow read holds the page back a second at most.
+  expect(await covers({ tries: null, failed: { ...loaded.failed, tries: true } })).toBe(1);
+  expect(await covers({ tries: null })).toBe(0);
+  await act(async () => { await Bun.sleep(1100); });
+  expect(slot.querySelectorAll("button.sh-cover")).toHaveLength(1);
 }));
