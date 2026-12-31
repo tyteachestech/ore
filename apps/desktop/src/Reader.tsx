@@ -2958,17 +2958,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (undoable && !only) keepNote();
     else for (const field of FIELDS) unsavedNotes.delete(draftKey(id, field));
     closePopup(false);
+    // Known to be going at once, so words he selects next wait for it (highlights.ts).
+    if (!undoable) {
+      await hl.remove(id, false);
+      return only ? letGo() : undefined;
+    }
     let rid: string;
     try {
       rid = await realId(id);
     } catch {
       return; // creating it failed; already cleaned up
     }
-    // The words he only pointed with were part of a highlight he has: that one stays, its note too. Any words it
-    // grew by are one step to undo.
-    if (!undoable && hl.existed(rid)) return;
     // The one that kept a post goes quietly: an Undo would put a highlight on a post that is no longer kept.
-    await hl.remove(rid, undoable && !only);
+    await hl.remove(rid, !only);
     if (only) await letGo();
   }
 

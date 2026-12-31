@@ -71,15 +71,18 @@ export function highlights(io: {
    *  its popup closes), `on` as it comes back; `moved` when it covers other words than when it left. */
   page: (id: string) => { off: () => void; on: (moved: boolean) => void };
   /** A note he typed whose save failed, kept for the next time its highlight opens. */
-  unsaved: { get: (id: string) => { note: string; was: string } | undefined; set: (id: string, v: { note: string; was: string }) => void; delete: (id: string) => void };
+  unsaved: { get: (id: string) => { note: string } | undefined; set: (id: string, v: { note: string; was: string }) => void; delete: (id: string) => void };
 }) {
   let list: Annotation[] = [];
   /** A stand-in → the save that will give its id. */
   const making = new Map<string, Promise<Annotation>>();
   /** Highlights he already had that he selected words of again. */
   const there = new Set<string>();
-  /** Selections made only to point, on their way out: one selected over again meanwhile is still nothing he had. */
-  const dropped = new Set<string>();
+  /** Selections made only to point, on their way out: a new highlight waits for them, so the library never gives one
+   *  of them back as its own. */
+  const leaving = new Set<Promise<unknown>>();
+  /** A note refused while its highlight was off the list: what the library still holds there. */
+  const refused = new Map<string, string>();
   /** A stand-in → the id its save came back with, from the moment it lands. */
   const saved = new Map<string, string>();
   /** Highlights with a write of his still saving: a read again keeps his copy of them. */
@@ -311,6 +314,7 @@ export function highlights(io: {
       } catch (e) {
         forget?.();
         if (current()) set((l) => l.map((a) => (same(a.id, id) ? withMarkText(a, field, base.saved) : a)));
+        if (current() && !find(id)) refused.set(draftKey(rid, field), base.saved);
         // From the history (undo or redo): it puts the step back and says why.
         if (!undoable) throw e;
         if (current()) io.unsaved.set(draftKey(rid, field), { note: newer(rid) ?? note, was: base.saved });
@@ -352,6 +356,37 @@ export function highlights(io: {
       throw new Stale("Left as it is: the question was changed since");
     };
     return { remove: () => go(false), bring: () => go(true) };
+  }
+
+  async function remove(rid: string, undoable: boolean) {
+    const made = making.get(rid);
+    if (made) {
+      try {
+        rid = (await made).id; // still saving: removed under its saved id, once it has one
+      } catch {
+        return; // never saved: its draft is already off the list
+      }
+      if (!list.some((a) => a.id === rid)) return; // gone meanwhile: a second Remove, or ⌘Z took it back
+    }
+    if (!undoable) {
+      if (there.has(rid)) return; // the words were part of a highlight he has: that one stays, its note too
+      steps.get(rid)?.();
+    }
+    for (const field of FIELDS) refused.delete(draftKey(rid, field));
+    const s = step(rid);
+    s.drop();
+    const write = s.erase();
+    if (undoable) io.notify("Highlight removed", "info", s.bring, s.remove).hold(write);
+    try {
+      await write;
+    } catch (e) {
+      io.notify(errorText(e), "error");
+      s.restore();
+      for (const field of FIELDS) {
+        const was = refused.get(draftKey(rid, field));
+        if (was !== undefined) set((l) => l.map((a) => (a.id === rid ? withMarkText(a, field, was) : a)));
+      }
+    }
   }
 
   return {
@@ -412,7 +447,7 @@ export function highlights(io: {
      *  place to the new id), `shown` after; `failed` once the draft is off the list. */
     create(args: string[], draft: Annotation, on: { moved?: (on: boolean) => void; saved: (ann: Annotation, was: Annotation | undefined) => void; shown: (ann: Annotation, existing: boolean) => void; failed: (e: unknown) => void }) {
       const tmp = draft.id;
-      const save = track(io.run<Annotation>(...args));
+      const save = track(leaving.size ? Promise.all(leaving).then(() => io.run<Annotation>(...args)) : io.run<Annotation>(...args));
       wakeOnLanding()(save); // a skill page opened while it is made (4 on the focus is a try) reads it once it lands
       making.set(tmp, save);
       set((l) => [...l, draft]);
@@ -422,14 +457,7 @@ export function highlights(io: {
       const act = (f: "remove" | "bring") => () => track(save.then(() => savedStep?.[f](), () => {}));
       const forget = io.notify("Highlighted", "quiet", act("remove"), act("bring"));
       save.then(
-        ({ had, ...ann }) => {
-          // The one it was given is a selection made only to point, on its way out: this one is new, and stays.
-          const leaving = dropped.delete(ann.id);
-          const was = leaving ? undefined : had;
-          if (leaving && had) annotate(ann.id, "--status", "open").catch((e) => {
-            set((l) => l.filter((a) => a.id !== ann.id));
-            io.notify(errorText(e), "error");
-          });
+        ({ had: was, ...ann }) => {
           savedAs(tmp, ann.id);
           landedAt.set(ann.id, ++landings);
           // The library says whether it was there (`was`). The list can't: another window may have made it since the last
@@ -494,37 +522,12 @@ export function highlights(io: {
      *  while the write is out takes back this step, not the one before it (a note, which it then cleared). The
      *  history holds its Undo and Redo until the removal has landed (history.ts `hold`), so they never land first.
      *  `undoable` false: a selection he dropped (Esc, or one made only to point) leaves no step behind. */
-    remove: (rid: string, undoable = true) => track((async () => {
-      const made = making.get(rid);
-      if (made) {
-        try {
-          rid = (await made).id; // still saving: removed under its saved id, once it has one
-        } catch {
-          return; // never saved: its draft is already off the list
-        }
-        if (!list.some((a) => a.id === rid)) return; // gone meanwhile: a second Remove, or ⌘Z took it back
-      }
-      if (!undoable) {
-        steps.get(rid)?.();
-        dropped.add(rid);
-      }
-      const s = step(rid);
-      s.drop();
-      const write = s.erase();
-      if (undoable) io.notify("Highlight removed", "info", s.bring, s.remove).hold(write);
-      try {
-        await write;
-      } catch (e) {
-        dropped.delete(rid);
-        io.notify(errorText(e), "error");
-        s.restore();
-        // A note refused just before is kept as a draft: the highlight shows the one that was saved.
-        for (const field of FIELDS) {
-          const draft = io.unsaved.get(draftKey(rid, field));
-          if (draft) set((l) => l.map((a) => (a.id === rid ? withMarkText(a, field, draft.was) : a)));
-        }
-      }
-    })()),
+    remove(rid: string, undoable = true) {
+      const gone = track(remove(rid, undoable));
+      if (undoable) return gone;
+      leaving.add(gone);
+      return gone.finally(() => leaving.delete(gone));
+    },
     /** Whether words he selected turned out to be this highlight, already in the library: never one to drop unasked. */
     existed: (id: string) => there.has(id),
     /** Takes a fresh highlight's step off the history: it goes with something else (the text it marked is cut). */
