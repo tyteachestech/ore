@@ -1,6 +1,6 @@
 // What a skill's overview puts first, and which parts of the note it asks for. No drawing here: SkillHome.tsx has that.
 import type { NotePart } from "../../../../packages/core/src/note-parts";
-import { lastRead, type Item, type PartRecall } from "../ore";
+import { lastRead, type CardFull, type Item, type PartRecall } from "../ore";
 import { latestRecalls } from "../ten-minutes";
 
 /** The one to read on: the source he is in, the one he read last on either device (as Home leads with), else the top of his list. */
@@ -25,7 +25,11 @@ export function partsToRecall(parts: NotePart[], recalls: PartRecall[], since: n
   return { shown: all.filter((x) => six.has(x)), worth: old.find((x) => !justNow(x)) };
 }
 
-export type Opening = { id: string; question: string };
+/** The exercise due first. */
+export type Opening = Pick<CardFull, "id" | "question" | "kind" | "variant" | "figure_file">;
+/** Whether it can be answered on the overview, which draws it as one run of words: not one with a picture, a table, code
+ *  or lines of its own, which only Review shows. */
+export const answerable = (o: Opening) => !o.figure_file && !/\n|!\[|<img/i.test(o.question.trim());
 export type Lead =
   | { kind: "review"; first: Opening }
   | { kind: "read"; item: Item }

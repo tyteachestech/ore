@@ -10,7 +10,7 @@ const noop = () => {};
 const overview: SkillHomeProps = {
   skill: { id: "writing", name: "Writing" } as Skill, first: null, toread: [], past: 0,
   questions: [], tries: [], parts: [], written: false, since: 0, recalls: [], failed: ok, blocked: false,
-  onReview: noop, onRead: noop, onReading: noop, onAdd: noop, onTry: noop, onTries: noop,
+  onReview: noop, onRead: noop, onReading: noop, onPast: noop, onAdd: noop, onTry: noop, onTries: noop,
   onQuestion: noop, onQuestions: noop, onAsk: noop, onNote: noop, onPart: noop, onWrite: noop,
   menus: { source: () => [], try: () => [], question: () => [] },
 };
@@ -35,7 +35,7 @@ test("Tries and Questions show their own delayed waits until each loads or fails
     await show({ questions: null });
     await act(async () => void jest.advanceTimersByTime(500));
     expect(waits()).toEqual(["Loading questions…"]);
-    expect(slot.querySelector(".sh-try .sh-first")?.textContent).toBe("Plan something to try");
+    expect(slot.querySelector(".sh-try .sh-blank")?.textContent).toBe("When  I’ll ");
     await show({ tries: null, questions: null, failed: { ...ok, questions: true, tries: true } });
     expect(waits()).toEqual([]);
     expect(slot.querySelector(".sh-asks .sh-first")?.textContent).toBe("Your questions didn’t load");

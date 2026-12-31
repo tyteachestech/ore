@@ -19,6 +19,7 @@ import { questionOpened, wantedQuestion } from "./skill/open-question";
 import { ShownCounts, ShownLine } from "./Shown";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
+import type { Straight } from "./review-drafts";
 import { useQuestionDraft, questionText, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName, SkillSaid } from "./Skills";
 import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
@@ -85,7 +86,7 @@ export type Props = {
   unread?: boolean;
   /** Review only this skill's exercises. `short`: two minutes; `first`: opening on the one its overview asks; `straight`:
    *  he pressed that question itself. */
-  onReviewSkill?: (short?: boolean, first?: string, straight?: boolean) => void;
+  onReviewSkill?: (short?: boolean, first?: string, straight?: Straight) => void;
   /** Where the page is (D322): itself, its Tries or one try's page, and on the iPhone its note. */
   sub: Sub;
   onSub: (s: Sub) => void;
@@ -290,7 +291,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
       data-color={skill.color}
       ref={pageRef}
     >
-      {find.open && (
+      {find.open && (onNote || !find.note) && (
         <FindBar
           roots={() => [find.note ? noteCol.current : pageRef.current]}
           scope={find.note ? "note" : "page"}
@@ -332,7 +333,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             <SkillHome
               skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? noteParts_ : null} written={!!notes.text?.trim()} since={since} recalls={recalls} blocked={blocked}
               failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
-              onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource}
+              onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onPast={() => (sources?.go(shelf?.finished ? "done" : "archived"), setSheet("sources"))} onAdd={onAddSource}
               onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
               onNote={() => onSub("note")} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? () => onSub("note") : () => recall.whole("warm")} onRename={onRename}
               recallMenu={canMenu && loaded && recallMenu(<button ref={tenBtn} className="icon-btn" aria-label="Recall"><Pickaxe size={18} aria-hidden="true" /></button>)}
