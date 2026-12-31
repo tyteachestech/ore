@@ -835,9 +835,10 @@ export const isFact = async (page: Page) => (await page.locator(".review-card").
 export async function typeFact(page: Page, text?: string, sure = "Think so") {
   // The id of the card holding the box: read at once after a rating, on a busy runner, `.review-card` was still the
   // one just rated, so its answer went into the next one's box, a miss that left the session stuck on a second try.
-  const box = page.getByLabel("Your answer");
+  // Within Review: a skill page left open under it has a field of the same name.
+  const box = page.locator(".review").getByLabel("Your answer");
   await box.waitFor();
-  const id = await page.locator(".review-card", { has: box }).getAttribute("data-id");
+  const id = await page.locator(".review-card", { has: page.getByLabel("Your answer") }).getAttribute("data-id");
   const said = text ?? ((await ore("card", "show", id!)) as { answer: string }).answer;
   await box.fill(said);
   const pick = page.getByRole("radio", { name: sure, exact: true });
@@ -849,7 +850,7 @@ export async function typeFact(page: Page, text?: string, sure = "Think so") {
 /** Checks the exercise on screen as fast as he can: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function showAnswer(page: Page) {
   // Whichever exercise is next, once it is up for an answer: not the one just rated (see typeFact).
-  await page.getByLabel("Your answer").or(page.getByRole("button", { name: "No idea" })).first().waitFor();
+  await page.locator(".review").getByLabel("Your answer").or(page.getByRole("button", { name: "No idea" })).first().waitFor();
   return (await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click();
 }
 
@@ -860,7 +861,7 @@ export const ratingLanded = (page: Page) => page.locator(".review-rate[aria-busy
 export async function reveal(page: Page) {
   await ratingLanded(page);
   // Brought back by ⌘Z as he answered it (his words and the check, F1020): it is revealed already.
-  if (!(await page.getByLabel("Your answer").isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
+  if (!(await page.locator(".review").getByLabel("Your answer").isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
   if (await isFact(page)) {
     await typeFact(page);
     await page.getByRole("button", { name: "Good", exact: true }).waitFor();

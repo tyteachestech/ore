@@ -107,9 +107,10 @@ export function wayBack(screen: () => number) {
       if (looked !== null && Math.abs(top - looked) > screen()) look = false;
     },
     /** The scrolling stopped at `top`: back at the place, or a jump that went nowhere far (a highlight on the
-     *  same screen), and there is nothing left to go back to. Passing the place mid-scroll keeps it. */
+     *  same screen), and there is nothing left to go back to. Passing the place mid-scroll keeps it, and so does
+     *  the rest of an earlier scroll told after the next jump has begun. */
     settle(top: number) {
-      if (from !== null && Math.abs(top - from) < NEAR * screen()) drop();
+      if (from !== null && landed && Math.abs(top - from) < NEAR * screen()) drop();
     },
     /** He pressed the chip and the page is back at `top`: the trip is over, and word of that scroll starts no new one,
      *  however late a busy page tells it. */

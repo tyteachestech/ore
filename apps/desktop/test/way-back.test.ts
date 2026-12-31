@@ -256,3 +256,15 @@ test("a highlight on what he looked up is still that after the page reflowed und
   s.w.marked(5100);
   expect(s.w.looking).toBe(true);
 });
+
+test("the rest after one look-up, told once the next has begun but not scrolled, doesn't end the trip (F-new-rest-between-looks)", () => {
+  const w = wayBack(() => 800);
+  w.put(1000, 0);
+  w.jump(1000, 1000, true); // a question's passage, on the same screen
+  w.scroll(1200, 1010);
+  w.jump(1200, 1300, true); // the next question's, further up
+  w.settle(1200); // the first one's rest
+  w.scroll(20, 1320);
+  expect(w.looking).toBe(true);
+  expect(w.from).toBe(1000);
+});

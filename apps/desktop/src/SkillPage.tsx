@@ -291,7 +291,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
       data-color={skill.color}
       ref={pageRef}
     >
-      {find.open && (
+      {find.open && (onNote || !find.note) && (
         <FindBar
           roots={() => [find.note ? noteCol.current : pageRef.current]}
           scope={find.note ? "note" : "page"}
