@@ -41,7 +41,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
+import { PHONE, courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -54,7 +54,7 @@ import { motionMs } from "../glide";
 import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
-followAppearance();
+if (PHONE) followAppearance();
 
 /** How far left the screen underneath sits while another covers it, as a share of its width (iOS's push). */
 const UNDER = -30;
@@ -66,7 +66,7 @@ function slideOptions() {
 }
 // Read the fixed tokens before a push changes the list to inert. A style read during the push
 // makes WebKit lay out the whole list before the Reader can ask for its text.
-addEventListener("pointerdown", () => (touchSlide = slideOptions()), { capture: true, once: true });
+if (PHONE) addEventListener("pointerdown", () => (touchSlide = slideOptions()), { capture: true, once: true });
 /** One slide on the motion tokens (DESIGN.md "Motion": what slides in). Nothing under Reduce Motion. */
 function slide(el: Element | null | undefined, from: string, to: string) {
   if (!el?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;

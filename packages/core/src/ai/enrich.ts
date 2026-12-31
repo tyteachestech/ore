@@ -442,6 +442,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
 
   return withLock(paths.lock(lib), () => {
     const fresh = findItem(lib, item.meta.id);
+    // Read before anything is saved: refused because one is still in iCloud, the note stays to draft.
+    let mine = listCards(lib, fresh.meta.id);
     // A late reply belongs only to the revisions sent. A passage can still exist after
     // its Key point was turned off, its question changed or its plan was undone.
     // Two devices can write the same revision number, even within one millisecond.
@@ -507,10 +509,15 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       // An exercise made before the source was classified (a table cell, while prequestions were still being
       // written) joins the skills its source just got, as one does when he files the source himself (skills.ts).
       const got = meta.skills.filter((id) => !fresh.meta.skills.includes(id));
-      if (got.length) for (const c of listCards(lib, meta.id).filter((c) => got.some((id) => !c.meta.skills.includes(id)))) writeCardMeta(c, { ...c.meta, skills: [...new Set([...c.meta.skills, ...got])] });
+      mine = mine.map((c) => {
+        if (got.every((id) => c.meta.skills.includes(id))) return c;
+        const filed = { ...c.meta, skills: [...new Set([...c.meta.skills, ...got])] };
+        writeCardMeta(c, filed);
+        return { ...c, meta: filed };
+      });
     }
     // A question he answered that an exercise already asks is one more highlight of that exercise.
-    for (const c of listCards(lib, meta.id)) {
+    for (const c of mine) {
       if (c.meta.state === "retired" || own.get(c.question) !== c.meta.id) continue;
       const joins = data.already_asked.flatMap((a) => (a.exercise === c.question && a.annotation && liveHighlights.has(a.annotation) ? [a.annotation] : []));
       if (joins.length) writeCardMeta(c, { ...c.meta, also: [...new Set([...(c.meta.also ?? []), ...joins])] });

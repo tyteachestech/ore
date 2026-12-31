@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { localMarkdownNames, requireLocal, visible, writeAtomic } from "./fsutil.ts";
+import { fileStamp, localMarkdownNames, localStat, requireLocal, visible, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, ulid } from "./ids.ts";
 import { AiStamp, Evidence, readable } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -121,9 +121,10 @@ export function cardFiles(lib: Library): string[] {
 
 /** Every card, once per id: a copy iCloud or Finder made ("<id> 2.md") is left out for the file named
  *  by the id; `ore doctor` names the copy. With `item`, only that source's exercises are read after syncing
- *  their disposable membership cache (file metadata is still checked so hand edits are noticed). */
-export function listCards(lib: Library, item?: string): Card[] {
-  if (item !== undefined) return sourceCards(lib, item);
+ *  their disposable membership cache (file metadata is still checked so hand edits are noticed).
+ *  Only a read-only list can substitute a copy when the original is busy. */
+export function listCards(lib: Library, item?: string, { readOnly = false } = {}): Card[] {
+  if (item !== undefined) return sourceCards(lib, item, readOnly);
   return uniqueCards(readable(cardFiles(lib), readCardFile));
 }
 
@@ -165,32 +166,48 @@ function uniqueCards<T extends CardFile>(cards: T[]): T[] {
 // while listCards has always read them. Keep the same ordering and duplicate winner as that reader.
 const Membership = z.object({
   version: z.literal(1),
-  files: z.array(z.object({ path: z.string(), mtime: z.number(), ctime: z.number().optional(), size: z.number(),
+  files: z.array(z.object({ path: z.string(), mtime: z.number(), ctime: z.number().optional(), size: z.number(), stamp: z.string(),
     meta: z.object({ id: z.string(), item: z.string() }).nullable() })),
 });
 type MembershipFile = z.infer<typeof Membership>["files"][number];
 
-function sourceCards(lib: Library, item: string): Card[] {
+function sourceCards(lib: Library, item: string, readOnly: boolean): Card[] {
   const cache = join(lib.root, ".index", "cards-by-source.json");
   let previous: MembershipFile[] = [];
   try { previous = Membership.parse(JSON.parse(readFileSync(cache, "utf8"))).files; } catch { /* rebuild */ }
   const known = new Map(previous.map((f) => [f.path, f]));
   const parsed = new Map<string, Card>();
-  const files = readable(cardFiles(lib), (path): MembershipFile => {
+  const names = cardFiles(lib);
+  const files = readable(names, (path): MembershipFile => {
     const stat = statSync(path);
-    const fingerprint = { path, mtime: stat.mtimeMs, ctime: stat.ctimeMs, size: stat.size };
+    const stamp = fileStamp(stat);
     const had = known.get(path);
-    if (had && had.mtime === fingerprint.mtime && had.ctime === fingerprint.ctime && had.size === fingerprint.size) return had;
+    if (had?.meta && had.stamp === stamp) return had;
     const card = readable([path], readCardFile)[0];
     if (card) parsed.set(path, card);
-    return { ...fingerprint, meta: card ? { id: card.meta.id, item: card.meta.item } : null };
+    return { path, mtime: stat.mtimeMs, ctime: stat.ctimeMs, size: stat.size, stamp, meta: card ? { id: card.meta.id, item: card.meta.item } : null };
   });
   if (JSON.stringify(files) !== JSON.stringify(previous)) {
     // Cache failures never prevent reading canonical files. A later call simply rebuilds it.
     try { writeAtomic(cache, JSON.stringify({ version: 1, files })); } catch { /* disposable */ }
   }
-  const members = uniqueCards(files.filter((f): f is MembershipFile & { meta: NonNullable<MembershipFile["meta"]> } => f.meta !== null));
-  return readable(members.filter((f) => f.meta.item === item).map((f) => f.path), (path) => parsed.get(path) ?? readCardFile(path));
+  const knownCards = files.filter((f): f is MembershipFile & { meta: NonNullable<MembershipFile["meta"]> } => f.meta !== null);
+  const members = uniqueCards(knownCards);
+  // Only the full list can pick the readable winner across sources when a cached original is busy.
+  if (readOnly && (members.length !== knownCards.length || files.length !== names.length))
+    return listCards(lib).filter(c => c.meta.item === item);
+  const mine = members.filter(f => f.meta.item === item);
+  // A cold read can miss the original altogether. A change must never go to its substitute.
+  if (!readOnly) for (const f of mine) {
+    if (preferredCardFile(f) || !isUlid(f.meta.id)) continue;
+    const original = paths.card(lib, f.meta.id);
+    const there = localStat(original);
+    // On a Mac the original also answers to its name in lower case: then it is the file just read.
+    const read = (path: string) => path === original || (path.toLowerCase() === original.toLowerCase() && statSync(path).ino === there?.ino);
+    if (there && !knownCards.some(c => read(c.path)))
+      throw new Error(`The original exercise ${f.meta.id} could not be read. Try again in a moment.`);
+  }
+  return readable(mine.map(f => f.path), (path) => parsed.get(path) ?? readCardFile(path));
 }
 
 export function findCard(lib: Library, ref: string): Card {

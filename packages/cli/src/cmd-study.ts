@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
-  checkAiModel, bestFirst, prequestionEvidence,
+  checkAiModel, bestFirst, prequestionEvidence, openForReview,
   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixPending, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionAhead, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, gradeReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type SearchHit, type Variant,
 } from "@ore/core";
@@ -126,7 +126,7 @@ export const studyCommands: Record<string, Command> = {
         try { return findItem(lib, ref).meta.id; }
         catch (e) { if (listCards(lib).some((c) => c.meta.item === ref.toUpperCase())) return ref.toUpperCase(); throw e; }
       })();
-      const cards = listCards(lib).filter(
+      const cards = listCards(lib, item, { readOnly: true }).filter(
         (c) => (!state || stateOf(c) === state) && (!item || c.meta.item === item) && (!f.skill || c.meta.skills.includes(f.skill as string)),
       );
       return {
@@ -274,8 +274,8 @@ export const studyCommands: Record<string, Command> = {
     options: { skill: { type: "string" } },
     async run(_, f) {
       const lib = openLibrary();
-      // One sync of the files for all three views (each opened its own: ~35 ms apiece at 950 sources).
-      const index = openIndex(lib);
+      // One skill reads its own highlight logs directly. Don't scan unrelated notes for search.
+      const index = f.skill ? openForReview(lib) : openIndex(lib);
       try {
         // A skill page asks for its one skill each time it opens: that reads the one skill, not all of them and the total.
         const one = f.skill ? skillReport(lib, f.skill as string, new Date(), index) : undefined;

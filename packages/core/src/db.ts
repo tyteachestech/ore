@@ -895,7 +895,7 @@ export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (
 /** Give a short, competing refresh time to finish. If the writer still owns
  *  the index, build just the rows for this read from the files. Keep the
  *  writer's database intact and never return a queue from an old snapshot. */
-function openForReview(lib: Library): LibraryIndex {
+export function openForReview(lib: Library): LibraryIndex {
   const file = paths.index(lib);
   let damaged = false;
   try { return refreshIndex(lib, "review", 200).index; }

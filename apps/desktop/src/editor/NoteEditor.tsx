@@ -1514,6 +1514,7 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   const draw = () =>
     Promise.all([import("../Diagram"), ore<Diagram>("diagram", ...live.current.p.noteArgs, name)])
       .then(([m, d]) => {
+        if (gone) return null; // A reopened note may already have read a newer drawing under this key.
         lastRead.set(key, d);
         if (d.scene?.elements.length && desk()) return (fit = fitter(m, d.scene)), fit();
         return d.scene && d.scene.elements.length ? m.preview(d.scene) : null;
