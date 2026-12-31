@@ -214,19 +214,21 @@ test("a build made ahead needs no green checks, installs nothing, and goes on la
   await go("promote", sha);
   expect(read()).toContain("new");
   expect(local.steps).toEqual(["audit", "apps/desktop/scripts/check-bundle.ts"]);
-  expect(existsSync(`${work}-prepare`)).toBe(false);
+  expect(readdirSync(`${work}-prepare`)).toEqual([]);
   await go("rollback", sha);
 });
 
-test("a build made ahead that changed since, or has a new advisory, is refused", async () => {
+test("a build made ahead with a new advisory is refused, and one that changed since is made again", async () => {
   const { sha, local, go, read, work } = fixture();
   await go("prepare", sha);
   local.fail = "audit --audit-level=high";
   await expect(go("promote", sha)).rejects.toThrow("failed audit");
   local.fail = "";
   writeFileSync(join(`${work}-prepare`, sha, "Ore.app/Contents/MacOS/ore-cli"), "changed");
-  await expect(go("promote", sha)).rejects.toThrow("changed");
-  expect(read()).toBe("old");
+  local.steps = [];
+  await go("promote", sha);
+  expect(local.steps).toContain("app:build");
+  expect(read()).toContain("new");
 });
 
 test("app:speed times the installed build, on its own CLI, and changes nothing; it won't guess a build it didn't install", async () => {

@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { checkMaster, execute, isSlow, underway, type Run } from "./master-checks";
+import { checkMaster, execute, isSlow, masterFrom, underway, type Run } from "./master-checks";
 import { installedBuild, isReady } from "./promote";
 
 const LABEL = "com.tylerpoelking.ore.auto-update";
@@ -95,11 +95,15 @@ export async function pass(m: Machine): Promise<string> {
   const { repo, cache, run } = m;
   const git = (...args: string[]) => run(["git", ...args], { cwd: repo });
   const commits = (...args: string[]) => git("rev-list", "--first-parent", ...args).split("\n").filter(Boolean);
-  if (existsSync(join(m.releases, "paused"))) return "paused: a build was rolled back. `bun run auto-update install` starts it again";
-  if (git("branch", "--show-current") !== "master" || git("status", "--porcelain")) return "waiting: ~/Developer/ore isn't a clean master";
   const crowded = (...alone: string[]) => answers(run, ["bun", "apps/desktop/scripts/mac-load.ts", "check", ...alone], repo) === undefined && `waiting: ${alone.length ? "a tester is" : "three testers are"} running, or memory is low`;
-  const full = crowded();
-  if (full) return full;
+  /** Why nothing may go on at all. Asked again after a build: he may have rolled back, or begun to use the checkout. */
+  const halted = () => {
+    if (existsSync(join(m.releases, "paused"))) return "paused: a build was rolled back. `bun run auto-update install` starts it again";
+    if (git("branch", "--show-current") !== "master" || git("status", "--porcelain")) return "waiting: ~/Developer/ore isn't a clean master";
+    return crowded();
+  };
+  const no = halted();
+  if (no) return no;
   if (answers(run, ["git", "pull", "--ff-only", "--quiet", "origin", "master"], repo) === undefined) return "waiting: couldn't pull master";
 
   const file = join(cache, "auto-update.json");
@@ -145,19 +149,30 @@ export async function pass(m: Machine): Promise<string> {
     // A newer one whose checks are going will be green in minutes: build that, beside them. One already built goes on now.
     const newer = next.newest.slice(0, next.sha ? next.newest.indexOf(next.sha) : 10);
     const soon = next.sha && ready(next.sha) ? undefined : newer.find((c) => underway(c, run));
-    const sha = soon ?? next.sha;
-    if (!sha) return next.why;
-    if (!ready(sha)) {
-      tried = true;
-      // Behind whatever he is doing, and Ore can stay open.
-      const said = await attempt("Mac", sha, () => run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:prepare", sha], { cwd: repo, live: true }), () => !!crowded(), "built");
-      if (!said.startsWith("built")) return said;
-    }
-    if (soon) {
+    /** Builds it, and waits for checks still going. Returns why it can't go on, or nothing. */
+    const holds = async (c: string) => {
+      if (!ready(c)) {
+        tried = true;
+        // Behind whatever he is doing, and Ore can stay open.
+        const said = await attempt("Mac", c, () => run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:prepare", c], { cwd: repo, live: true }), () => !!crowded(), "built");
+        if (!said.startsWith("built")) return said;
+      }
+      if (c !== soon) return;
       tried = true; // the speed check would hold this one up
-      for (let i = 0; i < 60 && underway(soon, run); i++) await m.sleep(20_000);
-      try { checkMaster(soon, run); } catch (e) { return `waiting: ${(e as Error).message}`; }
+      for (let i = 0; i < 60 && underway(c, run); i++) await m.sleep(20_000);
+      try { checkMaster(c, run); } catch (e) { return `waiting: ${(e as Error).message}`; }
+    };
+    let sha: string | undefined, why = next.why;
+    for (const c of [soon, next.sha]) {
+      if (!c) continue;
+      const held = await holds(c);
+      if (!held) { sha = c; break; }
+      why = held; // the green one before it can still go on
     }
+    if (!sha) return why;
+    const no = halted();
+    if (no) return no;
+    if (!installed && masterFrom(sha, run) !== "identical") return "waiting: master moved on, and only its newest can replace a build of unknown age";
     // Asked last: he may have opened Ore, or come back to it.
     const wasOpen = oreOpen(run), busy = installWaits(wasOpen, run);
     if (busy) return `waiting: ${busy}`;

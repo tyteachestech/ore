@@ -125,18 +125,31 @@ function prepare(sha: string, scratch: string, machine: Machine) {
   const at = readyAt(machine.work, sha);
   renameSync(app, join(scratch, "Ore.app"));
   rmSync(place(scratch).target, { recursive: true });
+  writeFileSync(join(scratch, "built"), fingerprint);
   renameSync(scratch, at);
-  writeFileSync(join(at, "built"), fingerprint);
 }
 
-function prepared(sha: string, { work, run }: Machine): ReturnType<typeof build> | undefined {
-  if (!isReady(work, sha)) return;
-  const at = readyAt(work, sha), { cwd, opts } = place(at), app = join(at, "Ore.app");
-  const fingerprint = readFileSync(join(at, "built"), "utf8");
-  if (verify(app, run) !== fingerprint) throw new Error(`The build waiting at ${at} changed. Remove that folder to build again.`);
-  exact(sha, cwd, run);
-  audit(run, opts); // days may have passed
-  return { app, fingerprint, checkStaged: staged(run, opts) };
+/** Runs `work` on the build waiting for this commit, or on a new one when there is none or it changed. It is taken out of
+ *  the shared folder meanwhile, so a build ahead that starts can't clear it, and put back if it wasn't installed. */
+function withCandidate(sha: string, scratch: string, machine: Machine, work: (candidate: ReturnType<typeof build>) => void) {
+  const { run } = machine, at = readyAt(machine.work, sha), mine = join(scratch, "ready");
+  if (!isReady(machine.work, sha)) return work(build(sha, scratch, machine));
+  renameSync(at, mine);
+  const { cwd, opts } = place(mine), app = join(mine, "Ore.app"), fingerprint = readFileSync(join(mine, "built"), "utf8");
+  try {
+    if (verify(app, run) !== fingerprint) throw new Error("The build made ahead changed.");
+    exact(sha, cwd, run);
+  } catch (e) {
+    console.log(`${(e as Error).message} Building it again.`);
+    return work(build(sha, scratch, machine));
+  }
+  try {
+    audit(run, opts); // days may have passed
+    work({ app, fingerprint, checkStaged: staged(run, opts) });
+  } catch (e) {
+    if (!existsSync(at)) renameSync(mine, at);
+    throw e;
+  }
 }
 
 /** Times the installed build: a Nightly of the same commit, on the installed app's own CLI. It needs a quiet Mac, so it
@@ -241,12 +254,10 @@ export async function promote(args: string[], machine: Machine) {
       checkout(sha, machine);
       const installed = flag === "--check" ? undefined : notOlder(sha, machine);
       checkMaster(sha, machine.run);
-      const candidate = prepared(sha, machine) ?? build(sha, scratch, machine);
-      if (flag === "--check") checkMaster(sha, machine.run);
-      else {
-        exchange(sha, scratch, machine, candidate, installed);
-        rmSync(`${machine.work}-prepare`, { recursive: true, force: true });
-      }
+      if (flag === "--check") {
+        build(sha, scratch, machine);
+        checkMaster(sha, machine.run);
+      } else withCandidate(sha, scratch, machine, (candidate) => exchange(sha, scratch, machine, candidate, installed));
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

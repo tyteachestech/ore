@@ -40,7 +40,7 @@ function mac() {
   for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
   for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
   const old = "a".repeat(40), sha = "b".repeat(40);
-  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, build: () => {}, running: [] as string[], phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false, checked: () => {} };
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, build: () => {}, running: [] as string[], phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false, moved: false, checked: () => {} };
   const did: string[] = [], built: string[] = [], warned: string[] = [];
   let asked = "";
   const run: Run = (cmd) => {
@@ -69,7 +69,7 @@ function mac() {
     if (c === `git rev-list --first-parent ${is.newer.at(-1)}^..HEAD`) return [...is.docs, ...is.newer].join("\n");
     if (c.startsWith("bun apps/desktop/scripts/mac-load.ts")) { if (is.crowded || (is.testing && c.endsWith("--alone"))) throw new Error("wait for them"); return ""; }
     if (cmd[0] === "codesign") return "";
-    if (c.startsWith("gh api")) return "ahead";
+    if (c.startsWith("gh api")) return is.moved ? "ahead" : "identical";
     if (c.startsWith("gh run list") && c.includes("status,conclusion")) {
       const of = cmd[cmd.indexOf("--commit") + 1]!;
       return JSON.stringify([is.running.includes(of) ? { status: "in_progress", conclusion: "" } : { status: "completed", conclusion: is.red.includes(of) ? "failure" : "success" }]);
@@ -142,6 +142,10 @@ test("automatic installs: over a build of unknown age only master's newest goes 
   expect(await go()).toContain("has not passed");
   expect(did).toEqual([]);
   is.red = [];
+  is.moved = true;
+  expect(await go()).toContain("master moved on");
+  expect(did).toEqual([]);
+  is.moved = false;
   await go();
   expect(did).toContain(`promote ${is.docs[0]}`);
 });
@@ -225,7 +229,7 @@ test("automatic installs: a merge is built beside its checks and goes on once th
   for (const red of [false, true]) {
     const { is, did, built, sha, go } = mac();
     const older = "9".repeat(40);
-    is.newer = [sha, older];
+    is.newer = red ? [sha] : [sha, older];
     is.running = [sha];
     is.open = false;
     let looks = 0;
@@ -236,6 +240,27 @@ test("automatic installs: a merge is built beside its checks and goes on once th
     else expect(said).toStartWith("Mac: installed bbbbbbbbb");
     expect([built, did]).toEqual([[sha], red ? [] : [`promote ${sha}`]]);
   }
+});
+
+test("automatic installs: a rollback, or work begun in the checkout, while a build waits for its checks stops it", async () => {
+  for (const [says, change] of [["paused", (m: ReturnType<typeof mac>) => writeFileSync(join(m.releases, "paused"), "x")], ["clean master", (m: ReturnType<typeof mac>) => { m.is.dirty = " M a"; }]] as const) {
+    const m = mac();
+    m.is.running = [m.sha];
+    m.is.checked = () => { m.is.running = []; change(m); };
+    expect(await m.go()).toContain(says);
+    expect(m.did).toEqual([]);
+  }
+});
+
+test("automatic installs: when the newest merge turns out red, the green one before it goes on in the same pass", async () => {
+  const { is, did, built, sha, go } = mac();
+  const newest = "c".repeat(40);
+  is.newer.unshift(newest);
+  is.running = [newest];
+  is.checked = () => { is.running = []; is.red = [newest]; };
+  await go();
+  expect(built).toEqual([newest, sha]);
+  expect(did).toContain(`promote ${sha}`);
 });
 
 test("automatic installs: with Ore open the build is made once and waits, so leaving Ore costs seconds", async () => {
