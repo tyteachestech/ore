@@ -773,6 +773,30 @@ journey("phone: a try typed and left with Back is there when Tries' + opens agai
   if ((await page.getByLabel("When…").inputValue()) !== "On the bus home") throw new Error("its When is gone");
 }, "phone");
 
+journey("phone: an answer typed on a skill's page stands clear of the keyboard, is checked in Review, and is kept when he closes Review unrated", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const field = page.locator(".phone-skill .sh-answer");
+  await field.waitFor();
+  const asked = (await page.locator(".phone-skill .sh-ask").innerText()).trim();
+  const [h, size] = await field.evaluate((e) => [e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).fontSize)]);
+  if (h! < 44 || size! < 16) throw new Error(`the field is ${h} pt tall with ${size} px text`);
+  await tap(page, field);
+  await keyboardUp(page, 336);
+  await field.fill("Pulling it out is the practice");
+  const go = page.getByRole("button", { name: "Check answer" });
+  await atRest(field);
+  const top = await page.evaluate(() => window.visualViewport!.height);
+  const b = (await field.boundingBox())!;
+  if (b.y < 0 || b.y + b.height > top) throw new Error(`the field ends at ${b.y + b.height}, under the keyboard at ${top}`);
+  await tap(page, go);
+  const review = page.locator(".review");
+  await review.locator(".quiz-yours, .quiz-answer-line[data-tried]").first().waitFor();
+  if (!(await review.innerText()).includes(asked.slice(0, 40))) throw new Error("Review checked another question");
+  await tap(page, review.getByRole("button", { name: "Leave review" }));
+  await until("the page has what he typed", async () => (await field.inputValue().catch(() => "")) === "Pulling it out is the practice");
+}, "phone");
+
 journey("phone: with the keyboard up, one tap on Save keeps how a try went", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Storytelling" }));

@@ -137,6 +137,40 @@ journey("skill overview: a part recalled from it comes back to it, filled, and i
   }
 });
 
+journey("skill page: an answer typed under the question due is kept through a relaunch, goes into Review checked, and is still there when he leaves without rating; rated, the next question is blank", async (page) => {
+  await LEARNING(page).click();
+  const field = page.locator(".sh-answer");
+  await field.fill("Because pulling it out is the practice");
+  const asked = (await lead(page).innerText()).trim();
+  await page.reload();
+  await LEARNING(page).click();
+  await until("what he typed is back", async () => (await field.inputValue().catch(() => "")) === "Because pulling it out is the practice");
+  await field.focus();
+  await page.keyboard.press("Meta+Enter");
+  const review = page.locator(".review");
+  await review.locator(".quiz-yours, .quiz-answer-line[data-tried]").first().waitFor();
+  if (!(await review.innerText()).includes(asked.slice(0, 40))) throw new Error("Review checked another question");
+  // Esc: Review closes, its end screen too, and the field has the keys and the words again.
+  for (let i = 0; i < 4 && (await review.count()); i++) await page.keyboard.press("Escape"), await page.waitForTimeout(300);
+  await until("the field has the keys again", () => field.evaluate((e) => e === document.activeElement));
+  if ((await field.inputValue()) !== "Because pulling it out is the practice") throw new Error("the answer he had not rated is gone");
+  // Changed after a relaunch, the new words are the ones checked, not the check Review had kept.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await LEARNING(page).click();
+  await field.fill("Rereading only feels like knowing");
+  // Now through to its rating. A Fact missed once is asked once more.
+  await page.getByRole("button", { name: "Check answer" }).click();
+  if (await review.locator(".quiz-answer-line[data-tried]").waitFor({ timeout: 1500 }).then(() => true, () => false)) await page.keyboard.press("Enter");
+  await review.locator(".quiz-yours", { hasText: "Rereading only feels like knowing" }).waitFor();
+  await page.keyboard.press("3");
+  await until("the next one is asked", async () => !(await review.locator(".quiz-yours").count()));
+  for (let i = 0; i < 4 && (await review.count()); i++) await page.keyboard.press("Escape"), await page.waitForTimeout(300);
+  await onSkill(page, "home");
+  await until("another question, or none, and nothing typed under it", async () => (await lead(page).innerText()).trim() !== asked && !(await field.inputValue({ timeout: 200 }).catch(() => "")));
+  if (await page.evaluate(() => document.activeElement === document.body)) throw new Error("focus fell to the page");
+});
+
 journey("skill page: the note keeps its place under the other pages, through a search in them and through being read again", async (page) => {
   await withLongNote(page, async () => {
     await scrollTo(page, 900);
@@ -537,7 +571,7 @@ journey("skill page at its worst: an empty skill says what each part is for; wor
   const file = await textFile("worst-case.md", `# ${long}\n\nConfident mistakes get corrected hardest once you see the answer, the hypercorrection effect.\n`);
   const open = async () => (await page.reload(), await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click());
   await open();
-  await until("an empty skill's ways to start", async () => (await page.locator(".sh-lead .home-go, .sh-first").allInnerTexts()).map((t) => t.trim()).join("|") === "Add a source|Plan something to try|Ask a question|Write what you know");
+  await until("an empty skill's ways to start", async () => (await page.locator(".sh-lead .home-go, .sh-blank, .sh-first, .sh-sheet").allInnerTexts()).map((t) => t.trim().replace(/\s+/g, " ")).join("|") === "Add a source|When I’ll|Ask a question|What do you already know?");
   if (await page.locator(".skill-shown .shown-line").count()) throw new Error("a history line before two proofs");
 
   const made = (await ore("add", file, "--no-enrich", `--skill=${empty.id}`)) as { id: string };
@@ -547,7 +581,7 @@ journey("skill page at its worst: an empty skill says what each part is for; wor
   await ore("snippet", "--text", long, "--intent=question", `--skill=${empty.id}`, "--no-enrich");
   await open();
   const cover = page.locator("button.sh-cover");
-  await cover.locator(".t", { hasText: "Retrieval" }).waitFor();
+  await cover.locator(".sh-face", { hasText: "Retrieval" }).waitFor();
   if (!/Not started/.test(await cover.locator(".s").innerText())) throw new Error(`where he is in it: ${await cover.locator(".s").innerText()}`);
   /** Anything whose words run past its own box and are cut there with no "…" to say so (a row of Questions is drawn 10 px
    *  wider than its section on purpose). */

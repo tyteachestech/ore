@@ -9,7 +9,7 @@ const said = (...xs: [string, string][]) => xs.map(([p, at]) => ({ part: p, at, 
 const NOW = Date.parse("2026-12-30T12:00:00Z");
 
 describe("the one thing to do first", () => {
-  const first = { id: "c1", question: "Why?" };
+  const first = { id: "c1", question: "Why?", kind: "prompt" as const };
   const worth = partsToRecall([part("Gaps")], [], NOW).worth;
   const lead = (x: Partial<Parameters<typeof leadOf>[0]>) => leadOf({ first: null, toread: [], failed: false, ...x });
   test("what is due, before anything else", () => expect(lead({ first, toread: [item("a", "reading")], worth })).toEqual({ kind: "review", first }));

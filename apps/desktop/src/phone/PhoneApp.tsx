@@ -44,6 +44,7 @@ import { manyImportanceActions, sourceImportanceActions } from "../importance";
 import { PHONE, courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
+import type { Straight } from "../review-drafts";
 import { Thumb } from "../Thumb";
 import { ThumbLine } from "../Ring";
 import { useToast } from "../Toast";
@@ -637,7 +638,7 @@ function LibraryApp() {
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
   /** `source`: Review this source, only its exercises. While paused on a passage, keep the Reader
    *  that launched Review (if any) separate from the source he is looking at. */
-  const [reviewing, setReviewing] = useState<(Place["review"] & { first?: string; straight?: boolean; run: number }) | null>(
+  const [reviewing, setReviewing] = useState<(Place["review"] & { first?: string; straight?: Straight; run: number }) | null>(
     start.review && { ...start.review, first: start.review.paused?.exercise, straight: !!start.review.paused, run: 0 },
   );
   /** A review he starts is its own session, also over one paused under a passage. */

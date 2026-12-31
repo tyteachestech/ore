@@ -27,10 +27,11 @@ const fit = (e: React.SyntheticEvent<HTMLImageElement>) => {
 
 /** The picture that stands for a source (D77), Readwise/Raindrop-style: its thumbnail.*, else the
  *  icon of its kind, so every row lines up and is told apart at a glance. */
-export function Thumb({ item, className = "thumb", iconSize = 12, format }: { format?: string; item: Pick<Item, "type" | "thumbnail">; className?: string; iconSize?: 12 | 16 }) {
+export function Thumb({ item, className = "thumb", iconSize = 12, format, blank }: { format?: string; /** Stands where there is no picture, instead of the icon. */ blank?: React.ReactNode; item: Pick<Item, "type" | "thumbnail">; className?: string; iconSize?: 12 | 16 }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (item.thumbnail && failed !== item.thumbnail)
     return <img className={className} data-kind={item.type} src={thumbSrc(item.thumbnail)} alt="" draggable={false} loading="lazy" onLoad={fit} onError={() => setFailed(item.thumbnail!)} />;
+  if (blank) return blank;
   const K = (format ? FORMAT_ICON[format] : KIND_ICON[item.type]) ?? Article;
   return (
     <span className={`${className} none`} data-kind={format ?? item.type} aria-hidden="true">
