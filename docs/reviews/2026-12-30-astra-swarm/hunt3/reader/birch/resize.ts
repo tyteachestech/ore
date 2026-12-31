@@ -30,17 +30,17 @@ async function trial(firstOK:boolean, secondOK:boolean) {
     }
   });
   store.read([{id:"a",start:0,exact:disk,end:disk.length,rev:1,status:"open",intent:"keep",prefix:"",suffix:""} as Annotation],false);
-  const one=store.resize("a",store.find("a")!,{start:0,exact:first});
+  const one=store.resize("a",store.find("a")!,{start:0,exact:first},()=>{});
   await tick();
   assert.equal(store.find("a")!.exact,first);
   assert.equal(calls.length,1);
-  const two=store.resize("a",store.find("a")!,{start:0,exact:second});
+  const two=store.resize("a",store.find("a")!,{start:0,exact:second},()=>{});
   assert.equal(store.find("a")!.exact,second);
   release();
   const writes=await Promise.allSettled([one,two]);
   await tick();
   assert.deepEqual(writes.map(w=>w.status==='fulfilled'),[firstOK,secondOK]);
-  if(secondOK){assert.equal(disk,second);assert.ok(history.undo());await tick();await store.allSaved();await tick();}
+  if(secondOK){assert.equal(disk,second);assert.ok(history.undo());await tick();await store.allSaved();for(let i=0;i<9;i++)await tick();}
   const expected=firstOK?first:original, screen=store.find("a")!.exact;
   return {firstOK,secondOK,undo:secondOK,calls,expected,disk,screen,ok:expected===disk&&expected===screen};
 }

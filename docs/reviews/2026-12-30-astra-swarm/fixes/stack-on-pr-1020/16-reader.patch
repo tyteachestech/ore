@@ -1,0 +1,178 @@
+diff --git a/apps/desktop/src/Find.tsx b/apps/desktop/src/Find.tsx
+index 574a774ba..4bfb98544 100644
+--- a/apps/desktop/src/Find.tsx
++++ b/apps/desktop/src/Find.tsx
+@@ -170,6 +170,12 @@ function reveal(r: Range) {
+   }
+ }
+ 
++/** The text counted again: `on`, the match he is on, wherever it now comes in the list; gone, the one at its count. */
++export function keptMatch(rs: Range[], on: Range | undefined, i: number): number {
++  const j = on ? rs.findIndex((r) => r.startContainer === on.startContainer && r.startOffset === on.startOffset) : -1;
++  return j >= 0 ? j : Math.min(i, Math.max(0, rs.length - 1));
++}
++
+ function show(all: Range[], on: Range | undefined) {
+   // Above highlights and the spoken text, so the current match always reads.
+   paint("find", all.filter((r) => r !== on), OVER);
+@@ -195,6 +201,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
+ }) {
+   const input = useRef<HTMLInputElement>(null);
+   const [found, setFound] = useState<Range[]>([]);
++  const foundRef = useRef(found);
++  foundRef.current = found;
+   const [at, setAt] = useState(0);
+   const atRef = useRef(at);
+   atRef.current = at;
+@@ -247,8 +255,9 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
+       t = 0;
+       // The latest `roots`: a tab opened or closed beside it changes what is searched (`scope`).
+       const rs = search(rootsRef.current().filter((r): r is HTMLElement => !!r), query);
++      const i = keptMatch(rs, foundRef.current[atRef.current], atRef.current);
+       setFound(rs);
+-      setAt((i) => Math.min(i, Math.max(0, rs.length - 1)));
++      setAt(i);
+       const first = none.current && rs[0];
+       if (rs.length || !drawing()) none.current = false;
+       if (first) {
+diff --git a/apps/desktop/src/Outline.tsx b/apps/desktop/src/Outline.tsx
+index 0d2afb718..f41940d90 100644
+--- a/apps/desktop/src/Outline.tsx
++++ b/apps/desktop/src/Outline.tsx
+@@ -50,6 +50,8 @@ function headsOf(slab: HTMLElement, text: string): Heading[] {
+   return heads;
+ }
+ 
++/** A chapter by its name: "Chapter 3", 第3章, 제3장, الفصل 3. */
++const CHAPTER = /^(?:(?:chapter|appendix)\b|第\s*[\d０-９〇一二三四五六七八九十百]+\s*章|제\s*\d+\s*장|الفصل\s)/i;
+ /** The headings the outline shows: shallow levels only when a book has too many, but its chapters stay, and a level
+  *  whose loss would leave next to nothing does too. */
+ export function outlined<T extends { level: number; title: string }>(all: T[]): T[] {
+@@ -57,7 +59,7 @@ export function outlined<T extends { level: number; title: string }>(all: T[]):
+   let shown = all.filter((h) => h.title);
+   while (shown.length > MAX_LINES && levels.length > 1) {
+     levels = levels.slice(0, -1);
+-    const fewer = shown.filter((h) => levels.includes(h.level) || /^(?:chapter|appendix)\b/i.test(h.title));
++    const fewer = shown.filter((h) => levels.includes(h.level) || CHAPTER.test(h.title));
+     if (fewer.length < 5) break;
+     shown = fewer;
+   }
+diff --git a/apps/desktop/src/text.ts b/apps/desktop/src/text.ts
+index 6f93b43bb..23d94c5eb 100644
+--- a/apps/desktop/src/text.ts
++++ b/apps/desktop/src/text.ts
+@@ -69,8 +69,8 @@ function find(hay: string, pre: string, needle: string, suf: string, hint: numbe
+     const p = pre.slice(-k);
+     const s = suf.slice(0, k);
+     if (!p && !s) break;
+-    const hits = occurrences(hay, p + needle + s);
+-    if (hits.length) return nearest(hits) + p.length;
++    const hits = occurrences(hay, p + needle + s).map((h) => h + p.length); // `hint` is the needle's place, not its context's
++    if (hits.length) return nearest(hits);
+   }
+   const hits = occurrences(hay, needle);
+   return hits.length ? nearest(hits) : null;
+@@ -170,7 +170,9 @@ export function rangeFor(idx: TextIndex, src: Skeleton, body: string, q: Quote,
+   }
+   if (!needle) return null;
+   const [from, to] = span ?? [0, body.length];
+-  const hint = (((start >= 0 ? start : q.start) - from) / Math.max(1, to - from)) * idx.chars.length;
++  // Counted in shown characters: a formula's TeX is one, however long it is written.
++  const first = sourceIndex(src.map, from);
++  const hint = ((sourceIndex(src.map, start >= 0 ? start : q.start) - first) / Math.max(1, sourceIndex(src.map, to) - first)) * idx.chars.length;
+   const h = find(idx.chars, pre, needle, suf, hint);
+   if (h === null) return null;
+   const last = h + needle.length - 1;
+diff --git a/apps/desktop/test/equation-quote.test.ts b/apps/desktop/test/equation-quote.test.ts
+new file mode 100644
+index 000000000..178a88877
+--- /dev/null
++++ b/apps/desktop/test/equation-quote.test.ts
+@@ -0,0 +1,37 @@
++import { expect, test } from "bun:test";
++import { Window } from "happy-dom";
++import { createElement } from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++import Markdown from "react-markdown";
++import rehypeKatex from "rehype-katex";
++import remarkGfm from "remark-gfm";
++import remarkMath from "remark-math";
++
++const w = new Window();
++for (const k of ["document", "NodeFilter", "Node", "Range"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
++const { indexText, rangeFor, sourceQuote, sourceSkeleton, wholeMath } = await import("../src/text");
++
++test("one equation of a list that repeats its words is saved, and marked again, on its own row", () => {
++  for (const word of ["Solve", "計算", "احسب"]) {
++    const lines = Array.from({ length: 20 }, (_, i) => `${word} $$x+${i + 10}=37$$.`);
++    const body = lines.map((l) => `- ${l}`).join("\n");
++    const root = document.createElement("article");
++    root.innerHTML = renderToStaticMarkup(createElement(Markdown, {
++      remarkPlugins: [remarkGfm, [remarkMath, { singleDollarTextMath: false }]],
++      rehypePlugins: [[rehypeKatex, { output: "htmlAndMathml", throwOnError: false }]],
++    }, body));
++    document.body.append(root);
++    const rows = [...root.querySelectorAll("li")];
++    const src = sourceSkeleton(body), idx = indexText(root);
++    lines.forEach((exact, i) => {
++      const sel = document.createRange();
++      sel.setStart(rows[i]!.firstChild!, 0);
++      sel.setEnd(rows[i]!.lastChild!, (rows[i]!.lastChild as Text).data.length);
++      const start = body.indexOf(exact);
++      expect(sourceQuote(src, body, idx, wholeMath(sel))).toEqual({ exact, start });
++      const marked = rangeFor(idx, src, body, { exact, start, prefix: "", suffix: "" });
++      expect(rows.findIndex((r) => r.contains(marked!.startContainer))).toBe(i);
++    });
++    root.remove();
++  }
++});
+diff --git a/apps/desktop/test/find.test.ts b/apps/desktop/test/find.test.ts
+index 09bfb40df..d912a56b8 100644
+--- a/apps/desktop/test/find.test.ts
++++ b/apps/desktop/test/find.test.ts
+@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
+ 
+ const w = new Window();
+ for (const k of ["document", "NodeFilter", "HTMLElement", "Node"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
+-const { findAll, findRanges, fold, search } = await import("../src/Find");
++const { findAll, findRanges, fold, keptMatch, search } = await import("../src/Find");
+ 
+ describe("find in source", () => {
+   test("folding keeps every offset", () => {
+@@ -61,4 +61,20 @@ describe("find in source", () => {
+     expect(rs[0]!.startContainer.parentNode).toBe(left.querySelector("p") as unknown as ParentNode);
+     expect(search([left] as unknown as HTMLElement[], "end start")).toEqual([]);
+   });
++
++  test("the match he is on stays the current one as a long book's earlier text is drawn above it", () => {
++    const root = document.createElement("div");
++    root.innerHTML = "<p>memory one</p><p>memory two, memory three</p>";
++    document.body.append(root as unknown as Node);
++    const look = () => search([root] as unknown as HTMLElement[], "memory");
++    const on = look()[2]!;
++    root.insertAdjacentHTML("afterbegin", "<p>memory and memory</p>");
++    expect(keptMatch(look(), on, 2)).toBe(4);
++    // His match is gone: the same count, or the last there is.
++    root.lastElementChild!.remove();
++    expect(keptMatch(look(), on, 2)).toBe(2);
++    expect(keptMatch(look().slice(0, 1), on, 2)).toBe(0);
++    expect(keptMatch([], on, 2)).toBe(0);
++    root.remove();
++  });
+ });
+diff --git a/apps/desktop/test/outline.test.ts b/apps/desktop/test/outline.test.ts
+index bc2c5adfb..3990f4a37 100644
+--- a/apps/desktop/test/outline.test.ts
++++ b/apps/desktop/test/outline.test.ts
+@@ -22,3 +22,11 @@ test("a long book's outline keeps its chapters, though they are its deepest head
+   const sections = Array.from({ length: 12 }, (_, i) => [h(2, `Talk ${i}`), h(3, "a"), h(3, "b"), h(3, "c")]).flat();
+   expect(outlined(sections)).toHaveLength(12);
+ });
++
++test("a long book's outline keeps chapters numbered in Japanese, Chinese, Korean and Arabic", () => {
++  const h = (level: number, title: string) => ({ level, title });
++  for (const title of [(n: number) => `第${n}章 記憶`, () => "第十二章 记忆", (n: number) => `제${n}장 기억`, (n: number) => `الفصل ${n} — الذاكرة`, () => "الفصل الأول: الذاكرة"]) {
++    const book = Array.from({ length: 5 }, (_, i) => [h(2, `Part ${i + 1}`), ...Array.from({ length: 8 }, (_, j) => [h(3, title(8 * i + j + 1)), h(3, "Notes")]).flat()]).flat();
++    expect(outlined(book).filter((x) => x.level === 3).map((x) => x.title)).toEqual(Array.from({ length: 40 }, (_, i) => title(i + 1)));
++  }
++});
