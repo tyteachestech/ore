@@ -3648,6 +3648,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-page.phone-skill { scroll-padding-bottom: 96px; }
 .phone body:has(.kb-bar) .phone-page.phone-skill { padding-bottom: calc(40px + var(--kb-bar-inset)); scroll-padding-bottom: calc(8px + var(--kb-bar-inset)); }
 .phone body:has(.kb-bar) .phone-skill .note-menu { --note-menu-lift: var(--kb-bar-inset); }
+.phone body:has(.kb-bar) .toasts { bottom: calc(var(--kb-bar-inset) + 12px); }
 .phone body:has(.kb-bar) .phone-skill-tools { display: none; }
 /* A skill's page on the phone (D228): the Mac's page in one column, its note a row that opens the note's screen. */
 .phone :is(.phone-skill, .phone-skill-sheet) { padding: 8px 20px 40px; }

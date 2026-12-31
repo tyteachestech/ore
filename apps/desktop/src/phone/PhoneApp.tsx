@@ -147,6 +147,8 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked,
   useHorizontalDrag(ref, {
     accept: (t) => {
       if (locked || leaving.current) return false;
+      // Grab owns the pointer even when the highlight starts inside the Back swipe's 24 pt.
+      if (t.target instanceof Element && t.target.closest(".grab-edge")) return false;
       const pages = onForward ? ref.current?.querySelector<HTMLElement>(".reader") : null;
       const noting = !!pages?.classList.contains("noting");
       if (t.clientX <= 24) edge.current = "left";
@@ -213,11 +215,11 @@ const TAB_NAMES: Record<TabId, string> = { today: "Today", feed: "Feed", sources
 
 /** The four tabs share a scroller. A list pushed over one gets its own. Each keeps its place
  *  through a tab change and across a relaunch. Pulling on Feed refreshes, elsewhere it searches. */
-function LibraryPage({ tab, onPull, children }: { tab: TabId; onPull: () => void; children: ReactNode }) {
+function LibraryPage({ tab, part, onPull, children }: { tab: TabId; part?: Place["part"]; onPull: () => void; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   const cue = useRef<HTMLDivElement>(null);
   usePullToSearch(main, cue, onPull);
-  useKeptScroll(main, `phone:${tab}`);
+  useKeptScroll(main, tab === "sources" ? `phone:sources:${part}` : `phone:${tab}`);
   return (
     <>
       <div className="phone-pull" ref={cue} aria-hidden="true">
@@ -236,7 +238,7 @@ function focusDestination() {
 }
 
 /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
-type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string; /** The passage whose note led to the skill open over it. */ from?: string } } | null };
+type Place = { tab: TabId; part?: "toread" | "done"; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string; /** The passage whose note led to the skill open over it. */ from?: string } } | null };
 export const PLACE = "ore-phone-place";
 function loadPlace(): Place {
   try {
@@ -582,6 +584,7 @@ export function PhoneApp() {
 function LibraryApp() {
   const [start] = useState(loadPlace);
   const [tab, setTab] = useState<TabId>(start.tab);
+  const [part, setPart] = useState<"toread" | "done">(start.part === "done" ? "done" : "toread");
   const rootTab = tab === "archive" ? "sources" : tab === "loose" ? "skills" : tab;
   const child = tab === "archive" || tab === "loose" ? tab : null;
   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it (as on the Mac). */
@@ -650,20 +653,31 @@ function LibraryApp() {
   // A plan opened from Today has no Tries or skill page behind it.
   const [directPlan, setDirectPlan] = useState<Sub>(null);
   const subOf = useRef(skill);
+  const skillNotes = useRef<{ id: string; direct: Sub }[]>([]);
   useEffect(() => {
     if (subOf.current !== skill) {
+      skillNotes.current = [];
       setDirectPlan(null);
       setSkillSub(null);
     }
     subOf.current = skill;
   }, [skill]);
   const viaForge = !!skillSub && skillSub !== directPlan;
+  const stayInSkill = viaForge || skillNotes.current.length > 0;
   const [skillFind, setSkillFind] = useState<{ id: string; query: string } | null>(null);
   if (skillFind && skillFind.id !== skill) setSkillFind(null);
   const skillBack = () => {
     setSkillFind(null);
     if (viaForge) return setSkillSub(skillSub === "forge" || skillSub === "note" ? null : "forge");
     const from = backToSourceNote.current;
+    const previous = skillNotes.current.pop();
+    if (previous) {
+      if (from) from.skill = previous.id;
+      subOf.current = previous.id;
+      setSkill(previous.id);
+      setDirectPlan(previous.direct);
+      return setSkillSub("note");
+    }
     backToSourceNote.current = null;
     if (from && from.skill === skill) {
       setSkill(null);
@@ -726,9 +740,9 @@ function LibraryApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: reviewing.paused && (openId || linkedNow.current) ? { ...reviewing.paused, from: linkedNow.current ? backToSourceNote.current?.source : undefined } : undefined } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, part: tab === "sources" || tab === "archive" ? part : undefined, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: reviewing.paused && (openId || linkedNow.current) ? { ...reviewing.paused, from: linkedNow.current ? backToSourceNote.current?.source : undefined } : undefined } } satisfies Place));
     } catch {}
-  }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing, reviewOver]);
+  }, [tab, part, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing, reviewOver]);
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
   const pulled = () => {
     setTick((t) => t + 1);
@@ -1066,7 +1080,19 @@ function LibraryApp() {
   );
   // What a link names opens over the note it was tapped in. A skill's page stays under it, so Back from the source
   // is back on it (F1001); from a source's note, Back comes back to that note; a Linked from row (`note`) opens the note it quotes.
+  const pendingLink = useRef<{ id: string; note: boolean; at: number } | null>(null);
   const openLink = (t: Omit<LinkTarget, "title">, note = false) => {
+    pendingLink.current = null;
+    if (t.kind === "skill") {
+      if (!skillsKnown && !skillError) {
+        pendingLink.current = { id: t.id, note, at: destination.current };
+        return;
+      }
+      if (!skillsKnown || !skills.some((s) => s.id === t.id)) {
+        notify(skillError || "That skill is no longer in your library. Edit the link to point somewhere else, or remove it.", "error");
+        return;
+      }
+    }
     const from = noting && openId && openId !== t.id ? openId : null;
     setNoting(false);
     if (t.kind === "item") {
@@ -1077,17 +1103,31 @@ function LibraryApp() {
       if (note) (setSide("note"), setNoting(true));
     } else {
       backTo.current = [];
-      // One skill's note to the next: Back still leads to the passage while Review waits under it.
-      const passage = from ?? (linkedNow.current ? backToSourceNote.current?.source : undefined);
-      backToSourceNote.current = passage ? { source: passage, skill: t.id } : null;
+      if (!openId && skill && skillSub === "note") {
+        if (skill !== t.id) skillNotes.current.push({ id: skill, direct: directPlan });
+        // Keep a passage's Review paused through further links.
+        if (backToSourceNote.current) backToSourceNote.current.skill = t.id;
+      } else {
+        skillNotes.current = [];
+        // Back still leads to the passage while Review waits under it.
+        const passage = from ?? (linkedNow.current ? backToSourceNote.current?.source : undefined);
+        backToSourceNote.current = passage ? { source: passage, skill: t.id } : null;
+      }
       setOpenId(null);
       setSkill(t.id);
       // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9); from a source's note, Back is that note.
       subOf.current = t.id;
-      setDirectPlan(note && from ? "note" : null);
+      setDirectPlan(note && (from || skillNotes.current.length) ? "note" : null);
       setSkillSub(note ? "note" : null);
     }
   };
+  // A native preview is not proof a skill exists. Follow only if still on the linking note.
+  useEffect(() => {
+    const link = pendingLink.current;
+    if (!link) return;
+    if (link.at !== destination.current || (openId && !noting)) pendingLink.current = null;
+    else if (skillsKnown || skillError) openLink({ kind: "skill", id: link.id }, link.note);
+  });
   /** Back from a source: to the note a link left (on its note, nothing of this source's left over), else out. Back
    *  to a note is a step inside the source's screen (`stay`): it stays, the earlier source in place of this one. */
   const backFromSource = () => {
@@ -1392,7 +1432,6 @@ function LibraryApp() {
     ) : null;
 
   /** Sources as its filters leave it. */
-  const [part, setPart] = useState<"toread" | "done">("toread");
   const shownItems = useMemo(() => (items && filters.length ? items.filter((i) => passes(i, filters)) : items), [items, filters]);
   const skillOf = skills.find((s) => s.id === skill);
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
@@ -1478,6 +1517,9 @@ function LibraryApp() {
   const pickBar = picking && (!review || paused) && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />;
   const pushed = !!(skillOf || courseOf.length || settings || review || reader);
   const covered = !!child || pushed;
+  // Tries uses the skill's own screen. Only a layer above it takes focus and shortcuts away.
+  const skillCovered = !!(reader || (review && !linkedSkill) || courseOf.length || settings ||
+    adding || exercisesOf || searching || following || editingSkill || (asking && asking !== "loading"));
   comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
   // Only the page in front can announce the read.
   const [checking, setChecking] = useState(false);
@@ -1533,7 +1575,7 @@ function LibraryApp() {
             )}
             {add}
           </header>
-          <LibraryPage tab={rootTab} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
+          <LibraryPage tab={rootTab} part={part} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
             {!child && !skillOf && readStatus}
             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
             {rootTab === "today" && waiting.length > 0 && (
@@ -1647,7 +1689,12 @@ function LibraryApp() {
                     {!!items?.length && (
                       <div className="seg phone-which" role="group" aria-label="Sources shown">
                         {([["toread", "To read"], ["done", "Done"]] as const).map(([id, label]) => (
-                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => (setPart(id), setPicking((p) => p && []))}>{label}</button>
+                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => {
+                            // A tap leaves the destination of a pending Add. A bulk move following its rows doesn't.
+                            if (part !== id) destination.current++;
+                            setPart(id);
+                            setPicking((p) => p && []);
+                          }}>{label}</button>
                         ))}
                       </div>
                     )}
@@ -1720,8 +1767,8 @@ function LibraryApp() {
       {linkedSkill && review}
       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
-        <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={viaForge}>
-          <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
+        <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={stayInSkill} covered={skillCovered}>
+          <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : stayInSkill || backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={stayInSkill} onClick={skillBack}>
             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
             <span className="phone-bar-tools" ref={setSkillBar} />
           </Back>
@@ -1732,7 +1779,7 @@ function LibraryApp() {
               onReview={(item) => startReview({ pick: null, source: item })}
               search={{ value: skillQuery, set: setSkillQuery, keys: () => {} }}
               targets={targets}
-              blocked={false}
+              blocked={skillCovered}
               onOpen={openLink}
               onQuestion={(q) => open(q.item, q.id)}
               onOpenSource={(id) => open(id)}
@@ -1754,7 +1801,7 @@ function LibraryApp() {
               onFound={() => setSkillFind(null)}
               sub={skillSub}
               onSub={(sub) => { if (sub !== "note") setSkillFind(null); setDirectPlan(null); setSkillSub(sub); }}
-              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || (reviewing && !paused) || settings || (skillSub && skillSub !== "note")) }}
+              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: skillCovered || !!(skillSub && skillSub !== "note") }}
             >
               {(() => {
                 const { hits } = readingSearch;
@@ -1839,7 +1886,9 @@ function LibraryApp() {
           items={items ?? []}
           loading={!confirmed && !sourceError}
           sourceError={sourceError}
-          retrySources={refresh}
+          loadingSkills={!skillsKnown && !skillError}
+          skillError={skillError}
+          retrySources={() => refresh(undefined, { retry: true })}
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}

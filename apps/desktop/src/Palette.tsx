@@ -33,7 +33,9 @@ type Props = {
   items: Item[];
   /** The sources are not in yet (just launched): a title he typed can't be matched, so Enter must not fall to Ask (F993). */
   loading?: boolean;
-  /** Titles and the passage search can fail independently. */
+  /** The phone reads skills separately from titles and the passage search. */
+  loadingSkills?: boolean;
+  skillError?: string | null;
   sourceError?: string | null;
   retrySources: () => Promise<void>;
   skills: Skill[];
@@ -277,7 +279,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
   const [q, setQ] = useState(left?.current?.q ?? "");
   const pasted = useRef<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
@@ -331,7 +333,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [searchAttempt, setSearchAttempt] = useState(0);
-  const searchError = !page && [sourceError, error].filter(Boolean).join(" ");
+  const listError = [sourceError, query && skillError && `Couldn’t load skills. ${skillError}`].filter(Boolean).join(" ");
+  const searchError = !page && [listError, error].filter(Boolean).join(" ");
   const [busy, setBusy] = useState(false);
   /** ⌘ held: the first nine rows show ⌘1–⌘9 and that key runs the row (Raycast). Set only by a ⌘ press
    *  after the palette opened, so the ⌘ still held from ⌘K does not flash the numbers. */
@@ -407,7 +410,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     inputRef.current?.focus();
     setRetrying(true);
     try {
-      await rereadLocal();
+      // A list retry requests its own refresh and waits for skills too.
+      await rereadLocal({ lists: !listError });
       // The field stays editable while the phone checks for downloads.
       // A new query already has its own read and must keep its results.
       if (error && inputRef.current?.value === q) {
@@ -418,7 +422,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           setSearchAttempt(n => n + 1);
         }
       }
-      if (sourceError) await retrySources();
+      if (listError) await retrySources();
     } catch (e) {
       if (inputRef.current?.value === q) setError(errorText(e));
     } finally {
@@ -711,6 +715,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     </button>
   );
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);
+  // Recent doesn't search skills. With no rows yet, keep the sources wait until titles arrive.
+  const waitingSkills = !page && !!query && loadingSkills && (!loading || quick.length > 0);
 
   useEffect(() => {
     const up = (e: KeyboardEvent) => e.key === "Meta" && setNumbers(false);
@@ -826,7 +832,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         </div>
         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
           {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F2292). */}
-          {!searchError && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+          {!searchError && !waitingSkills && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => {
             const rows = g.rows.map((r) => {
               const i = numbers ? quick.indexOf(r) : -1;
@@ -845,7 +851,11 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             );
           })}
         </Command.List>
-        {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
+        {PHONE && (searchError || waitingSkills) && (
+          <div className={searchError ? "phone-error" : "phone-empty"}>
+            {searchError ? <><p role="alert">{searchError}</p>{retryButton}</> : <Working label="Loading skills…" />}
+          </div>
+        )}
         {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={skillById} hit={hits.find((h) => h.key === selected)} query={query} />}
         <div className="panel-foot">
           {page && error && <span className="err">{error}</span>}

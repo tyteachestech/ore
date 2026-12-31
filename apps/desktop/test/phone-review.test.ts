@@ -98,7 +98,7 @@ test("a source opened from a linked skill goes back to that skill, with Review s
 test("a link from one skill to the next, or a source opened there, keeps the way back to Review's passage; a new review is its own session", () => {
   const bit = (from: string, to: string) => phone.slice(phone.indexOf(from), phone.indexOf(to, phone.indexOf(from)));
   const run = new Function("linked", ts.transformSync(`
-    const backToSourceNote = { current: { source: "passage", skill: "b" } }, linkedNow = { current: linked }, backTo = { current: [] }, searched = {}, subOf = {};
+    const backToSourceNote = { current: { source: "passage", skill: "b" } }, linkedNow = { current: linked }, backTo = { current: [] }, searched = {}, subOf = {}, pendingLink = {}, skillNotes = { current: [] }, skill = "b", skillSub = null, directPlan = false, skillsKnown = true, skillError = null, skills = [{ id: "b" }, { id: "c" }];
     const nothing = () => {}, setStartKnown = nothing, setJumpTo = nothing, setFinishing = nothing, setNoting = nothing, setOpenId = nothing, setSide = nothing,
       setSkill = nothing, setDirectPlan = nothing, setSkillSub = nothing, requestAnimationFrame = nothing, noting = false, openId = null;
     let reviewing = { run: 4, paused: {} };

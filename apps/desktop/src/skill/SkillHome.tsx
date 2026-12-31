@@ -18,7 +18,7 @@ import { openingArgs, pickArgs } from "../review-session";
 import { SkillDrops, useSkillDrag, type SkillDrop } from "../SkillDrops";
 import { store } from "../store";
 import { TitleField } from "../TitleField";
-import { useLibraryChanges } from "../util";
+import { useDay, useLibraryChanges } from "../util";
 import { useLate, Working } from "../Working";
 import type { NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
@@ -35,12 +35,13 @@ import "./skill-home.css";
 export function useSkillOpening(skill: Skill, blocked: boolean): Opening | null | undefined {
   const [first, set] = useState<Opening | null | undefined>();
   const changes = useLibraryChanges();
+  const today = useDay();
   const [again, setAgain] = useState(0);
   useEffect(() => {
     const off = ["today", "reviews"].map((key) => store.follow(key, () => setAgain((n) => n + 1)));
     return () => off.forEach((f) => f());
   }, []);
-  const now = `${skill.id} ${changes} ${again}`;
+  const now = `${skill.id} ${today} ${changes} ${again}`;
   const read = useRef("");
   useEffect(() => {
     if (blocked || read.current === now) return;
