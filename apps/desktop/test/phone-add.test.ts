@@ -30,3 +30,27 @@ test("a pasted list keeps its HTML, so its items come in as a list (F556)", () =
   expect(pastedHtml(clip("<ul class=x><li>One</li></ul>"))).toBe("<ul class=x><li>One</li></ul>");
   expect(pastedHtml(clip("<p>Just <b>words</b></p>"))).toBeNull();
 });
+
+test("Add previews take neither the phone's command queue nor stdin, but Follow still takes both", async () => {
+  // Run the phone's dispatch and command against a recording queue, without installing its global Bun shim.
+  const core = await Bun.file(new URL("../src/phone/core.ts", import.meta.url)).text();
+  const dispatch = core.slice(core.indexOf("const importing = args"), core.indexOf("// A pull might"));
+  const commands = core.slice(core.indexOf("const feedCheck = "), core.indexOf("// JSON round trip"));
+  const js = new Bun.Transpiler({ loader: "ts" }).transformSync(`
+    let stdin = "other command", queued = false;
+    const freshen = async () => {}, isTauri = () => false, callsAi = () => false;
+    const exclusive = f => (queued = true, f());
+    const answer = data => data, lib = { commands: { [args[0]]: { run: () => ({data:true}) } } };
+    ${commands.replaceAll("import.meta.env.DEV", "false")}
+    async function send(input) {
+      ${dispatch}
+      return {queued, stdin};
+    }
+  `);
+  const run = new Function("args", "parseArgs", js + 'return send("mine");');
+  const { parseArgs } = await import("node:util");
+  for (const args of [["peek"], ["feed", "find"], ["feed", "follow"]]) {
+    const result = await run([...args, "https://example.org/feed", "--json"], parseArgs);
+    expect(result).toEqual(args[1] === "follow" ? { queued: true, stdin: "mine" } : { queued: false, stdin: "other command" });
+  }
+});

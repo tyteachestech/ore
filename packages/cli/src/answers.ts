@@ -158,7 +158,9 @@ export function touches(args: readonly string[]): string[] {
     case "annotate":
       return has("--field") ? (args.includes("--field=question") ? ["questions/list"] : args.includes("--field=apply") ? ["tries"] : []) : has("--status") ? ["questions/list", "tries"] : args.includes("--mark=apply") ? ["tries"] : [];
     case "card":
-      return sub === "retire" || sub === "restore" ? ["questions", "today"] : [];
+      if (sub === "set" && args[2]) return [`exercises/${args[2]}`];
+      // `retired/<id>` apart from `exercises/<id>`: its words are the same, so an answer checked against them stands.
+      return sub === "retire" || sub === "restore" ? ["questions", "today", ...(args[2] ? [`retired/${args[2]}`] : [])] : [];
     // A rating or its undo: no screen reads again for it, but a queue read before it is old (ahead.ts).
     case "review":
       return ["reviews"];

@@ -13,22 +13,36 @@ import { ExerciseText, Formulas } from "./ExerciseText";
 import { Working } from "./Working";
 
 /** What one run of recalls did, part after part, for the recap at its end. */
-export type RecallRun = { recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[]; /** How his try went, in Ten minutes. */ tried?: string };
-export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [] });
+export type RecallRun = {
+  recalled: string[]; missed: string[]; read: { line: string; title: string }[];
+  added: { attempt: string; part: string }[];
+  /** Each run and each use has its own identity, even with identical reflections. */
+  id: symbol;
+  use: symbol;
+  /** How his try went in Ten minutes. Empty for a use with no reflection, absent for no use. */
+  tried?: string;
+};
+export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [], id: Symbol(), use: Symbol() });
 
 /** A recall in progress outlives its page: a passage opened in the Reader and Back return to it as he left it. In
  *  memory only, by skill; the page drops it when he leaves the recall himself. */
 const open = new Map<string, unknown>();
+// Undo may still hold the setter from before a trip to the Reader. Redraw the current page.
+const mounted = new Map<string, (next: unknown) => void>();
 export function useHeld<T>(key: string, init: T | (() => T), settle: (held: T) => T = (v) => v): [T, (v: T | ((was: T) => T)) => void] {
   // A wait he left (a compare, a search, an add) can't be picked up again: it comes back as the step before it.
   const [v, setV] = useState<T>(() => (open.has(key) ? settle(open.get(key) as T) : typeof init === "function" ? (init as () => T)() : init));
+  useLayoutEffect(() => {
+    mounted.set(key, (next) => setV(next as T));
+    return () => void mounted.delete(key);
+  }, [key]);
   return [
     v,
     (n) => {
       // A step that lands late is added to what is held now, not to what was there when it began.
       const next = typeof n === "function" ? (n as (was: T) => T)(open.has(key) ? (open.get(key) as T) : v) : n;
       open.set(key, next);
-      setV(next);
+      mounted.get(key)?.(next);
     },
   ];
 }
@@ -44,7 +58,7 @@ const backSaid = (overview?: boolean) => (overview ? "Back to the overview" : "B
 /** One part of the skill note written from memory, then compared with the note (D440). It takes the
  *  page: the note and the list stay out of sight until he compares, since a glance at them is the answer. The AI marks
  *  which lines came and at most two central ones he left out; never a grade (D21), never an exercise. */
-export function PartRecall({ skill, part: heading, lines: current, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten, overview }: {
+export function PartRecall({ skill, part: heading, lines: current, at, next, blocked, add, added, onRun, onOpenAt, onNext, onRecap, onClose, ten, overview }: {
   skill: Skill;
   part: string;
   /** The part's lines as the note has them now: on the iPhone, where no AI runs, he marks what he left out among them. */
@@ -56,7 +70,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
   /** The next part with lines under it, for "Next: recall …"; none at the note's last. */
   next?: string;
   /** Puts his wording at the end of the part in the note; false when it failed (already said). */
-  add: (text: string, part: string, at: number) => Promise<boolean>;
+  add: (r: Recalled) => Promise<boolean>;
+  added?: RecallRun["added"];
   /** How a step is added to this run. */
   onRun: (step: (r: RecallRun) => RecallRun) => void;
   /** Opens a source in the Reader at a passage (`q:start:end` and its words). */
@@ -82,7 +97,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
     else drafts.delete(key);
   };
   const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "mark"; lines: string[]; out: number[]; why?: string; saving?: boolean } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "mark" ? { ...h, saving: false } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
-  const [added, setAdded] = useHeld<"no" | "adding" | "yes">(`${key} added`, "no", (h) => (h === "adding" ? "no" : h));
+  const [adding, setAdding] = useState(false);
+  const inNote = (state.at === "compared" || state.at === "read") && added?.some(a => a.attempt === state.r.id);
   const field = useRef<HTMLTextAreaElement>(null);
   const after = useRef<HTMLButtonElement>(null);
   useFocusWhileMounted(field);
@@ -98,19 +114,24 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
     after.current?.closest(".part-recall")?.querySelector("h2")?.scrollIntoView({ block: "nearest" });
   }, [shown]);
 
+  const compared = (r: Recalled, submitted: number | undefined) => {
+    // The save can outlive the sheet. A later draft, even of the same words, is another attempt.
+    if (drafts.at(key) === submitted && drafts.get(key) === text) drafts.delete(key);
+    if (!live.current) return;
+    onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
+    setState({ at: "compared", r });
+  };
   const compare = async () => {
     const t = text.trim();
     if (!t || state.at === "comparing") return;
     // The iPhone runs no AI (D78.3): he marks what he left out himself, as Review has him mark what he got.
     if (PHONE) return setState({ at: "mark", lines, out: [] });
     setState({ at: "comparing" });
+    const submitted = drafts.at(key);
     try {
       const r = await ore<Recalled | null>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", t));
-      if (!live.current) return;
       if (!r) throw new Error("The AI didn’t answer. Try again in a moment.");
-      drafts.delete(key);
-      onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
-      setState({ at: "compared", r });
+      compared(r, submitted);
     } catch (e) {
       if (live.current) setState({ at: "failed", why: errorText(e) });
     }
@@ -123,13 +144,11 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
     saving.current = true;
     const { out } = state;
     setState({ ...state, saving: true });
+    const submitted = drafts.at(key);
     try {
       const marks = { lines: state.lines, left_out: out.map((i) => i + 1) };
       const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", JSON.stringify(marks)));
-      if (!live.current) return;
-      drafts.delete(key);
-      onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
-      setState({ at: "compared", r });
+      compared(r, submitted);
     } catch (e) {
       if (live.current) {
         const same = lines.length === state.lines.length && lines.every((l, i) => l === state.lines[i]);
@@ -140,12 +159,11 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
     }
   };
   const addMine = async () => {
-    if (added !== "no" || (state.at !== "compared" && state.at !== "read")) return;
-    setAdded("adding");
-    const ok = await add(state.r.text, part, at);
+    if (adding || inNote || (state.at !== "compared" && state.at !== "read")) return;
+    setAdding(true);
+    const ok = await add(state.r);
     if (!live.current) return;
-    setAdded(ok ? "yes" : "no");
-    if (ok) onRun((run) => ({ ...run, added: [...run.added, part] }));
+    setAdding(false);
     // The pressed button goes disabled and would drop his focus to the page.
     if (ok) requestAnimationFrame(() => after.current?.focus());
   };
@@ -196,8 +214,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
     </div>
   );
   const addButton = (state.at === "compared" || state.at === "read") && (
-    <button className="btn" onClick={() => void addMine()} disabled={added !== "no"}>
-      {added === "yes" ? "Added to the note" : added === "adding" ? "Adding…" : "Add my wording to the note"}
+    <button className="btn" onClick={() => void addMine()} disabled={adding || inNote}>
+      {inNote ? "Added to the note" : adding ? "Adding…" : "Add my wording to the note"}
     </button>
   );
   // Each step's way on: the next part, or the recap once there is none.
@@ -398,7 +416,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
     ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),
     ...[...new Set(run.missed)].slice(0, 3).map((l) => `Left out: “${l}”`),
     ...[...new Set(run.read.map((r) => r.title))].map((t) => `Read about it in “${t}”`),
-    ...(run.added.length ? [`Added your wording to ${list([...new Set(run.added)])}`] : []),
+    ...(run.added.length ? [`Added your wording to ${list([...new Set(run.added.map(a => a.part))])}`] : []),
     ...(run.tried !== undefined ? [run.tried ? `Your try: “${run.tried}”` : "Logged a use of your try"] : []),
   ];
   if (!did.length) did.push("Nothing done this time. Your note is as you left it.");

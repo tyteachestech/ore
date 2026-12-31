@@ -168,6 +168,23 @@ function reveal(r: Range) {
     if (rect.top >= v.top && rect.bottom <= v.bottom) continue;
     el.scrollTop += rect.top - (v.top + (v.bottom - v.top) / 3);
   }
+  // Sideways too: a table's far column, the end of a long line of code. A table's first column stays put over the rest.
+  const at = r.startContainer.parentElement, first = at?.closest("tr")?.firstElementChild;
+  const table = first?.closest("table");
+  // Right to left, it scrolls away with the rest.
+  const pinned = first && table && !first.contains(at) && getComputedStyle(first).position === "sticky" && getComputedStyle(table).direction === "ltr" ? first : null;
+  for (let el = r.startContainer.parentElement; el; el = el.parentElement) {
+    if (el.scrollWidth <= el.clientWidth || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
+    const box = el.getBoundingClientRect(), rect = r.getBoundingClientRect();
+    const left = pinned && el.contains(pinned) ? Math.max(box.left, pinned.getBoundingClientRect().right) : box.left;
+    if (rect.left < left || rect.right > box.right) el.scrollLeft += rect.left - (left + (box.right - left) / 3);
+  }
+}
+
+/** The text counted again: `on`, the match he is on, wherever it now comes in the list; gone, the one at its count. */
+export function keptMatch(rs: Range[], on: Range | undefined, i: number): number {
+  const j = on ? rs.findIndex((r) => r.startContainer === on.startContainer && r.startOffset === on.startOffset) : -1;
+  return j >= 0 ? j : Math.min(i, Math.max(0, rs.length - 1));
 }
 
 function show(all: Range[], on: Range | undefined) {
@@ -195,6 +212,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState<Range[]>([]);
+  const foundRef = useRef(found);
+  foundRef.current = found;
   const [at, setAt] = useState(0);
   const atRef = useRef(at);
   atRef.current = at;
@@ -247,8 +266,9 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
       t = 0;
       // The latest `roots`: a tab opened or closed beside it changes what is searched (`scope`).
       const rs = search(rootsRef.current().filter((r): r is HTMLElement => !!r), query);
+      const i = keptMatch(rs, foundRef.current[atRef.current], atRef.current);
       setFound(rs);
-      setAt((i) => Math.min(i, Math.max(0, rs.length - 1)));
+      setAt(i);
       const first = none.current && rs[0];
       if (rs.length || !drawing()) none.current = false;
       if (first) {
@@ -300,6 +320,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
+          // A key that picks or drops a word being composed (Japanese, Chinese) is the keyboard's.
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
           const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
           if (plain && (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
             e.preventDefault();

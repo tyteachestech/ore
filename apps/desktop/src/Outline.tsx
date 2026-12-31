@@ -50,6 +50,8 @@ function headsOf(slab: HTMLElement, text: string): Heading[] {
   return heads;
 }
 
+/** A chapter by its name: "Chapter 3", 第3章, 제3장, الفصل 3. */
+const CHAPTER = /^(?:(?:chapter|appendix)\b|第\s*[\d０-９〇一二三四五六七八九十百]+\s*章|제\s*\d+\s*장|الفصل\s)/i;
 /** The headings the outline shows: shallow levels only when a book has too many, but its chapters stay, and a level
  *  whose loss would leave next to nothing does too. */
 export function outlined<T extends { level: number; title: string }>(all: T[]): T[] {
@@ -57,7 +59,7 @@ export function outlined<T extends { level: number; title: string }>(all: T[]): 
   let shown = all.filter((h) => h.title);
   while (shown.length > MAX_LINES && levels.length > 1) {
     levels = levels.slice(0, -1);
-    const fewer = shown.filter((h) => levels.includes(h.level) || /^(?:chapter|appendix)\b/i.test(h.title));
+    const fewer = shown.filter((h) => levels.includes(h.level) || CHAPTER.test(h.title));
     if (fewer.length < 5) break;
     shown = fewer;
   }

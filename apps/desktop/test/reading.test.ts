@@ -46,6 +46,30 @@ describe("reading page", () => {
     expect(top).toBe(3 * 150 + 0.4 * 150);
   });
 
+  for (const pictures of [false, true]) test(`the rows a tall table hides in its own box are no place: bigger text keeps the paragraph under the table${pictures ? ", with pictures in it" : ""}`, () => {
+    const scroll = document.createElement("div"), doc = document.createElement("article"), table = document.createElement("table");
+    scroll.append(doc);
+    doc.append(table);
+    let line = 100;
+    let top = 401; // just past the table's box, on the first paragraph
+    const at = (el: HTMLElement, y: () => number, h: () => number) => (el.getBoundingClientRect = () => ({ top: y() - top, bottom: y() + h() - top, height: h() }) as DOMRect);
+    at(table, () => 0, () => 400); // 60 rows in a box 400 px tall
+    for (let i = 0; i < 60; i++) {
+      const row = table.appendChild(document.createElement("tr"));
+      at(row, () => i * line, () => line);
+      if (pictures) at(row.appendChild(document.createElement("td")).appendChild(document.createElement("img")), () => i * line + 10, () => 20);
+    }
+    for (let i = 0; i < 10; i++) at(doc.appendChild(document.createElement("p")), () => 400 + i * line, () => line);
+    scroll.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
+    expect(placeAt(scroll, doc)).toBe(pictures ? "120:0.01" : "60:0.01");
+    top = 750;
+    const restore = placeOf(scroll, doc);
+    line = 150;
+    restore();
+    expect(top).toBe(400 + 3.5 * 150);
+  });
+
   // F444: the place was saved as a distance down the page, which pictures above it change as they
   // load (or don't: a picture far above stays unloaded). Saved as the passage at the top, it is the same passage again.
   test("a saved place is the block at the top and how far into it, and goes back there whatever the heights above it now are", () => {

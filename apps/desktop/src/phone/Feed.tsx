@@ -207,7 +207,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working label="Opening your feeds…" /></p>}
       {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
         <div className="phone-empty phone-feed-empty">
-          <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>
+          <p>Follow a blog, a newsletter or a YouTube channel to see its posts here. To save a post, tap Keep, highlight a passage or write a note.</p>
           <button className="pill-btn" onClick={onFollow}>
             <Plus size={12} weight="bold" aria-hidden="true" /> Follow
           </button>

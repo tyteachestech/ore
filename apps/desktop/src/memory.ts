@@ -38,12 +38,12 @@ export const heightOf = (held: number, steps: readonly Step[]) => 0.16 + 0.84 * 
  *  longest always rises past everything before it. After a miss it keeps part of its height (something learned well and
  *  missed is not back at nothing), and the recall after it always lifts it. */
 export function heightsOf(steps: readonly Step[]): number[] {
-  const out: number[] = [];
-  steps.forEach((s, i) => {
-    const lifted = steps[i - 1]?.rating === 1 ? out[i - 1]! + 0.08 : 0;
-    out.push(s.rating === 1 ? 0.45 * heightOf(s.best, steps) : Math.max(heightOf(s.held, steps), lifted));
+  return steps.map(s => {
+    const miss = 0.45 * heightOf(s.best, steps);
+    if (s.rating === 1) return miss;
+    // Still recovering, even if the miss is off the left edge. Keep the first lift until the gap earns more.
+    return Math.max(heightOf(s.held, steps), s.held < s.best ? miss + 0.08 : 0);
   });
-  return out;
 }
 
 /** "12 days", "8 weeks", "5 months": a gap in the unit a person would say, rounded down so it never says more than he held. */

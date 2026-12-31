@@ -362,23 +362,26 @@ export class LibraryIndex {
     // A highlight's row, and a source note's, borrows its source's title. A place in the source has at least one of the
     // words itself, or a title's word counted every highlight. A word in a script without spaces isn't told apart (`chars`,
     // which otherwise holds only words with small digits).
-    const own = (fold || only) && !unspaced.length ? `{body chars} : (${terms.map(ask).map((t) => `(${t})`).join(" OR ")})` : undefined;
+    // Both FTS4 and FTS5 accept a single column on the left of MATCH. Only FTS5 has a column set.
+    const own = (fold || only || bySource || within) && !unspaced.length ? terms.map(ask).map((t) => `(${t})`).join(" OR ") : undefined;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db
       .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, (string | number)[]>(
-        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where fts match ?))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
+        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where body match ? union select rowid from fts where chars match ?))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
       )
-      .all(match, ...(only ? [only] : []), ...(own ? [own] : []), query.trim().normalize("NFC"), capped ? limit : -1);
+      .all(match, ...(only ? [only] : []), ...(own ? [own, own] : []), query.trim().normalize("NFC"), capped ? limit : -1);
     const seen = new Set<string>();
     // Each source's places, by kind and id: a copied folder has every one of them twice.
     const places = new Map<string, Set<string>>();
     const order = within && new Map(within.map((id, i) => [id, i]));
+    // On the phone folded results follow last touch before the limit. Skill notes have no source
+    // and follow those results. Count every place before discarding other hits for the same source.
     const kept = rows
-      .filter((r) => !order || order.has(r.item!))
+      .filter((r) => !order || order.has(r.item!) || (fold && r.kind === "skill-notes"))
       .filter((r) => !r.item || !without?.includes(r.item))
       .filter((r) => spelled.every((re) => re.test(plainDigits(r.title)) || re.test(plainDigits(r.body!))))
-      .filter((r) => !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
+      .filter((r) => fold || !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
       .filter((r) => {
         if (!fold || !r.item) return true;
         const of = places.get(r.item);
@@ -386,12 +389,12 @@ export class LibraryIndex {
         else places.set(r.item, new Set([`${r.kind} ${r.ref}`]));
         return !of;
       })
-      .sort(order ? (a, b) => order.get(a.item!)! - order.get(b.item!)! : () => 0)
+      .sort(order ? (a, b) => (order.get(a.item!) ?? within!.length) - (order.get(b.item!) ?? within!.length) : () => 0)
       .slice(0, limit);
     if (!kept.length) return [];
     // A highlight's or a note's title is Ore's label ("card: Retrieval"), so its snippet is its own words.
     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
-    const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
+    const shown = kept.slice(0, !fold && (bySource || within) ? SNIPPETS : undefined).map((r) => r.id).join(",");
     // A row with B₁₂ matched B12 in `chars`, where FTS5 would mark it: cut here too.
     const digits = terms.filter((t) => /\d/.test(t));
     const long = new Set(this.db.query<{ id: number }, string[]>(`select rowid as id from fts where rowid in (${shown}) and (length(body) > ${LONG_ROW}${" or chars like '%' || ? || '%'".repeat(digits.length)})`).all(...digits).map((r) => r.id));
@@ -892,7 +895,7 @@ export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (
 /** Give a short, competing refresh time to finish. If the writer still owns
  *  the index, build just the rows for this read from the files. Keep the
  *  writer's database intact and never return a queue from an old snapshot. */
-function openForReview(lib: Library): LibraryIndex {
+export function openForReview(lib: Library): LibraryIndex {
   const file = paths.index(lib);
   let damaged = false;
   try { return refreshIndex(lib, "review", 200).index; }

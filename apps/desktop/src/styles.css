@@ -477,6 +477,7 @@ h2 > .skill-said > .skill-icon.glyph { --s: calc(20px * var(--type, 1)); }
 [cmdk-item] { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--text); }
 [cmdk-item][data-selected="true"] { background: var(--bg-active); }
 [cmdk-item] .sub { color: var(--faint); }
+[cmdk-item][data-selected="true"] .sub { color: var(--muted); }
 [cmdk-item] kbd { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
 [cmdk-empty] { color: var(--muted); padding: 16px; }
 [cmdk-list] + .panel-foot { border-top: 1px solid var(--border); /* edge: divider */ }
@@ -2130,6 +2131,9 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-float); }
 /* With the keyboard up the room is the field's. */
 .phone .quiz:has(:is(input, textarea):focus) .quiz-foot { position: static; }
+/* After a failed save, “Mark done without saving” may need its own line above Continue. */
+.phone .quiz-q.recall ~ .quiz-foot { flex-wrap: wrap; }
+.phone .quiz-q.recall ~ .quiz-foot .quiz-ghost { height: auto; white-space: normal; }
 .quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: var(--on-hue); }
 .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
 /* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
@@ -2344,7 +2348,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .pick-row[aria-checked="false"] .pick-icon { opacity: 0.55; }
 .pick-box {
   flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
-  border: 1.5px solid color-mix(in srgb, var(--muted) 45%, var(--bg)); /* edge: check */
+  border: 1.5px solid var(--faint); /* edge: check */
 }
 .pick-row[aria-checked="true"] .pick-box { border-color: transparent; }
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
@@ -3135,10 +3139,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-sources li { position: relative; overflow: hidden; contain: content; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* A source being renamed in place: the row's own shape, the title a field (Finder's Rename). */
 .phone-sources .phone-row-rename { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; }
-.phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
+.phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 44px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-sources li button[hidden] { display: none; }
 /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
 .phone .phone-skills button { -webkit-touch-callout: none; }
+.phone .phone-collection-name { min-height: 44px; }
 /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
 .phone-sources li button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; background: var(--bg); border: 0; color: var(--text); text-align: left; font: 16px var(--font); }
 .phone-swipe { position: absolute; inset: 0; display: flex; align-items: center; color: var(--muted); font: 400 12px var(--label); }
@@ -3157,6 +3162,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-lined > small { font-size: 14px; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-sources :is(.phone-lined, .phone-two) > span:first-child { font-weight: 500; overflow-wrap: anywhere; }
 .phone-sources .phone-lined > small { color: var(--muted); }
+.phone-sources .phone-pin { width: 14px; height: 14px; vertical-align: -2px; color: var(--muted); }
 .phone-sources .done-mark { flex: none; color: var(--muted); }
 .phone-row-skills { display: flex; flex: none; align-items: center; gap: 6px; }
 .phone-thumb.none svg { width: 16px; height: 16px; }
@@ -3169,9 +3175,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-full .review-keys { display: none; }
 /* iPhone: the highlight types for a touch selection (Reader.tsx), bottom centre, clear of iOS's Copy bar and the collected pill. */
 .touch-highlight { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
-/* Four actions inside 393 pt: each shares the width, with the label small enough to keep its icon. */
-.touch-highlight { max-width: calc(100vw - 16px); }
-.touch-highlight button { display: inline-flex; flex: 1 1 0; min-width: 0; justify-content: center; align-items: center; gap: 4px; height: 44px; padding: 0 8px; color: var(--text); font: 500 13px var(--font); white-space: nowrap; }
+/* Share the spare width after the labels. Insets, gaps, padding and four icons take 130pt.
+   The four labels together need up to 17em in Bold Text. */
+.touch-highlight { width: calc(100vw - 16px); }
+.touch-highlight button { display: inline-flex; flex: 1 1 auto; min-width: 0; justify-content: center; align-items: center; gap: 2px; height: 44px; padding: 0 2px; color: var(--text); font-weight: 500; font-size: min(calc(13px * var(--type, 1)), calc((100vw - 130px) / 17)); white-space: nowrap; }
+.touch-highlight button svg { flex: none; }
 .touch-highlight button { border-radius: 8px; }
 .touch-highlight button:active { background: var(--bg-active); }
 .touch-highlight .keep svg { color: var(--keep-solid); }
@@ -3210,6 +3218,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .phone-sources h2 { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
 .phone .phone-sources li button { min-height: 60px; font-size: 17px; gap: 12px; }
 .phone :is(.home, .empty-start, .review-pick) .pill-btn.home-go { height: 52px; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
+.phone .empty-start .pill-btn.home-go { min-height: 52px; height: auto; line-height: 1.25; padding-block: 8px; }
 /* Finish comes straight after the text; the room that lets the end scroll clear of the bars goes under Finish
    (the text's own room is taken off below, after the rules that set it). */
 .phone .phone-finish { padding: 32px 0 calc(56px + var(--tools-lift) + var(--audio-bar)); }
@@ -3314,6 +3323,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
   .phone .review-card > .review-foot button { padding-inline: 8px; }
   .phone .quiz-sure button { padding-inline: 4px; }
 }
+/* The caption's tap area reaches 10pt above it. Leave the whole Next passage button clear. */
+.phone .review-quotes button { width: 44px; height: 44px; }
+.phone .review-quotes + figcaption { margin-top: 14px; }
 /* Open in source keeps its small look and reaches 44 pt with an unseen margin, as a skill page's controls do. */
 .phone .review-passage figcaption button { position: relative; }
 .phone .review-passage figcaption button::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: max(44px, 100%); transform: translateY(-50%); }
@@ -3491,6 +3503,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
    raised, even during Find. Keep the toast clear of both. The note page has neither. */
 .phone .phone-app:has(.phone-source .reader:is(.bars-hidden, .dragging):not(.noting) .player.audio) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--audio-bar)); }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) :is(.phone-tools, .player.audio)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--tools-lift) + var(--audio-bar)); }
+/* The selection bar sits 76pt up and is 48pt tall. Leave 12pt above it, or more for audio. */
+.phone .phone-app:has(.phone-source .reader .reader-pane:not([inert]) .touch-highlight) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + max(136px, 12px + var(--tools-lift) + var(--audio-bar))); }
 .phone .toasts[data-over-chip] { translate: 0 calc(-52px - var(--tools-lift)); }
 /* On a tab the pick bar and any toasts leave the tab buttons clear. On a pushed list they
    move back down to the safe area. The toast stack always stays above a pick in progress. */
@@ -3513,8 +3527,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-finish { display: flex; justify-content: center; padding: 32px 0 96px; }
 .phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink); border: 0; font: 500 16px var(--font); }
 .phone-source .find-bar { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; height: 44px; }
-.phone-source .find-bar input { font-size: 16px; }
-.phone-source .find-bar button { width: 44px; height: 44px; }
+.phone-skill .find-bar { position: sticky; top: 0; right: auto; width: auto; max-width: none; height: 44px; }
+:is(.phone-source, .phone-skill) .find-bar input { font-size: 16px; }
+:is(.phone-source, .phone-skill) .find-bar button { width: 44px; height: 44px; }
 .phone .mynotes-text { padding-top: 12px; }
 .add-box .chips-button { max-width: 260px; }
 .add-box .chips { flex-wrap: nowrap; min-width: 0; }
@@ -3634,6 +3649,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-page.phone-skill { scroll-padding-bottom: 96px; }
 .phone body:has(.kb-bar) .phone-page.phone-skill { padding-bottom: calc(40px + var(--kb-bar-inset)); scroll-padding-bottom: calc(8px + var(--kb-bar-inset)); }
 .phone body:has(.kb-bar) .phone-skill .note-menu { --note-menu-lift: var(--kb-bar-inset); }
+.phone body:has(.kb-bar) .toasts { bottom: calc(var(--kb-bar-inset) + 12px); }
 .phone body:has(.kb-bar) .phone-skill-tools { display: none; }
 /* A skill's page on the phone (D228): the Mac's page in one column, its note a row that opens the note's screen. */
 .phone :is(.phone-skill, .phone-skill-sheet) { padding: 8px 20px 40px; }
@@ -4089,6 +4105,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* An iPhone's head bar is narrow: the words take a second line, never an ellipsis. */
 .phone .review-moment { gap: 8px; height: 44px; margin-right: -14px; padding: 0 12px; }
 .phone .moment-why { white-space: normal; line-height: 16px; }
+/* When he asks for the total, let it grow below the controls, below the line too on a small phone. */
+.phone .review-head:has(.moment-more[aria-expanded="true"]) { height: auto; min-height: 52px; align-items: flex-start; }
+.phone .review-moment:has(.moment-more[aria-expanded="true"]) { height: auto; min-height: 44px; padding-block: 4px; flex-wrap: wrap; row-gap: 2px; border-radius: 14px; }
+.phone .review-moment:has(.moment-more[aria-expanded="true"]) .moment-why { flex: 1 1 min-content; overflow-wrap: break-word; }
 .quick .quick-ring { order: -1; }
 /* At the top, over the centred exercise: the answer's controls and the ratings are the foot (D414), and there it lay
    over the last key point as he compared. */
@@ -4242,7 +4262,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Add keeps its submit button next to the title and both pickers above the keyboard, even for a long paste. */
 .phone .add-link:has(header) { gap: 0; padding-inline: 18px; max-height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top, 0px)); overflow-y: auto; }
 .phone .add-link::before { flex: none; }
-.add-link header { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; margin: 0 -8px 12px; font: 600 17px var(--font); }
+/* Center the title while it fits. At large text Follow needs its full width before the title wraps. */
+.add-link header { flex: none; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); column-gap: 10px; align-items: center; text-align: center; margin: 0 -8px 12px; font: 600 17px var(--font); }
 .add-link header button { display: grid; place-items: center; justify-self: start; min-width: 44px; min-height: 44px; color: var(--text); }
 .add-link header button[type="submit"] { justify-self: end; font: 600 16px var(--font); }
 .add-link header button:disabled { color: var(--faint); }
@@ -4361,6 +4382,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-feed-none { margin: 0; min-height: 44px; display: flex; align-items: center; color: var(--faint); font-size: 15px; }
 /* By feed: a feed's name takes a long press for its menu. */
 .phone-feed section > h2 { outline: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.phone .phone-feed section > h2[tabindex] { min-height: 44px; display: flex; align-items: flex-end; margin-top: 10px; }
 /* A feed's muted words: Add's sheet, with the words under its field. */
 .mute-sheet h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mute-sheet .pick-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
@@ -4391,11 +4413,13 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .settings-search { width: auto; margin: 0 0 8px; height: 30px; }
 .settings-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); }
 .settings-search-clear:hover { background: var(--bg-hover); color: var(--text); }
-.settings-results { display: flex; flex-direction: column; gap: 1px; }
+.settings-side.searching { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+.settings-results { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; }
 .settings-result { display: flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 4px 10px; border-radius: 6px; cursor: default; }
 .settings-result > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-result > small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-result[aria-selected="true"] { background: var(--bg-active); }
+.settings-result[aria-selected="true"] > small { color: var(--muted); }
 .settings-none { margin: 0; padding: 20px 10px; text-align: center; font-size: 12px; color: var(--faint); }
 /* The row a search jumped to glows twice, then is its plain self (T3 Code's pulse). */
 @keyframes settings-found { 50% { box-shadow: inset 0 0 0 2px var(--focus); } }
@@ -4403,8 +4427,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 @media (prefers-reduced-motion: reduce) { .settings-found { animation: none; } }
 @media (max-width: 779px) {
   .settings-search { flex: 1 1 90px; min-width: 90px; max-width: 180px; margin: 0; }
-  .settings-side.searching { flex-wrap: wrap; align-content: flex-start; max-height: 50vh; overflow-y: auto; }
-  .settings-side.searching .settings-results, .settings-side.searching .settings-none { flex: 1 0 100%; }
+  .settings-side.searching { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); max-height: 50vh; }
+  .settings-side.searching .settings-results, .settings-side.searching .settings-none { grid-column: 1 / -1; align-self: stretch; }
 }
 .settings-list[hidden] { display: none; }
 /* The iPhone's: iOS Settings' search bar, 44pt to tap. */
@@ -4473,9 +4497,9 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
   transition: top var(--t-3) var(--ease-out), left var(--t-3) var(--ease-out), right var(--t-3) var(--ease-out), bottom var(--t-3) var(--ease-out), border-radius var(--t-3) var(--ease-out);
   animation: sheet-up var(--t-4) var(--ease-out);
 }
-.phone-sheet-layer[data-large] .phone-sheet { left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top) + 10px); border-radius: 38px 38px 0 0; background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.phone-sheet-layer[data-large] .phone-sheet { left: 0; right: 0; bottom: 0; margin-bottom: var(--keyboard, 0px); top: calc(env(safe-area-inset-top) + 10px); border-radius: 38px 38px 0 0; background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Toasts rise over the skill page's floating toolbar while it is the screen on top. */
-.phone .phone-app:has(.phone-skill-tools):not(:has([inert] .phone-skill-tools)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); }
+.phone body:not(:has(.kb-bar)) .phone-app:has(.phone-skill-tools):not(:has([inert] .phone-skill-tools)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); }
 @media (prefers-reduced-transparency: reduce) { .phone-sheet, .phone-skill-tools { background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) { .phone-sheet, .phone-sheet-scrim { animation: none; transition: none; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
@@ -4494,6 +4518,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .sheet-sec { margin: 18px 0 12px; font-size: 20px; font-weight: 600; }
 .sheet-body .phone-sources > .sheet-sec:first-of-type, .sheet-body .phone-sources > :first-child.sheet-sec { margin-top: 6px; }
 .phone .phone-sheet .phone-sources { padding: 0; }
+.phone .phone-sheet .pick-bar { position: absolute; }
+.phone-sheet .sheet-body:has(.pick-bar) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px + (var(--type, 1) - 1) * 50px); }
+.shelf-pic .phone-pick-dot { position: absolute; top: 10px; right: 10px; }
+.shelf-pic .phone-pick-dot:not([data-on]) { background: var(--bg); }
+.phone .phone-sheet .pick-bar button:not(.pick-x) { min-width: 54px; }
 
 .phone .phone-sheet .answered-toggle { min-height: 44px; }
 
@@ -4528,6 +4557,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 
 .phone .phone-skill .warm-start { min-height: 44px; padding: 0 16px; }
 .phone .sheet-head :is(.icon-btn, .head-search > button) { width: 44px; height: 44px; }
+/* Closed search in Reading and Questions: at larger text keep the row below the 44pt grab (ordinary text stays
+   as it was). The medium sheet's insets, padding, gaps and three buttons take 196pt. Bold “Questions” needs just over 5em. */
+.phone-skill-sheet .sheet-top:has(.sheet-head > .icon-btn) { padding-top: clamp(14px, calc(14px + (var(--type, 1) - 1) * 240px), 38px); }
+.phone-skill-sheet .sheet-head > .icon-btn { flex: none; }
+.phone-skill-sheet .sheet-head h2:has(+ .icon-btn) { min-width: 0; font-size: min(calc(22px * var(--type, 1)), calc((100vw - 196px) / 5.25)); line-height: 1.2; }
 /* A skill sheet's search field, open, is a 44 pt field across the head where the title was, in Sources as in Questions
    (F2290: it was the Mac's 26px field squeezed beside the title, under the grab's reach). */
 .phone .phone-skill-sheet .head-search:has(input) { height: 44px; }

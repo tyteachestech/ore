@@ -73,3 +73,46 @@ test("a new skill asks him to write what he knows until there is something to re
   expect(canRecall(skill, [], [], undefined, true)).toBe(true);
   expect(canRecall({ ...skill, goal: undefined } as Skill, [], [], undefined, true)).toBe(false);
 });
+
+test("a saved question and its Undo and Redo refresh the list without closing a newer question", () => withRoot(async (w, slot, root) => {
+  const saved = Promise.withResolvers<void>();
+  const writes: string[] = [];
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    writes.push(args[0]!);
+    if (args[0] === "snippet") await saved.promise;
+    return { annotation: { id: "q" } };
+  } } });
+  let closed = 0, reloads = 0;
+  let undo: () => Promise<void>, redo: () => Promise<void>;
+  const open = (key: string) => act(async () => root.render(<TooltipProvider><QuestionsView
+    key={key} skill={{ id: "s", name: "Learning" } as Skill} qs={{ qs: [], reload: () => reloads++ } as never}
+    edits={{ setStatus() {}, remove() {} }} parts={[]} cites={[]} noteText="" append={async () => true} strike={async () => {}}
+    notify={((_m: string, _k: string, u: typeof undo, r: typeof redo) => { undo = u; redo = r; }) as never}
+    open={null} onOpen={() => {}} asking onAsking={(on) => { if (!on) closed++; }}
+    onSource={() => {}} onPart={() => {}} onReview={() => {}} onAdded={() => {}} /></TooltipProvider>));
+  const type = async (words: string) => {
+    const input = slot.querySelector<HTMLInputElement>(".q-ask input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")!.set!.call(input, words);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new w.KeyboardEvent("keyup", { bubbles: true }) as unknown as Event);
+    });
+    return input;
+  };
+  await open("first");
+  const first = await type("Which prompts promote transfer?");
+  await act(async () => void first.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as unknown as Event));
+  expect(first.readOnly).toBe(true);
+  await open("second");
+  const second = await type("How could I test this next week?");
+  await act(async () => saved.resolve());
+  expect(reloads).toBe(1);
+  expect(closed).toBe(0);
+  await act(async () => undo());
+  await act(async () => redo());
+  expect(reloads).toBe(3);
+  expect(closed).toBe(0);
+  expect(second.value).toBe("How could I test this next week?");
+  expect(document.activeElement).toBe(second);
+  expect(writes).toEqual(["snippet", "annotate", "annotate"]);
+}));

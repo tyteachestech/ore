@@ -6,6 +6,8 @@
 import { Working } from "../Working";
 import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
 import { useEffect, useId, useRef, useState } from "react";
+import { feedAddress, FEED_REFUSAL } from "../../../../packages/core/src/feed-link";
+import { useFeedOf } from "../Add";
 import { Grow } from "../Grow";
 import { Camera, CaretRight, FileText, Image, X } from "../icons";
 import { Trap } from "../Trap";
@@ -74,7 +76,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   start?: string;
   onClose: () => void;
   onAdded: (text: AddedSource | undefined, open: boolean) => void | Promise<void>;
-  onFollowed?: (r: Followed, link: string) => void;
+  onFollowed?: (r: Followed, link: string, skill?: string) => void;
   fileError?: string;
   onRetryFiles?: (message: string) => void;
 }) {
@@ -141,6 +143,13 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   // Only what Add would take as a link (queueLink's test): "https://notalink" is refused, never fetched.
   const link = only.length === 1 && only[0]!.kind === "link" && /^https?:\/\/[^\s/]+\.[^\s.]+\S*$/i.test(only[0]!.url) ? only[0]!.url : null;
   const peek = usePeek(link);
+  // Feed discovery shares the phone's write queue. Ordinary pages go straight to the inbox.
+  // A page already read as an article goes in at once, whatever its address looks like.
+  const article = !!peek && !("refused" in peek);
+  const candidate = link && !article && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
+  const { feed, find } = useFeedOf(candidate);
+  const direct = feed?.url === candidate;
+  const preview = direct ? `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
     if (busy || (follow ? !url.trim() : !only.length)) return;
@@ -149,13 +158,15 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     setBusy(true);
     const to = skill ? ["--skill", skill] : [];
     try {
-      if (follow) {
-        const link = url.trim();
+      // Go can beat the preview. Only the feed itself qualifies, never a page advertising it.
+      const found = candidate && feed === undefined ? await find() : feed;
+      const target = follow ? url.trim() : found?.url === candidate ? candidate : null;
+      if (target) {
         // The words of a link only: anything else is no feed, and is never saved as a source from here.
-        if (/\s/.test(link) || !/^(https?:\/\/)?[^\s/]+\.[^\s/]+/i.test(link)) throw new Error("Paste the link of a blog, a newsletter or a YouTube channel.");
-        const r = await ore<Followed>("feed", "follow", /^https?:\/\//i.test(link) ? link : `https://${link}`);
+        if (/\s/.test(target) || !/^(https?:\/\/)?[^\s/]+\.[^\s/]+/i.test(target)) throw new Error("Paste the link of a blog, a newsletter or a YouTube channel.");
+        const r = await ore<Followed>("feed", "follow", /^https?:\/\//i.test(target) ? target : `https://${target}`, ...to);
         if (leftLinks.get(place)?.text === sent) leftLinks.delete(place);
-        onFollowed?.(r, r.feed.url);
+        onFollowed?.(r, r.feed.url, skill);
         done();
         return;
       }
@@ -241,12 +252,14 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && dismiss(true)}>
       <Trap>
-        <form ref={box} tabIndex={-1} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
+        <form ref={box} tabIndex={-1} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"}
+          onSubmit={(e) => (e.preventDefault(), void add())}
+          onKeyDown={(e) => e.key === "Escape" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && (e.stopPropagation(), dismiss())}>
           {!follow && (
             <header>
               <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
               {busy ? <Working label="Adding…" /> : "Add a source"}
-              <button type="submit" disabled={!only.length}>Add</button>
+              <button type="submit" disabled={!only.length}>{direct ? "Follow" : "Add"}</button>
             </header>
           )}
           <Grow
@@ -280,10 +293,10 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
               }
             }}
             // The keyboard's Go adds, as the one-line field's did; pasted text keeps its lines.
-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), void add())}
+            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && (e.preventDefault(), void add())}
           />
-          {error ? <p className="phone-error" id="add-link-error" role="alert">{error.message}</p> : peek && (
-            <p className="add-link-peek">{"refused" in peek ? retryMessage(phoneReason(peek.refused)) : peekLine(peek)}</p>
+          {error ? <p className="phone-error" id="add-link-error" role="alert">{error.message}</p> : preview && (
+            <p className="add-link-peek">{preview}</p>
           )}
           {follow ? (
             <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
@@ -327,8 +340,7 @@ export function macOnly(error: string): string | null {
 /** How core's refusals name the Mac's way in (core's FROM_TAB starts with it; phone-waiting.test.ts checks). */
 export const MAC_WAY = "add it from the browser";
 
-/** Why the phone couldn't read a link, without the Mac's own next steps (its Browser tab, `ore add --tab`,
- *  pasting the text into the add box), which the phone doesn't have: the Mac tries the link itself (D227.3).
+/** Why the phone couldn't read a link, without the Mac's own instructions for its Add box.
  *  In each sentence the clause naming one of them goes, with the rest of that sentence; what came before it
  *  stays, and a sentence that was only that goes whole. */
 export function phoneReason(error: string): string {
@@ -348,8 +360,11 @@ export function phoneReason(error: string): string {
   return kept || "Ore couldn’t read this page here.";
 }
 
-/** Only a shared library sends a failed import on to the Mac. */
-export const retryMessage = (reason: string) => localOnly() ? reason : `${reason} Your Mac will try it.`;
+/** Keep the page's paste alternative (D350) in the phone's words. Only a shared library sends it on to the Mac. */
+export function retryMessage(error: string) {
+  const paste = (error.includes(MAC_WAY) && /\bpaste\b/i.test(error)) || /copy the page’s text and paste/i.test(error);
+  return phoneReason(error) + (paste ? " Copy the page text and paste it in Add a source." : "") + (localOnly() ? "" : " Your Mac will try it.");
+}
 
 /** Links on their way in, including those that need another try. */
 export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Waiting[]; reading: boolean; onRemove: (l: Waiting) => void; onRetry: () => void }) {
@@ -365,7 +380,7 @@ export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Wai
               <span className="phone-waiting-note phone-waiting-why">{macOnly(l.error)}{localOnly() && " Turn on Ore Sync in Settings to send it."}</span>
             ) : l.error && !reading ? (
               <>
-                <span className="phone-error">{retryMessage(phoneReason(l.error))}</span>
+                <span className="phone-error">{retryMessage(l.error)}</span>
                 {/* An import tries every one that failed again, so one tap does (a train's tunnel, a site that was down). */}
                 <button className="phone-back" onClick={onRetry}>
                   Try again

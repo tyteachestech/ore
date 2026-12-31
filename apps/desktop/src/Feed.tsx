@@ -180,7 +180,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   // a muted word) is never drawn over by a read that left before it. It stops when the run is over or the time is
   // up. No AI, no lines, nothing said: the hint just isn't there.
   const linesTimer = useRef(0);
+  const mounted = useRef(false);
   function awaitLines() {
+    if (!mounted.current) return; // An opening read or refresh can finish after the Feed closes.
     let left = TEACH_POLLS;
     clearInterval(linesTimer.current);
     linesTimer.current = window.setInterval(async () => {
@@ -192,7 +194,13 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
       if (--left <= 0 || (d && !d.teaching)) clearInterval(linesTimer.current);
     }, TEACH_POLL_MS);
   }
-  useEffect(() => () => clearInterval(linesTimer.current), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearInterval(linesTimer.current);
+    };
+  }, []);
   // Not when it mounts beside a post already open (back with ⌘[): the post keeps the keys.
   useEffect(() => void (!reading && listRef.current?.focus({ preventScroll: true })), []);
 

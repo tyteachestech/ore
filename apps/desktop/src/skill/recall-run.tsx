@@ -1,7 +1,7 @@
 import { markHabit } from "../try-progress";
 // What takes the note's place on a skill's page, Mac and iPhone (D440, D442): writing one part of the note from memory,
 // the recap after it, and Ten minutes. The page says where it is drawn; the steps, and where focus goes after them, are here.
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { askDig, DigPopup, digResult, useDigAsked } from "../Dig";
 import { Formulas } from "../ExerciseText";
 import { Did, planOf, TryLine, whenSaid, type Tries } from "../Forge";
@@ -11,16 +11,18 @@ import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } fr
 import { SkillRecall, TenStrip, tenStep } from "../SkillPage";
 import { afterStep, pickPart, planTen, type Ten, type TenStep } from "../ten-minutes";
 import { passageText } from "../text";
-import { askable, markAsked, useAskable, useAsksPlans } from "../try-asked";
+import { askable, markAsked, resting, useAskable, useAsksPlans } from "../try-asked";
 import type { Notify } from "../util";
 import type { noteParts } from "../../../../packages/core/src/note-parts";
 
-export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
+export function useSkillRecall({ skill, notes, parts, tries, blocked, place, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
   skill: Skill;
   notes: ReturnType<typeof useNotes>;
   parts: ReturnType<typeof noteParts>;
   tries: Tries;
   blocked: boolean;
+  /** The skill page or sheet he is on while Ten minutes is picking a part. */
+  place?: string | null;
   readNext?: Item;
   notify: Notify;
   /** The note, where each part's Recall is. */
@@ -47,7 +49,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const [run, setRun] = useHeld<RecallRun>(`${skill.id} run`, newRun);
   const [recap, setRecap] = useHeld(`${skill.id} recap`, false);
   /** Ten minutes on this skill, while it runs (D442), and whether its recall is at Read what you missed. */
-  const [ten, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
+  const [planned, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
   const [reading, setReading] = useState(false);
   /** Bumped when the strip goes back to Recall: the recall starts again from its field, not where it was. */
   const [round, setRound] = useState(0);
@@ -77,8 +79,20 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const nextPart = (i: number) => parts.findIndex((p, j) => j > i && p.lines.length > 0);
   /** He is done with part `i`: what it showed goes (a recall started there again starts fresh). */
   const leavePart = (i: number) => dropHeld(`${skill.id} ${i} `);
+  // Leaving, even briefly, cancels a pending start. A running session still survives a trip to the Reader.
+  const launch = useRef(0);
+  useLayoutEffect(() => () => { launch.current++; }, [skill.id, place, blocked, recalling]);
   /** Whatever was on ends, and a new run starts. */
-  const fresh = () => (dropHeld(`${skill.id} `), setPartAt(null), setRecap(false), setRun(newRun()), onStart?.());
+  const fresh = () => {
+    launch.current++;
+    dropHeld(`${skill.id} `);
+    setTen(null);
+    setReading(false);
+    setPartAt(null);
+    setRecap(false);
+    setRun(newRun());
+    onStart?.();
+  };
   const start = (i: number) => (fresh(), setPartAt(i));
   /** On the overview: the part itself, else the thing to do next. */
   const homeSpot = (i?: number) => (i === undefined ? null : home?.current?.querySelector<HTMLElement>(`.sh-part[data-part="${i}"]`)) ?? home?.current?.querySelector<HTMLElement>(".sh-ask");
@@ -105,15 +119,27 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const nowTry = tries.ts?.find((t) => t.active);
   /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
   const asksPlans = useAsksPlans(), askTry = useAskable(nowTry) && asksPlans;
+  // Asked in this run and not written up yet: he can go back to it, though it counts as asked for today.
+  const tryStays = !!nowTry && planned?.opened === nowTry.id && !resting(nowTry) && asksPlans;
+  // Review may have asked while he recalled the note. Keep an open form when it marks itself asked.
+  const ten = planned && planned.at !== "try" && !askTry && !tryStays
+    ? { ...planned, steps: planned.steps.filter(s => s !== "try") }
+    : planned;
   // Asked here, so Review's check-in leaves it for today.
-  useEffect(() => void (ten?.at === "try" && nowTry && markAsked(nowTry.id)), [ten?.at, nowTry?.id]);
+  useEffect(() => {
+    if (ten?.at !== "try" || !nowTry) return;
+    markAsked(nowTry.id);
+    setTen((t) => t && { ...t, opened: nowTry.id });
+  }, [ten?.at, nowTry?.id]);
   /** Once run on this visit, the button stays where Stop puts focus back, even when its try was just asked (F2255). */
   const [tenRan, setTenRan] = useState(false);
   /** Something to do in it: a part to recall or a try to check in on. */
   const canTen = !skill.archived && (pickPart(parts, []) !== null || askTry || !!ten || tenRan);
   /** Starts Ten minutes on the part he has gone longest without recalling. */
   const startTen = async () => {
+    const request = ++launch.current;
     const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
+    if (request !== launch.current) return;
     const plan = planTen(pickPart(parts, recalls), !!nowTry && asksPlans && askable(nowTry)); // read now: asked since the last draw
     if (!plan) return notify("Nothing for Ten minutes yet: your try was asked about lately, and the note has no part to recall.", "info");
     setTenRan(true);
@@ -137,6 +163,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
     tenButton()?.focus();
   }, [ten]);
   const tenTo = (at: TenStep) => {
+    if (at === "try" && (!asksPlans || !nowTry || !(tryStays || askable(nowTry)))) at = "recap";
     if (ten?.part != null && at !== "read") leavePart(ten.part);
     setReading(false);
     if (at === "recall") setRound((r) => r + 1);
@@ -153,7 +180,14 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   });
   const recallOf = (i: number) => ({
     skill, part: parts[i]!.heading, lines: parts[i]!.lines, at: i, blocked, overview: !!home,
-    add: (t: string, h: string, at?: number) => notes.append(t, h, at),
+    added: run.added,
+    add: (r: Recalled) => {
+      // Two parts can share a heading. Take back only this append, and only in this run.
+      const step = { attempt: r.id, part: r.part };
+      return notes.append(r.text, r.part, i, false, on => setRun(current => current.id !== run.id ? current : {
+        ...current, added: on ? [...current.added, step] : current.added.filter(a => a !== step),
+      }));
+    },
     onRun: setRun, onOpenAt: openAt,
   });
   const closeRecap = () => {
@@ -191,10 +225,13 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
             skip="Not yet"
             onSkip={() => { markHabit(nowTry.id, { notYet: new Date().toISOString() }); tenTo("recap"); }}
             onward="Next: the recap"
-            onSave={async (text, mine, next) => {
-              const ok = await tries.did(nowTry, text, mine, next);
-              if (ok) setRun((r) => ({ ...r, tried: text }));
-              return ok;
+            onSave={(text, mine, next) => {
+              const use = Symbol();
+              return tries.did(nowTry, text, mine, next, on => setRun(r => {
+                // Undo only this use. Redo only over the same recap it originally changed.
+                if (r.use !== (on ? run.use : use)) return r;
+                return { ...r, use: on ? use : run.use, tried: on ? text : run.tried };
+              }));
             }}
             onClose={() => tenTo("recap")}
             onEscape={stopTen}

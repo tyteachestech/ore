@@ -1,7 +1,7 @@
 /** Ten minutes on one skill (D442): recall a part, read what you missed, your try, a recap. Each step is
  *  skippable and Stop or Esc ends it; it is a button on the skill page, never where the page opens. */
 export type TenStep = "recall" | "read" | "try" | "recap";
-export type Ten = { steps: TenStep[]; at: TenStep; part: number | null };
+export type Ten = { steps: TenStep[]; at: TenStep; part: number | null; /** The try it asked about: its step stays to come back to until he writes how it went. */ opened?: string };
 
 /** What each step is planned to take, shown on the strip so he can pace the ten minutes. */
 export const MINUTES: Record<TenStep, number> = { recall: 3, read: 4, try: 1, recap: 2 };

@@ -53,6 +53,7 @@ export const mathRule = $inputRule(
 /** The equation as KaTeX draws it; an empty one says so, a broken one shows its TeX in red (KaTeX). */
 function drawMath(dom: HTMLElement, tex: string, display: boolean) {
   dom.classList.toggle("empty", !tex.trim());
+  dom.dataset.math = tex; // what Contents matches a heading by: KaTeX's own text is no heading
   if (!tex.trim()) return void (dom.textContent = display ? "Empty equation: click to write it" : "Equation");
   dom.innerHTML = katex.renderToString(tex, { displayMode: display, throwOnError: false });
 }
@@ -60,7 +61,7 @@ function drawMath(dom: HTMLElement, tex: string, display: boolean) {
 /** The views for both kinds of equation; a click opens one for editing (`edit`, with where it is). */
 export const mathViews = (edit: (pos: number) => void) => [$view(mathInlineSchema.node, () => mathView(edit)), $view(mathBlockSchema.node, () => mathView(edit))];
 
-function mathView(edit: (pos: number) => void) {
+export function mathView(edit: (pos: number) => void) {
   return (node: PmNode, _view: EditorView, getPos: () => number | undefined): NodeView => {
     const display = node.type.name === "math_block";
     const dom = document.createElement(display ? "div" : "span");

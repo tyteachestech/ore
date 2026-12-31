@@ -393,3 +393,108 @@ journey("phone: a skill note's line comes up above the keyboard when the note's 
   if (why) throw new Error(`the note's line is ${why}`);
   await keyboardDown(page);
 }, "phone");
+
+journey("phone: a skill made in Search stays open through a slow refresh and owns Undo (PARITY-03)", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
+  const input = page.locator("[cmdk-input]");
+  for (const [text, action] of [["New collection", "New collection"], ["Atlas", "Create collection"], ["Mapping", "Create skill"]] as const) {
+    await input.fill(text);
+    if (text === "Mapping") await page.evaluate(() => Object.assign(window, { __ORE_SLOW: { skills: 700 } }));
+    await tap(page, page.locator("[cmdk-item]").filter({ hasText: action }).first());
+  }
+  await page.locator(".phone-skill").getByText("Mapping", { exact: true }).first().waitFor();
+  await page.evaluate(() => Object.assign(window, { __ORE_SLOW: {} }));
+  await page.keyboard.press("Meta+z");
+  await page.locator(".phone-skill").waitFor({ state: "detached" });
+  await phoneTab(page, "Skills");
+  const made = page.locator(".phone-skills section button").filter({ hasText: "Mapping" });
+  await made.waitFor({ state: "detached" });
+  await page.keyboard.press("Meta+Shift+z");
+  await made.waitFor();
+}, "phone");
+
+journey("phone: Search opens a matching skill note at the words and Back leaves Find (PARITY-11)", async (page) => {
+  await page.evaluate(() => localStorage.setItem("ore.skillnote.scroll.habits", "1200"));
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
+  await page.locator("[cmdk-input]").fill("morning walk");
+  await tap(page, page.locator("[cmdk-item]").filter({ hasText: "Habits" }).first());
+  const find = page.locator(".phone-skill .find-bar");
+  await find.waitFor();
+  if (await find.locator("input").inputValue() !== "morning walk") throw new Error("Lost the words");
+  await until("Find counts the note's matches", async () => (await find.locator(".find-count").innerText()).includes("14"));
+  await tap(page, find.getByRole("button", { name: "Next match" }));
+  await tap(page, page.locator(".phone-full .phone-back").last());
+  await page.locator('.sh-name[data-to="Reading"]').waitFor();
+  if (await find.count()) throw new Error("Find stayed on the overview");
+}, "phone");
+
+journey("phone: Start review in Search asks which skills, remembers today's pick and can be cancelled (PARITY-12)", async (page) => {
+  await page.locator(".home-go").first().waitFor();
+  await page.evaluate(() => {
+    const day = JSON.parse(localStorage.getItem("ore.today")!).day;
+    localStorage.setItem("ore.review-pick", JSON.stringify({ day, skills: ["learning"] }));
+  });
+  const ask = async () => {
+    await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
+    await page.locator("[cmdk-input]").fill("Start review");
+    await tap(page, page.getByRole("option", { name: "Start review" }));
+  };
+  const picker = page.getByRole("dialog", { name: "What to review" });
+  await ask();
+  await picker.waitFor();
+  const checked = picker.getByRole("checkbox", { checked: true });
+  if (await checked.count() !== 1 || !(await checked.innerText()).includes("Learning")) throw new Error("Lost today's pick");
+  await page.keyboard.press("Escape");
+  await picker.waitFor({ state: "detached" });
+  await ask();
+  await tap(page, picker.getByRole("button", { name: /^Start review/ }));
+  await page.locator(".review-q").first().waitFor();
+  if (await picker.count()) throw new Error("The picker stayed over Review");
+}, "phone");
+
+journey("phone: Start review in Search says it is getting today's exercises, and going elsewhere calls it off", async (page) => {
+  await phoneTab(page, "Sources");
+  await page.addInitScript(() => {
+    localStorage.removeItem("ore.today");
+    const held = Promise.withResolvers<void>();
+    Object.assign(window, { __ORE_SLOW: { today: held.promise }, letToday: held.resolve });
+  });
+  await page.reload();
+  const ask = async () => {
+    await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
+    await page.locator("[cmdk-input]").fill("Start review");
+    await tap(page, page.getByRole("option", { name: "Start review" }));
+  };
+  const waiting = page.locator(".toast").filter({ hasText: "Getting today’s exercises…" });
+  const picker = page.getByRole("dialog", { name: "What to review" });
+  await ask();
+  await waiting.waitFor();
+  await phoneTab(page, "Skills");
+  await waiting.waitFor({ state: "detached" });
+  await ask();
+  await waiting.waitFor();
+  await page.evaluate(() => (window as unknown as { letToday: () => void }).letToday());
+  await picker.waitFor();
+  await waiting.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await picker.waitFor({ state: "detached" });
+}, "phone");
+
+journey("phone: Search reveals the collection heading or edits its name in Skills (PARITY-32)", async (page) => {
+  const name = "Ty Teaches Tech";
+  const heading = page.locator(".phone-skills h2").filter({ hasText: name });
+  for (const rename of [false, true]) {
+    await tap(page, page.getByRole("button", { name: "Search", exact: true }).first());
+    await page.locator("[cmdk-input]").fill(name);
+    const results = page.getByRole("option").filter({ hasText: name });
+    await until("the group and its rename action", async () => await results.count() === 2);
+    await tap(page, results.filter({ hasText: rename ? /^Rename collection/ : /^Ty Teaches Tech/ }));
+    if (!rename) await until("the collection has focus", () => heading.evaluate((h) => h === document.activeElement));
+  }
+  const field = page.getByRole("textbox", { name: "Collection name" });
+  await field.fill("Teaching projects");
+  await field.press("Enter");
+  await page.locator(".phone-skills h2").filter({ hasText: "Teaching projects" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await heading.waitFor();
+}, "phone");

@@ -1449,3 +1449,142 @@ journey("phone: a skill's name being renamed keeps its size and place (F2375)", 
     await name.waitFor();
   }
 }, "phone");
+
+journey("phone: filing sources out of a filter takes them out of Archive's targets (PARITY-01)", async (page) => {
+  await phoneTab(page, "Sources");
+  await tap(page, page.getByRole("button", { name: /^Filter by/ }));
+  await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: "Skill" }));
+  await tap(page, page.locator(".action-sheet").getByRole("checkbox", { name: /^Learning/ }));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".action-sheet").waitFor({ state: "detached" });
+  await tap(page, page.getByRole("button", { name: "Select", exact: true }));
+  const rows = page.locator(".phone-sources li button");
+  for (const title of ["Lecture 4", TESTING]) await tap(page, rows.filter({ hasText: title }).first());
+  const bar = page.locator(".pick-bar");
+  await bar.getByText("2 picked").waitFor();
+  await tap(page, bar.getByRole("button", { name: "Skills" }));
+  await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: "Learning" }));
+  await page.locator(".action-sheet").waitFor({ state: "detached" });
+  await page.getByText("No sources here match these filters.").waitFor();
+  if (await bar.getByRole("button", { name: "Archive" }).count()) throw new Error("Archive still targets hidden sources");
+  await settled(page);
+  await page.keyboard.press("Meta+z");
+  await rows.filter({ hasText: TESTING }).first().waitFor();
+  await tap(page, rows.filter({ hasText: TESTING }).first());
+  await bar.getByText("1 picked").waitFor();
+  if (await rows.filter({ hasText: "Lecture 4" }).first().getAttribute("aria-pressed") !== "false") throw new Error("Undo revived a hidden pick");
+  // A move the library refuses puts the rows back in this part, still picked.
+  await tap(page, rows.filter({ hasText: "Lecture 4" }).first());
+  await bar.getByText("2 picked").waitFor();
+  await page.evaluate(() => Object.assign(window, { __ORE_FAIL: { status: "Busy" } }));
+  await tap(page, bar.getByRole("button", { name: "Mark done" }));
+  await page.locator(".toast").filter({ hasText: "Busy" }).waitFor();
+  await settled(page);
+  await bar.getByText("2 picked").waitFor({ timeout: 3000 });
+}, "phone");
+
+journey("phone: Reading hands focus to Edit exercises and keeps Select inside its sheet (PARITY-14)", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await skillSheet(page, "Reading");
+  const sheet = page.locator(".phone-sheet");
+  const row = sheet.locator("li button").filter({ hasText: TESTING });
+  await row.scrollIntoViewIfNeeded();
+  await press(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Edit exercises…" }));
+  await tap(page, page.locator(".exercises").getByRole("button", { name: "Close" }));
+  await sheet.waitFor();
+  await atRest(sheet);
+  await row.scrollIntoViewIfNeeded();
+  await press(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Select" }));
+  const bar = sheet.locator(".pick-bar");
+  await bar.getByText("1 picked").waitFor();
+  await tap(page, row);
+  await bar.getByText("Tap sources to pick them").waitFor();
+  await tap(page, row);
+  await tap(page, bar.getByRole("button", { name: "Clear the pick" }));
+  await tap(page, sheet.getByRole("button", { name: "Search sources" }));
+  await sheet.locator("input").fill("Testing");
+  await row.scrollIntoViewIfNeeded();
+  await press(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Select" }));
+  await bar.getByText("1 picked").waitFor();
+  // A source found by its text alone is picked and counted too (PARITY-01, PARITY-07).
+  await tap(page, bar.getByRole("button", { name: "Clear the pick" }));
+  await sheet.locator("input").fill("strengthens the route back");
+  const passage = sheet.locator("li button").filter({ has: page.locator(".palette-passage") }).first();
+  await passage.scrollIntoViewIfNeeded();
+  await press(page, passage);
+  await tap(page, page.getByRole("menuitem", { name: "Select" }));
+  await bar.getByText("1 picked").waitFor();
+  await tap(page, sheet.getByRole("button", { name: "Close", exact: true }));
+  await sheet.waitFor({ state: "detached" });
+  await skillSheet(page, "Reading");
+  if (await page.locator(".pick-bar").count()) throw new Error("A pick outlived its Reading sheet");
+}, "phone");
+
+journey("phone: Rename on Up next keeps a refused title and returns focus to the source (PARITY-15)", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await skillSheet(page, "Reading");
+  const cover = page.locator(".phone-shelf button").filter({ hasText: TESTING });
+  const field = page.locator(".phone-shelf input");
+  await cover.scrollIntoViewIfNeeded();
+  await press(page, cover);
+  await tap(page, page.getByRole("menuitem", { name: "Rename…" }));
+  await field.fill("Why retrieval helps");
+  await page.evaluate(() => Object.assign(window, { __ORE_FAIL: { edit: "Busy" } }));
+  await field.press("Enter");
+  await page.locator(".toast").filter({ hasText: "Busy" }).waitFor();
+  if (await field.inputValue() !== "Why retrieval helps") throw new Error("Lost the refused title");
+  await page.evaluate(() => Object.assign(window, { __ORE_FAIL: {} }));
+  await field.press("Escape");
+  await until("Escape returns focus to the cover", () => cover.evaluate((e) => e === document.activeElement));
+  await cover.scrollIntoViewIfNeeded();
+  await press(page, cover);
+  await tap(page, page.getByRole("menuitem", { name: "Rename…" }));
+  await field.fill("Why retrieval helps");
+  await field.press("Enter");
+  await page.locator(".phone-shelf button").filter({ hasText: "Why retrieval helps" }).waitFor();
+  if (await page.locator(".phone-reader").count()) throw new Error("Return opened the source");
+}, "phone");
+
+journey("phone: Reading names the open question a source may answer on its shelf and in search (PARITY-27)", async (page) => {
+  const { createItem, listQuestions, matchQuestion, openLibrary } = await import("../../../../packages/core/src/index");
+  const lib = openLibrary(PHONE_LIB);
+  const question = listQuestions(lib, { skill: "learning" }).find((q) => q.note === "Does this hold for kids?")!;
+  await phoneWith(page, async () => {
+    const source = await createItem(lib, { type: "article", title: "Childhood recall", body: "Testing in classrooms.", skills: ["learning"] });
+    await matchQuestion(lib, source.meta.id, question.id);
+    return source.dir;
+  }, async () => {
+    await phoneTab(page, "Skills");
+    await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+    await skillSheet(page, "Reading");
+    const sheet = page.locator(".phone-sheet");
+    const row = sheet.getByRole("button", { name: /Childhood recall.*Does this hold for kids\?/ });
+    await row.waitFor();
+    await tap(page, sheet.getByRole("button", { name: "Search sources" }));
+    await sheet.locator("input").fill("Childhood");
+    await sheet.locator(".phone-lined").waitFor();
+    await row.waitFor();
+  });
+}, "phone");
+
+journey("phone: Sources names a pin on its row through Unpin and Undo", async (page) => {
+  await phoneTab(page, "Sources");
+  const row = page.locator(".phone-sources li > button", { hasText: AGENTS }).first();
+  const pin = row.getByLabel("Pinned");
+  await row.scrollIntoViewIfNeeded();
+  await press(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Pin to top" }));
+  await pin.waitFor();
+  if (!/\bPinned\b/.test((await row.ariaSnapshot()).split("\n")[0]!)) throw new Error("Pinned runs into the reading time");
+  await press(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Unpin" }));
+  await pin.waitFor({ state: "detached" });
+  await page.keyboard.press("Meta+z");
+  await pin.waitFor();
+}, "phone");

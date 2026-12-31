@@ -1,8 +1,9 @@
-import { mock } from "bun:test";
+import { mock, spyOn } from "bun:test";
 import { strict as assert } from "node:assert";
 import { Window } from "happy-dom";
 import { act, useRef } from "react";
 import type { QuestionList } from "../../src/ore";
+import { quiet } from "./stub";
 
 const w = new Window({ width: 390, height: 844 });
 w.document.write("<!doctype html><html><body></body></html>");
@@ -274,8 +275,9 @@ async function localRetry(mode: string) {
   assert.equal(reads, 4);
 }
 
-async function searchResults() {
-  const { Profiler } = await import("react");
+async function searchResults(early: boolean) {
+  const react = await import("react");
+  const { Profiler } = react;
   const { Palette } = await import("../../src/Palette");
   const hits = Array.from({ length: 189 }, (_, n) => ({ kind: "item", ref: String(n), title: `Report ${n}`, snippet: "Choosing [durability]" }));
   let answered!: () => void;
@@ -285,6 +287,8 @@ async function searchResults() {
   const rows = () => host.querySelectorAll('[role="option"][data-value^="text "]');
   const none = () => {};
   const opened: string[] = [];
+  // Hold LongList's background draw so End has to reach the last option from the first batch.
+  const deferred = early ? spyOn(react, "startTransition").mockImplementation(() => {}) : undefined;
   let first = 0;
   const count = () => { if (!first) first = rows().length; };
   await act(async () => root.render(
@@ -303,12 +307,150 @@ async function searchResults() {
   });
   await act(async () => { await searched; });
   assert.ok(first > 0 && first < hits.length, `first paint waited for ${first} rows`);
-  assert.equal(rows().length, hits.length, "every option is available without scrolling");
+  if (deferred) {
+    assert.equal(rows().length, first);
+    deferred.mockRestore();
+  } else assert.equal(rows().length, hits.length, "every option is available without scrolling");
   await press("End");
+  assert.equal(rows().length, hits.length);
   assert.equal(rows()[hits.length - 1]!.getAttribute("aria-selected"), "true");
-  await press("ArrowUp");
+  if (!early) await press("ArrowUp");
   await press("Enter");
-  assert.deepEqual(opened, [hits.at(-2)!.ref]);
+  assert.deepEqual(opened, [hits.at(early ? -1 : -2)!.ref]);
+}
+
+async function searchBack() {
+  const { Palette } = await import("../../src/Palette");
+  const { jest } = await import("bun:test");
+  Object.assign(globalThis, { Event: w.Event, KeyboardEvent: w.KeyboardEvent, CSS: w.CSS, localStorage: w.localStorage });
+  const items = ["old", "new"].map((id, i) => ({
+    id, title: id, type: "article", skills: [], captured_at: `2026-01-0${i + 1}`,
+  } as unknown as import("../../src/ore").Item));
+  const left = { current: { q: "copper", unfolded: new Set(["old"]) } };
+  const calls: [string[], string][] = [];
+  const hit = { kind: "item", item: "old", ref: "old", title: "old", snippet: "A [copper] pot." };
+  mock.module("../../src/phone/core", () => ({ run: async (args: string[], input: string) => {
+    calls.push([args, input]);
+    return args.includes("--only=old")
+      ? [hit, { ...hit, kind: "notes", snippet: "A [copper] rim." }]
+      : [{ ...hit, matches: 2 }, { ...hit, item: "new", ref: "new" }];
+  } }));
+  const none = () => {};
+  jest.useFakeTimers();
+  try {
+    await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null}
+      onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} left={left} />));
+    await act(async () => void jest.advanceTimersByTime(200));
+    assert.ok(calls[0]?.[0].includes("--fold"), "Search must group before its limit");
+    assert.equal(calls[0]?.[1], "new\nold");
+    assert.equal(calls.length, 2);
+    assert.equal(host.querySelectorAll(".palette-hit").length, 3);
+    assert.match(host.querySelector(".under")!.textContent!, /rim/);
+  } finally {
+    jest.useRealTimers();
+  }
+}
+
+async function readingSearch() {
+  Object.assign(globalThis, { Event: w.Event, CSS: w.CSS, localStorage: w.localStorage, matchMedia: w.matchMedia.bind(w), innerWidth: 390, innerHeight: 844 });
+  const item = { id: "z", title: "Field guide", type: "article", skills: ["botany"], status: "done", captured_at: "2026-01-01" };
+  const items = [item, { ...item, id: "a", title: "Mistletoe" }, { ...item, id: "b", skills: ["other"] }];
+  const calls: [string[], string][] = [];
+  let late!: () => void;
+  mock.module("../../src/phone/core", () => ({
+    shareOpen: async () => null, shareSkills: () => {}, fill: async () => {},
+    run: async (args: string[], input: string) => {
+      if (args[0] === "ls") return { items, unavailable: [] };
+      if (args[0] === "skills") return [{ id: "botany", name: "Botany", priority: "P1" }];
+      if (args[0] !== "search") return [];
+      calls.push([args, input]);
+      const q = args[1]!.slice(8);
+      if (q === "broken") throw new Error("Index unavailable");
+      if (q === "slow") await new Promise<void>(done => { late = done; });
+      if (q === "absent") return [];
+      return [{ kind: q === "thrush" ? "annotation" : q === "parasites" ? "notes" : "item", item: "z", ref: "mark", snippet: `A [${q}] passage` }];
+    },
+  }));
+  let search!: (q: string) => void;
+  mock.module("../../src/SkillPage", () => ({ SkillPage: (p: { search: { set: typeof search }; children: React.ReactNode }) => {
+    search = p.search.set;
+    return p.children;
+  } }));
+  mock.module("../../src/Reader", () => ({ Reader: ({ jumpTo }: { jumpTo: string }) => <output>{jumpTo}</output> }));
+  const { PhoneApp, PLACE } = await import("../../src/phone/PhoneApp");
+  const { HintProvider } = await import("../../src/Hint");
+  localStorage.setItem(PLACE, JSON.stringify({ tab: "skills", skill: "botany" }));
+  await act(async () => root.render(<HintProvider><PhoneApp /></HintProvider>));
+  const sheet = () => host.querySelector(".phone-skill .phone-sources")!;
+  const ask = async (q: string) => {
+    await act(async () => search(q));
+    await act(async () => { await Bun.sleep(180); });
+  };
+  await ask("mistletoe");
+  assert.deepEqual([...sheet().querySelectorAll(".phone-title > span")].map(s => s.textContent), ["Mistletoe", "Field guide"]);
+  assert.deepEqual(calls[0], [["search", "--query=mistletoe", "--sources", "--within"], "z"]);
+  await ask("slow");
+  assert.doesNotMatch(sheet().textContent!, /No sources match/);
+  await ask("thrush");
+  await act(async () => late());
+  assert.match(sheet().textContent!, /A thrush passage/);
+  await ask("broken");
+  assert.match(sheet().querySelector('[role="alert"]')!.textContent!, /Index unavailable/);
+  assert.doesNotMatch(sheet().textContent!, /No sources match/);
+  await ask("absent");
+  assert.match(sheet().textContent!, /No sources match/);
+  await ask("parasites");
+  await act(async () => sheet().querySelector<HTMLButtonElement>("li button")!.click());
+  assert.equal(host.querySelector("output")?.textContent, "note:parasites");
+}
+
+async function noteFind() {
+  Object.assign(globalThis, {
+    Event: w.Event, CSS: w.CSS, localStorage: w.localStorage, matchMedia: w.matchMedia.bind(w),
+    innerWidth: 390, innerHeight: 844, getSelection: w.getSelection.bind(w), Text: w.Text,
+    Highlight: class extends Set { constructor(...ranges: Range[]) { super(ranges); } },
+  });
+  Object.assign(CSS, { highlights: new Map() });
+  const doc = { id: "a", title: "Metals", type: "article", skills: [], status: "reading", captured_at: "2026-01-01", body: "Copper is malleable." };
+  mock.module("../../src/phone/core", () => ({ run: async ([cmd]: string[]) => cmd === "show" ? doc : cmd === "notes" ? { text: "", dir: "/lib" } : [] }));
+  const notes = await import("../../src/Notes");
+  mock.module("../../src/Notes", () => ({ ...notes, SourceNoteBody: () => <p>Copper or zinc? Copper.</p> }));
+  const { Reader } = await import("../../src/Reader");
+  const { HintProvider } = await import("../../src/Hint");
+  const none = () => {};
+  let leave!: () => void;
+  const { useState } = await import("react");
+  function Source({ jump }: { jump: string }) {
+    const [noting, setNoting] = useState(false);
+    leave = () => setNoting(false);
+    return <HintProvider><Reader id="a" skills={[]} jumpTo={jump} finishing={false} setFinishing={none}
+      notesOpen={noting} sideTab="note" onShowSide={() => setNoting(true)} onCloseSide={leave} onToggleSide={none}
+      renameSource={0} actionsRef={{ current: [] }} onArchive={none} onOpenLesson={none}
+      blocked={false} targets={[]} onOpenLink={none} onBack={none} onChanged={none} onSkillsChanged={none} onDone={none}
+      notify={quiet} /></HintProvider>;
+  }
+  const draw = (q: string) => act(async () => root.render(<Source jump={`note:${q}`} />));
+  const click = (name: string) => act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click());
+  await draw("copper");
+  assert.equal(host.querySelector(".find-count")?.textContent, "1/2");
+  assert.ok(host.querySelector(".mynotes:not([inert]) .find-bar"), "Find must be in the active note");
+  assert.equal(host.querySelectorAll(".find-bar").length, 1);
+  await click("Next match");
+  assert.equal(host.querySelector(".find-count")?.textContent, "2/2");
+  await click("Close find");
+  assert.ok(document.activeElement === host.querySelector(".mynotes-text"));
+  await draw("zinc");
+  assert.equal(host.querySelector(".find-count")?.textContent, "1/1");
+  await act(async () => leave());
+  assert.equal(host.querySelector(".find-bar"), null);
+  // The text wasn't ready before Back. Let the next frame find it in the now hidden note.
+  await draw("silver");
+  await act(async () => leave());
+  host.querySelector(".mynotes-text p")!.textContent = "Silver";
+  await act(async () => new Promise<void>(done => requestAnimationFrame(() => done())));
+  assert.equal(host.querySelector(".find-bar"), null);
+  await click("Find in source");
+  assert.equal(host.querySelector<HTMLInputElement>(".reader-pane .find-bar input")!.value, "");
 }
 
 async function tab() {
@@ -340,7 +482,14 @@ try {
   if (["feed", "questions", "questions-note"].includes(process.argv[2]!)) await localRetry(process.argv[2]!);
   else if (process.argv[2] === "pull") await pullSearch();
   else if (process.argv[2] === "deferred") await deferredSwipe();
-  else if (process.argv[2] === "search-results") await searchResults();
+  else if (process.argv[2] === "search-results") {
+    await searchResults(false);
+    await act(async () => root.render(null));
+    await searchResults(true);
+  }
+  else if (process.argv[2] === "search-back") await searchBack();
+  else if (process.argv[2] === "reading-search") await readingSearch();
+  else if (process.argv[2] === "note-find") await noteFind();
   else if (process.argv[2] === "tab") await tab();
   else if (process.argv[2] === "sections") await sections();
   else if (process.argv[2] === "row" || process.argv[2] === "overlap") await rowSwipe();

@@ -11,7 +11,7 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ranked } from "../match";
 import { ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill } from "../ore";
 import { addedAgain, importHistory } from "../import-actions";
-import { announce, AskQuestion, Piece, questionText, typedQuestion, useAnswer, type useQuestions } from "../Questions";
+import { announce, AskQuestion, Piece, questionText, typedQuestion, useAnswer, type useQuestionDraft, type useQuestions } from "../Questions";
 import { spokenPassage } from "../math-md";
 import { SkillSaid } from "../Skills";
 import { passageText } from "../text";
@@ -58,7 +58,7 @@ function partHolding(text: string, parts: NotePart[], words: string): number {
   return parts.findIndex((p) => (bullet ? p.lines.some((l) => plain(l) === bullet) : plain(p.lines.join(" ")).toLowerCase().includes(want)));
 }
 
-export function QuestionsView({ one, query: asked, open, onOpen, asking, onAsking, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; /** The iPhone's sheet has the search in its own head. */ query?: string; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {
+export function QuestionsView({ one, query: asked, open, onOpen, asking, onAsking, ask, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; /** The iPhone's sheet has the search in its own head. */ query?: string; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void; /** Held by the page, so its words outlive this list. */ ask?: ReturnType<typeof useQuestionDraft> }) {
   const all = c.qs.qs ?? [];
   const loading = !c.qs.failed && (c.qs.qs === null || c.qs.retrying);
   const late = useLate(loading, 300);
@@ -94,7 +94,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
           {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}
           {PHONE && <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
         </div>}
-        {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onDone={(added) => (onAsking(false), added && (c.qs.reload(), c.onAdded()))} />}
+        {asking && <AskQuestion editor={ask} skills={[c.skill.id]} notify={c.notify} onClose={() => onAsking(false)} onChanged={() => (c.qs.reload(), c.onAdded())} />}
         {c.qs.failed && <div className="empty-state err" role="alert"><p>{c.qs.failed}</p><button className="pill-btn" onClick={c.qs.retry}>Try again</button></div>}
         {loading && late && <p className="quiet"><Working label="Loading questions…" /></p>}
         {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}

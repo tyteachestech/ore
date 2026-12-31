@@ -1,7 +1,7 @@
 // One touch on the phone is a tap, a hold or a swipe: decided here, once, so the three never overlap.
 
 export type Drag = {
-  accept: (t: { clientX: number; clientY: number }) => boolean;
+  accept: (t: Touch) => boolean;
   begin?: (dx: number) => boolean | void;
   move: (dx: number) => void;
   end: (dx: number, flick: number, cancelled: boolean) => void;

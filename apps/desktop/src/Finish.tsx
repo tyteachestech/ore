@@ -7,7 +7,7 @@ import { Grow } from "./Grow";
 import { draftExercises, drafting, isDrafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
 import { spoken } from "./math-md";
-import { Hint } from "./Hint";
+import { escTaken, Hint } from "./Hint";
 import { inTextField, is } from "./keys";
 import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
 import { leftForMac } from "./home-path";
@@ -265,9 +265,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       }
     };
     const restore = async (on: boolean) => {
-      // Record Undo at the press, before waiting for the save: he may leave in between.
       if (!on) active = false;
-      if (!(await saved)) return;
       try {
         await ore("status", doc.id, ...statusArgs(doc, on ? "done" : "reading")); // a source Done before keeps its first date
         active = on;
@@ -281,10 +279,12 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
         onMarked?.(on);
       } else if (on) finishWork(true);
     };
-    const forget = notify(message, "quiet", () => restore(false), () => restore(true));
+    const forget = notify(message, "pending", () => restore(false), () => restore(true));
     const write = ore("status", doc.id, "done");
-    const saved = write.then(() => true, () => (forget(), false));
+    forget.hold(write);
     await write;
+    // Undo may already be waiting on this write when he leaves the Reader.
+    if (forget.live?.() === false) active = false;
     complete.current = finishWork;
     if (away.current) finishWork(true);
     else setMarked(true);
@@ -519,7 +519,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || e.defaultPrevented || e.isComposing) return;
+      if (blocked || e.isComposing || (e.key === "Escape" ? escTaken(e) : e.defaultPrevented)) return;
       const t = e.target as HTMLElement;
       const typing = inTextField(e);
       if (t.closest?.(".tutor") || (typing && !panel.current?.contains(t))) return;

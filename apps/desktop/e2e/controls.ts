@@ -347,7 +347,8 @@ export function sweep(phone: boolean) {
     // page still laid out (clientWidth) and scrolling 390 wide (F1349). A page that really scrolls
     // sideways is laid out at the screen's width and holds more: so only then.
     if (phone && document.documentElement.clientWidth <= innerWidth && document.documentElement.scrollWidth > innerWidth + 1) add("off screen", document.documentElement, `the page is ${document.documentElement.scrollWidth} px wide on a ${innerWidth} px screen`);
-    for (const el of document.querySelectorAll(CONTROLS)) {
+    // A feed heading takes a long press. Check its touch area without expecting a tap to act.
+    for (const el of document.querySelectorAll(`${CONTROLS}, .phone-feed section > h2[tabindex]`)) {
       if (!live(el) || moving(el)) continue;
       // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
       // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F2849).

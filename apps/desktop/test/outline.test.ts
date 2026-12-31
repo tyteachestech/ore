@@ -22,3 +22,11 @@ test("a long book's outline keeps its chapters, though they are its deepest head
   const sections = Array.from({ length: 12 }, (_, i) => [h(2, `Talk ${i}`), h(3, "a"), h(3, "b"), h(3, "c")]).flat();
   expect(outlined(sections)).toHaveLength(12);
 });
+
+test("a long book's outline keeps chapters numbered in Japanese, Chinese, Korean and Arabic", () => {
+  const h = (level: number, title: string) => ({ level, title });
+  for (const title of [(n: number) => `第${n}章 記憶`, () => "第十二章 记忆", (n: number) => `제${n}장 기억`, (n: number) => `الفصل ${n} — الذاكرة`, () => "الفصل الأول: الذاكرة"]) {
+    const book = Array.from({ length: 5 }, (_, i) => [h(2, `Part ${i + 1}`), ...Array.from({ length: 8 }, (_, j) => [h(3, title(8 * i + j + 1)), h(3, "Notes")]).flat()]).flat();
+    expect(outlined(book).filter((x) => x.level === 3).map((x) => x.title)).toEqual(Array.from({ length: 40 }, (_, i) => title(i + 1)));
+  }
+});

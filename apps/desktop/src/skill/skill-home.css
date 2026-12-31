@@ -13,6 +13,8 @@
 .sh-name > svg:first-child { color: var(--muted); }
 .sh-name > svg:last-child { color: var(--faint); }
 .sh-name:hover { background: var(--bg-hover); }
+/* Hold the status line before it appears so the section below stays put. */
+.sh > [data-waiting] { display: grid; grid-template-rows: auto minmax(1lh, auto); }
 /* Tries: the sentence he set himself, on its own panel. */
 .sh-try { padding: 12px 18px 18px; border-radius: 16px; background: var(--bg-raised); }
 .sh-plan { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -42,7 +44,7 @@
 .sh-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 10px; border-radius: 12px; background: var(--bg-raised); }
 .sh-part { min-width: 0; overflow-wrap: anywhere; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 10px; border-radius: 8px; text-align: left; }
 .sh-part b { max-width: 100%; font-size: 13px; line-height: 18px; font-weight: 600; margin: 1px 0 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.sh-part:is(:hover, :focus-visible, [data-next]) b { max-width: calc(100% - 64px); }
+:root:not(.phone) .sh-part:has(> span) b, .phone .sh-part:is(:hover, :focus-visible) b { max-width: calc(100% - 64px); }
 .sh-part i { height: 5px; border-radius: 2px; background: color-mix(in srgb, var(--skill) calc(var(--ink) * 72%), var(--track)); }
 .sh-part > span, .sh-part i { transition: opacity var(--t-1) var(--ease-out), background-color var(--t-moment) var(--ease-out); }
 .sh-part > span { position: absolute; right: 6px; top: 5px; opacity: 0; padding: 0 10px; line-height: 26px; border-radius: 8px; background: var(--bg-active); font-size: 13px; font-weight: 500; }
@@ -60,13 +62,12 @@
 .desk-home { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
 .desk-home:hover { background: var(--bg-hover); color: var(--text); }
 /* iPhone */
-.phone .skill-page.pocket .skill-shown { flex-wrap: nowrap; justify-content: space-between; gap: 16px; }
+.phone .skill-page.pocket .skill-shown { justify-content: space-between; gap: 16px; }
 .phone .skill-page.pocket .shown-counts { display: grid; grid-template-columns: auto auto; gap: 0 14px; }
-.phone .skill-page.pocket .shown-count { white-space: nowrap; }
+.phone .skill-page.pocket .shown-count { text-wrap: balance; }
 .phone .skill-page.pocket .shown-line { width: 116px; height: 24px; }
 .phone .sh-lead { padding: 4px 0 0; }
-.phone .sh-lead .home-acts { flex-wrap: nowrap; }
-.phone .sh-lead .home-acts > .home-go { flex: 1; }
+.phone .sh-lead .home-acts > .home-go { flex: 1 1 auto; }
 .phone .sh-ask { min-height: 44px; }
 .phone .sh-does { min-height: 44px; justify-content: center; font-size: 15px; line-height: 20px; }
 .phone .sh-plan p { font-size: 15px; line-height: 21px; }
@@ -82,7 +83,7 @@
 .phone .sh-head .icon-btn { width: 44px; height: 44px; }
 .phone .sh-verb { min-height: 44px; font-size: 15px; }
 .phone .sh-first { min-height: 48px; font-size: 16px; }
-.phone .sh-lead .home-title { font-size: 26px; line-height: 32px; }
+.phone .sh-lead .home-title { font-size: 26px; line-height: 1.23; }
 .phone .sh-lead .home-go { min-height: 48px; }
 .phone .sh-shelf { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }
 .phone .sh-cover { flex: 0 0 68%; scroll-snap-align: start; }
@@ -92,9 +93,9 @@
 .phone .sh-part b { font-size: 15px; line-height: 20px; }
 .skill-page .home-acts > button { height: 36px; border-radius: 10px; font-size: 14px; }
 .skill-page .home-acts .home-go { padding-inline: 16px; }
-.phone .skill-page .home-acts > button { min-height: 44px; }
+.phone .skill-page .home-acts > button { height: auto; min-height: 44px; }
 .skill-page .sh-verb { display: inline-flex; align-items: center; justify-content: center; line-height: 1; min-height: 0; padding-block: 0; }
-.phone .skill-page .sh-verb { min-height: 44px; }
+.phone .skill-page .sh-verb { height: auto; min-height: 44px; }
 .desk-bar .desk-home { padding-right: 10px; }
 .sh-cell { display: grid; min-width: 0; }
 .phone .sh-open .t { -webkit-line-clamp: 3; }

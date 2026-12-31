@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
-import { amendUse, askMole, Did, planOf, TryLine, whenSaid, writeUse } from "./Forge";
+import { amendUse, askMole, Did, lastTime, planOf, TryLine, whenSaid, writeUse } from "./Forge";
 import { ore, type Skill, type Try } from "./ore";
 import { askable, asksPlans, checkedIn, checkIn, firstAsked, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
@@ -99,6 +99,8 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, 
 
 function Question({ t: asked, color, notify, pass, notYet, onUsed, out }: { out: { current: (() => void) | null }; t: Try; color?: string; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
   const [t, setT] = useState(asked);
+  // A save can outlive this question. Its first-use moment ends when the question leaves, even then.
+  const question = useRef<HTMLDivElement>(null);
   /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
   const reads = useRef(0);
   const again = () => {
@@ -121,7 +123,7 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed, out }: { out:
     setBusy(true);
     onUsed(true); // from the press: leaving while it saves is no "Not yet"
     // ⌘Z takes the use back: the questions about it go too, and he is asked again.
-    const ok = await (habit ? write(amendUse(t, "", true, undefined, color)) : write(writeUse(t, "", false, undefined, color), on => {
+    const ok = await (habit ? write(amendUse(t, "", true, undefined, color)) : write(writeUse(t, "", false, undefined, color, () => !!question.current), on => {
       stands.current = on;
       onUsed(on);
       if (!on) setUsed(false);
@@ -154,11 +156,12 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed, out }: { out:
     if (ok) pass();
   };
   return (
-    <div className="checkin" data-try={t.id} data-color={color}>
+    <div ref={question} className="checkin" data-try={t.id} data-color={color}>
       <p className="checkin-ask"><TryMark t={t} size={20} />{used ? "How did it go?" : habit ? "Is this just how you work now?" : "Did it come up?"}</p>
       <h1 className="checkin-plan"><TryLine t={t} /></h1>
       {t.when && <p className="checkin-when">{whenSaid(t.when)}</p>}
       {!t.point && planOf(t) && <p className="checkin-when said">“<Formulas text={passageText(t.exact, true)} />”</p>}
+      {!used && !habit && lastTime(t)}
       {busy && <Working label="Saving…" />}
       {used ? <Did t={t} keeps out={out} skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
         <button className="pill-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>

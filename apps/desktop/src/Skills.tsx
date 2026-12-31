@@ -354,6 +354,7 @@ export function SkillName({ skill, as: Tag = "h1", editing = false, inputRef, co
         }}
         onKeyDown={(e) => {
           keepKeysIn(e); // ⌘Z still reaches the app history
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key !== "Enter" && e.key !== "Escape") return;
           e.preventDefault(); // or the Enter would also click the name button that takes focus
           if (e.key === "Enter" && !saving) void save().then((ok) => ok && onEnter?.());

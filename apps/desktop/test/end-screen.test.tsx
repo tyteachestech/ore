@@ -320,3 +320,31 @@ test("the skill shows optional use only once earned", async () => {
     body.remove();
   }
 });
+
+test("the end header announces a partial minute once, through the heading alone", async () => {
+  const s = await mount(end([], today(false, 0), today(false, 29_000)));
+  expect(text(s.body, ".end-day h2 .sr-only")).toBe("<1 of 10 min");
+  expect(s.q('.end-day .ring[aria-hidden="true"]')).toBe(1);
+  expect(s.q(".end-day .ring[aria-label]")).toBe(0);
+});
+
+test("Reduce Motion lands the rating dot on its day immediately and lifts it after a failed save", async () => {
+  reduce = true;
+  const { RateLine } = await import("../src/DayLine");
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const next = { 1: days(1), 2: days(3), 3: days(7), 4: days(10) };
+  const draw = (landed?: number) => act(async () => root.render(
+    <RateLine next={next} at={3} landed={landed} onAim={() => {}} onPick={() => {}}>{() => null}</RateLine>
+  ));
+  const dot = () => ["cx", "cy", "r"].map(k => Number(host.querySelector(".day-dot")!.getAttribute(k)));
+  try {
+    await draw();
+    const idle = dot();
+    await draw(1);
+    expect(dot()).toEqual([0, 50, 3]);
+    await draw();
+    expect(dot()).toEqual(idle);
+    expect(idle.slice(1)).toEqual([40, 5]);
+  } finally { await act(async () => root.unmount()); }
+});

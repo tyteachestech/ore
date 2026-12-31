@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { highlights, marksAfter, tintOf } from "../src/highlights";
+import { draftKey, highlights, marksAfter, tintOf } from "../src/highlights";
 import type { Annotation } from "../src/ore";
-import type { Forget } from "../src/util";
+import { flushKept, type Forget } from "../src/util";
 
 // One source's highlights as the Reader holds them (highlights.ts): the stand-in id a new highlight has until its
 // save lands, every change he makes to one with a save that is slow or fails, and a read again that must not take
@@ -84,6 +84,77 @@ test("a new highlight shows at once under a stand-in, and answers to either id o
   expect(t.hl.same(null, "a")).toBe(false);
   expect(t.hl.find(null)).toBeUndefined();
   expect(t.steps[0]!.forgotten).toBe(false);
+});
+
+test("words selected inside a highlight he has answer as that one, never as a new one to drop", async () => {
+  const t = open([ann("a", { note: "his words" })]);
+  const { save } = making(t);
+  save.ok({ ...ann("a"), had: ann("a", { note: "his words" }) });
+  await tick();
+  expect(await t.hl.realId("pending-1")).toBe("a");
+  expect(t.hl.existed("a")).toBe(true);
+  const fresh = making(t, "pending-2");
+  fresh.save.ok(ann("b"));
+  await tick();
+  expect(t.hl.existed("b")).toBe(false);
+});
+
+test("words selected again wait for the ones he only pointed with to go, and are a new highlight", async () => {
+  const t = open();
+  const first = making(t);
+  void t.hl.remove("pending-1", false);
+  t.hl.create(["highlight", "src", "--exact=more words"], ann("pending-2"), { saved: () => {}, shown: () => {}, failed: () => {} });
+  void t.hl.setNote("pending-2", "Mine");
+  let quit = false;
+  void flushKept().then(() => (quit = true));
+  first.save.ok(ann("a"));
+  (await t.last("annotate a --status deleted")).ok({});
+  const more = await t.last("highlight src --exact=more words");
+  expect(quit).toBe(false);
+  more.ok(ann("b"));
+  (await t.last("annotate b --field keep --note=Mine --note-was=")).ok({});
+  await tick();
+  expect([t.ids(), t.hl.find("b")?.note, t.steps[0]!.forgotten, t.steps[1]!.forgotten]).toEqual([["b"], "Mine", true, false]);
+});
+
+test("a mark still saving over the words he pointed with keeps the highlight it comes back as", async () => {
+  const t = open([ann("a")]);
+  const { save } = making(t, "pending-2");
+  const gone = t.hl.remove("a", false);
+  save.ok({ ...ann("a", { end: 9 }), had: ann("a") });
+  await gone;
+  expect([t.ids(), t.sent.length]).toEqual([["a"], 1]);
+});
+
+test("words he pointed with that he then wrote on, while another mark was saving, stay", async () => {
+  const t = open([ann("a")]);
+  const { save } = making(t, "pending-2");
+  const gone = t.hl.remove("a", false);
+  void t.hl.setNote("a", "Mine");
+  save.ok(ann("b"));
+  await gone;
+  expect(t.hl.find("a")?.note).toBe("Mine");
+});
+
+test("Play from here on words inside a highlight he has takes nothing away", async () => {
+  const t = open([ann("a", { note: "his" })]);
+  const { save } = making(t);
+  const gone = t.hl.remove("pending-1", false);
+  save.ok({ ...ann("a", { note: "his" }), had: ann("a", { note: "his" }) });
+  await gone;
+  expect([t.ids(), t.sent.length]).toEqual([["a"], 1]);
+});
+
+test("a note and then its removal both refused: the highlight is back with the note that was saved", async () => {
+  const t = open([ann("a", { note: "Old" })]);
+  void t.hl.setNote("a", "New");
+  await tick();
+  void t.hl.remove("a");
+  (await t.last("annotate a --field keep --note=New --note-was=Old")).fail("busy");
+  await tick();
+  (await t.last("annotate a --status deleted")).fail("busy");
+  await tick();
+  expect([t.hl.find("a")!.note, t.unsaved.get(draftKey("a", "keep"))]).toEqual(["Old", { note: "New", was: "Old" }]);
 });
 
 test("a type and a note given before the save lands are kept through it, and written to the saved highlight in order", async () => {

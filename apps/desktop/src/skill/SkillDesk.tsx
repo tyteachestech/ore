@@ -17,7 +17,7 @@ import { is, isNotes } from "../keys";
 import { MoreButton } from "../Menu";
 import { clickBelow, LinkedFrom, NoteBody, useNotes } from "../Notes";
 import { type Tab } from "../ore";
-import { questionText, useQuestionEdits, useQuestions } from "../Questions";
+import { questionText, useQuestionDraft, useQuestionEdits, useQuestions } from "../Questions";
 import { BadgePicker, Contents, Goal, holdScroll, RecallMarks, StrengthLine, useStats, type Props } from "../SkillPage";
 import { SkillName } from "../Skills";
 import { focusQuietly, load, save, usable } from "../util";
@@ -70,7 +70,8 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     if (sources?.reveal) setTab("read");
   }, [sources?.reveal]);
   const [question, setQuestion] = useHeld<string | null>(`question ${skill.id}`, null);
-  const [asking, setAsking] = useState(false);
+  // Held here, not in the field: leaving Questions while one saves neither loses its words nor finds a blank field on the way back.
+  const ask = useQuestionDraft();
   const [since] = useState(() => Date.now());
   const [searching, setSearching] = useState(false);
 
@@ -108,7 +109,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const toNote = () => (show("note"), requestAnimationFrame(enterNote));
   /** The note opened to read: the arrow keys scroll it, and N or a click is the way into its text. */
   const readNote = () => (show("note"), requestAnimationFrame(() => scroller.current?.focus({ preventScroll: true })));
-  const openQuestion = useCallback((id: string) => (setAsking(false), setQuestion(id), setTab("questions")), []);
+  const openQuestion = useCallback((id: string) => (ask.shut(), setQuestion(id), setTab("questions")), []);
   useEffect(() => {
     const id = wantedQuestion(skill.id);
     if (id) (questionOpened(), openQuestion(id));
@@ -233,6 +234,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   /** Where the recall that is on was started: it takes that page's place, and waits there if he goes to another. */
   const [recallOn, setRecallOn] = useHeld<"home" | "note">(`recall on ${skill.id}`, "note");
   const recall = useSkillRecall({
+    place: opened ? "drawing" : view,
     skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, home: recallOn === "home" ? page : undefined, toPart, onStart: () => (setRecallOn(home ? "home" : "note"), home || show("note")), onNote: toNote,
     tenButton: () => page.current?.querySelector<HTMLElement>(".desk-recall") ?? null, onOpenSource, onOpenAt: openAt, onPassage: onQuestion, onReviewSkill,
   });
@@ -378,7 +380,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? parts : null} written={!empty} since={since} recalls={recalls} blocked={blocked}
                 failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
                 onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => toList(status as Tab)} onAdd={onAddSource}
-                onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (setAsking(true), show("questions"))}
+                onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (ask.begin(), show("questions"))}
                 onNote={readNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename} drop={drop}
                 recallMenu={!skill.archived && loaded && recallMenu(<Hint text="Recall from memory"><button className="icon-btn desk-recall" aria-label="Recall"><Pickaxe size={16} aria-hidden="true" /></button></Hint>)}
                 menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
@@ -400,7 +402,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
             ) : view === "questions" ? (
               <QuestionsView
                 skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
-                open={question} onOpen={setQuestion} asking={asking} onAsking={setAsking}
+                open={question} onOpen={setQuestion} asking={!!ask.draft} onAsking={(on) => (on ? ask.begin() : ask.setDraft(null))} ask={ask}
                 onSource={fromQuestion}
                 onPart={toPart} onReview={onReview} onAdded={onAdded}
               />

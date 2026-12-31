@@ -8,7 +8,7 @@ import { readItemDir } from "./items.ts";
 import type { Library } from "./library.ts";
 import { readReviews, type reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
-import { loadSkills, unfiled, type Skill } from "./skills.ts";
+import { archivedOnly, loadSkills, unfiled, type Skill } from "./skills.ts";
 import { localDay, reviewDay } from "./ids.ts";
 import { firstAnswers } from "./then-now.ts";
 import { loadParams, merged, nextState, zoneOf } from "./scheduler.ts";
@@ -281,7 +281,7 @@ function progress({ reviews, selected, w }: DayInputs) {
   const totals = {
     goal_minutes: s.goal_minutes, goal_ms: goal, counts: counts(day), active_ms: activeMs, met,
     ...({ returning: selected.returning } as Pick<Today, "returning">), due: queue.length, new_per_day: s.new_per_day,
-    new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs).length - drafts.length,
+    new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs && !archivedOnly(c.skills, selected.skills)).length - drafts.length,
     exercises: cards.filter((c) => c.state !== "retired").length,
   };
   return { totals, s, day, byDay, counts, queue, history, w };

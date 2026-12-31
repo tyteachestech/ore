@@ -1631,3 +1631,318 @@ test("the Undo button stays while an undo saves, when its step is off the histor
   await undoing;
   expect([t.s.busy, t.s.canUndo]).toEqual([false, false]);
 });
+
+for (const quick of [false, true]) test(`midnight drops yesterday's prefetched rating dates (${quick ? "quick quiz" : "Review"})`, async () => {
+  try {
+    const { t } = await late(undefined, quick);
+    t.s.loadAhead("b");
+    setSystemTime(new Date(2026, 0, 6, 0, 1));
+    t.s.dayChanged();
+    t.on("a");
+    t.s.later();
+    expect(t.s.takeAhead("b")).toBeUndefined();
+  } finally { setSystemTime(); }
+});
+
+test("a new day's forecast belongs only to the same turn, including after undoing Later", async () => {
+  try {
+    setSystemTime(new Date(2026, 2, 7, 23, 59));
+    const first = { ...card("a"), history: { next: { 1: "yesterday's forecast" } } } as CardFull;
+    const t = await open({ first, slow: ["card"] });
+    const a = (await t.s.takeAhead("a"))!;
+    expect(t.s.forecast(a)?.next[1]).toBe("yesterday's forecast");
+    setSystemTime(new Date(2026, 2, 8, 9, 0));
+    t.s.dayChanged();
+    const stale = t.s.refreshForecast(a);
+    expect(t.s.forecast(a)).toBeUndefined();
+    t.on("a", "typed and checked");
+    t.s.later();
+    await t.steps.at(-1)!.undo!();
+    expect(t.s.takeRestored("a")).toBe("typed and checked");
+    const fresh = t.s.refreshForecast(a);
+    t.waiting[1]!.land({ ...a, history: { next: { 1: "tomorrow" } } });
+    await fresh;
+    t.waiting[0]!.land({ ...a, history: { next: { 1: "stale" } } });
+    await stale;
+    expect(t.s.forecast(a)?.next[1]).toBe("tomorrow");
+    expect(t.wrote("card show a --review")).toHaveLength(2);
+  } finally { setSystemTime(); }
+});
+
+test("an edit or the original after Bad version keeps the forecast from the command's starting day", async () => {
+  const t = await open();
+  const saved = { ...card("a"), answer: "Corrected", history: { next: { 1: "tomorrow" } } } as CardFull;
+  try {
+    setSystemTime(new Date(2026, 2, 7, 23, 59));
+    const edited = await t.s.load("a", async () => saved);
+    expect(t.s.forecast(edited)).toEqual(saved.history);
+    await t.s.refreshForecast(edited);
+    expect(t.wrote("card show")).toHaveLength(0);
+
+    const reply = Promise.withResolvers<CardFull>();
+    const pending = t.s.load("a", () => reply.promise);
+    setSystemTime(new Date(2026, 2, 8, 0, 1));
+    reply.resolve({ ...saved });
+    const original = await pending;
+    expect(t.s.forecast(original)).toBeUndefined();
+    await t.s.refreshForecast(original);
+    expect(t.wrote("card show a --review")).toHaveLength(1);
+  } finally { setSystemTime(); }
+});
+
+test("a wording saved in the passage while paused reopens only that exercise and drops a stale prefetch", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const edit = (id: string, save = Promise.resolve()) => store.writing(touches(["card", "set", id, "--answer=Correction"]), save);
+  const t = await open();
+  t.on("a");
+  t.s.later();
+  const turn = t.s.turn;
+  t.s.loadAhead("c");
+  const leave = t.s.aside(true);
+  try {
+    await edit("a");
+    await edit("b", Promise.reject(new Error("failed"))).catch(() => {});
+    expect(t.s.turn).toBe(turn);
+    await edit("c");
+    expect(t.s.turn).toBe(turn);
+    await edit("b");
+    expect(t.s.turn).toBeGreaterThan(turn);
+    expect(t.ids()).toEqual(["b", "c", "a"]);
+  } finally {
+    leave?.();
+    t.s.aside(false);
+  }
+  await t.rate("b");
+  expect(t.s.takeAhead("c")).toBeUndefined();
+  expect(t.wrote("session start")).toHaveLength(1);
+});
+
+test("an exercise retired from the passage leaves the paused session; one retired and brought back stays", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const t = await open({ retired: ["a"] });
+  const leave = t.s.aside(true);
+  for (const id of ["a", "b"]) await store.writing(touches(["card", "retire", id]), Promise.resolve());
+  await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
+  leave?.();
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["b", "c"]);
+  await t.rate("b");
+  expect(t.ids()).toEqual(["c"]);
+});
+
+test("the exercise on screen, retired and brought back in the passage, keeps its checked answer", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const t = await open();
+  const turn = t.s.turn;
+  t.s.aside(true);
+  for (const sub of ["retire", "restore"]) await store.writing(touches(["card", sub, "a"]), Promise.resolve());
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  expect(t.s.turn).toBe(turn);
+});
+
+test("one retired from the passage leaves once a write that was out is done, and an Undo back in Review returns it", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const rig: { retired: string[] } = { retired: ["b"] };
+  const t = await open(rig);
+  t.s.aside(true);
+  await store.writing(touches(["card", "retire", "b"]), Promise.resolve());
+  const write = Promise.withResolvers<void>();
+  const held = t.s.hold(() => write.promise);
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  write.resolve();
+  await held;
+  await tick();
+  expect(t.ids()).toEqual(["a", "c"]);
+  await t.rate("a");
+  rig.retired = [];
+  await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
+  await tick();
+  expect(t.ids()).toEqual(["c", "b"]);
+  await t.steps.at(-1)!.undo!(); // and it stays when he takes back the rating he gave without it
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+});
+
+test("a new exercise the queue dropped as it was retired in the passage comes back with its Undo, in the passage or after", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  for (const inPassage of [true, false]) {
+    const fresh = { ...due("b"), due: undefined } as never as ReviewEntry;
+    const rig: { retired: string[]; queue: ReviewEntry[] } = { retired: [], queue: [due("a"), fresh, due("c")] };
+    const t = await open(rig);
+    const write = async (sub: string) => {
+      rig.retired = sub === "retire" ? ["b"] : [];
+      rig.queue = sub === "retire" ? [due("a"), due("c")] : [due("a"), fresh, due("c")];
+      await store.writing(touches(["card", sub, "b"]), Promise.resolve());
+      t.s.settingsChanged(); // as the write wakes Review
+      await tick();
+    };
+    t.s.aside(true);
+    await write("retire");
+    expect(t.ids()).toEqual(["a", "c"]);
+    if (inPassage) await write("restore");
+    t.s.aside(false);
+    await tick();
+    if (!inPassage) await write("restore");
+    expect(t.ids()).toEqual(["a", "b", "c"]);
+  }
+});
+
+test("one retired and brought back in the passage never returns once it was answered, here or elsewhere", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const there = async (t: Awaited<ReturnType<typeof open>>, inside = async () => {}) => {
+    t.s.aside(true);
+    for (const sub of ["retire", "restore"]) await store.writing(touches(["card", sub, "b"]), Promise.resolve());
+    await inside();
+    t.s.aside(false);
+    await tick();
+  };
+  const here = await open();
+  await there(here);
+  await here.rate("a");
+  await here.rate("b");
+  await there(here);
+  expect(here.ids()).toEqual(["c"]);
+
+  const rig = { queue: [due("a"), due("b"), due("c")] };
+  const elsewhere = await open(rig);
+  await there(elsewhere, async () => {
+    rig.queue = [due("a"), due("c")];
+    elsewhere.s.stillDue(await elsewhere.s.availableExercises(), true, true);
+  });
+  expect(elsewhere.ids()).toEqual(["a", "c"]);
+});
+
+test("in a practice session too, one brought back after the passage comes back", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const all = [due("a"), due("b"), due("c")];
+  const rig: { retired: string[]; queue: ReviewEntry[] } = { retired: [], queue: [] };
+  const t = await open(rig);
+  t.route(async (args, canned) => (args[0] === "due" ? (args.includes("--early") ? all.filter((e) => !rig.retired.includes(e.id)) : []) : canned()));
+  (t.s as unknown as { practiceQueue: ReviewEntry[] }).practiceQueue = all;
+  t.s.practise();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  t.s.aside(true);
+  rig.retired = ["b"];
+  await store.writing(touches(["card", "retire", "b"]), Promise.resolve());
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["a", "c"]);
+  rig.retired = [];
+  await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+});
+
+test("a rating taken back never brings an exercise retired in the passage since", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const rig: { retired: string[] } = { retired: [] };
+  const t = await open(rig);
+  await t.rate("a");
+  t.s.aside(true);
+  rig.retired = ["a"];
+  await store.writing(touches(["card", "retire", "a"]), Promise.resolve());
+  t.s.aside(false);
+  await tick();
+  await t.steps[0]!.undo!();
+  expect(t.ids()).toEqual(["b", "c"]);
+});
+
+test("one rated, retired in the passage and brought back returns with its rating taken back, in either order", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  for (const first of ["rating", "retire"]) {
+    const rig: { retired: string[] } = { retired: [] };
+    const t = await open(rig);
+    const write = async (sub: string) => {
+      rig.retired = sub === "retire" ? ["a"] : [];
+      await store.writing(touches(["card", sub, "a"]), Promise.resolve());
+    };
+    const visit = async (...subs: string[]) => {
+      t.s.aside(true);
+      for (const sub of subs) await write(sub);
+      t.s.aside(false);
+      await tick();
+    };
+    if (first === "rating") await visit("retire", "restore"); // followed since before it was rated
+    await t.rate("a");
+    await visit("retire");
+    const back = async () => (await write("restore"), tick());
+    if (first === "retire") await back();
+    await t.steps[0]!.undo!();
+    if (first === "rating") {
+      expect(t.ids()).toEqual(["b", "c"]);
+      await back();
+    }
+    expect(t.ids()!.toSorted()).toEqual(["a", "b", "c"]);
+  }
+});
+
+test("an Undo in the passage's wake never puts an exercise in twice, and a failed read asks again", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const all = [due("a"), due("b"), due("c")];
+  const rig: { retired: string[]; queue: ReviewEntry[] } = { retired: [], queue: all };
+  const t = await open(rig);
+  const write = async (sub: string) => (await store.writing(touches(["card", sub, "b"]), Promise.resolve()), tick());
+  await t.rate("a");
+  t.s.aside(true);
+  rig.retired = ["b"];
+  await write("retire");
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["c"]);
+  rig.retired = [];
+  let fail = true;
+  const held = Promise.withResolvers<void>();
+  t.route(async (args, canned) => {
+    if (args[0] !== "due") return canned();
+    if (fail) throw new Error("database is locked");
+    await held.promise;
+    return canned();
+  });
+  await write("restore");
+  expect(t.ids()).toEqual(["c"]);
+  fail = false;
+  t.s.aside(true);
+  t.s.aside(false);
+  await tick();
+  const undone = t.steps[0]!.undo!(); // ⌘Z while the queue is read
+  await undone;
+  held.resolve();
+  await tick();
+  expect(t.ids()!.filter((id) => id === "b").length).toBe(1);
+  expect(t.ids()![0]).toBe("a");
+});
+
+test("one the queue let go while it was retired stays when he brings it back and takes back a rating", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const rig = { queue: [due("a"), due("c")], retired: ["b"] };
+  const t = await open({ ...rig, queue: [due("a"), due("b"), due("c")] });
+  t.route(async (args, canned) => (args[0] === "due" ? rig.queue : args[0] === "card" && args[1] === "show" ? { ...card(args[2]!), ...(rig.retired.includes(args[2]!) && { state: "retired" }) } : canned()));
+  t.s.aside(true);
+  await store.writing(touches(["card", "retire", "b"]), Promise.resolve());
+  t.s.stillDue(await t.s.availableExercises(), true, true); // Ore came back to the front
+  expect(t.ids()).toEqual(["a", "c"]);
+  rig.queue = [due("a"), due("b"), due("c")];
+  rig.retired = [];
+  await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  await t.rate("a");
+  await t.steps.at(-1)!.undo!();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+});

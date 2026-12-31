@@ -6,6 +6,7 @@ import { newSession, rated, sfx, warm } from "./sfx";
 import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today, type Try } from "./ore";
 import type { ReviewSettings } from "../../../packages/cli/src/answers";
 import { Stale } from "./history";
+import { store } from "./store";
 import { errorText, type Forget, type Notify } from "./util";
 
 /** Core's words (`undoReview`) for a rating Undo that can never apply: gone from the log (a restore from the
@@ -300,6 +301,7 @@ export class ReviewSession<S> {
     // `session start`, not after it: this read waited a whole command for a write it doesn't use.
     // What to review may have asked already.
     const args = pickArgs(this.pick, this.source);
+    const opened = localDay();
     const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
     dropAhead();
     opening.catch(() => {});
@@ -336,6 +338,7 @@ export class ReviewSession<S> {
         if (asked > 0) q.unshift(...q.splice(asked, 1));
         // The first question can travel with the queue. Only its own head
         // can consume it, once, just like the following questions.
+        if (first) this.forecasts.set(first, { day: opened, history: first.history });
         this.ahead = first && first.id === q[0]?.id ? { id: first.id, card: Promise.resolve(first), armed: true } : null;
         this.setQueue(q);
       } catch (e) {
@@ -345,6 +348,7 @@ export class ReviewSession<S> {
       }
     })();
     this.mounted = true;
+    const unfollow = store.follow("retired", (keys) => this.retireHeard(keys));
     const doc = typeof document === "undefined" ? null : document;
     const seen = () => this.away(!!doc?.hidden);
     doc?.addEventListener("visibilitychange", seen);
@@ -352,6 +356,7 @@ export class ReviewSession<S> {
     return () => {
       live = false;
       this.mounted = false;
+      unfollow();
       doc?.removeEventListener("visibilitychange", seen);
     };
   }
@@ -422,9 +427,11 @@ export class ReviewSession<S> {
   }
   private dayTurned = () => !!this.before && localDay() !== this.beforeDay;
 
-  /** Midnight with an exercise open: the quick quiz's ring starts the new day at once, not at the next rating. */
+  /** Midnight with an exercise open: drop yesterday's preview and restart the quick quiz's ring. */
   dayChanged() {
-    if (this.dayTurned()) void this.run<Today>("today").then((t) => this.dayTurned() && this.newDay(t, Math.min(this.turnedMs, t.active_ms)), () => {});
+    if (!this.dayTurned()) return;
+    this.dropAhead();
+    void this.run<Today>("today").then((t) => this.dayTurned() && this.newDay(t, Math.min(this.turnedMs, t.active_ms)), () => {});
   }
 
   /** A setting changed while the session is open (paused on a source, Settings, then back): the goal it counts
@@ -449,23 +456,23 @@ export class ReviewSession<S> {
 
   /** Which exercises still belong in this session after another window or device changed the library, each with
    *  whether a miss elsewhere already used its retry. Read again when a rating or an Undo crossed it: the older
-   *  answer took away the exercise an Undo had just brought back. */
-  async availableExercises(): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
+   *  answer took away the exercise an Undo had just brought back. `and`: one no longer in the queue to ask about too. */
+  async availableExercises(and?: ReviewEntry): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
     for (;;) {
       if (this.busy) await this.idle();
       const at = this.writes;
-      const due = await this.available();
+      const due = await this.available(and);
       if (at === this.writes || !this.mounted) return due;
     }
   }
-  private async available(): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
+  private async available(and?: ReviewEntry): Promise<Map<string, Pick<ReviewEntry, "relearn">>> {
     const args = pickArgs(this.pick, this.source);
     const due = await this.run<ReviewEntry[]>("due", "--review", "--all", ...args);
     if (!this.practising) return new Map(due.map((e) => [e.id, e]));
 
     const future = await this.run<ReviewEntry[]>("due", "--review", ...args, "--early");
     const current = new Map([...future, ...due].map((e) => [e.id, e]));
-    return new Map(this.queue?.filter((e) => {
+    return new Map([...(this.queue ?? []), ...(and ? [and] : [])].filter((e) => {
       const fresh = current.get(e.id);
       // The schedule can see a practice retry as a future review if he already rated it today.
       // Keep it at the date its miss saved, and drop it if another rating moved that date.
@@ -504,9 +511,28 @@ export class ReviewSession<S> {
 
   // The exercise on screen: its card and its clock.
 
-  load = async (id: string) => {
-    const card = await this.run<CardFull>("card", "show", id, "--review");
+  // A restored answer can outlive the day its dates were computed for. Keep the original card (including
+  // its review count for the rated-elsewhere check) and refresh just the forecast, without taking focus.
+  private forecasts = new WeakMap<CardFull, { day: string; history: CardFull["history"] }>();
+  forecast(card: CardFull) {
+    const read = this.forecasts.get(card);
+    return read?.day === localDay() ? read.history : undefined;
+  }
+  async refreshForecast(card: CardFull) {
+    const day = localDay(), turn = this.turn;
+    if (this.forecasts.get(card)?.day === day || card.id !== this.queue?.[0]?.id) return;
+    const fresh = await this.load(card.id).catch(() => null);
+    if (!fresh || this.turn !== turn || localDay() !== day) return;
+    this.forecasts.set(card, { day, history: fresh.history });
+    this.changed();
+  }
+  // An edit and the original after Bad version also return a full exercise, with dates
+  // for the day the command started. Use those before asking for the same history again.
+  load = async (id: string, request?: () => Promise<CardFull>) => {
+    const day = localDay();
+    const card = await (request ? request() : this.run<CardFull>("card", "show", id, "--review"));
     if (card.id !== id) throw new Error("This exercise changed. Close Review and start again.");
+    if (card.history) this.forecasts.set(card, { day, history: card.history });
     return card;
   };
   dropAhead = () => void (this.ahead = null);
@@ -549,6 +575,74 @@ export class ReviewSession<S> {
   aside(on: boolean) {
     this.reading = on;
     this.pause();
+    if (!on) for (const id of this.crossed.splice(0)) this.recheck(id, true);
+    // The passage's editor can change the answer under a checked exercise. Ask that one
+    // afresh, keeping the session and Later order. An unrelated edit leaves the check intact.
+    if (!on) return;
+    return store.follow("exercises", (keys) => {
+      if (this.ahead && keys.includes(`exercises/${this.ahead.id}`)) this.dropAhead();
+      if (this.queue?.[0] && keys.includes(`exercises/${this.queue[0].id}`)) {
+        this.turn++;
+        this.changed();
+      }
+    });
+  }
+  /** Exercises retired or brought back from the passage under a pause, with where each stood in the queue. */
+  private aways = new Map<string, { entry: ReviewEntry; at: number; answered?: boolean }>();
+  /** Those to look at again once he is back in Review. */
+  private crossed: string[] = [];
+  private checks: Promise<unknown> = Promise.resolve();
+  private retireHeard(keys: readonly string[]) {
+    for (const key of keys) {
+      const id = key.startsWith("retired/") ? key.slice("retired/".length) : "";
+      const at = this.queue?.findIndex((e) => e.id === id) ?? -1;
+      if (this.reading && at >= 0) this.aways.set(id, { entry: this.queue![at]!, at });
+      // What this session retires and brings back itself is not in there: it moves its own queue. One he rated before
+      // he retired it in the passage is looked at too, so taking back that rating doesn't bring it back.
+      if (!this.aways.has(id) && !this.retired.has(id) && !(this.reading && this.undos.some((u) => u.card === id))) continue;
+      if (!this.reading) this.recheck(id);
+      else if (!this.crossed.includes(id)) this.crossed.push(id);
+    }
+  }
+  /** One retired from the passage leaves the session once he is back in it, and comes back in when that is undone.
+   *  One at a time, each once no write is out. `back`: he has just come back, so one missing from the queue went under
+   *  the pause (a retire reads the queue again: `settingsChanged`), never by a rating. */
+  private recheck(id: string, back = false) {
+    this.checks = this.checks.then(async () => {
+      if (!this.mounted) return;
+      const out = await this.outOfReview(id);
+      while (this.busy) await this.idle();
+      if (!this.mounted || !this.queue) return;
+      if (this.reading) return void (this.crossed.includes(id) || this.crossed.push(id));
+      if (out) {
+        this.retired.add(id);
+        if (this.end || !this.queue.some((e) => e.id === id)) return;
+        if (this.ahead?.id === id) this.dropAhead();
+        this.setQueue(this.queue.filter((e) => e.id !== id));
+      } else if (!this.queue.some((e) => e.id === id) && (back || this.retired.has(id))) {
+        const held = this.aways.get(id);
+        // Only one still due: not one answered elsewhere meanwhile, nor one whose check above could not be read.
+        if (!held || held.answered) return void this.retired.delete(id);
+        const due = await this.availableExercises(held.entry).catch(() => null);
+        while (this.busy) await this.idle();
+        if (!this.mounted) return;
+        // Not read, or in the passage again: once he is next back.
+        if (!due || this.reading) return void (this.crossed.includes(id) || this.crossed.push(id));
+        // An Undo meanwhile may have put it back already.
+        if (!due.has(id) || held.answered || this.queue.some((e) => e.id === id)) return;
+        const { entry, at } = held;
+        await this.hold(async () => {
+          if (this.end) await this.reopen(this.end);
+          this.retired.delete(id);
+          this.passed.delete(id);
+          this.dropAhead();
+          // Never over the one he is on.
+          this.setQueue((this.queue ?? []).toSpliced(Math.max(1, at), 0, entry));
+          // Nor lost again when he takes back a rating he gave without it.
+          this.undos = this.undos.map((u) => (u.queue.some((e) => e.id === id) ? u : { ...u, queue: u.queue.toSpliced(Math.max(1, at), 0, entry) }));
+        });
+      }
+    }).catch(() => {});
   }
   private hidden = false;
   private reading = false;
@@ -817,6 +911,8 @@ export class ReviewSession<S> {
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
     const on = this.screen.shown();
     const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
+    const away = this.aways.get(id);
+    if (away) away.answered = true;
     this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
@@ -892,6 +988,8 @@ export class ReviewSession<S> {
       }
       this.done = last.done;
       this.undos = this.undos.slice(0, -1);
+      const away = this.aways.get(last.card);
+      if (away) away.answered = this.undos.some((u) => u.card === last.card);
       if (last.answered) this.restore = { id: last.card, ...last.answered };
       this.setQueue(last.queue.filter((e) => !this.retired.has(e.id) && (e.id === last.card || !this.passed.has(e.id))));
     } catch (e) {

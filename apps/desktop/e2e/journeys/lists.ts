@@ -1826,3 +1826,20 @@ journey("sidebar: No skill pressed as Ore opens, before the sources are read, li
     await ore("archive", made.id).catch(() => {});
   }
 });
+
+journey("All sources: a bare icon shows even the first 2% read", async (page) => {
+  const sources = page.getByRole("button", { name: /^All sources/ });
+  await sources.click();
+  const row = page.locator(".list .row:not(.lesson):has(.thumb.none)").first();
+  const id = await row.evaluate((el) => {
+    localStorage.setItem(`ore.pos.${el.id.slice(4)}`, "0.02");
+    return el.id;
+  });
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.locator(".home").waitFor();
+  await sources.click();
+  const line = page.locator(`#${id} .thumb-line`);
+  await line.waitFor();
+  if (!await line.evaluate((el) => parseFloat(getComputedStyle(el, "::after").width) >= 1 && getComputedStyle(el.parentElement!).borderRadius === "0px"))
+    throw new Error("The icon clips the start of the reading line");
+});

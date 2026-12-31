@@ -92,3 +92,11 @@ describe("the iPhone's Bold Text", () => {
     }
   });
 });
+
+// At 320 pt the longest action is wider than half the space around a one-line title.
+test("Add gives Follow its full width at large text and lets the heading wrap between the buttons", () => {
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  const header = css.match(/\.add-link header \{([^}]+)\}/)?.[1] ?? "";
+  expect(header).toContain("minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)");
+  expect(header).toMatch(/column-gap: [1-9]\d*px/);
+});

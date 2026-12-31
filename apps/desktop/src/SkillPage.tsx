@@ -19,7 +19,7 @@ import { questionOpened, wantedQuestion } from "./skill/open-question";
 import { ShownCounts, ShownLine } from "./Shown";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
-import { questionText, useQuestionEdits, useQuestions } from "./Questions";
+import { useQuestionDraft, questionText, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName, SkillSaid } from "./Skills";
 import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
@@ -28,7 +28,7 @@ import { MINUTES, type Ten, type TenStep } from "./ten-minutes";
 import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
 import { SkillDesk } from "./skill/SkillDesk";
-import { citesOf, plain } from "./skill/Margin";
+import { citesOf, headingsOf, plain } from "./skill/Margin";
 import { questionActions, QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
@@ -93,7 +93,7 @@ export type Props = {
    *  parts from the bar's Contents. `bar` is
    *  the slot in the screen's top bar where Contents goes; `covered`, another screen or sheet is over the page
    *  (a source opened from Sources, Add): its sheet goes while it is, and is back with Back. */
-  phone?: { bar: HTMLElement | null; covered?: boolean };
+  phone?: { bar: HTMLElement | null; onCloseReading?: () => void; covered?: boolean };
 };
 
 
@@ -166,10 +166,11 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   /** `note`: opened by ⌘K on a match in the skill note, so it searches only there. */
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {
+    if (!onNote && find.note) setFind((f) => ({ ...f, open: false, note: false, query: "" }));
     if (!loaded || !findInNote) return;
     if (!onNote) return onSub("note");
     const query = findInNote;
-    return onceFound(() => noteCol.current?.querySelector<HTMLElement>(".skill-note"), query, () => {
+    return onceFound(() => noteCol.current, query, () => {
       setFind((f) => ({ open: true, query, focus: f.focus + 1, note: true }));
       onFound();
     });
@@ -179,9 +180,10 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
   const [question, setQuestion] = useState<string | null>(() => wantedQuestion(skill.id));
   useEffect(questionOpened, []);
-  const [asking, setAsking] = useState(false);
+  // Held here, not in the field: a sheet closed while one saves neither loses its words nor opens on a blank field next time.
+  const ask = useQuestionDraft();
   const [asked, setAsked] = useState({ query: "", open: false });
-  const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
+  const askSheet = (id: string | null, asks = false) => (setQuestion(id), (asks ? ask.begin() : ask.shut()), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
   const recalls = useRecalls(skill.id);
   const [since] = useState(() => Date.now());
   useLayoutEffect(() => {
@@ -190,17 +192,19 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     for (const q of qs.qs ?? []) if (q.status === "open") for (const x of q.matches) m.set(x.item, [...(m.get(x.item) ?? []), questionText(q)]);
     onMatches(m);
   }, [qs.qs, onMatches]);
+  // Only the note's own headings count, in the same order as Recall (F2183).
+  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
   const pinned = useRef(0);
   const [part, setPart] = useState(0);
   const spy = (el: HTMLElement) => {
     if (pinned.current && Date.now() - pinned.current < 400) return;
     pinned.current = 0;
-    const hs = [...el.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")];
+    const hs = headingsOf(el, noteParts_);
     const top = 86;
     let at = 0;
-    hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
+    hs.forEach((h, i) => { if (h && h.getBoundingClientRect().top <= top) at = i; });
     // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h && h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
     setPart(at);
   };
   useEffect(() => {
@@ -213,7 +217,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     };
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
-  }, [noteScroll, sub]);
+  }, [noteScroll, sub, noteParts_]);
   /** Where the overview was scrolled, for Back from the note or a try; each of those opens at its top. */
   const homeAt = useRef(0);
   useLayoutEffect(() => {
@@ -223,19 +227,17 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     if (!sub && homeAt.current > 0) return holdScroll(el, homeAt.current, restoring, "touchstart");
     el.scrollTop = 0;
   }, [sub]);
-  // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
-  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
   const lastOf = useMemo(() => latestRecalls(noteParts_, recalls ?? []), [noteParts_, recalls]);
-  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
-  const headings = () => pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)");
+  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: plain(p.heading) })), [noteParts_]);
+  const headings = () => noteCol.current && headingsOf(noteCol.current, noteParts_);
   /** Opens the note, then does this once its words are drawn (its editor is made over some frames). */
-  const openNote = (then: () => void) => {
+  const openNote = (then: () => void, target?: number) => {
     if (onNote) return then();
     going.current = true;
     onSub("note");
     const end = performance.now() + 3000;
     const wait = () => {
-      const drawn = editor.current && (noteParts_.length ? headings()?.length : true);
+      const drawn = editor.current && (target === undefined ? !noteParts_.length || headings()?.some(Boolean) : headings()?.[target]);
       if (!drawn && performance.now() < end) return void requestAnimationFrame(wait);
       then();
       going.current = false;
@@ -243,13 +245,16 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     requestAnimationFrame(wait);
   };
   const toPart = (i: number) => openNote(() => {
+    const h = headings()?.[i];
+    if (!h) return;
     pinned.current = Date.now();
     setPart(i);
-    headings()?.[i]?.scrollIntoView({ block: "start" });
-  });
+    h.scrollIntoView({ block: "start" });
+  }, i);
   const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
   const tenBtn = useRef<HTMLButtonElement>(null);
   const recall = useSkillRecall({
+    place: phone.covered ? "covered" : sheet ?? sub,
     skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol, home: onNote ? undefined : pageRef,
     toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill,
   });
@@ -287,7 +292,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     >
       {find.open && (
         <FindBar
-          roots={() => [find.note ? noteCol.current?.querySelector<HTMLElement>(".skill-note") : pageRef.current]}
+          roots={() => [find.note ? noteCol.current : pageRef.current]}
           scope={find.note ? "note" : "page"}
           within={pageRef.current}
           query={find.query}
@@ -299,7 +304,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             const note = find.note;
             setFind((f) => ({ ...f, open: false }));
             const page = pageRef.current;
-            const to = [note ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
+            const to = [note ? noteCol.current?.querySelector<HTMLElement>("[contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
             if (to) focusQuietly(to);
           }}
         />
@@ -366,7 +371,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             </PhoneSheet>
           )}
           {onTop === "sources" && (
-            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => { phone.onCloseReading?.(); setSheet(null); }} head={<>
               <h2>Reading</h2>
               <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
               <button className="phone-icon" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={18} aria-hidden="true" /></button>
@@ -380,11 +385,11 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             ) : <>
               <h2>Questions</h2>
               <HeadSearch label="Search questions" value={asked.query} onChange={(query) => setAsked((a) => ({ ...a, query }))} open={asked.open} setOpen={(open) => setAsked((a) => ({ ...a, open }))} onKeys={toFirstRow} />
-              <button className="phone-icon" aria-label="Ask a question" onClick={() => setAsking(true)}><Plus size={18} aria-hidden="true" /></button>
+              <button className="phone-icon" aria-label="Ask a question" onClick={ask.begin}><Plus size={18} aria-hidden="true" /></button>
             </>}>
               <QuestionsView
                 one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
-                open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={asking} onAsking={setAsking}
+                open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={!!ask.draft} onAsking={(on) => (on ? ask.begin() : ask.setDraft(null))} ask={ask}
                 onSource={fromQuestion}
                 onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}
               />
@@ -624,12 +629,8 @@ export function RecallMarks({ host, parts, onRecall, last }: { host: { current: 
         const o = box.getBoundingClientRect();
         // Each part is paired with the drawn heading of its name and level, in order: the editor draws headings the
         // parts don't count (a toggle's, one in a quote) and a heading folded away has no box to sit beside.
-        let k = 0;
-        const next = [...box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")].flatMap((h) => {
-          const depth = Number(h.tagName[1]);
-          const i = parts.findIndex((p, j) => j >= k && p.depth === depth && plain(p.heading) === plain(h.textContent ?? ""));
-          if (i < 0) return [];
-          k = i + 1;
+        const next = headingsOf(box, parts).flatMap((h, i) => {
+          if (!h) return [];
           const r = h.getBoundingClientRect();
           if (!parts[i]!.lines.length || !r.width || !r.height) return [];
           const words = document.createRange();

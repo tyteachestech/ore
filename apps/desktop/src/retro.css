@@ -443,6 +443,10 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .review-card .quiz-answer-line { padding-inline: 16px; }
 .answer-row .quiz-sure { background: var(--bg-raised); border-radius: 12px; }
 
-/* With no picture to lie on, how far he is is a plain line under the icon. */
-/* A bare icon has no edge to draw his place along: the words beside it say it. */
+/* With no picture the phone gives the time left in words. Mac source rows need the line
+   under the icon. Square corners keep even the first pixel of a 28px track in view. */
 .thumb-at:has(.thumb.none) .thumb-line { display: none; }
+:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) { border-radius: 0; }
+:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) .thumb-line { display: block; bottom: 1px; height: 2px; overflow: hidden; background: var(--track); }
+:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) .thumb-line::before { display: none; }
+:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) .thumb-line::after { min-width: 1px; background: var(--muted); }

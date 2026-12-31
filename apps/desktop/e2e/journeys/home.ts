@@ -609,3 +609,39 @@ journey("Home: in a narrow window today's path comes first and the sources go un
   const [list, path] = [(await page.locator(".home-jump").boundingBox())!, (await page.locator(".home-path").boundingBox())!];
   if (list.y < path.y + path.height || Math.abs(list.x - path.x) > 1) throw new Error(`path ${JSON.stringify(path)}, sources ${JSON.stringify(list)}`);
 });
+
+journey("Home: docked chat leaves the question, Start review and source titles in the visible pane", async (page) => {
+  await page.addInitScript('localStorage.setItem("ore.tutor.fit", "dock"); localStorage.setItem("ore.tutorwidth", "800")');
+  await page.reload();
+  await page.locator(".home-ask").waitFor();
+  await page.locator(".jump-title").first().waitFor();
+  await page.locator(".tutor-bubble").click();
+  await page.locator(".app.tutoring").waitFor();
+  for (const width of [1100, 720]) {
+    await page.setViewportSize({ width, height: 480 });
+    await page.locator(".app.collapsed.tutoring").waitFor();
+    await settled(page);
+    // The sidebar slides away first: Home is where it stays only after that.
+    await until(`docked chat leaves Home whole at ${width}`, () => page.locator(".home").evaluate((home) => {
+      const pane = home.getBoundingClientRect();
+      const radio = document.querySelector(".radio-orb")?.getBoundingClientRect();
+      if (radio && home.querySelector(".home-jump h2")!.getBoundingClientRect().left < radio.right) return false;
+      return [...home.querySelectorAll(".home-ask, .home-go, .jump-title")].every((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.left >= pane.left && box.right <= pane.right;
+      });
+    }));
+  }
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await page.locator(".sidebar:not([hidden])").waitFor();
+});
+
+journey("Home: the right edge of 2 minutes starts the short review", async (page) => {
+  await page.setViewportSize({ width: 940, height: 680 });
+  await page.locator(".home-ask").waitFor();
+  await page.getByRole("button", { name: "Choose skills" }).waitFor();
+  const short = page.getByRole("button", { name: "2 minutes", exact: true });
+  const box = (await short.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2);
+  await page.locator(".review-q").waitFor();
+});

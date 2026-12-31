@@ -1103,6 +1103,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** ⌘F: open with the bump that refocuses it; the query stays for the next ⌘F, as in Safari. `note`:
    *  opened by ⌘K on a match in the source note, so it searches only there. */
   const [find, setFind] = useState<{ open: boolean; focus: number; query: string; note?: boolean; near?: string }>({ open: false, focus: 0, query: "" });
+  const cancelNoteFind = useRef<() => void>(undefined);
   const [barsHidden, setBarsHidden] = useState(false);
   const lastTop = useRef(0);
   // When his finger last moved the text: never, at first. A 0 here made the first two seconds after a launch
@@ -1648,7 +1649,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       p.onShowSide("note", true);
       // An exercise made from the note: no words to find in it.
       if (!query) return;
-      return onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
+      cancelNoteFind.current = onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
+      return cancelNoteFind.current;
     }
   }, [ready, p.jumpTo]);
 
@@ -2244,6 +2246,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     lastClosed.current = closedBook;
     if (lastOpen.current === notesShown) return;
     lastOpen.current = notesShown;
+    // Both Back and the edge swipe leave the note. Its text can still be loading off screen.
+    if (PHONE && !notesShown) {
+      cancelNoteFind.current?.();
+      setFind((f) => f.note ? { open: false, focus: f.focus, query: "" } : f);
+    }
     // An arrow along the panel's tabs opened or left the note: the keys stay on the tabs, for the next arrow
     // (F1578). A click on a tab holds no keyboard ring, so the note still takes the caret.
     if (document.activeElement?.matches(`.side-tabs [role=tab][data-tab="${sideTab}"]:focus-visible`)) return;
@@ -2717,7 +2724,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       saved: (ann, was) => {
         if (!was || was.start !== ann.start || was.end !== ann.end) tick.saved();
         keptFromFeed(ann);
-        if (fresh.current === tmp) fresh.current = ann.id;
+        if (fresh.current === tmp) fresh.current = was ? null : ann.id; // one he had is not a selection to drop
         const r = ranges.current.get(tmp);
         // Grown or moved on another screen since this one drew it, it is where the library had it.
         const drawn = annOf(ann.id);
@@ -2947,8 +2954,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!popup) return;
     const id = popup.id;
     const only = keptOnly(id);
-    for (const field of FIELDS) unsavedNotes.delete(draftKey(id, field));
+    // Its last words are saved first, so an Undo brings them back with it.
+    if (undoable && !only) keepNote();
+    else for (const field of FIELDS) unsavedNotes.delete(draftKey(id, field));
     closePopup(false);
+    // Known to be going at once, so words he selects next wait for it (highlights.ts).
+    if (!undoable) {
+      await hl.remove(id, false);
+      return only ? letGo() : undefined;
+    }
     let rid: string;
     try {
       rid = await realId(id);
@@ -2956,15 +2970,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       return; // creating it failed; already cleaned up
     }
     // The one that kept a post goes quietly: an Undo would put a highlight on a post that is no longer kept.
-    await hl.remove(rid, undoable && !only);
+    await hl.remove(rid, !only);
     if (only) await letGo();
   }
 
   /** Removes a saved highlight from outside its popup (the Collected tab's menu); Undo brings it back. */
   async function removeSaved(id: string) {
     const only = keptOnly(id);
-    if (popup?.id === id) closePopup(false);
-    await hl.remove(id, !only);
+    if (popup?.id === id) {
+      if (!only) keepNote();
+      closePopup(false);
+    }
+    const rid = await realId(id).catch(() => null); // after the note, which waits for the same save
+    if (!rid || !annOf(rid)) return; // never saved, or gone meanwhile
+    await hl.remove(rid, !only);
     if (only) await letGo();
   }
 
@@ -3059,7 +3078,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const rid = await realId(id);
       const a = annsRef.current.find((x) => x.id === rid) ?? ann;
       if (!a) return;
-      if (untouched) {
+      if (untouched && !hl.existed(rid)) {
         hl.forget(rid);
         await annotate(rid, "--status", "deleted");
       }
@@ -4100,8 +4119,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const end = rects.at(-1);
     // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
     if (!first || !end || end.bottom > window.innerHeight) return;
+    // A message such as “Added” sits above the bar. Older toasts peek out above the newest.
+    let top = bar.getBoundingClientRect().top;
+    for (const toast of document.querySelectorAll(".toasts .toast")) top = Math.min(top, toast.getBoundingClientRect().top);
     const by = Math.min(
-      end.bottom + HANDLE - bar.getBoundingClientRect().top,
+      end.bottom + HANDLE - top,
       scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
       // A tall selection keeps its start on screen.
       first.top - scroller.getBoundingClientRect().top - HANDLE,
@@ -4269,7 +4291,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const closeFind = () => {
     setFind((f) => ({ ...f, open: false }));
-    scrollRef.current?.focus({ preventScroll: true });
+    (PHONE && notesShown ? sideBody : scrollRef).current?.focus({ preventScroll: true });
   };
 
   const copyLink = (item: Item) =>
@@ -4671,6 +4693,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
     : undefined;
 
+  const phoneNoteFind = PHONE && find.note;
+  const findBar = find.open && !closedBook && (
+    <FindBar
+      // Text read in order: the source and, when it is open, the note. Collected has its own filter, and the
+      // Original tab is a picture of the page (D219).
+      roots={() => [...(find.note ? [] : [pageRef.current]), notesShown ? sideBody.current : null]}
+      scope={find.note ? "note" : notesShown ? "source and note" : "source"}
+      within={readerRef.current}
+      query={find.query}
+      near={find.near}
+      onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
+      focus={find.focus}
+      onClose={closeFind}
+      onJump={() => {
+        if (words) following.current = false;
+        dropEarlyLink();
+        // A search result's own words, not a Find he typed here.
+        if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
+        findMarked.current = true;
+      }}
+    />
+  );
+
   return (
     <div className={`reader${closedBook ? " quizzing" : ""}${PHONE && panelShown ? " noting" : ""}${barsHidden && !find.open ? " bars-hidden" : ""}`} ref={readerRef}>
       {/* On the phone the page slid away is out of reach of VoiceOver and Tab, as a pushed screen's is. */}
@@ -4750,27 +4795,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           </button>
         </Hint>
       )}
-      {find.open && !closedBook && (
-        <FindBar
-          // Text read in order: the source and, when it is open, the note. Collected has its own filter, and the
-          // Original tab is a picture of the page (D219).
-          roots={() => [...(find.note ? [] : [pageRef.current]), notesShown ? readerRef.current?.querySelector<HTMLElement>(".mynotes-text") : null]}
-          scope={find.note ? "note" : notesShown ? "source and note" : "source"}
-          within={readerRef.current}
-          query={find.query}
-          near={find.near}
-          onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
-          focus={find.focus}
-          onClose={closeFind}
-          onJump={() => {
-            if (words) following.current = false;
-            dropEarlyLink();
-            // A search result's own words, not a Find he typed here.
-            if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
-            findMarked.current = true;
-          }}
-        />
-      )}
+      {!phoneNoteFind && findBar}
       {barShown && (
         <div ref={touchBar} className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
@@ -4939,7 +4964,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           </TableCtx.Provider>
           {!doc.body.trim() && (
             <p className="doc-empty">
-              {doc.owed?.length ? (doc.owed_error ? `Couldn’t get the transcript: ${doc.owed_error} Reimport tries again.` : filling ? <FillingLine filling={filling} /> : doc.type === "youtube" ? "The transcript comes in when Ore is open on your Mac. Watch it above meanwhile." : PHONE && doc.fills_here === false ? "The transcript comes in when Ore is open on your Mac. This iPhone can’t hear speech." : "This episode’s transcript is on its way: its audio is downloaded, then heard.") : video ? "This video has no transcript, so there’s no text to highlight. Watch it above and write what you took from it in the source note." : `No text was saved for this source.${doc.url ? " Open the original from ⋯ to read it." : " Archive it from ⋯ and add the text again."}`}
+              {doc.owed?.length ? (doc.owed_error
+                ? `Couldn’t get the transcript: ${doc.owed_error}${!doc.reimport ? "" : PHONE ? " On your Mac, choose ⋯ → Reimport." : " Reimport tries again."}`
+                : filling ? <FillingLine filling={filling} /> : doc.type === "youtube" ? "The transcript comes in when Ore is open on your Mac. Watch it above meanwhile." : PHONE && doc.fills_here === false ? "The transcript comes in when Ore is open on your Mac. This iPhone can’t hear speech." : "This episode’s transcript is on its way: its audio is downloaded, then heard.") : video ? "This video has no transcript, so there’s no text to highlight. Watch it above and write what you took from it in the source note." : `No text was saved for this source.${doc.url ? " Open the original from ⋯ to read it." : " Archive it from ⋯ and add the text again."}`}
             </p>
           )}
           {PHONE && ready && canFinish && !closedBook && (
@@ -5047,9 +5074,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                         if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
                       }}
                       onKeyDown={(e) => {
+                        // The input method owns this key, including WebKit's final Return after compositionend.
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
                         if (numbered(e.nativeEvent)) e.preventDefault();
-                        else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && bulletOnSpace(e.currentTarget)) e.preventDefault();
-                        else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && breakList(e.currentTarget)) e.preventDefault();
+                        else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && bulletOnSpace(e.currentTarget)) e.preventDefault();
+                        else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && breakList(e.currentTarget)) e.preventDefault();
                       }}
                       placeholder={PLACEHOLDER[field === "keep" && selected && hasMark(selected, "card") ? "card" : field]}
                     />
@@ -5172,7 +5201,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           original={!!pdf || !!deck}
           tool={questionsShown && !PHONE && <SearchButton label="Filter collected" button={sideFilterButton} pressed={sideFilterShown} onClick={() => (sideFilterShown ? (setSideFilter(""), setSideFiltering(false)) : setSideFiltering(true))} />}
           bar={
-            questionsShown && !PHONE && sideFilterShown && (
+            phoneNoteFind && notesShown ? findBar : questionsShown && !PHONE && sideFilterShown && (
               <SearchField
                 className="side-filter"
                 label="Filter collected"
@@ -5196,7 +5225,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </Suspense>
           ) : originalShown && deck ? (
             <Suspense fallback={null}>
-              <Slides file={deck} slide={page} />
+              <Slides file={deck} slide={page} canOpen={!PHONE || !!doc.url} />
             </Suspense>
           ) : notesShown || (PHONE && !questionsShown) ? (
             <SourceNoteBody

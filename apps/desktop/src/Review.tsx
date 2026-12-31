@@ -86,14 +86,14 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   straight?: boolean;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
-  /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
+  /** Paused while he reads a passage, its keys off. On the phone the inert screen shows through a swipe back. */
   paused?: boolean;
   /** Under the palette or the shortcuts sheet (controls-08): its keys are theirs until they close. */
   under?: boolean;
   /** Set to what Esc does without the end screen, for a palette action to leave Review first. */
   leave?: MutableRefObject<(() => Promise<void>) | null>;
   skills: Skill[];
-  onOpenSource: (item: string, at?: string) => void;
+  onOpenSource: (item: string, at: string | undefined, exercise: string) => void;
   /** Ends the session and opens that skill's Dig. */
   onDig?: (skill: string) => void;
   onClose: (again?: KeepGoing) => void;
@@ -280,6 +280,9 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   // Midnight with an exercise open: the quick quiz's ring starts the new day at once, not at the next rating.
   const day = useDay();
   useEffect(() => s.dayChanged(), [day]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (card) void s.refreshForecast(card);
+  }, [card, day, s, s.turn]);
 
   // A setting changed while the session is open: its goal and the day's new-exercise limit follow the saved ones.
   const changes = useLibraryChanges();
@@ -356,10 +359,11 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       (c) => {
         if (!live) return;
         setCard(c);
-        const draft = drafts.open(c);
+        const lastRating = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts)));
+        const draft = drafts.open(c, cueSource(c), lastRating);
         const checked = checkedKept.get(c.id);
         // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
-        const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
+        const ratedSince = lastRating > (checkedKept.at(c.id) ?? 0);
         const reopened = !shownThisRun.has(c.id);
         shownThisRun.add(c.id);
         if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince) {
@@ -369,6 +373,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
         if (checked) checkedKept.delete(c.id);
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
+        setCued(draft?.cue?.level ?? 0);
         // A second try he left is still his one second try when the exercise comes back.
         if (draft?.firstTry) {
           setTried(true);
@@ -542,6 +547,11 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   );
   /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
   const hints = card ? cueLevels(cueSource(card)) : 0;
+  const hint = () => {
+    if (!card || cued >= hints) return;
+    drafts.hint(card, cueSource(card), cued + 1);
+    setCued(cued + 1);
+  };
   const earlier = card && phase === "answer" && !tried && !answer.trim() ? drafts.answers(card).earlier : undefined;
   const earlierLine = card && earlier && (
     <div className="review-draft">
@@ -550,7 +560,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
         const asked = askedOf(card);
         const { active, at } = drafts.answers(card);
         const before = { ...active, text: "", conf, asked, earlier };
-        const restored = { text: earlier.text, conf: earlier.conf, asked };
+        const restored = { text: earlier.text, conf: earlier.conf, asked, cue: active?.cue };
         const showingAnswer = () => {
           const current = now.current;
           return root.current && current.phase === "answer" && current.card?.id === card.id && askedOf(current.card) === asked;
@@ -586,7 +596,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
-      <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
+      <button className="quiz-ghost" onClick={hint}>
         {cued ? "More" : "Hint"}
       </button>
     </Hint>
@@ -630,7 +640,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       // Consume the second click of the same press, even when it reached us late.
       if ((click?.detail ?? 0) > 1 || Date.now() - guardAt.current < GUARD_MS) return click?.preventDefault();
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
+    const after = momentFor(s.forecast(card), rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
@@ -684,7 +694,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       dropAhead();
       try {
         await ore("variant", "reject", id, variant);
-        const original = await ore<CardFull>("card", "show", id);
+        const original = await loadCard(id, () => ore<CardFull>("card", "show", id));
         reset();
         setCard(original);
         s.clock();
@@ -722,7 +732,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
     ];
     if (!changed.length) return;
     dropAhead();
-    const saved = await ore<CardFull>("card", "set", c.id, ...changed, ...(ai !== undefined ? [opt("ai", JSON.stringify(ai))] : []), ...variantOpt(c));
+    const saved = await loadCard(c.id, () => ore<CardFull>("card", "set", c.id, ...changed, ...(ai !== undefined ? [opt("ai", JSON.stringify(ai))] : []), ...variantOpt(c)));
     const s = now.current;
     setCard((cur) => (cur?.id === c.id ? saved : cur));
     // New key points: the AI's grade was for the old ones, so it goes (and one still on its way). A point
@@ -866,7 +876,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       if (is(e, "hint") && hints > 0) {
         e.preventDefault();
         // A held ⌘' gives one hint, never both at once.
-        if (!e.repeat && cued < hints) setCued(cued + 1);
+        if (!e.repeat) hint();
       } else if (is(e, "no-idea")) {
         e.preventDefault();
         void check(!tried, tried);
@@ -922,7 +932,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
   const rateRow = phase === "checked" && card && entry && !end && (
     <>
-      <RateLine key={card.id} next={card.history?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
+      <RateLine key={card.id} next={s.forecast(card)?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
         {(place) => RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
             <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, !e.detail, e)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
@@ -995,7 +1005,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
     // A full-window sheet: Tab and ⇧Tab stay on the card, never in the hidden app behind it. Let go while a
     // layer sits over it (⌘K, ⌘/) or it is paused on a source, so that layer owns focus and Esc.
     <Trap off={paused || under}>
-    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
+    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused && !PHONE} data-gives-back="" data-done={done} data-steps={done + left}>
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
@@ -1276,7 +1286,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
                       </span>
                       <button
                         // The session stays open: leaving the source picks it up again on this card.
-                        onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at)}
+                        onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at, card.id)}
                       >
                         Open in source <ArrowSquareOut size={12} aria-hidden="true" />
                       </button>

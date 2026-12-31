@@ -1,5 +1,5 @@
 import { Rss, BookOpenText, FilePdf, FileText, FileX, Globe, GraduationCap, Headphones, Image as ImageIcon, LinkSimple, NotePencil, Paperclip, PlayCircle, Plus, TextAlignLeft, Stack, YoutubeLogo, type Icon } from "./icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Grow } from "./Grow";
 import { feedProof, type FoundFeed } from "./Feed";
 import { FEED_REFUSAL, feedAddress } from "../../../packages/core/src/feed-link";
@@ -12,7 +12,7 @@ import { peekLine, usePeek } from "./link-peek";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
 import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, linkedFile, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
 import { SkillChips, SkillPicker } from "./Skills";
-import { count, useFocusWhileMounted, type Notify } from "./util";
+import { count, singleFlight, useFocusWhileMounted, type Notify } from "./util";
 import { Working } from "./Working";
 
 /** A site's front page: what it holds is its feed, not one page to read. */
@@ -40,23 +40,22 @@ function useCourse(url: string | null): { title: string; lessons: unknown[] } | 
 }
 
 /** The feed behind a link he pasted (a blog, a Substack, a YouTube channel), so the box can offer Follow. */
-function useFeedOf(url: string | null): FoundFeed | null {
+export function useFeedOf(url: string | null) {
   const [found, setFound] = useState<{ from: string; feed: FoundFeed | null } | null>(null);
+  // Go on the phone can ask before the preview answers. Share that lookup for this URL only.
+  const find = useMemo(() => singleFlight(() => url ? ore<FoundFeed>("feed", "find", url).catch(() => null) : Promise.resolve(null)), [url]);
   useEffect(() => {
     if (!url) return;
     let live = true;
     const t = setTimeout(() => {
-      ore<FoundFeed>("feed", "find", url).then(
-        (feed) => live && setFound({ from: url, feed }),
-        () => live && setFound({ from: url, feed: null }),
-      );
+      find().then((feed) => live && setFound({ from: url, feed }));
     }, 400);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [url]);
-  return url && found?.from === url ? found.feed : null;
+  }, [url, find]);
+  return { feed: url && found?.from === url ? found.feed : undefined, find };
 }
 
 /** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in, the whole reason on hover. */
@@ -179,7 +178,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   leaving.current = value.trim() && !busy && !went.current ? { value, pasted, picked, files } : undefined;
   const list = withHtml(entries(value, files), pasted);
   const one = list.length === 1 && list[0]!.kind === "link" && (following || !isCourseLink(list[0]!.url)) ? list[0]!.url : null;
-  const feed = useFeedOf(busy || (one && linkedFile(one)) ? null : one);
+  const { feed } = useFeedOf(busy || (one && linkedFile(one)) ? null : one);
   const peek = usePeek(busy || following ? null : one);
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
   const isFeed = !!feed && feed.url === one;

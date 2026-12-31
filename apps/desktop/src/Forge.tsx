@@ -160,7 +160,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string, /**
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
  *  here on (left out: the same plan). With its way back. */
-export const writeUse = (t: Try, text: string, mine: boolean, next?: string, color?: string) => {
+export const writeUse = (t: Try, text: string, mine: boolean, next?: string, color?: string, showFirst = () => true) => {
   /** When it was saved: redone, it is the same use, and what he said about it finds it. */
   let at = "";
   return {
@@ -169,7 +169,9 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string, col
     const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]), ...(at ? [opt("at", at)] : [])).catch(stale);
     if (at && text) askMole(t.id); // redone: Undo took the mole's line with the use
     at = (mine ? saved.done_at : saved.uses?.at(-1)?.ts) ?? "";
-    if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit", color);
+    if (firstUse(saved)) {
+      if (showFirst()) showTryMoment(t, "first", color);
+    } else if (mine) showTryMoment(t, "habit", color);
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
   },
   undo: async () => {
@@ -276,9 +278,9 @@ export function useTries(skill: string, notify: Notify, openId?: string, color?:
       }));
     },
     /** He used it: how it went, and whether it is his now or stays in the works, with the plan he takes from it. */
-    did: async (t: Try, text: string, mine: boolean, next?: string) => {
+    did: async (t: Try, text: string, mine: boolean, next?: string, show?: Change["show"]) => {
       const use = writeUse(t, text, mine, next, color);
-      const ok = await step(use.msg, use.run, use.undo, mine ? "info" : "quiet");
+      const ok = await save({ message: use.msg, kind: mine ? "info" : "quiet", show, write: on => on ? use.run() : use.undo() });
       if (ok && text) askMole(t.id, () => void reload());
       return ok;
     },
@@ -420,6 +422,12 @@ export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boole
  *  moved, and the button was no longer under the finger, so the tap saved nothing. */
 export const keepField = (e: { preventDefault: () => void }) => e.preventDefault();
 
+/** What he wrote last time, both when deciding if he used it again and when reflecting (D465). */
+export function lastTime(t: Try) {
+  const last = t.uses?.findLast(u => u.reflection?.trim())?.reflection;
+  return last && <p className="try-last"><small>Last time</small> {last}</p>;
+}
+
 /** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
  *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
  *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
@@ -487,8 +495,6 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
     return () => void (out.current = null);
   });
   if (saved !== null) return <Told t={t} plan={saved} onward={onward} onClose={onClose} onEscape={onEscape} />;
-  // A thing done once can end here too, and what he wrote last time is in front of him (D465).
-  const last = t.uses?.findLast((u) => u.reflection)?.reflection;
   const keys = (enter: () => void) => (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     keepKeysIn(e); // ⌘Z still reaches the app history
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -502,7 +508,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
   };
   return (
     <div className="try-did">
-      {last && <p className="try-last"><small>Last time</small> {last}</p>}
+      {lastTime(t)}
       <label>
         <span>What happened</span>
         <Grow ref={field} className="field" value={v} placeholder="What you did, and why it went that way"

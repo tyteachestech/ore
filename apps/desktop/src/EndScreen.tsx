@@ -204,7 +204,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   return (
     <div className="review-end" role="status" ref={setHost} data-missed={missedOpen || undefined}>
       <header className="end-day" data-closed={closed && !calm ? "" : undefined}>
-        {goal && <Ring value={part(t)} from={end.turned ? 0 : part(b)} met={t.met} size={56} label={`${minutes(t.active_ms, goalMs)} of ${t.goal_minutes} minutes today`} />}
+        {goal && <Ring value={part(t)} from={end.turned ? 0 : part(b)} met={t.met} size={56} label={null} />}
         <h2>
           <span aria-hidden="true"><Letters text={shown} />{unit}</span>
           <span className="sr-only">{minutesText(t.active_ms, goalMs)}{unit}</span>

@@ -65,6 +65,42 @@ for (const exit of ["Home", "Done", "Home while saving"]) {
   }));
 }
 
+test("a refused Finish leaves the previous Redo usable", () => panel(async ({ click, history, reply, slot }) => {
+  let redone = false;
+  const point = { message: "Added Key point", undo: async () => {}, redo: async () => { redone = true; } };
+  history.push(point);
+  await act(async () => {
+    slot.dispatchEvent(new window.KeyboardEvent("keydown", { key: "z", code: "KeyZ", metaKey: true, bubbles: true, cancelable: true }));
+  });
+  const redo = () => slot.querySelector<HTMLButtonElement>(".toast-undo");
+  expect(redo()?.textContent).toBe("Redo");
+  const save = Promise.withResolvers<void>();
+  reply.set("status", () => save.promise);
+  await click("Just mark done");
+  expect(history.undoName).toContain("Finished");
+  expect(history.canRedo).toBe(false);
+  expect(redo()).toBeNull();
+  await act(async () => save.reject(new Error("disk full")));
+  expect(history.redoName).toBe(point.message);
+  expect(redo()?.textContent).toBe("Redo");
+  await act(async () => redo()!.click());
+  expect(redone).toBe(true);
+}));
+
+test("Finish announces success only after the status write succeeds", () => panel(async ({ click, reply, slot }) => {
+  const live = () => slot.querySelector('.toasts[aria-live="polite"] .sr-only')?.textContent;
+  const save = Promise.withResolvers<void>();
+  reply.set("status", () => save.promise);
+  await click("Just mark done");
+  expect(live()).toBe("");
+  await act(async () => save.reject(new Error("disk full")));
+  expect(slot.querySelector('[role="alert"]')?.textContent).toContain("disk full");
+  expect(live()).toBe("");
+  reply.delete("status");
+  await click("Just mark done");
+  expect(live()).toBe("Finished “Tides”");
+}));
+
 test("an undone or failed Finish leaves nothing to draft on exit", () => panel(async ({ click, calls, reply, leave, history }) => {
   reply.set("status", () => { throw new Error("offline"); });
   await click("Just mark done");

@@ -1296,13 +1296,15 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
   await open();
   await tap(page, page.locator(".popup").getByRole("button", { name: "Remove highlight" }));
   await sure.waitFor();
+  // A line typed since the note was last saved goes and comes back with it.
+  await field.fill("Worth keeping: asked before it goes.\nAnd its last line.");
   await tap(page, sure);
   await page.locator(".popup").waitFor({ state: "detached" });
   if (await page.locator(".toast").filter({ hasText: "removed" }).count()) throw new Error("a removal that worked raised a toast on the iPhone");
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Undone" }).waitFor();
   await open();
-  await until("the highlight is back with its note", async () => (await field.inputValue().catch(() => "")) === "Worth keeping: asked before it goes.");
+  await until("the highlight is back with its note", async () => (await field.inputValue().catch(() => "")) === "Worth keeping: asked before it goes.\nAnd its last line.");
 }, "phone");
 
 journey("phone: over selected words the format bar's Turn into, link field and colours stay open, above the keyboard, and each applies (F1370, F1371)", async (page) => {

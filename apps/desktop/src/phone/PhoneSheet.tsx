@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "../icons";
 import { letDown, sheetLayer } from "./sheet";
 import { Trap } from "../Trap";
@@ -29,15 +29,19 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
   };
   const done = useRef({ shut, onLarge, large });
   done.current = { shut, onLarge, large };
-  // Focus in, the page behind out of reach; back to the opener when it closes.
+  // By the layout effect a child's autoFocus may already have taken the keys.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useLayoutEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     const root = document.getElementById("root");
     if (root) root.inert = true;
-    box.current?.focus({ preventScroll: true });
+    if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
+    return () => { if (root) root.inert = false; };
+  }, []);
+  useEffect(() => {
+    const panel = box.current;
     return () => {
-      if (root) root.inert = false;
-      // Back to what opened it. A screen it led to (a source, Add) mounts after this and takes the focus from here.
+      // Only once the panel is gone (StrictMode replays effects), unless a screen it led to took focus.
+      if (panel?.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
       if (opener?.isConnected) opener.focus({ preventScroll: true });
       // WebKit can still count the page as inert in the same moment, and the focus stays on the sheet as it goes:
       // once more a frame later, unless a screen it led to took it (F2291).
@@ -45,7 +49,7 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
         if (opener.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus({ preventScroll: true });
       });
     };
-  }, []);
+  }, [opener]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && (e.preventDefault(), done.current.shut());
     window.addEventListener("keydown", key);

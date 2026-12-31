@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
-import { existsSync, chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, chmodSync, mkdtempSync, readFileSync, renameSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -1085,6 +1085,24 @@ describe("AI adapter", () => {
 
   const inputOf = (call: number) => JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").split("\n")[call]!)[1] as string;
   const noteDraft = (question: string) => ({ annotation: null, from_notes: true, prequestion: null, kind: "prompt", content_type: "concept", question, answer: "Agents choose steps; workflows follow fixed paths.", rubric: ["Agent chooses", "Workflow fixed"], topics: [] });
+
+  test("a note stays to draft when one of the source's exercises can't be read, and the retry makes its exercise", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
+    const id = item.meta.id;
+    await setNotes(lib, id, "Workflows are trains, agents are drivers.");
+    const had = writeNewCard(lib, { kind: "card", item: id, skills: [], topics: [], content_type: "fact", question: "What do agents direct?", answer: "Their own tool use.", rubric: [] });
+    // Finder's copy is here, and iCloud still has the original.
+    const waiting = join(lib.root, "cards", `.${had.meta.id}.md.icloud`);
+    copyFileSync(had.path, had.path.replace(/\.md$/, " 2.md"));
+    renameSync(had.path, waiting);
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [noteDraft("Explain it with trains.")])]); // one answer: refused before any AI is spent
+    await expect(enrichItem(lib, id)).rejects.toThrow();
+    const left = findItem(lib, id).meta;
+    expect([left.notes_drafted, left.enriched_at]).toEqual([undefined, undefined]);
+    renameSync(waiting, had.path);
+    expect((await enrichItem(lib, id)).cards.map((c) => c.from)).toEqual(["notes"]);
+  });
 
   test("enrich drafts from changed My notes (from: notes), records notes_drafted, and allows a pair per highlight", async () => {
     const lib = await tempLibrary();

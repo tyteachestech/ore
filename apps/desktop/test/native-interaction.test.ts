@@ -15,6 +15,9 @@ for (const [mode, name] of [
   ["row", "Reduce Motion settles the swipe at lift with one haptic per threshold crossing"],
   ["overlap", "a new swipe keeps control during spring back without losing a committed action"],
   ["search-results", "iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return"],
+  ["reading-search", "iPhone Reading searches the skill after titles, handles stale and failed reads and opens at the passage"],
+  ["search-back", "iPhone Search folds in recent order and restores expanded places on Back"],
+  ["note-find", "iPhone note Find stays in the active pane, returns focus and clears on leaving"],
   ["tab", "Mac sheets recover a lost ⌥Tab at the first or last reachable control"],
 ] as const) test(name, async () => {
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/native-interaction.tsx"), mode], { env: { ...process.env, VITE_PHONE: mode === "tab" ? "0" : "1" }, stdout: "pipe", stderr: "pipe" });

@@ -379,6 +379,12 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
     // Esc in the try's box ends it too, not only the box.
     const how = page.getByRole("textbox", { name: "What happened" });
     await strip.getByRole("button", { name: "Skip to Your try" }).click();
+    // Begun and left for the recall, it is still a step of this run, with his words in it.
+    await how.fill("Counted to three first");
+    await strip.getByRole("button", { name: "Back to Recall a part" }).click();
+    await strip.getByRole("button", { name: "Skip to Your try" }).click();
+    if ((await how.inputValue()) !== "Counted to three first") throw new Error("his words about the try were lost on the way back to it");
+    await how.fill("");
     await how.click();
     await page.keyboard.press("Escape");
     await page.locator(".skill-note").waitFor();
@@ -754,4 +760,19 @@ journey("skill page: an answer goes in a part, never in a kept Dig; Reading's ke
     await page.keyboard.press("Meta+Enter");
     await page.locator(".desk-earned button", { hasText: "In your note, under Last" }).waitFor();
   });
+});
+
+journey("skill overview: showing Recall leaves the next row of headings still", async (page) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => {
+    const text = ["Intro", "Spaced retrieval practice", "Evidence", "Examples"].map((h) => `## ${h}\n\nA short answer.`).join("\n\n");
+    (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = { notes: (note: object) => ({ ...note, text }) };
+  });
+  await LEARNING(page).click();
+  const part = page.getByRole("button", { name: "Recall Spaced retrieval practice" });
+  await part.scrollIntoViewIfNeeded();
+  const top = () => page.locator(".sh-part").nth(2).evaluate((el) => el.getBoundingClientRect().top - el.closest(".sh-page")!.getBoundingClientRect().top);
+  const before = await top();
+  await part.hover();
+  if ((await top()) !== before) throw new Error("Showing Recall moved the next heading");
 });

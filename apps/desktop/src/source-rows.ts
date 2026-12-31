@@ -1,7 +1,10 @@
 import { change, type Change } from "./change";
 import { sendPlaces, takePlaces } from "./places";
 import { sourceKeys, sourcesOf, store as windowStore, type Store } from "./store";
-import type { Item, SourceList, ore } from "./ore";
+import { landing, opt, oreWith, searchFieldsOf, type Item, type SearchHit, type Skill, type SourceList, type ore } from "./ore";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ranked } from "./match";
+import { useLite } from "./Lite";
 import { errorText, type Notify } from "./util";
 
 /** Replace just the requested rows, including moves between the live and Archive lists. */
@@ -220,3 +223,76 @@ export function sourceLists(io: Lists) {
 }
 
 const editable = (i: Item) => JSON.stringify([i.title, i.author, i.status, i.skills, i.priority, i.pinned_at, i.archived_at, i.course]);
+
+/** The Mac's lists and Reading on the phone: metadata first, then passages in the remaining sources (D203). */
+export function useSourceSearch(tabRows: Item[], skills: Skill[], q: string, sourcesReady: boolean, /** A source is open over the list: what he changes there can change what matches, so the text is searched again on the way back. */ covered = false) {
+  const pasted = useRef<string | null>(null);
+  /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
+   *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
+   *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
+  const [hits, setHits] = useState<{ q: string; snip: Map<string, string>; at: Map<string, string | undefined>; error?: string }>({ q: "", snip: new Map(), at: new Map() });
+  const fieldsOf = useMemo(() => searchFieldsOf(tabRows, skills), [tabRows, skills]);
+  const byTitle = useMemo(() => (q ? ranked(tabRows, q, fieldsOf) : tabRows), [tabRows, q, fieldsOf]);
+  const titled = useMemo(() => new Set(byTitle), [byTitle]);
+  /** The rows a match in the text can add, in the list's order (one per line, `--within`): the first ones get their line. */
+  const rest = useMemo(() => (q ? tabRows.flatMap((r) => (titled.has(r) ? [] : [r.id])).join("\n") : ""), [q, tabRows, titled]);
+  /** Rows past those, shown without their line, ask for it as they near the screen. */
+  const asked = useRef(new Set<string>());
+  const wanted = useRef(new Set<string>());
+  const flushWanted = useRef(0);
+  useEffect(() => {
+    if (!q || !sourcesReady || covered) return;
+    const paste = pasted.current === q;
+    pasted.current = null;
+    let live = true;
+    const t = setTimeout(() => {
+      oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
+        (r) => {
+          const snip = new Map<string, string>();
+          const at = new Map<string, string | undefined>();
+          for (const h of r) if (h.item) (snip.set(h.item, h.snippet ?? ""), at.set(h.item, landing(h, q)));
+          if (!live) return;
+          asked.current = new Set();
+          setHits({ q, snip, at });
+        },
+        (e) => live && setHits({ q, snip: new Map(), at: new Map(), error: errorText(e) }),
+      );
+    }, paste ? 0 : 120);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, rest, sourcesReady, covered]);
+  const wantSnippet = useCallback(
+    (id: string) => {
+      if (asked.current.has(id)) return;
+      asked.current.add(id);
+      wanted.current.add(id);
+      clearTimeout(flushWanted.current);
+      flushWanted.current = window.setTimeout(() => {
+        const ids = [...wanted.current];
+        wanted.current = new Set();
+        const at = hits.q;
+        oreWith<SearchHit[]>(ids.join("\n"), "search", opt("query", at), "--sources", "--within").then(
+          (r) => setHits((h) => (h.q !== at ? h : { ...h, snip: new Map([...h.snip, ...r.flatMap((x) => (x.item && x.snippet ? [[x.item, x.snippet] as const] : []))]) })),
+          () => {}, // the row keeps no line, as before it asked
+        );
+      }, 50);
+    },
+    [hits.q],
+  );
+  const byText = useMemo(
+    () => (q && hits.q === q ? tabRows.filter((r) => hits.snip.has(r.id) && !titled.has(r)) : []),
+    [tabRows, titled, hits, q],
+  );
+  return { byTitle, byText, titled, hits, wantSnippet, pasted };
+}
+
+/** A row found in its text but shown without its line: asks for it once the row nears the screen. */
+export function WantsLine({ id, want }: { id: string; want: (id: string) => void }) {
+  const lite = useLite();
+  useEffect(() => {
+    if (!lite) want(id);
+  }, [lite, id, want]);
+  return null;
+}

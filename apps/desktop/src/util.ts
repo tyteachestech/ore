@@ -17,7 +17,8 @@ import { localDay } from "../../../packages/core/src/ids";
  *  and a quiet one takes it away (what failed has since been saved). */
 /** `made`: an `info` whose result he can't see where he is (a source added, an exercise made from a cell): the
  *  iPhone, which keeps a change that worked quiet (D398), still says it. */
-export type Notify = (message: string, kind?: "info" | "made" | "error" | "progress" | "quiet", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
+/** `pending`: like quiet, but VoiceOver waits for the step's `hold(write)` to succeed. */
+export type Notify = (message: string, kind?: "info" | "made" | "error" | "progress" | "quiet" | "pending", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
 /** What `notify` returns: call it to take the step off the history; `undo()` takes the step back as ⌘Z would
  *  (a screen's own Undo button), so it can be redone and a failure is reported the same way. `hold(write)`: the
  *  step went on the history before its own write landed (so a ⌘Z meanwhile takes back this step, not the one before
@@ -101,7 +102,9 @@ if (typeof window !== "undefined") {
   // The shell quits once every page has answered (`quit_ready`, main.rs), so a write is never cut off mid-way.
   if ("__TAURI_INTERNALS__" in window) void listen("quitting", () => void flushKept().then(() => invoke("quit_ready"))).catch(() => {});
 }
-export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
+/** `join`: both windows changed one row since `was`. It makes one of the two; without it, the newer stands whole. */
+export type Join<V> = (own: Stamped<V>, other: Stamped<V>, was?: Stamped<V>) => V;
+export function kept<V>(key: string, retentionMs = DRAFT_MS, join?: Join<V>): Kept<V> {
   const fresh = (e: Stamped<V>) => Date.now() - e.at <= retentionMs;
   const read = (): Map<string, Stamped<V>> | null => {
     let raw: string | null;
@@ -154,6 +157,11 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
     const at = mine.size ? gone() : {};
     for (const [id, base] of mine) {
       const own = m.get(id), other = now.get(id);
+      if (join && own && other && JSON.stringify(other) !== JSON.stringify(base)) {
+        now.set(id, { v: join(own, other, base), at: Math.max(own.at, other.at) });
+        mine.set(id, other); // still to be stored, over what the other window has
+        continue;
+      }
       const since = !other && !!own && own.at > (at[id] ?? Infinity);
       if (!since && JSON.stringify(other) !== JSON.stringify(base) && (!other || !own || other.at >= own.at)) {
         mine.delete(id);
@@ -427,11 +435,11 @@ export const focusPicked = (e: FocusEvent<HTMLElement>) => {
  *  reload never lands over an edit he makes right after. */
 let clock = 0;
 const made = new WeakMap<object, number>();
-const screens = new Map<() => void, number>();
+const screens = new Map<(step?: object) => void, number>();
 export const stepMade = (step: object) => void made.set(step, ++clock);
 export const stepLanded = (step: object) => {
   const at = made.get(step) ?? 0;
-  for (const [wake, since] of screens) if (since > at) wake();
+  for (const [wake, since] of screens) if (since > at) wake(step);
 };
 /** A write he starts now that lands later (a highlight, its type or note): call it at his action, before any wait,
  *  and pass it the write; screens opened from that moment read again once it lands, as after a step. */
@@ -484,14 +492,15 @@ export function useDay(): string {
   return day;
 }
 
-/** Changes when a step made before this screen opened lands: a dependency of the effect that loads its data. */
-export function useLibraryChanges(): number {
+/** Changes when a step made before this screen opened lands. "steps" leaves out general refreshes,
+ *  including the screen's own writes, when it already shows those and receives reloads separately. */
+export function useLibraryChanges(which: "all" | "steps" = "all"): number {
   const [n, setN] = useState(0);
   useEffect(() => {
-    const wake = () => setN((x) => x + 1);
+    const wake = (step?: object) => { if (step || which === "all") setN((x) => x + 1); };
     screens.set(wake, ++clock);
     return () => void screens.delete(wake);
-  }, []);
+  }, [which]);
   return n;
 }
 

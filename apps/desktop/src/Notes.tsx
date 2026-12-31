@@ -35,7 +35,9 @@ type MyNotes = {
   flush: () => Promise<boolean>;
   /** `ore notes --append` under `heading`, or before the first one with none given (`at`: the note's part of that place, from 0, D441); resolves
    *  false when it failed (already reported). */
-  append: (text: string, heading?: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`): resolves true only when this put it there, so a line he already had stays. */ stepless?: boolean) => Promise<boolean>;
+  append: (text: string, heading?: string, at?: number,
+    /** Part of a larger change, whose own step takes it back (`strike`): resolves true only when this put it there. */
+    stepless?: boolean, written?: (on: boolean) => void) => Promise<boolean>;
   /** Takes one whole line back out, if it still stands as it was written; nothing if he has changed it since. */
   strike: (line: string) => Promise<void>;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
@@ -211,7 +213,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   );
 
   const append = useCallback(
-    async (t: string, heading?: string, at?: number, stepless = false) => {
+    async (t: string, heading?: string, at?: number, stepless = false, written?: (on: boolean) => void) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
       const mine = saved.current;
@@ -228,7 +230,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
         const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
-        if (before === undefined) return (await add(), true);
+        if (before === undefined) return (await add(), written?.(true), true);
         // His typing before it is a step of its own, under this one: so it goes on first, and stays (it is saved)
         // if the append then fails.
         checkpoint(key, before);
@@ -237,7 +239,11 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         return await change(notify, {
           message: heading ? `Added “${heading}” to the note` : "Added to the note",
           kind: "quiet",
-          write: async (on) => (after === undefined ? void (after = (await add()).text) : put(key, on ? after : before, on ? before : after)()),
+          write: async (on) => {
+            if (after === undefined) after = (await add()).text;
+            else await put(key, on ? after : before, on ? before : after)();
+            written?.(on);
+          },
         });
       } catch (e) {
         notify(errorText(e), "error");

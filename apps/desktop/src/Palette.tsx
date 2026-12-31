@@ -9,14 +9,14 @@ import { SkillIcon } from "./IconPicker";
 import { SkillChips, SkillSaid } from "./Skills";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
-import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
+import { courseThumb, landing, lessonsOf, nextLesson, ore, oreWith, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
 import { Formulas } from "./ExerciseText";
 import { aiMath } from "./math-md";
 import { cellsOnLine, FORMULA } from "./text";
 import { Thumb } from "./Thumb";
 import { stampBefore } from "./transcript";
 import { kindLabel, kindOf } from "./filters";
-import { useLate, Working } from "./Working";
+import { Spinner, useLate, Working } from "./Working";
 import { useSwipeDown } from "./phone/sheet";
 import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
@@ -33,7 +33,9 @@ type Props = {
   items: Item[];
   /** The sources are not in yet (just launched): a title he typed can't be matched, so Enter must not fall to Ask (F993). */
   loading?: boolean;
-  /** Titles and the passage search can fail independently. */
+  /** The phone reads skills separately from titles and the passage search. */
+  loadingSkills?: boolean;
+  skillError?: string | null;
   sourceError?: string | null;
   retrySources: () => Promise<void>;
   skills: Skill[];
@@ -50,12 +52,12 @@ type Props = {
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];
   /** A skill made from the palette (New skill, New collection). */
-  onCreated: (s: Skill) => void;
+  /** `here`: Search was still up when it was made, so its page opens. Cancelled meanwhile, he is somewhere else by now. */
+  onCreated: (s: Skill, here: boolean) => void;
   /** New skill… on the Mac: the sidebar's own name field opens at its top, so the palette guesses no
    *  collection for it. Left out on the phone, which names the skill here. */
   onNewSkill?: () => void;
-  /** A collection found by its name: go to it in the sidebar, or open its name there to rename (the Mac; a
-   *  collection has no page of its own, so the sidebar is where it is). */
+  /** Reveal or rename the collection heading in the sidebar or the phone’s Skills list. */
   onCollection?: (collection: string, rename: boolean) => void;
   onClose: () => void;
   /** The search a row was picked from: this one opens on it again, for Back from the source (the phone). */
@@ -277,7 +279,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
   const [q, setQ] = useState(left?.current?.q ?? "");
   const pasted = useRef<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
@@ -286,7 +288,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const skillById = useMemo(() => new Map(skills.map((s) => [s.id, s])), [skills]);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
-  const touchedAt = useMemo(() => new Map(items.map((i) => [i.id, touched(i)])), [items]);
+  const recentIds = useMemo(() => PHONE ? byRecent.map((i) => i.id).join("\n") : null, [byRecent]);
   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
   // Rank the library once per query. Moving through the results, showing a preview or receiving
@@ -331,7 +333,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [searchAttempt, setSearchAttempt] = useState(0);
-  const searchError = !page && [sourceError, error].filter(Boolean).join(" ");
+  const listError = [sourceError, query && skillError && `Couldn’t load skills. ${skillError}`].filter(Boolean).join(" ");
+  const searchError = !page && [listError, error].filter(Boolean).join(" ");
   const [busy, setBusy] = useState(false);
   /** ⌘ held: the first nine rows show ⌘1–⌘9 and that key runs the row (Raycast). Set only by a ⌘ press
    *  after the palette opened, so the ⌘ still held from ⌘K does not flash the numbers. */
@@ -374,12 +377,19 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
-      // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
-      // theirs could be all of them and "In the text" came up empty.
-      ore<SearchHit[]>("search", opt("query", query), ...(PHONE ? ["--limit", "500"] : ["--fold"]), ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
+      // Exclude the titles already listed before limiting sources. On the phone the order is
+      // last touched first (no bm25), including when more than 500 sources match.
+      oreWith<SearchHit[]>(recentIds, "search", opt("query", query), "--fold",
+        ...(PHONE ? ["--limit", "500"] : []),
+        ...(recentIds ? ["--within"] : []),
+        ...(titled.current.length ? [opt("without", titled.current.join(","))] : []),
+      ).then(
         (rows) => {
           if (!live) return;
-          setMatches(toHits(rows));
+          const found = toHits(rows);
+          setMatches(found);
+          // Back from a result restores the places he had opened.
+          for (const h of found) if (h.item && unfolded.has(h.item) && (h.matches ?? 0) > 1) void fold([h], true);
           setError(null);
         },
         (e) => {
@@ -394,13 +404,14 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       live = false;
       clearTimeout(t);
     };
-  }, [q, page, searchAttempt]);
+  }, [q, page, searchAttempt, recentIds]);
 
   const retry = async () => {
     inputRef.current?.focus();
     setRetrying(true);
     try {
-      await rereadLocal();
+      // A list retry requests its own refresh and waits for skills too.
+      await rereadLocal({ lists: !listError });
       // The field stays editable while the phone checks for downloads.
       // A new query already has its own read and must keep its results.
       if (error && inputRef.current?.value === q) {
@@ -411,7 +422,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           setSearchAttempt(n => n + 1);
         }
       }
-      if (sourceError) await retrySources();
+      if (listError) await retrySources();
     } catch (e) {
       if (inputRef.current?.value === q) setError(errorText(e));
     } finally {
@@ -442,14 +453,22 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     inputRef.current?.focus();
   };
 
+  const up = useRef(true);
+  useEffect(() => {
+    up.current = true; // again after React's dev remount
+    return () => void (up.current = false);
+  }, []);
   const create = async (name: string) => {
     if (!page || page.kind === "source" || !name || busy) return;
     setBusy(true);
     try {
       const made = await ore<Skill>("skills", "add", opt("name", name), opt("collection", page.kind === "skill" ? page.collection : ""));
-      onClose();
-      await leave?.();
-      onCreated(made);
+      const here = up.current;
+      if (here) {
+        onClose();
+        await leave?.();
+      }
+      onCreated(made, here);
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -481,31 +500,42 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     };
   };
 
-  // The Mac's search answers with each source's best match and how many it has (a book's own highlights hid every
-  // other source, F1294); the phone's holds them all. The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
-  const inText = bySource(textHits(PHONE ? [...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")) : hits, listed, query));
+  const inText = bySource(textHits(hits, listed, query));
   const placesOf = (l: Hit[]) => l[0]!.matches ?? l.length;
-  const fold = async (l: Hit[]) => {
+  /** The sources whose other matches are being read, by the words asked: a second press meanwhile folds them, and asks nothing. */
+  const reading = useRef(new Map<string, Set<string>>());
+  const [, setReading] = useState(0);
+  const isReading = (id: string) => !!reading.current.get(q)?.has(id);
+  const fold = async (l: Hit[], restore = false) => {
     const id = l[0]!.item!;
-    if (unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
-    if (l.length < placesOf(l)) {
-      try {
-        const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
-        if (inputRef.current?.value !== q) return;
-        // Null: he changed the words and back meanwhile, so a new search is on its way.
-        setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
-        setError(null);
-      } catch (e) {
-        if (inputRef.current?.value === q) setError(`Couldn’t search the text: ${errorText(e)}`);
-        return;
-      }
+    const close = () => setUnfolded((u) => new Set([...u].filter((x) => x !== id)));
+    if (!restore) {
+      if (unfolded.has(id)) return close();
+      setUnfolded((u) => new Set([...u, id]));
     }
-    setUnfolded((u) => new Set([...u, id]));
+    if (l.length >= placesOf(l) || isReading(id)) return;
+    const out = reading.current.get(q) ?? new Set<string>();
+    reading.current.set(q, out.add(id));
+    setReading((n) => n + 1);
+    try {
+      const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
+      if (inputRef.current?.value !== q) return;
+      // Null: he changed the words and back meanwhile, so a new search is on its way.
+      setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
+      setError(null);
+    } catch (e) {
+      if (inputRef.current?.value !== q) return;
+      close();
+      setError(`Couldn’t search the text: ${errorText(e)}`);
+    } finally {
+      out.delete(id);
+      setReading((n) => n + 1);
+    }
   };
   // The first match he opened comes into view: under the list's last row nothing seemed to happen.
   useEffect(() => {
     if (!PHONE && unfolded.size) sheet.current?.querySelector('[cmdk-item][data-selected="true"] + [cmdk-item]:has(.under)')?.scrollIntoView({ block: "nearest" });
-  }, [unfolded]);
+  }, [unfolded, matches]);
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
@@ -604,8 +634,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       ], query ? undefined : 0.9),
       byTitle,
       ...(query ? [group("Actions", commands.map(commandRow))] : PHONE ? [] : TASKS.map((task) => group(task, commands.filter((a) => taskOf(a.id) === task).map(commandRow)))),
-      // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
-      group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
+      // An archived-only group has no heading on the phone. Keep its name for creation checks above.
+      group("Collections", query && onCollection ? collections.flatMap((c): Row[] => PHONE && !skills.some((s) => s.collection === c && !s.archived) ? [] : [
         { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" /><Name>{c}</Name></>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <Name>Rename collection “{c}”…</Name>, run: () => onCollection(c, true) },
       ]) : []),
@@ -625,6 +655,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                 <button
                   className={`palette-more${open ? " open" : ""}`}
                   aria-expanded={open}
+                  aria-busy={(open && isReading(h!.item!)) || undefined}
                   aria-label={`${placesOf(l)} matches${open ? "" : ", show all"}`}
                   // The Mac's caret stays in the field, so the arrows and his next word still go to it.
                   onMouseDown={(e) => !PHONE && e.preventDefault()}
@@ -634,7 +665,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                   }}
                 >
                   {placesOf(l)}
-                  <CaretRight size={12} aria-hidden="true" />
+                  {open && isReading(h!.item!) ? <Spinner /> : <CaretRight size={12} aria-hidden="true" />}
                 </button>
               ),
             },
@@ -684,6 +715,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     </button>
   );
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);
+  // Recent doesn't search skills. With no rows yet, keep the sources wait until titles arrive.
+  const waitingSkills = !page && !!query && loadingSkills && (!loading || quick.length > 0);
 
   useEffect(() => {
     const up = (e: KeyboardEvent) => e.key === "Meta" && setNumbers(false);
@@ -799,7 +832,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         </div>
         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
           {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F2292). */}
-          {!searchError && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+          {!searchError && !waitingSkills && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => {
             const rows = g.rows.map((r) => {
               const i = numbers ? quick.indexOf(r) : -1;
@@ -818,7 +851,11 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             );
           })}
         </Command.List>
-        {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
+        {PHONE && (searchError || waitingSkills) && (
+          <div className={searchError ? "phone-error" : "phone-empty"}>
+            {searchError ? <><p role="alert">{searchError}</p>{retryButton}</> : <Working label="Loading skills…" />}
+          </div>
+        )}
         {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={skillById} hit={hits.find((h) => h.key === selected)} query={query} />}
         <div className="panel-foot">
           {page && error && <span className="err">{error}</span>}
