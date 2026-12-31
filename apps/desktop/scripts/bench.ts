@@ -14,6 +14,7 @@
 //   the Mac build, and the iPhone build's steps in WebKit at 390×844 with touch. --budgets <file> fails a step over its
 //   budget (the most he should wait) instead of a baseline; docs/guides/test-libraries.md. --over <file>: the steps
 //   over budget are written there, and a pass that finds the file fails only a step that is in it too (CI's two passes).
+//   --part mac or --part phone: one device's steps and budgets; CI runs the two side by side.
 import { newMutedPage } from "../e2e/test-page";
 import { chromium, devices, webkit, type Page } from "playwright";
 import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -38,6 +39,11 @@ const CHECK = arg("--check");
 const BUDGETS = arg("--budgets");
 const OVER = arg("--over");
 const STRESS = process.argv.includes("--stress");
+const PART = arg("--part");
+if (process.argv.includes("--part") && !(STRESS && (PART === "mac" || PART === "phone"))) throw new Error("--part takes mac or phone, with --stress");
+const MAC_PART = PART !== "phone", PHONE_PART = STRESS && PART !== "mac";
+/** Every step and budget is in exactly one part, so the two leave none out. */
+const inPart = (name: string) => (name.startsWith("iPhone: ") ? PHONE_PART : MAC_PART);
 const PORT = 1460, BRIDGE = 1461, PHONE = 1462;
 const ORE = join(APP, "../../packages/cli/src/ore.ts");
 
@@ -51,21 +57,21 @@ if (!existsSync(join(lib, "skills.yaml"))) {
 }
 await $`bun ${ORE} reindex`.env({ ...process.env, ORE_LIBRARY: lib }).quiet();
 if (!process.argv.includes("--no-build")) {
-  await $`bunx vite build`.cwd(APP).quiet();
-  if (STRESS) await $`bunx vite build`.cwd(APP).env({ ...process.env, ORE_PHONE: "1" }).quiet();
+  if (MAC_PART) await $`bunx vite build`.cwd(APP).quiet();
+  if (PHONE_PART) await $`bunx vite build`.cwd(APP).env({ ...process.env, ORE_PHONE: "1" }).quiet();
 }
 
 // --compiled: the CLI as the release app carries it (scripts/bundle-cli.ts), instead of from source as `bun link` runs it.
 const compiled = process.argv.includes("--compiled") ? join(tmpdir(), "ore-bench-cli") : undefined;
 if (compiled) await compileCli(compiled);
 const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, PORT: String(BRIDGE), ...(compiled && { ORE_BRIDGE_BIN: compiled }) }, stdout: "ignore", stderr: "inherit" });
-const vite = Bun.spawn(["bunx", "vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: APP, stdout: "ignore", stderr: "ignore" });
+const vite = MAC_PART ? Bun.spawn(["bunx", "vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: APP, stdout: "ignore", stderr: "ignore" }) : undefined;
 const url = `http://localhost:${PORT}/`;
 // The iPhone build, on the library as the phone mounts its iCloud folder (through the shell's library commands).
-const phoneVite = STRESS ? Bun.spawn(["bunx", "vite", "preview", "--port", String(PHONE), "--strictPort"], { cwd: APP, env: { ...process.env, ORE_PHONE: "1" }, stdout: "ignore", stderr: "ignore" }) : undefined;
-const shell = STRESS ? serveShell(() => lib) : undefined;
+const phoneVite = PHONE_PART ? Bun.spawn(["bunx", "vite", "preview", "--port", String(PHONE), "--strictPort"], { cwd: APP, env: { ...process.env, ORE_PHONE: "1" }, stdout: "ignore", stderr: "ignore" }) : undefined;
+const shell = PHONE_PART ? serveShell(() => lib) : undefined;
 const phoneUrl = `http://localhost:${PHONE}/`;
-for (const u of STRESS ? [url, phoneUrl] : [url]) for (let i = 0; i < 100 && !(await fetch(u).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
+for (const u of [...(MAC_PART ? [url] : []), ...(PHONE_PART ? [phoneUrl] : [])]) for (let i = 0; i < 100 && !(await fetch(u).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
 
 // In the page: every ore call's args and time, and long tasks, so a step can wait until all is quiet.
 const PROBE = `
@@ -415,10 +421,11 @@ phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
 }]);
 phoneSteps.push(["iPhone: the 1.5 MB book drawn whole", async (page) => measure(page, () => page.waitForFunction(() => !!document.querySelector(".phone-reader .slab") && !document.querySelector(".phone-reader .slab:not([data-full])"), undefined, { timeout: 120_000 }))]);
 
-const all = [...steps, ...(STRESS ? [...stressSteps, ...phoneSteps] : [])];
+const macSteps = MAC_PART ? [...steps, ...(STRESS ? stressSteps : [])] : [];
+const all = [...macSteps, ...(PHONE_PART ? phoneSteps : [])];
 if (ONLY && !all.some(([n]) => n.includes(ONLY))) {
   bridge.kill();
-  vite.kill();
+  vite?.kill();
   phoneVite?.kill();
   throw new Error(`no step matches --only ${ONLY}: ${all.map(([n]) => n).join(", ")}`);
 }
@@ -464,17 +471,19 @@ let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 let safari: Awaited<ReturnType<typeof webkit.launch>> | undefined;
 try {
   browser = await chromium.launch();
-  if (STRESS && (!ONLY || phoneSteps.some(([n]) => n.includes(ONLY)))) safari = await webkit.launch();
+  if (PHONE_PART && (!ONLY || phoneSteps.some(([n]) => n.includes(ONLY)))) safari = await webkit.launch();
   for (let r = 0; r < ROUNDS; r++) {
     runner.push(...(await runnerMs(browser)));
-    const page = await newMutedPage(browser, { viewport: { width: 1280, height: 800 } });
-    page.setDefaultTimeout(30000);
-    await page.addInitScript(`window.__ORE_BRIDGE = ${BRIDGE}`);
-    await page.addInitScript({ path: join(MOCK, "tauri.js") });
-    await page.addInitScript(PROBE);
-    if (process.env.STUB) await page.addInitScript("window.__STUB = 1");
-    if (!ONLY || all.slice(0, steps.length + (STRESS ? stressSteps.length : 0)).some(([n]) => n.includes(ONLY))) await run(page, STRESS ? [...steps, ...stressSteps] : steps);
-    await page.close();
+    if (ONLY ? macSteps.some(([n]) => n.includes(ONLY)) : macSteps.length) {
+      const page = await newMutedPage(browser, { viewport: { width: 1280, height: 800 } });
+      page.setDefaultTimeout(30000);
+      await page.addInitScript(`window.__ORE_BRIDGE = ${BRIDGE}`);
+      await page.addInitScript({ path: join(MOCK, "tauri.js") });
+      await page.addInitScript(PROBE);
+      if (process.env.STUB) await page.addInitScript("window.__STUB = 1");
+      await run(page, macSteps);
+      await page.close();
+    }
     if (safari) {
       const phone = await newMutedPage(safari, { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
       // A minute: what hangs longer than that is a step that failed, said with what was on screen.
@@ -492,7 +501,7 @@ try {
   await browser?.close();
   await safari?.close();
   bridge.kill();
-  vite.kill();
+  vite?.kill();
   phoneVite?.kill();
   shell?.stop(true);
   if (bigNote) copyFileSync(kept, bigNote);
@@ -551,6 +560,7 @@ if (BUDGETS) {
   const lines: string[] = [];
   const over: string[] = [];
   for (const [name, b] of Object.entries(budgets)) {
+    if (!inPart(name)) continue;
     const rs = runs.get(name);
     if (!rs) {
       if (failed.includes(name) && b.open && !b.now) lines.push(`… ${name}: failed, known (${b.open})`);

@@ -34,7 +34,7 @@ how fast they felt.
 
 ## The stress bench
 
-`bun run bench --stress` seeds the stress library once (about 4 minutes, kept in `$TMPDIR/ore-stress`; delete it to
+`bun run bench --stress` seeds the stress library once (about 20 seconds, kept in `$TMPDIR/ore-stress`; delete it to
 reseed) and times the same steps as the bench plus the ones only size shows, on the Mac build in Chromium and the
 iPhone build in WebKit at 390×844 with touch. Each step has a budget in `apps/desktop/scripts/bench-stress-budgets.json`:
 the most he should wait, in ms (per key for typing), not a baseline. A step over its budget fails the run; a runner

@@ -37,7 +37,7 @@ function fixture() {
   const ci = {
     master: "identical", // how master compares with the candidate, in GitHub's words
     test: result(["test", "test (another day)", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)]),
-    bench: result(["bench", "stress"]),
+    bench: result(["bench", "stress (mac)", "stress (phone)"]),
     cloud: result(["image"]),
     missing: "",
   };

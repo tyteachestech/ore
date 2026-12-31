@@ -6,9 +6,10 @@ import { addMess } from "./mess.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  TYLER_SKILLS, addHighlight, addSkill, createItem, initLibrary, recordReview, setSkillLook, updateItemMeta, writeNewCard,
-  type Intent, type ItemType,
+  TYLER_SKILLS, addHighlight, addSkill, createItem, initLibrary, setSkillLook, updateItemMeta, writeNewCard,
+  type Card, type Intent, type ItemType,
 } from "../../../../packages/core/src/index.ts";
+import { recordMany } from "./seed-reviews.ts";
 
 const root = process.argv[2]!;
 await initLibrary(root, TYLER_SKILLS); // a new library has none; the mock library is filed under Tyler's nine
@@ -171,7 +172,7 @@ if (SCALE > 1) {
 }
 
 // Cards on finished and started sources; reviews replayed in time order over the months since.
-const reviews: { at: number; card: string; rating: 1 | 2 | 3 | 4 }[] = [];
+const reviews: { at: number; card: Card; rating: 1 | 2 | 3 | 4 }[] = [];
 for (const m of made.filter((x) => x.status !== "inbox" && x.skills.length)) {
   for (let c = 0; c < 1 + Math.floor(rnd() * 3); c++) {
     const card = writeNewCard(lib, {
@@ -181,13 +182,13 @@ for (const m of made.filter((x) => x.status !== "inbox" && x.skills.length)) {
     });
     let t = m.captured - 1;
     while (t > 1 && rnd() < 0.85) {
-      reviews.push({ at: t - rnd(), card: card.meta.id, rating: pick([3, 3, 3, 4, 2, 1]) as 1 | 2 | 3 | 4 });
+      reviews.push({ at: t - rnd(), card, rating: pick([3, 3, 3, 4, 2, 1]) as 1 | 2 | 3 | 4 });
       t -= 2 + Math.floor(rnd() * 25);
     }
   }
 }
 reviews.sort((a, b) => b.at - a.at);
-for (const r of reviews) await recordReview(lib, r.card, { rating: r.rating, confidence: 2, now: new Date(now - r.at * DAY) });
+recordMany(lib, reviews.map((r) => ({ card: r.card, rating: r.rating, now: new Date(now - r.at * DAY) })));
 
 addMess(root);
 const count = (s: string) => made.filter((m) => m.status === s).length;

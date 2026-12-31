@@ -53,7 +53,14 @@ jobs:
   # bench run is red, before the PR's checks and again just before it merges, so a slowdown stops the merges that
   # start after its run ends (a PR merged while it still runs can land on top). Reopen if a slowdown it would have
   # caught on the PR takes longer to fix on master than the minutes it saves.
+  # The Mac's and the iPhone's steps on a machine each: one machine ran both, and all 32 steps again whenever one was over
+  # budget, so it was the last thing the Mac waited for before installing a merge (8.5 min on 2026-12-31, `test` 4).
   stress:
+    name: stress (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [mac, phone]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -69,9 +76,9 @@ jobs:
       # A step fails only when it is over its budget on both passes (--over), each pass judged by its faster round:
       # the second pass used to fail whatever was slow in it, so a busy runner failed a different step each time.
       - run: |
-          bun run bench --stress --compiled --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json --over "$RUNNER_TEMP/over.json" || {
+          bun run bench --stress --part ${{ matrix.part }} --compiled --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json --over "$RUNNER_TEMP/over.json" || {
             status=$?
             if [ "$status" -ne 75 ]; then exit "$status"; fi
             echo "::warning::over budget on the first pass; running it again"
-            bun run bench --stress --compiled --no-build --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json --over "$RUNNER_TEMP/over.json"
+            bun run bench --stress --part ${{ matrix.part }} --compiled --no-build --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json --over "$RUNNER_TEMP/over.json"
           }
