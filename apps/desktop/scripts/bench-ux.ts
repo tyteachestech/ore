@@ -287,7 +287,7 @@ if (import.meta.main) {
       const report = uxReport(results, firstLaunch, { firstGates: !!values.phone });
       if (report.firstLaunch?.over) console.log(`First launch of this build ${Math.round(report.firstLaunch.ms)} ms, over the ${report.firstLaunch.limit} ms limit: reported, not a failure (macOS checks a new app on its first open, F1334).`);
       console.log(JSON.stringify(report, null, 2));
-      if (report.missed.length) process.exitCode = 1;
+      if (report.missed.length) process.exitCode = 75; // slow, not broken: as bench.ts, and auto-update.ts tells them apart
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -41,7 +41,7 @@ function fixture() {
     cloud: result(["image"]),
     missing: "",
   };
-  const local = { fail: "", rewritten: false, running: false, busy: false, checks: [] as string[], swaps: 0, pull: () => {} };
+  const local = { fail: "", rewritten: false, running: false, busy: false, alone: false, checks: [] as string[], swaps: 0, pull: () => {} };
   const run: Run = (cmd, opts = {}) => {
     if (cmd[0] === "git") {
       const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
@@ -90,13 +90,14 @@ function fixture() {
       return "";
     }
     if (cmd[0] === "bun" && cmd[1] === "apps/desktop/scripts/mac-load.ts") {
+      local.alone = cmd.includes("--alone");
       if (local.busy) throw new Error("The Mac is busy: wait for the testers to finish.");
       return "";
     }
     if (cmd[0] === "bun") {
       const { cwd, env: build } = opts;
       expect(cwd).not.toBe(repo);
-      expect(cwd).toStartWith(join(work, "run-"));
+      expect(cwd).toStartWith(work);
       expect(readFileSync(join(cwd!, "version"), "utf8")).toBe("new");
       expect(build?.ORE_CLOUD_URL).toBe("http://127.0.0.1:9");
       expect(build?.ORE_SYNC_HOME).toStartWith(build!.HOME!);
@@ -182,31 +183,51 @@ test("a signed helper must work in the staged app before it can replace the curr
   const { sha, go, local } = fixture();
   await go("promote", sha);
   await go("rollback", sha);
-  expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
+  expect(local.checks).toEqual(["run release:check", "staged helper"]);
 });
 
 // F3251
-test("the build and its speed check run in the installer's own folder, cleared of a killed run and removed after", async () => {
+test("the build and its checks run in the installer's own folder, cleared of a killed run and removed after", async () => {
   const { sha, go, work } = fixture();
   mkdirSync(join(work, "run-killed/source"), { recursive: true });
   await go("promote", sha, "--check"); // every build step checks that it starts in a run's folder in `work`
   expect(readdirSync(work)).toEqual([]);
 });
 
-test("a WebKit smoke failure or a missed native timing leaves the working app alone", async () => {
+test("a WebKit smoke failure leaves the working app alone", async () => {
   const { sha, local, go, read } = fixture();
   local.fail = "run release:check";
   await expect(go("promote", sha)).rejects.toThrow("failed run release:check");
+  expect(read()).toBe("old");
+});
+
+test("app:speed times the installed build, on its own CLI, and changes nothing; it won't guess a build it didn't install", async () => {
+  const { sha, local, go, read, state, work } = fixture();
+  await expect(go("speed")).rejects.toThrow("didn't install the current build");
+  await go("promote", sha);
+  expect(local.checks).not.toContain("run bench:ux --rounds 5");
+  expect(local.alone).toBe(false); // only a timing needs the Mac to itself
+  await go("speed");
+  expect(local.checks.at(-1)).toBe("run bench:ux --rounds 5");
+  expect(local.alone).toBe(true);
   local.fail = "run bench:ux --rounds 5";
-  await expect(go("promote", sha)).rejects.toThrow("failed run bench:ux");
+  await expect(go("speed")).rejects.toThrow("failed run bench:ux");
+  expect(read()).toContain("new");
+  expect([readdirSync(state), readdirSync(work)]).toEqual([[sha], []]);
+  // He can go back while it is being timed.
+  local.fail = "";
+  let back: Promise<void> | undefined;
+  local.pull = () => { back = go("rollback", sha); };
+  await go("speed");
+  await back;
   expect(read()).toBe("old");
 });
 
 // F1719
-test("check-only runs both local checks without installing, and a commit no longer in master's history invalidates the result", async () => {
+test("check-only runs the local checks without installing, and a commit no longer in master's history invalidates the result", async () => {
   const { sha, local, go, read } = fixture();
   await go("promote", sha, "--check");
-  expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5"]);
+  expect(local.checks).toEqual(["run release:check"]);
   expect(read()).toBe("old");
   local.rewritten = true;
   await expect(go("promote", sha)).rejects.toThrow("not in master's history");
@@ -230,7 +251,7 @@ test("merges go on while a tested build is promoted: newer commits on master nei
   // Another merge is being pulled into the checkout while the build is checked: its files are there, its commit not yet.
   local.pull = () => writeFileSync(join(repo, "version"), "newest");
   await go("promote", sha); // each build step in the fixture expects the candidate's own "new"
-  expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
+  expect(local.checks).toEqual(["run release:check", "staged helper"]);
   expect(read()).toContain("new");
   await go("rollback", sha);
 });
@@ -427,7 +448,7 @@ test("a cloud release needs the tested image, a current master and the full matc
 test("a busy Mac holds a promotion and never the way back", async () => {
   const { sha, local, go, read } = fixture();
   await go("promote", sha);
-  // The load check keeps the timing honest. A rollback times nothing, and a build gone wrong is when the Mac is busiest.
+  // A build needs free memory. A rollback builds nothing, and a build gone wrong is when the Mac is busiest.
   local.busy = true;
   await go("rollback", sha);
   expect(read()).toBe("old");

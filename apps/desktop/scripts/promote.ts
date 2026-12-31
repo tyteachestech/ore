@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// Only this command can replace Ore.app: run by hand, or by auto-update.ts once master is green and the Mac is idle (D433).
-import { checkMaster, execute, masterFrom, type Run } from "./master-checks";
+// Only this command can replace Ore.app: run by hand, or by auto-update.ts once master is green and Ore can close (D433).
+import { checkMaster, execute, isSlow, masterFrom, SLOW, type Run } from "./master-checks";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -67,7 +67,7 @@ function verify(app: string, run: Run) {
 
 // Fetch just this revision. A normal checkout's ignored .env files, previous
 // dist, device fixtures and cached Nightly must not supply candidate evidence.
-function build(sha: string, scratch: string, machine: Machine) {
+function copy(sha: string, scratch: string, machine: Machine) {
   const { repo, run } = machine;
   const cwd = join(scratch, "source"), home = join(scratch, "home");
   const lib = join(home, "library"), target = join(scratch, "target");
@@ -88,18 +88,34 @@ function build(sha: string, scratch: string, machine: Machine) {
   };
   const opts = { cwd, env, live: true };
   run(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], opts);
+  return { cwd, env, target, opts };
+}
+
+function build(sha: string, scratch: string, machine: Machine) {
+  const { run } = machine;
+  const { cwd, env, target, opts } = copy(sha, scratch, machine);
   run(["bun", "audit", "--audit-level=high"], opts);
   run(["bun", "run", "app:build"], opts);
   const app = join(target, "release/bundle/macos/Ore.app");
   const fingerprint = verify(app, run);
   const cli = join(app, "Contents/MacOS/ore-cli");
-  // Check the release front-end before Nightly builds its own. Both use this exact CLI.
   run(["bun", "run", "release:check"], { ...opts, env: { ...env, ORE_BRIDGE_BIN: cli } });
-  run(["bun", "run", "bench:ux", "--rounds", "5"], { ...opts, env: { ...env, ORE_BIN: cli, ORE_NIGHTLY_ON_TOP: "1" } });
   exact(sha, cwd, run);
   // A copy has its own filesystem identity. Its signed helper must start from that exact location.
   const checkStaged = (copy: string) => run(["bun", "apps/desktop/scripts/check-bundle.ts", copy], opts);
   return { app, fingerprint, checkStaged };
+}
+
+/** Times the installed build: a Nightly of the same commit, on the installed app's own CLI. It needs a quiet Mac, so it
+ *  runs after an install and warns, where it used to refuse the install (Tyler, 2026-12-30, D433). */
+function speed(scratch: string, machine: Machine) {
+  const { applications, state, run } = machine;
+  const { sha } = installedBuild(applications, state, run);
+  if (!sha) throw new Error("app:promote didn't install the current build, so its commit isn't known.");
+  const { cwd, env, opts } = copy(sha, scratch, machine);
+  const cli = join(applications, "Ore.app/Contents/MacOS/ore-cli");
+  run(["bun", "run", "bench:ux", "--rounds", "5"], { ...opts, env: { ...env, ORE_BIN: cli, ORE_NIGHTLY_ON_TOP: "1" } });
+  exact(sha, cwd, run);
 }
 
 // The receipt and both complete bundles exist before the single atomic exchange.
@@ -156,16 +172,18 @@ function exchange(sha: string, scratch: string, machine: Machine, candidate?: Re
 
 export async function promote(args: string[], machine: Machine) {
   const [action, sha, flag] = args;
+  const timing = action === "speed" && args.length === 1;
   const valid = args.length === 2 || (action === "promote" && flag === "--check" && args.length === 3);
-  if (!valid || (action !== "promote" && action !== "rollback") || !sha || !/^[a-f0-9]{40}$/.test(sha))
-    throw new Error("Use bun run app:promote <full master SHA> [--check] or bun run app:rollback <full promoted SHA>.");
-  // The load check keeps the timing honest. Going back times nothing and must work when the Mac is at its worst.
-  if (action === "promote") machine.run(["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], { cwd: machine.repo, live: true });
-  const { state, work } = machine;
+  if (!timing && (!valid || (action !== "promote" && action !== "rollback") || !sha || !/^[a-f0-9]{40}$/.test(sha)))
+    throw new Error("Use bun run app:promote <full master SHA> [--check], bun run app:rollback <full promoted SHA> or bun run app:speed.");
+  // A build needs memory, and the timing a Mac to itself. Going back must work when the Mac is at its worst.
+  if (action !== "rollback") machine.run(["bun", "apps/desktop/scripts/mac-load.ts", "check", ...(timing ? ["--alone"] : [])], { cwd: machine.repo, live: true });
+  const { state } = machine, work = timing ? `${machine.work}-speed` : machine.work;
   mkdirSync(state, { recursive: true, mode: 0o700 });
   if (realpathSync(state) !== state || lstatSync(state).uid !== process.getuid?.() || (lstatSync(state).mode & 0o077))
     throw new Error(`Expected a private release folder at ${state}.`);
-  await withLock(join(state, "promotion.lock"), () => {
+  // The timing takes minutes and changes nothing, so its own lock and folder: going back never waits for it.
+  await withLock(join(state, timing ? "speed.lock" : "promotion.lock"), () => {
     // Its own folder, not the Mac's temporary one. Each start of ore-cli reads the folders above the one it starts in,
     // so 69,000 entries left there by other programs failed the speed check of a build that was no slower (F3251).
     // A killed run leaves its build, which may still be going: clear it, and never build at the same path.
@@ -173,6 +191,8 @@ export async function promote(args: string[], machine: Machine) {
     mkdirSync(work, { recursive: true, mode: 0o700 });
     const scratch = realpathSync(mkdtempSync(join(work, "run-")));
     try {
+      if (timing) return speed(scratch, machine);
+      if (!sha) return; // refused above
       // Compiled before the long build: a merge pulled into this checkout meanwhile must not change what runs.
       machine.run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", join(scratch, "swap")]);
       if (action === "rollback") {
@@ -201,11 +221,12 @@ if (import.meta.main) {
       work: join(homedir(), "Library/Caches/ore/promote"), run: execute,
     });
     const [action, sha, flag] = args;
-    if (action === "rollback") console.log(`Restored the Ore build before ${sha}. Automatic installs are paused until bun run auto-update install.`);
+    if (action === "speed") console.log("The installed build is within its speed limits.");
+    else if (action === "rollback") console.log(`Restored the Ore build before ${sha}. Automatic installs are paused until bun run auto-update install.`);
     else if (flag === "--check") console.log(`Checked ${sha}. Everyday builds are unchanged.`);
     else console.log(`Installed ${sha}. To undo, quit Ore and run bun run app:rollback ${sha}`);
   } catch (e) {
     console.error((e as Error).message);
-    process.exitCode = 1;
+    process.exitCode = isSlow(e) ? SLOW : 1;
   }
 }

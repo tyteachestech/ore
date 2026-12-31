@@ -31,7 +31,7 @@ function run(script: string, ...args: string[]) {
 /** What `pmset -g assertions` says while an app has the speakers open. */
 const SOUND = '   pid 544(coreaudiod): [0x1] 00:40:15 PreventUserIdleSystemSleep named: "x"  \n\tCreated for PID: ';
 
-// D433, amended 2026-12-29: automatic installs, only of a green master, only while he is away from the Mac. The iPhone
+// D433, amended 2026-12-29: automatic installs, only of a green master, while he uses the Mac too, unless Ore is open (2026-12-30). The iPhone
 // can't be reached unless a test says what it runs.
 function mac() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ore-auto-")));
@@ -40,8 +40,8 @@ function mac() {
   for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
   for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
   const old = "a".repeat(40), sha = "b".repeat(40);
-  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false };
-  const did: string[] = [];
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false };
+  const did: string[] = [], warned: string[] = [];
   let asked = "";
   const run: Run = (cmd) => {
     const c = cmd.join(" ");
@@ -59,7 +59,7 @@ function mac() {
       return is.phone;
     }
     if (c === "bun install --frozen-lockfile") return "";
-    if (c === "bun run phone:install --install-if-closed") { did.push("phone"); is.phoneInstall(); return ""; }
+    if (c === "nice -n 10 bun run phone:install --install-if-closed") { did.push("phone"); is.phoneInstall(); return ""; }
     if (c === "git rev-parse HEAD~3") return "e".repeat(40);
     if (c.startsWith(`git rev-list --first-parent ${"e".repeat(40)}..HEAD -- apps/desktop `)) { expect(c).toEndWith(" apps/phone"); return is.phoneNewer.join("\n"); }
     if (c.startsWith(`git diff --name-only ${is.phoneNewer[0]} HEAD -- `)) return is.unchecked;
@@ -67,7 +67,7 @@ function mac() {
     if (c.startsWith(`git rev-list --first-parent ${old}..HEAD -- apps/desktop `)) return is.newer.join("\n");
     if (!is.newer.length && c === `git rev-list --first-parent ${is.phoneNewer.at(-1)}^..HEAD`) return is.phoneNewer.join("\n");
     if (c === `git rev-list --first-parent ${is.newer.at(-1)}^..HEAD`) return [...is.docs, ...is.newer].join("\n");
-    if (c.startsWith("bun apps/desktop/scripts/mac-load.ts")) { if (is.crowded) throw new Error("wait for them"); return ""; }
+    if (c.startsWith("bun apps/desktop/scripts/mac-load.ts")) { if (is.crowded || (is.testing && c.endsWith("--alone"))) throw new Error("wait for them"); return ""; }
     if (cmd[0] === "codesign") return "";
     if (c.startsWith("gh api")) return "ahead";
     if (c.startsWith("gh run list")) { asked = cmd[cmd.indexOf("--commit") + 1]!; if (is.back) is.idle = 1; return JSON.stringify([{ databaseId: c.includes("test.yml") ? 1 : 2 }]); }
@@ -75,8 +75,14 @@ function mac() {
       const jobs = (cmd[3] === "1" ? ["test", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)] : ["bench", "stress"]).map((name) => ({ name, status: "completed", conclusion: "success" }));
       return JSON.stringify({ headSha: asked, headBranch: "master", event: "push", status: "completed", conclusion: is.red.includes(asked) ? "failure" : "success", jobs });
     }
-    if (cmd[0] === "lsappinfo") return is.open ? "ASN:0x0" : "";
+    if (cmd[0] === "lsappinfo") {
+      const now = is.open;
+      if (is.opening) is.open = true; // he clicks it just after this look
+      return now ? "ASN:0x0" : "";
+    }
     if (c.includes("CGDisplayIsAsleep")) return is.dark ? "1" : "0";
+    if (c.includes("display notification")) { warned.push(c); return ""; }
+    if (c === "caffeinate -di bun run app:speed") { did.push("speed"); is.speed(); return ""; }
     if (cmd[0] === "osascript") { did.push("quit"); is.open = !is.closes; return ""; }
     if (cmd[0] === "caffeinate") {
       did.push(`promote ${cmd.at(-1)}`);
@@ -91,10 +97,10 @@ function mac() {
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   mkdirSync(join(at.releases, old));
   writeFileSync(join(at.releases, old, "receipt.json"), JSON.stringify({ sha: old, after: `${hash("ore")}.${hash("ore-cli")}` }));
-  return { is, did, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async () => {} }) };
+  return { is, did, warned, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async () => {} }) };
 }
 
-test("automatic installs: a green master goes on once he is away: Ore closes, the checked install runs, Ore opens again", async () => {
+test("automatic installs: an open Ore he has left closes, the checked install runs, and Ore opens again", async () => {
   const { did, sha, go } = mac();
   expect(await go()).toBe(`Mac: installed ${sha.slice(0, 9)}; iPhone: waiting: it can't be reached`);
   expect(did).toEqual(["quit", `promote ${sha}`, "open"]);
@@ -151,25 +157,37 @@ test("automatic installs: Ore stays closed if it was closed", async () => {
   expect(did).toEqual([`promote ${sha}`]);
 });
 
-test("automatic installs: nothing closes Ore while he is there, the Mac is locked, dark or busy, something plays, a check is red, or only docs changed", async () => {
+test("automatic installs: with Ore closed, the update goes on while he uses the Mac, whatever else the Mac is doing", async () => {
+  const { is, did, sha, go } = mac();
+  Object.assign(is, { open: false, idle: 0, locked: true, dark: true, playing: "PreventUserIdleDisplaySleep    1", load: "14.2", testing: true });
+  expect(await go()).toStartWith(`Mac: installed ${sha.slice(0, 9)};`);
+  expect(did).toEqual([`promote ${sha}`]);
+});
+
+test("automatic installs: an Ore he left open is updated on a locked, dark or busy Mac too", async () => {
+  const { is, did, sha, go } = mac();
+  Object.assign(is, { locked: true, dark: true, load: "14.2", testing: true });
+  await go();
+  expect(did).toEqual(["quit", `promote ${sha}`, "open"]);
+});
+
+test("automatic installs: nothing closes Ore while he is there, something plays, memory is low, a check is red, or only docs changed", async () => {
   const waits: [string, (is: ReturnType<typeof mac>["is"]) => void][] = [
-    ["in use", (is) => (is.idle = 60)],
-    ["in use", (is) => (is.back = true)], // he came back while GitHub was asked
-    ["locked", (is) => (is.locked = true)],
-    ["display is off", (is) => (is.dark = true)],
+    ["Ore is open", (is) => (is.idle = 60)],
+    ["Ore is open", (is) => (is.back = true)], // he came back while GitHub was asked
     ["playing", (is) => (is.playing = "pid 410(coreaudiod): [0x1] PreventUserIdleSystemSleep")],
     ["playing", (is) => (is.playing = `${SOUND}2070. \n${SOUND}2071. `)],
     ["playing", (is) => (is.playing = "PreventUserIdleDisplaySleep    1")],
-    ["busy", (is) => (is.load = "14.2")],
+    ["memory is low", (is) => (is.crowded = true)],
     ["has not passed", (is) => (is.red = is.newer)],
     ["clean master", (is) => (is.dirty = " M package.json")],
-    ["up to date", (is) => (is.newer = [])],
+    ["up to date", (is) => { is.newer = []; is.idle = 0; }],
   ];
   for (const [says, set] of waits) {
     const { is, did, go } = mac();
     set(is);
     expect(await go()).toContain(says);
-    expect(did).toEqual([]);
+    expect(did.filter((d) => d !== "speed")).toEqual([]);
   }
 });
 
@@ -189,6 +207,90 @@ test("automatic installs: coming back while a check runs doesn't count against t
   const { is, go } = mac();
   is.promote = () => { is.idle = 1; throw new Error("Quit Ore before changing builds."); };
   for (let i = 0; i < 3; i++) { is.idle = 600; expect(await go()).toContain("Quit Ore"); }
+});
+
+test("automatic installs: opening Ore while a check runs doesn't count against the build", async () => {
+  const { is, go } = mac();
+  is.promote = () => { is.open = true; throw new Error("Quit Ore before changing builds."); };
+  for (let i = 0; i < 3; i++) { is.open = false; is.idle = 0; expect(await go()).toContain("Quit Ore"); }
+});
+
+test("speed check: the installed build is timed once, when the Mac is quiet, and Ore stays open", async () => {
+  const waits: [string, (is: ReturnType<typeof mac>["is"]) => void][] = [
+    ["in use", (is) => (is.idle = 60)],
+    ["locked", (is) => (is.locked = true)],
+    ["display is off", (is) => (is.dark = true)],
+    ["playing", (is) => (is.playing = "PreventUserIdleDisplaySleep    1")],
+    ["busy", (is) => (is.load = "14.2")],
+    ["tester is running", (is) => (is.testing = true)],
+  ];
+  for (const [says, set] of waits) {
+    const { is, did, go } = mac();
+    is.newer = [];
+    set(is);
+    expect(await go()).toMatch(new RegExp(`speed check: waiting: .*${says}`));
+    expect(did).toEqual([]);
+  }
+  const { is, did, warned, go } = mac();
+  is.newer = [];
+  await go();
+  expect(await go()).not.toContain("speed");
+  expect([did, warned]).toEqual([["speed"], []]);
+});
+
+test("speed check: a second miss warns him once, says so until the next build, and holds no update back", async () => {
+  const { is, did, warned, sha, go } = mac();
+  is.newer = [];
+  // Coming back covers the window it times: that says nothing about the build.
+  is.speed = () => { is.idle = 1; throw new Error("hidden"); };
+  for (let i = 0; i < 3; i++) { is.idle = 600; expect(await go()).toContain("interrupted"); }
+  is.idle = 600;
+  is.speed = () => { throw Object.assign(new Error("slow"), { status: 75 }); };
+  expect(await go()).toContain("timed once more");
+  expect(warned).toEqual([]);
+  expect(await go()).toContain("twice: see the log");
+  expect(await go()).toContain("twice: see the log");
+  expect(warned.length).toBe(1);
+  expect(did.length).toBe(5);
+  is.newer = [sha];
+  is.red = [sha]; // the warning stays while the next build waits
+  expect(await go()).toMatch(/Mac: waiting: .*twice: see the log/);
+  is.red = [];
+  expect(await go()).toStartWith("Mac: installed");
+});
+
+test("speed check: one that breaks off isn't called slow, and isn't tried all night", async () => {
+  const { is, did, warned, go } = mac();
+  is.newer = [];
+  is.speed = () => { throw new Error("the build failed"); };
+  for (let i = 0; i < 4; i++) expect(await go()).toContain("couldn't be timed");
+  expect([did.length, warned.length]).toEqual([2, 0]);
+});
+
+test("speed check: a build is timed while a newer one waits for its checks", async () => {
+  const { is, did, sha, go } = mac();
+  is.red = [sha];
+  await go();
+  expect(did).toEqual(["speed"]);
+});
+
+test("automatic installs: an Ore he opens as an install starts stays open", async () => {
+  const { is, did, go } = mac();
+  Object.assign(is, { open: false, idle: 0, opening: true });
+  expect(await go()).toContain("Ore was just opened");
+  expect(did).toEqual([]);
+});
+
+test("automatic installs: a build that failed on a busy Mac gets one more try once it is quiet", async () => {
+  const { is, did, go } = mac();
+  Object.assign(is, { open: false, load: "14.2" });
+  is.promote = () => { throw new Error("timed out"); };
+  await go(); await go();
+  expect(await go()).toContain("waits for the next merge");
+  is.load = "2.0";
+  await go();
+  expect(await go()).toContain("waits for the next merge");
+  expect(did.filter((d) => d.startsWith("promote")).length).toBe(3);
 });
 
 test("automatic installs: an Ore that won't close is left alone", async () => {
@@ -214,20 +316,19 @@ test("automatic installs: his keyboard sounds (Klack) hold the speakers open all
   expect(did).toContain("open");
 });
 
-test("automatic installs: the iPhone gets it too, also while the Mac is locked", async () => {
+test("automatic installs: the iPhone gets it too, also while he uses the Mac with Ore open", async () => {
   const { is, did, sha, go } = mac();
-  is.locked = true;
+  is.idle = 0;
   is.phone = BEHIND;
-  expect(await go()).toBe(`Mac: waiting: the Mac is locked; iPhone: installed ${sha.slice(0, 9)}`);
+  expect(await go()).toBe(`Mac: waiting: Ore is open; iPhone: installed ${sha.slice(0, 9)}; speed check: waiting: the Mac is in use`);
   expect(did).toEqual(["phone"]);
 });
 
-test("automatic installs: the iPhone waits while Ore is open there, while newer app changes are unchecked, and while he is at the Mac", async () => {
+test("automatic installs: the iPhone waits while Ore is open there, and while newer app changes are unchecked", async () => {
   const waits: [string, (is: ReturnType<typeof mac>["is"]) => void][] = [
     ["Ore is open there", (is) => (is.phone += "\nOre is open on the iPhone.")],
     ["still being checked", (is) => (is.unchecked = "apps/phone/ios/Hear.swift")],
     ["has not passed", (is) => (is.red = is.phoneNewer)],
-    ["in use", (is) => (is.idle = 20)],
     ["up to date", (is) => (is.phoneNewer = [])],
     ["up to date", (is) => (is.phone = "The phone runs build 1125, the same number as this checkout.")],
     ["ahead of this checkout", (is) => (is.phone = "The phone runs build 1130, ahead of this checkout (1125).")],
@@ -235,6 +336,7 @@ test("automatic installs: the iPhone waits while Ore is open there, while newer 
   for (const [says, set] of waits) {
     const { is, did, go } = mac();
     is.newer = [];
+    is.locked = true; // no speed check
     is.phone = BEHIND;
     set(is);
     expect(await go()).toContain(says);
@@ -260,12 +362,13 @@ test("automatic installs: a phone build that fails twice waits for the next merg
   for (let i = 0; i < 3; i++) { is.phone = BEHIND; await go(); }
   is.phoneInstall = () => { is.crowded = true; throw new Error("crowded"); };
   for (let i = 0; i < 3; i++) { is.phone = BEHIND; await go(); is.crowded = false; }
-  expect(did.length).toBe(9);
+  const builds = () => did.filter((d) => d === "phone").length;
+  expect(builds()).toBe(9);
   is.phoneInstall = () => { throw new Error("signing"); };
   expect(await go()).toContain("signing");
   await go();
   expect(await go()).toContain("iPhone: bbbbbbbbb failed 2 times");
-  expect(did.length).toBe(11);
+  expect(builds()).toBe(11);
 });
 
 test("a failed Nightly build on master cannot retry the everyday install", () => {
