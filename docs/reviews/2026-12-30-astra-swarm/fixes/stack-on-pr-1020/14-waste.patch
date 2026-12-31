@@ -253,8 +253,39 @@ index 7aca6d626..4d1c4394e 100644
        try {
          // A skill page asks for its one skill each time it opens: that reads the one skill, not all of them and the total.
          const one = f.skill ? skillReport(lib, f.skill as string, new Date(), index) : undefined;
+diff --git a/packages/core/src/ai/enrich.ts b/packages/core/src/ai/enrich.ts
+index b6c951d66..4625098d9 100644
+--- a/packages/core/src/ai/enrich.ts
++++ b/packages/core/src/ai/enrich.ts
+@@ -442,6 +442,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
+ 
+   return withLock(paths.lock(lib), () => {
+     const fresh = findItem(lib, item.meta.id);
++    // Read before anything is saved: refused because one is still in iCloud, the note stays to draft.
++    let mine = listCards(lib, fresh.meta.id);
+     // A late reply belongs only to the revisions sent. A passage can still exist after
+     // its Key point was turned off, its question changed or its plan was undone.
+     // Two devices can write the same revision number, even within one millisecond.
+@@ -507,10 +509,15 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
+       // An exercise made before the source was classified (a table cell, while prequestions were still being
+       // written) joins the skills its source just got, as one does when he files the source himself (skills.ts).
+       const got = meta.skills.filter((id) => !fresh.meta.skills.includes(id));
+-      if (got.length) for (const c of listCards(lib, meta.id).filter((c) => got.some((id) => !c.meta.skills.includes(id)))) writeCardMeta(c, { ...c.meta, skills: [...new Set([...c.meta.skills, ...got])] });
++      mine = mine.map((c) => {
++        if (got.every((id) => c.meta.skills.includes(id))) return c;
++        const filed = { ...c.meta, skills: [...new Set([...c.meta.skills, ...got])] };
++        writeCardMeta(c, filed);
++        return { ...c, meta: filed };
++      });
+     }
+     // A question he answered that an exercise already asks is one more highlight of that exercise.
+-    for (const c of listCards(lib, meta.id)) {
++    for (const c of mine) {
+       if (c.meta.state === "retired" || own.get(c.question) !== c.meta.id) continue;
+       const joins = data.already_asked.flatMap((a) => (a.exercise === c.question && a.annotation && liveHighlights.has(a.annotation) ? [a.annotation] : []));
+       if (joins.length) writeCardMeta(c, { ...c.meta, also: [...new Set([...(c.meta.also ?? []), ...joins])] });
 diff --git a/packages/core/src/cards.ts b/packages/core/src/cards.ts
-index d3d727aae..9c171be13 100644
+index d3d727aae..918deb4e8 100644
 --- a/packages/core/src/cards.ts
 +++ b/packages/core/src/cards.ts
 @@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
@@ -280,7 +311,7 @@ index d3d727aae..9c171be13 100644
    return uniqueCards(readable(cardFiles(lib), readCardFile));
  }
  
-@@ -165,32 +166,45 @@ function uniqueCards<T extends CardFile>(cards: T[]): T[] {
+@@ -165,32 +166,48 @@ function uniqueCards<T extends CardFile>(cards: T[]): T[] {
  // while listCards has always read them. Keep the same ordering and duplicate winner as that reader.
  const Membership = z.object({
    version: z.literal(1),
@@ -327,7 +358,10 @@ index d3d727aae..9c171be13 100644
 +  if (!readOnly) for (const f of mine) {
 +    if (preferredCardFile(f) || !isUlid(f.meta.id)) continue;
 +    const original = paths.card(lib, f.meta.id);
-+    if (localStat(original) && !knownCards.some(c => c.path === original))
++    const there = localStat(original);
++    // On a Mac the original also answers to its name in lower case: then it is the file just read.
++    const read = (path: string) => path === original || (path.toLowerCase() === original.toLowerCase() && statSync(path).ino === there?.ino);
++    if (there && !knownCards.some(c => read(c.path)))
 +      throw new Error(`The original exercise ${f.meta.id} could not be read. Try again in a moment.`);
 +  }
 +  return readable(mine.map(f => f.path), (path) => parsed.get(path) ?? readCardFile(path));
@@ -347,6 +381,42 @@ index ef232bed0..c7cb03586 100644
    const file = paths.index(lib);
    let damaged = false;
    try { return refreshIndex(lib, "review", 200).index; }
+diff --git a/packages/core/test/ai.test.ts b/packages/core/test/ai.test.ts
+index abfc5dd32..bb9d3bbb6 100644
+--- a/packages/core/test/ai.test.ts
++++ b/packages/core/test/ai.test.ts
+@@ -1,5 +1,5 @@
+ import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+-import { existsSync, chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
++import { copyFileSync, existsSync, chmodSync, mkdtempSync, readFileSync, renameSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+ import { z } from "zod";
+@@ -1086,6 +1086,24 @@ describe("AI adapter", () => {
+   const inputOf = (call: number) => JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").split("\n")[call]!)[1] as string;
+   const noteDraft = (question: string) => ({ annotation: null, from_notes: true, prequestion: null, kind: "prompt", content_type: "concept", question, answer: "Agents choose steps; workflows follow fixed paths.", rubric: ["Agent chooses", "Workflow fixed"], topics: [] });
+ 
++  test("a note stays to draft when one of the source's exercises can't be read, and the retry makes its exercise", async () => {
++    const lib = await tempLibrary();
++    const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
++    const id = item.meta.id;
++    await setNotes(lib, id, "Workflows are trains, agents are drivers.");
++    const had = writeNewCard(lib, { kind: "card", item: id, skills: [], topics: [], content_type: "fact", question: "What do agents direct?", answer: "Their own tool use.", rubric: [] });
++    // Finder's copy is here, and iCloud still has the original.
++    const waiting = join(lib.root, "cards", `.${had.meta.id}.md.icloud`);
++    copyFileSync(had.path, had.path.replace(/\.md$/, " 2.md"));
++    renameSync(had.path, waiting);
++    fakeClaude([enrichOut(["Q1?", "Q2?"], [noteDraft("Explain it with trains.")]), enrichOut(["Q1?", "Q2?"], [noteDraft("Explain it with trains.")])]);
++    await expect(enrichItem(lib, id)).rejects.toThrow();
++    const left = findItem(lib, id).meta;
++    expect([left.notes_drafted, left.enriched_at]).toEqual([undefined, undefined]);
++    renameSync(waiting, had.path);
++    expect((await enrichItem(lib, id)).cards.map((c) => c.from)).toEqual(["notes"]);
++  });
++
+   test("enrich drafts from changed My notes (from: notes), records notes_drafted, and allows a pair per highlight", async () => {
+     const lib = await tempLibrary();
+     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
 diff --git a/packages/core/test/skill-stats-work.test.ts b/packages/core/test/skill-stats-work.test.ts
 new file mode 100644
 index 000000000..29cdcb247
@@ -399,15 +469,16 @@ index 000000000..29cdcb247
 +});
 diff --git a/packages/core/test/source-exercise-list.test.ts b/packages/core/test/source-exercise-list.test.ts
 new file mode 100644
-index 000000000..11e435157
+index 000000000..375cabc35
 --- /dev/null
 +++ b/packages/core/test/source-exercise-list.test.ts
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,133 @@
 +import { expect, test } from "bun:test";
-+import { readFileSync, statSync, writeFileSync } from "node:fs";
-+import { join } from "node:path";
++import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
++import { basename, dirname, join } from "node:path";
 +import { listCards, writeNewCard } from "../src/cards.ts";
 +import { createItem } from "../src/items.ts";
++import { fileItemSkills } from "../src/skills.ts";
 +import { tempLibrary } from "./helpers.ts";
 +import { readProbe } from "./helpers/read-probe.ts";
 +
@@ -525,4 +596,13 @@ index 000000000..11e435157
 +    const result = listCards(lib, "${a}", { readOnly: true }).map(c => c.meta.id);
 +  `);
 +  expect(result).toEqual([card.meta.id]);
++});
++
++test("a source is filed with its exercise when that exercise's file was renamed in lower case", async () => {
++  const lib = await tempLibrary();
++  const { meta } = await createItem(lib, { type: "article", title: "Oak", body: "An oak is a tree." });
++  const card = writeNewCard(lib, { kind: "card", item: meta.id, skills: [], topics: [], content_type: "fact", question: "An oak is a …?", answer: "Tree", rubric: [] });
++  renameSync(card.path, join(dirname(card.path), basename(card.path).toLowerCase()));
++  for (const skill of ["learning", "teaching"]) await fileItemSkills(lib, meta.id, [skill]); // cold, then from the membership cache
++  expect(listCards(lib, meta.id)[0]!.meta.skills).toContain("teaching");
 +});

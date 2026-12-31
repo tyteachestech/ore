@@ -349,10 +349,10 @@ index 0bcc7c4a4..efe011008 100644
    useEffect(() => {
      if (blocked || read.current === now) return;
 diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
-index 81eb49981..332975598 100644
+index ad133a6d7..731cdb60a 100644
 --- a/apps/desktop/src/styles.css
 +++ b/apps/desktop/src/styles.css
-@@ -3647,6 +3647,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
+@@ -3648,6 +3648,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
  .phone .phone-page.phone-skill { scroll-padding-bottom: 96px; }
  .phone body:has(.kb-bar) .phone-page.phone-skill { padding-bottom: calc(40px + var(--kb-bar-inset)); scroll-padding-bottom: calc(8px + var(--kb-bar-inset)); }
  .phone body:has(.kb-bar) .phone-skill .note-menu { --note-menu-lift: var(--kb-bar-inset); }

@@ -380,10 +380,10 @@ index 17a7eee3f..62d2e3a9e 100644
  .sh-part > span, .sh-part i { transition: opacity var(--t-1) var(--ease-out), background-color var(--t-moment) var(--ease-out); }
  .sh-part > span { position: absolute; right: 6px; top: 5px; opacity: 0; padding: 0 10px; line-height: 26px; border-radius: 8px; background: var(--bg-active); font-size: 13px; font-weight: 500; }
 diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
-index 332975598..a41ed154c 100644
+index 731cdb60a..b869e11d4 100644
 --- a/apps/desktop/src/styles.css
 +++ b/apps/desktop/src/styles.css
-@@ -3161,6 +3161,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+@@ -3162,6 +3162,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
  .phone-lined > small { font-size: 14px; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
  .phone-sources :is(.phone-lined, .phone-two) > span:first-child { font-weight: 500; overflow-wrap: anywhere; }
  .phone-sources .phone-lined > small { color: var(--muted); }
@@ -391,7 +391,7 @@ index 332975598..a41ed154c 100644
  .phone-sources .done-mark { flex: none; color: var(--muted); }
  .phone-row-skills { display: flex; flex: none; align-items: center; gap: 6px; }
  .phone-thumb.none svg { width: 16px; height: 16px; }
-@@ -4411,7 +4412,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
+@@ -4412,7 +4413,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
  .settings-search { width: auto; margin: 0 0 8px; height: 30px; }
  .settings-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); }
  .settings-search-clear:hover { background: var(--bg-hover); color: var(--text); }
@@ -401,7 +401,7 @@ index 332975598..a41ed154c 100644
  .settings-result { display: flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 4px 10px; border-radius: 6px; cursor: default; }
  .settings-result > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
  .settings-result > small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@@ -4424,8 +4426,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
+@@ -4425,8 +4427,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
  @media (prefers-reduced-motion: reduce) { .settings-found { animation: none; } }
  @media (max-width: 779px) {
    .settings-search { flex: 1 1 90px; min-width: 90px; max-width: 180px; margin: 0; }

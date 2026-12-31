@@ -202,7 +202,7 @@ index a96b39754..ab4047ce7 100644
      return this.past.length > 0;
    }
 diff --git a/apps/desktop/src/util.ts b/apps/desktop/src/util.ts
-index c2afea4b4..e0a6856bd 100644
+index 8a59200ab..bb0bce886 100644
 --- a/apps/desktop/src/util.ts
 +++ b/apps/desktop/src/util.ts
 @@ -17,7 +17,8 @@ import { localDay } from "../../../packages/core/src/ids";

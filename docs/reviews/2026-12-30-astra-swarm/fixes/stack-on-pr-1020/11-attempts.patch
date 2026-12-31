@@ -199,10 +199,10 @@ index 2e3e9b279..5ea4fbc7d 100644
    ];
    if (!did.length) did.push("Nothing done this time. Your note is as you left it.");
 diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
-index cc6bf031b..739e3cf4e 100644
+index 63715f732..cab4af638 100644
 --- a/apps/desktop/src/Reader.tsx
 +++ b/apps/desktop/src/Reader.tsx
-@@ -5066,9 +5066,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+@@ -5069,9 +5069,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                          if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
                        }}
                        onKeyDown={(e) => {
@@ -392,10 +392,13 @@ index 150687566..e363ef5af 100644
    /** At once, put back if the write fails; on the history so Undo takes it back. */
    const set = <K extends Key>(key: K, value: Review[K]): Promise<boolean> => {
 diff --git a/apps/desktop/src/review-drafts.ts b/apps/desktop/src/review-drafts.ts
-index 061a20d66..4d0064794 100644
+index 061a20d66..24821a504 100644
 --- a/apps/desktop/src/review-drafts.ts
 +++ b/apps/desktop/src/review-drafts.ts
-@@ -3,7 +3,7 @@ import { DRAFT_MS, kept } from "./util";
+@@ -1,17 +1,28 @@
+ import type { CardFull } from "./ore";
+-import { DRAFT_MS, kept } from "./util";
++import { DRAFT_MS, kept, type Join } from "./util";
  
  type EarlierAnswer = { text: string; conf?: number; at: number };
  /** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). `later`: put off with Later (D192). */
@@ -404,7 +407,27 @@ index 061a20d66..4d0064794 100644
  // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
  export const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
  /** A draft belongs to the exact question he saw, including its remixed version (D66). */
-@@ -40,18 +40,30 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
+ export const askedOf = (c: Pick<CardFull, "variant" | "question">) => `${c.variant ?? ""}\n${c.question}`;
++/** One window typed while the other gave a hint: the words of the first, the hint of the second. Where both typed,
++ *  the newer words stand. */
++export const joinDrafts: Join<AnswerDraft> = (own, other, was) => {
++  const newer = other.at >= own.at ? other : own;
++  if (own.v.asked !== other.v.asked) return newer.v;
++  const old = was?.v.asked === own.v.asked ? was.v : undefined;
++  const typed = (d: AnswerDraft) => d.text !== (old?.text ?? "");
++  const words = typed(own.v) === typed(other.v) ? newer.v : typed(own.v) ? own.v : other.v;
++  const hinted = JSON.stringify(own.v.cue) !== JSON.stringify(old?.cue) ? own.v : other.v;
++  return { ...words, cue: hinted.cue };
++};
+ type Asked = Pick<CardFull, "id" | "variant" | "question">;
+ 
+ /** The answers he typed and hasn't rated, by exercise. Review and the quick quiz are two windows over the same drafts. */
+-export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS)) {
++export function reviewDrafts(store = kept("ore.review-drafts", ANSWER_RETENTION_MS, joinDrafts)) {
+   /** The words this window last showed or wrote. */
+   const seen = new Map<string, string | undefined>();
+   const see = (id: string) => void seen.set(id, store.get(id)?.text);
+@@ -40,18 +51,30 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
        if (draft) store.set(id, { ...draft, later: on || undefined }, store.at(id));
      },
      /** The exercise he broke off in the middle of today, the last one: a session opens on it. */
@@ -439,7 +462,7 @@ index 061a20d66..4d0064794 100644
      },
      /** How sure he is, set beside the words of his answer. Ones typed since in the other window, to the same question, stay. */
      sure(c: Asked, text: string, conf?: number) {
-@@ -67,7 +79,7 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
+@@ -67,7 +90,7 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
      clear(id: string) {
        const draft = store.get(id);
        if (!draft?.text.trim() || draft.text === seen.get(id)) store.delete(id);
@@ -529,10 +552,33 @@ index 00552f0f7..a8abc015e 100644
    });
    const closeRecap = () => {
 diff --git a/apps/desktop/src/util.ts b/apps/desktop/src/util.ts
-index a99ead08b..c2afea4b4 100644
+index a99ead08b..8a59200ab 100644
 --- a/apps/desktop/src/util.ts
 +++ b/apps/desktop/src/util.ts
-@@ -427,11 +427,11 @@ export const focusPicked = (e: FocusEvent<HTMLElement>) => {
+@@ -101,7 +101,9 @@ if (typeof window !== "undefined") {
+   // The shell quits once every page has answered (`quit_ready`, main.rs), so a write is never cut off mid-way.
+   if ("__TAURI_INTERNALS__" in window) void listen("quitting", () => void flushKept().then(() => invoke("quit_ready"))).catch(() => {});
+ }
+-export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
++/** `join`: both windows changed one row since `was`. It makes one of the two; without it, the newer stands whole. */
++export type Join<V> = (own: Stamped<V>, other: Stamped<V>, was?: Stamped<V>) => V;
++export function kept<V>(key: string, retentionMs = DRAFT_MS, join?: Join<V>): Kept<V> {
+   const fresh = (e: Stamped<V>) => Date.now() - e.at <= retentionMs;
+   const read = (): Map<string, Stamped<V>> | null => {
+     let raw: string | null;
+@@ -154,6 +156,11 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
+     const at = mine.size ? gone() : {};
+     for (const [id, base] of mine) {
+       const own = m.get(id), other = now.get(id);
++      if (join && own && other && JSON.stringify(other) !== JSON.stringify(base)) {
++        now.set(id, { v: join(own, other, base), at: Math.max(own.at, other.at) });
++        mine.set(id, other); // still to be stored, over what the other window has
++        continue;
++      }
+       const since = !other && !!own && own.at > (at[id] ?? Infinity);
+       if (!since && JSON.stringify(other) !== JSON.stringify(base) && (!other || !own || other.at >= own.at)) {
+         mine.delete(id);
+@@ -427,11 +434,11 @@ export const focusPicked = (e: FocusEvent<HTMLElement>) => {
   *  reload never lands over an edit he makes right after. */
  let clock = 0;
  const made = new WeakMap<object, number>();
@@ -546,7 +592,7 @@ index a99ead08b..c2afea4b4 100644
  };
  /** A write he starts now that lands later (a highlight, its type or note): call it at his action, before any wait,
   *  and pass it the write; screens opened from that moment read again once it lands, as after a step. */
-@@ -484,14 +484,15 @@ export function useDay(): string {
+@@ -484,14 +491,15 @@ export function useDay(): string {
    return day;
  }
  
@@ -842,13 +888,52 @@ index 000000000..6c44cda12
 +  expect(add().disabled).toBe(false);
 +}));
 diff --git a/apps/desktop/test/review-drafts.test.ts b/apps/desktop/test/review-drafts.test.ts
-index 635100b1a..5af21a979 100644
+index 635100b1a..c20fb0eee 100644
 --- a/apps/desktop/test/review-drafts.test.ts
 +++ b/apps/desktop/test/review-drafts.test.ts
-@@ -135,3 +135,42 @@ test("words typed in one window just after the other rated that exercise stay, a
+@@ -11,7 +11,7 @@ g.window = w;
+ g.document = w.document;
+ g.localStorage = w.localStorage;
+ g.addEventListener = w.addEventListener.bind(w);
+-const { reviewDrafts }: typeof import("../src/review-drafts") = await import("../src/review-drafts");
++const { joinDrafts, reviewDrafts }: typeof import("../src/review-drafts") = await import("../src/review-drafts");
+ const { kept, flushKept }: typeof import("../src/util") = await import("../src/util?review-drafts-test" as string);
+ 
+ let n = 0;
+@@ -135,3 +135,72 @@ test("words typed in one window just after the other rated that exercise stay, a
    await flushKept();
    expect(reviewDrafts(kept<never>(key)).answers(card).active).toBeUndefined();
  });
++
++test("a hint in one window never takes back words being typed in the other, whichever is stored first", async () => {
++  for (const [i, before] of ["", "the first words", "", "the first words"].entries()) {
++    const key = `t.review-drafts.hint.${i}`;
++    // The page made first is stored first.
++    const pages = [reviewDrafts(kept(key, undefined, joinDrafts)), reviewDrafts(kept(key, undefined, joinDrafts))];
++    const [review, quiz] = i < 2 ? [pages[0]!, pages[1]!] : [pages[1]!, pages[0]!];
++    const told = () => w.dispatchEvent(Object.assign(new w.Event("storage"), { key }));
++    if (before) {
++      quiz.keep(card, before, 1);
++      await flushKept();
++      told();
++    }
++    review.open(card, "retrieval");
++    quiz.keep(card, "the words he is typing", 2);
++    await Bun.sleep(3);
++    review.hint(card, "retrieval", 1);
++    await flushKept();
++    told();
++    await flushKept();
++    for (const page of [review, quiz, reviewDrafts(kept(key, undefined, joinDrafts))])
++      expect(page.answers(card).active).toMatchObject({ text: "the words he is typing", conf: 2, cue: { level: 1 } });
++    // Words typed after the hint, in the window that gave it, are the newer ones.
++    await Bun.sleep(3);
++    review.keep(card, "typed after the hint");
++    await flushKept();
++    told();
++    expect(quiz.answers(card).active).toMatchObject({ text: "typed after the hint", cue: { level: 1 } });
++  }
++});
 +
 +test("Hint and More stay with an unfinished attempt, even before typing, through confidence, retry and Later", () => {
 +  const [review, quiz] = windows();
