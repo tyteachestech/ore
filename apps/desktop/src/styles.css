@@ -4414,7 +4414,7 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .settings-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); }
 .settings-search-clear:hover { background: var(--bg-hover); color: var(--text); }
 .settings-side.searching { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
-.settings-results { --fade-to: var(--bg); display: flex; flex-direction: column; gap: 1px; overflow-y: auto; scroll-padding-bottom: 32px; }
+.settings-results { --fade-to: var(--bg-float); display: flex; flex-direction: column; gap: 1px; overflow-y: auto; }
 .settings-result { display: flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 4px 10px; border-radius: 6px; cursor: default; }
 .settings-result > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-result > small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
