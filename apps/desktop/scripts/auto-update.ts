@@ -8,20 +8,21 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { checkMaster, execute, type Run } from "./master-checks";
+import { checkMaster, execute, isSlow, type Run } from "./master-checks";
 import { installedBuild } from "./promote";
 
 const LABEL = "com.tylerpoelking.ore.auto-update";
 const APP_ID = "com.tylerpoelking.ore";
 /** He has stepped away: nobody touched the Mac for three minutes. */
 const AWAY_S = 180;
-/** A version that failed twice waits for the next merge, instead of closing Ore every five minutes. */
+/** A version that failed twice waits for the next merge, instead of closing Ore every five minutes. If the Mac was busy the
+ *  last time, which can fail a good one, it gets one more try once the Mac is quiet. */
 const TRIES = 2;
 /** How many of its own installs can be undone. Each keeps the app it replaced, about 134 MB, and it installs every day. */
 const KEEP = 3;
 
 export type Machine = { repo: string; cache: string; applications: string; releases: string; run: Run; sleep: (ms: number) => Promise<void> };
-type Memory = { said?: string; failed?: Partial<Record<Device, { sha: string; times: number }>> };
+type Memory = { said?: string; speed?: { sha: string; missed: number; broke: number; ok?: boolean }; failed?: Partial<Record<Device, { sha: string; times: number; busy?: boolean }>> };
 type Device = "Mac" | "iPhone";
 
 /** What each app is built from. A merge of docs or tests alone installs nothing, and has no bench run to go by. */
@@ -45,30 +46,46 @@ function untouched(run: Run) {
   return ns ? Number(ns) / 1e9 : 0;
 }
 
-/** Why the Mac can't take a build now, or null. The speed check needs a lit, quiet screen, and Ore has to close. */
-function macWaits(run: Run): string | null {
+const oreOpen = (run: Run) => run(["lsappinfo", "find", `bundleid=${APP_ID}`]) !== "";
+
+/** Whether an app plays sound or holds the display lit: a lecture leaves the keyboard alone too. Klack, his keyboard
+ *  sounds, holds the speakers open all day; another app that plays gets a line of its own (tried on his Mac, 2026-12-29). */
+function playing(run: Run) {
+  const awake = run(["pmset", "-g", "assertions"]);
+  const sounds = [...awake.matchAll(/\(coreaudiod\).*(?:\n\s*Created for PID: (\d+))?/g)];
+  return /PreventUserIdleDisplaySleep +[1-9]/.test(awake) || sounds.some(([, pid]) => !pid || !answers(run, ["ps", "-o", "comm=", "-p", pid])?.includes("/Klack.app/"));
+}
+
+/** Why Ore can't be replaced now, or null. He can be using the Mac: only an open Ore waits, until he has left it
+ *  (Tyler, 2026-12-30: "why cant i be using my mac?"). */
+function installWaits(open: boolean, run: Run): string | null {
+  if (!open) return null;
+  if (untouched(run) < AWAY_S) return "Ore is open";
+  return playing(run) ? "Ore is open and something is playing" : null;
+}
+
+/** Why the speed check can't run now, or null. It needs a lit, silent Mac with nobody at it (and one that isn't `loaded`). */
+function speedWaits(run: Run): string | null {
+  if (untouched(run) < AWAY_S) return "the Mac is in use";
   if (/<key>CGSSessionScreenIsLocked<\/key>\s*<true\/>/.test(run(["ioreg", "-n", "Root", "-d1", "-a"]))) return "the Mac is locked";
   // A dark display gives the speed check no frames, and lighting it could wake him.
   if (run(["osascript", "-l", "JavaScript", "-e", DARK]) !== "0") return "the display is off";
-  // A lecture playing leaves the keyboard alone too. Klack, his keyboard sounds, holds the speakers open all day;
-  // another app that plays gets a line of its own (tried on his Mac, 2026-12-29).
-  const awake = run(["pmset", "-g", "assertions"]);
-  const sounds = [...awake.matchAll(/\(coreaudiod\).*(?:\n\s*Created for PID: (\d+))?/g)];
-  if (/PreventUserIdleDisplaySleep +[1-9]/.test(awake) || sounds.some(([, pid]) => !pid || !answers(run, ["ps", "-o", "comm=", "-p", pid])?.includes("/Klack.app/"))) return "something is playing";
-  if (Number(run(["sysctl", "-n", "vm.loadavg"]).match(/[\d.]+/)?.[0] ?? 99) >= 6) return "the Mac is busy";
+  if (playing(run)) return "something is playing";
   return null;
 }
 
-async function install(sha: string, m: Machine) {
+const loaded = (run: Run) => Number(run(["sysctl", "-n", "vm.loadavg"]).match(/[\d.]+/)?.[0] ?? 99) >= 6;
+
+/** `wasOpen`: Ore was open and he had left it. One he opened since stays open, and the build waits. */
+async function install(sha: string, wasOpen: boolean, m: Machine) {
   const { repo, run } = m;
-  const open = () => run(["lsappinfo", "find", `bundleid=${APP_ID}`]) !== "";
-  const wasOpen = open();
+  const open = () => oreOpen(run);
   if (wasOpen) run(["osascript", "-l", "JavaScript", "-e", QUIT, APP_ID]);
   try {
-    for (let i = 0; i < 30 && open(); i++) await m.sleep(1000);
-    if (open()) throw new Error("Ore didn't close.");
-    // The display stays lit until the check is over.
-    run(["caffeinate", "-di", "bun", "run", "app:promote", sha], { cwd: repo, live: true });
+    for (let i = 0; wasOpen && i < 30 && open(); i++) await m.sleep(1000);
+    if (open()) throw new Error(wasOpen ? "Ore didn't close." : "Ore was just opened.");
+    // Behind whatever he is doing.
+    run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:promote", sha], { cwd: repo, live: true });
   } finally {
     if (wasOpen) run(["open", "-g", join(m.applications, "Ore.app")]);
   }
@@ -80,13 +97,14 @@ export async function pass(m: Machine): Promise<string> {
   const git = (...args: string[]) => run(["git", ...args], { cwd: repo });
   const commits = (...args: string[]) => git("rev-list", "--first-parent", ...args).split("\n").filter(Boolean);
   if (existsSync(join(m.releases, "paused"))) return "paused: a build was rolled back. `bun run auto-update install` starts it again";
-  // The iPhone's too: its build takes the whole Mac for minutes.
-  if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
   if (git("branch", "--show-current") !== "master" || git("status", "--porcelain")) return "waiting: ~/Developer/ore isn't a clean master";
-  const crowded = () => answers(run, ["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], repo) === undefined && "waiting: a tester is running, or memory is low";
+  const crowded = (...alone: string[]) => answers(run, ["bun", "apps/desktop/scripts/mac-load.ts", "check", ...alone], repo) === undefined && `waiting: ${alone.length ? "a tester is" : "three testers are"} running, or memory is low`;
   const full = crowded();
   if (full) return full;
   if (answers(run, ["git", "pull", "--ff-only", "--quiet", "origin", "master"], repo) === undefined) return "waiting: couldn't pull master";
+
+  const file = join(cache, "auto-update.json");
+  const recall = (): Memory => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
 
   /** The newest green commit with an app change this device lacks; nothing when it lacks none. */
   const due = (installed: string, app: string[]) => {
@@ -105,30 +123,32 @@ export async function pass(m: Machine): Promise<string> {
   /** Installs it, unless it failed too often. `inTheWay`: he, or the Mac, had other things to do, which says nothing
    *  about the build. */
   const attempt = async (device: Device, sha: string, work: () => unknown, inTheWay: () => boolean) => {
-    const file = join(cache, "auto-update.json");
-    const memory: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+    const memory = recall();
     const short = sha.slice(0, 9), was = memory.failed?.[device], times = was?.sha === sha ? was.times : 0;
-    if (times >= TRIES) return `${short} failed ${times} times, so it waits for the next merge: see the log`;
-    // The checks above took a while: he may be back.
-    if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
+    const busy = !!speedWaits(run) || loaded(run);
+    if (times - (was?.busy && !busy ? 1 : 0) >= TRIES) return `${short} failed ${times} times, so it waits for the next merge: see the log`;
     try {
       await work();
       return `installed ${short}`;
     } catch (e) {
-      if (!inTheWay()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: { sha, times: times + 1 } } }));
+      if (!inTheWay()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: { sha, times: times + 1, busy } } }));
       return `${short} was not installed. ${(e as Error).message}`;
     }
   };
 
+  let tried = false; // an install, in this pass
   const mac = async () => {
     const { sha: installed } = installedBuild(m.applications, m.releases, run);
     // A build app:promote didn't install doesn't say its age, so only master's newest is surely not older.
     const next = installed ? due(installed, APP) : green([git("rev-parse", "HEAD")]);
     if (!next) return "up to date";
-    const { sha } = next, busy = macWaits(run);
+    // Asked after GitHub, which takes a while: he may have opened Ore, or come back to it.
+    const { sha } = next, wasOpen = oreOpen(run), busy = installWaits(wasOpen, run);
     if (!sha) return next.why;
     if (busy) return `waiting: ${busy}`;
-    const said = await attempt("Mac", sha, () => install(sha, m), () => untouched(run) < AWAY_S);
+    // An Ore this closed is open again by the time it is asked; one he opened himself refuses the exchange.
+    tried = true;
+    const said = await attempt("Mac", sha, () => install(sha, wasOpen, m), () => (wasOpen ? untouched(run) < AWAY_S : oreOpen(run)) || !!crowded());
     if (said.startsWith("installed")) tidy(m.releases, sha);
     return said;
   };
@@ -150,12 +170,43 @@ export async function pass(m: Machine): Promise<string> {
     if (full) return full;
     return attempt("iPhone", next.sha, () => {
       run(["bun", "install", "--frozen-lockfile"], { cwd: repo });
-      run(["bun", "run", "phone:install", "--install-if-closed"], { cwd: repo, live: true });
+      run(["nice", "-n", "10", "bun", "run", "phone:install", "--install-if-closed"], { cwd: repo, live: true });
     }, () => status() === undefined || isOpen() || git("rev-parse", "HEAD") !== head || !!crowded());
   };
+  /** Times the build now installed, once, when the Mac is quiet. It holds nothing up: a miss is timed again, since a
+   *  busy moment can cause one, and the second is a warning that stays until the next build. */
+  const speed = async () => {
+    const { sha } = installedBuild(m.applications, m.releases, run);
+    if (!sha) return;
+    const last = recall().speed, seen = last?.sha === sha ? last : { sha, missed: 0, broke: 0 };
+    const short = sha.slice(0, 9), slow = `${short} was too slow, twice: see the log`;
+    if (seen.missed >= TRIES) return slow;
+    if (seen.broke >= TRIES) return `${short} couldn't be timed, twice: see the log`;
+    if (seen.ok || tried) return;
+    const busy = speedWaits(run) ?? (loaded(run) ? "the Mac is busy" : null);
+    if (busy) return `waiting: ${busy}`;
+    const full = crowded("--alone");
+    if (full) return full;
+    const keep = (now: Partial<typeof seen>) => writeFileSync(file, JSON.stringify({ ...recall(), speed: { ...seen, ...now } }));
+    try {
+      // The display stays lit until the check is over.
+      run(["caffeinate", "-di", "bun", "run", "app:speed"], { cwd: repo, live: true });
+      keep({ ok: true });
+    } catch (e) {
+      // Not the load: the check itself leaves some behind.
+      if (speedWaits(run) || crowded("--alone")) return "waiting: something interrupted it";
+      if (!isSlow(e)) { keep({ broke: seen.broke + 1 }); return `${short} couldn't be timed. ${(e as Error).message}`; }
+      keep({ missed: seen.missed + 1 });
+      if (seen.missed + 1 < TRIES) return `${short} was too slow, so it is timed once more`;
+      answers(run, ["osascript", "-e", `display notification "The newest version missed its speed check twice, so it may feel slower. Ask Claude to look, or to put the last one back." with title "Ore"`]);
+      return slow;
+    }
+  };
   // One that can't be read (a broken Ore.app) doesn't hold up the other.
-  const say = (work: () => Promise<string>) => work().catch((e) => `stopped: ${(e as Error).message}`);
-  return `Mac: ${await say(mac)}; iPhone: ${await say(phone)}`;
+  const say = <T>(work: () => Promise<T>) => work().catch((e) => `stopped: ${(e as Error).message}`);
+  const onMac = await say(mac), onPhone = await say(phone);
+  const timed = onMac.startsWith("stopped: ") ? undefined : await say(speed);
+  return `Mac: ${onMac}; iPhone: ${onPhone}${timed ? `; speed check: ${timed}` : ""}`;
 }
 
 /** Marks this install's way back as the job's own and removes the job's oldest. One from an install by hand has no mark,
