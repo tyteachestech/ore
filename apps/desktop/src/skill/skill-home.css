@@ -101,8 +101,9 @@
 .phone .sh-open .t { -webkit-line-clamp: 3; }
 .phone .sh-open { min-height: 44px; }
 .phone .sh-cover .row-rename { height: 44px; }
-/* The due question's answer, typed under it: the question whole, since he answers it here. */
-.sh .sh-lead:has(.sh-answer) .sh-ask > span { -webkit-line-clamp: none; }
+/* The due question's answer, typed under it: the question whole, since he answers it here.
+   A class, not :has(): one ending in a bare span made All sources ten times slower to open (the bench). */
+.sh .sh-ask.whole > span { -webkit-line-clamp: none; }
 .sh .sh-answer { display: block; width: 100%; max-width: 560px; max-height: 40vh; margin-top: 18px; padding: 11px 14px; border-color: transparent; border-radius: 12px; background: var(--field); font-size: 15px; line-height: 22px; resize: none; }
 .sh .sh-answer:focus { box-shadow: var(--halo); }
 .phone .sh .sh-answer { font-size: 17px; line-height: 23px; max-width: none; }

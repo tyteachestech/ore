@@ -345,14 +345,15 @@ export function SkillHome(d: SkillHomeProps) {
     : lead.kind === "recall" ? { title: plain(lead.part.p.heading), sub: lead.part.r ? `Last recalled ${day(lead.part.r.at)}` : "In your note, not recalled yet", verb: "Recall", go: () => d.onRecall!(lead.part.i) }
     : lead.kind === "failed" ? { title: "Your sources didn’t load", verb: "Open Reading", go: d.onReading }
     : { title: `Add something to read for ${skill.name}`, verb: "Add a source", go: d.onAdd };
-  const typed = useAnswer(lead?.kind === "review" && answerable(lead.first) ? lead.first : undefined, d.blocked);
+  const answering = lead?.kind === "review" && answerable(lead.first) ? lead.first : undefined;
+  const typed = useAnswer(answering, d.blocked);
   const check = () => (typed.done(), d.onReview(false, "check"));
   return (
     <div className="sh" onKeyDown={moveOn}>
       <section className="sh-lead" aria-label="Next">
         {lead && big ? <>
           {lead.kind === "read" && lead.item.thumbnail && <Picture item={lead.item} />}
-          <button className="home-title sh-ask" onClick={big.press ?? big.go}><span>{big.title}</span></button>
+          <button className={`home-title sh-ask${answering ? " whole" : ""}`} onClick={big.press ?? big.go}><span>{big.title}</span></button>
           {big.sub && <p>{big.sub}</p>}
           {lead.kind === "review" && answerable(lead.first) && <Grow
             className="field sh-answer" rows={lead.first.kind === "card" ? 1 : 3} placeholder="Answer from memory" aria-label="Your answer" dir="auto"
