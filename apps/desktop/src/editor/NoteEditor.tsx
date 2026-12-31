@@ -23,6 +23,7 @@ import { ore, oreWith, PHONE, type Diagram } from "../ore";
 import { usePeek } from "../Peek";
 import { errorText, type Notify } from "../util";
 import { useMore } from "../more";
+import { pointerMoved } from "../pointer";
 import { calloutSchema, diagramName, toggleSchema, toggleSummarySchema } from "./blocks";
 import { board, sizeOf, withSize, type Size } from "./board";
 import { createEditor, markdownOf, menuTrigger, slashMatch } from "./editor";
@@ -139,20 +140,6 @@ type Menu = { kind: "slash" | "link" | "date"; query: string; from: number; to: 
 /** `names`: what Notion also takes after `/` for it (`/h1`, `/#`, `/hr`). */
 /** `icon` and `group` are the / menu's: each block draws its icon, and with nothing typed the rows sit under their group's name. */
 type Row = { label: string; sub?: string; names?: string[]; icon?: Icon; group?: string; run: () => void };
-
-/** Whether the last mousemove changed the pointer's position. WebKit also fires one when content
- *  moves under a resting pointer, which must not count as pointing at a menu row. */
-let pointerMoved = false;
-let pointerAt = "";
-window.addEventListener(
-  "mousemove",
-  (e) => {
-    const at = `${e.screenX},${e.screenY}`;
-    pointerMoved = at !== pointerAt;
-    pointerAt = at;
-  },
-  true,
-);
 
 /** The caret of an editor that had focus as it unmounted. A remount for outside text (a merged
  *  save) mounts the next one in the same commit, which takes it, so typing carries on there. */
@@ -613,7 +600,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   /** Selects the row under a pointer that moved. A menu that opens under a resting pointer keeps
    *  its first row, as in Notion and Raycast; mouseenter would fire there and select another. */
   const hover = (i: number) => {
-    if (!pointerMoved) return;
+    if (!pointerMoved()) return;
     live.current.index = i;
     setIndex(i);
   };

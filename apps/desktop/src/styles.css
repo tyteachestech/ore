@@ -2801,8 +2801,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .sidebar.fade-more::after { bottom: calc(-1 * var(--mole-room)); height: 56px; margin: -56px -8px 0; }
 .menu-list.fade-more, .note-menu.fade-more, .tutor-mention.fade-more { --fade-pad: 4px; }
 .panel.exercises.fade-more { --fade-pad: 8px; }
-/* What to review is a flex column: its strip keeps its height there. */
-.pick-list.fade-more::after { flex: none; }
+/* What to review and what Settings finds are flex columns: their strip keeps its height there. */
+.pick-list.fade-more::after, .settings-results.fade-more::after { flex: none; }
 [cmdk-list].fade-more { --fade-pad: 6px; }
 /* A menu's list has 4px of padding, so its fade reaches only that far (a 6px one scrolled it sideways). */
 .popover.menu [cmdk-list].fade-more { --fade-pad: 4px; }
@@ -4414,7 +4414,7 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .settings-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); }
 .settings-search-clear:hover { background: var(--bg-hover); color: var(--text); }
 .settings-side.searching { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
-.settings-results { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; }
+.settings-results { --fade-to: var(--bg-float); display: flex; flex-direction: column; gap: 1px; overflow-y: auto; scroll-padding-bottom: 32px; }
 .settings-result { display: flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 4px 10px; border-radius: 6px; cursor: default; }
 .settings-result > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-result > small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
