@@ -69,8 +69,8 @@ function find(hay: string, pre: string, needle: string, suf: string, hint: numbe
     const p = pre.slice(-k);
     const s = suf.slice(0, k);
     if (!p && !s) break;
-    const hits = occurrences(hay, p + needle + s);
-    if (hits.length) return nearest(hits) + p.length;
+    const hits = occurrences(hay, p + needle + s).map((h) => h + p.length); // `hint` is the needle's place, not its context's
+    if (hits.length) return nearest(hits);
   }
   const hits = occurrences(hay, needle);
   return hits.length ? nearest(hits) : null;
@@ -170,7 +170,9 @@ export function rangeFor(idx: TextIndex, src: Skeleton, body: string, q: Quote, 
   }
   if (!needle) return null;
   const [from, to] = span ?? [0, body.length];
-  const hint = (((start >= 0 ? start : q.start) - from) / Math.max(1, to - from)) * idx.chars.length;
+  // Counted in shown characters: a formula's TeX is one, however long it is written.
+  const first = sourceIndex(src.map, from);
+  const hint = ((sourceIndex(src.map, start >= 0 ? start : q.start) - first) / Math.max(1, sourceIndex(src.map, to) - first)) * idx.chars.length;
   const h = find(idx.chars, pre, needle, suf, hint);
   if (h === null) return null;
   const last = h + needle.length - 1;

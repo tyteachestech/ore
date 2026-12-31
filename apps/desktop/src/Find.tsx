@@ -170,6 +170,12 @@ function reveal(r: Range) {
   }
 }
 
+/** The text counted again: `on`, the match he is on, wherever it now comes in the list; gone, the one at its count. */
+export function keptMatch(rs: Range[], on: Range | undefined, i: number): number {
+  const j = on ? rs.findIndex((r) => r.startContainer === on.startContainer && r.startOffset === on.startOffset) : -1;
+  return j >= 0 ? j : Math.min(i, Math.max(0, rs.length - 1));
+}
+
 function show(all: Range[], on: Range | undefined) {
   // Above highlights and the spoken text, so the current match always reads.
   paint("find", all.filter((r) => r !== on), OVER);
@@ -195,6 +201,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState<Range[]>([]);
+  const foundRef = useRef(found);
+  foundRef.current = found;
   const [at, setAt] = useState(0);
   const atRef = useRef(at);
   atRef.current = at;
@@ -247,8 +255,9 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
       t = 0;
       // The latest `roots`: a tab opened or closed beside it changes what is searched (`scope`).
       const rs = search(rootsRef.current().filter((r): r is HTMLElement => !!r), query);
+      const i = keptMatch(rs, foundRef.current[atRef.current], atRef.current);
       setFound(rs);
-      setAt((i) => Math.min(i, Math.max(0, rs.length - 1)));
+      setAt(i);
       const first = none.current && rs[0];
       if (rs.length || !drawing()) none.current = false;
       if (first) {

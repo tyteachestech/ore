@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 
 const w = new Window();
 for (const k of ["document", "NodeFilter", "HTMLElement", "Node"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { findAll, findRanges, fold, search } = await import("../src/Find");
+const { findAll, findRanges, fold, keptMatch, search } = await import("../src/Find");
 
 describe("find in source", () => {
   test("folding keeps every offset", () => {
@@ -60,5 +60,21 @@ describe("find in source", () => {
     expect(rs.map((r) => r.toString())).toEqual(["desirable difficulties", "Desirable difficulties"]);
     expect(rs[0]!.startContainer.parentNode).toBe(left.querySelector("p") as unknown as ParentNode);
     expect(search([left] as unknown as HTMLElement[], "end start")).toEqual([]);
+  });
+
+  test("the match he is on stays the current one as a long book's earlier text is drawn above it", () => {
+    const root = document.createElement("div");
+    root.innerHTML = "<p>memory one</p><p>memory two, memory three</p>";
+    document.body.append(root as unknown as Node);
+    const look = () => search([root] as unknown as HTMLElement[], "memory");
+    const on = look()[2]!;
+    root.insertAdjacentHTML("afterbegin", "<p>memory and memory</p>");
+    expect(keptMatch(look(), on, 2)).toBe(4);
+    // His match is gone: the same count, or the last there is.
+    root.lastElementChild!.remove();
+    expect(keptMatch(look(), on, 2)).toBe(2);
+    expect(keptMatch(look().slice(0, 1), on, 2)).toBe(0);
+    expect(keptMatch([], on, 2)).toBe(0);
+    root.remove();
   });
 });
