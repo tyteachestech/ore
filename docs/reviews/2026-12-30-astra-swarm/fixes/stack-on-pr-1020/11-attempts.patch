@@ -199,10 +199,10 @@ index 2e3e9b279..5ea4fbc7d 100644
    ];
    if (!did.length) did.push("Nothing done this time. Your note is as you left it.");
 diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
-index 63715f732..cab4af638 100644
+index 45108f826..5ebcd686e 100644
 --- a/apps/desktop/src/Reader.tsx
 +++ b/apps/desktop/src/Reader.tsx
-@@ -5069,9 +5069,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+@@ -5071,9 +5071,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                          if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
                        }}
                        onKeyDown={(e) => {
