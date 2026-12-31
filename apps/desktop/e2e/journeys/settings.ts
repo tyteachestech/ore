@@ -954,6 +954,8 @@ journey("Settings: wrapping to the last match keeps search, Close and the active
   for (const width of [780, 779]) {
     await page.setViewportSize({ width, height: 480 });
     await input.fill("shortcut");
+    await until("the matches under the list's foot are said by its fade", () => page.locator(".settings-results").evaluate((el) =>
+      el.scrollHeight > el.clientHeight + 40 && getComputedStyle(el, "::after").position === "sticky" && getComputedStyle(el, "::after").opacity === "1"));
     await input.press("ArrowUp");
     await until("the last match is visible with the focused query", () => input.evaluate((field) => {
       const pane = field.closest(".settings-side")!;

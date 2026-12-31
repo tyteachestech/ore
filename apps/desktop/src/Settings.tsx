@@ -359,7 +359,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
             )}
           </label>
           {searching && (results.length ? (
-            <div className="settings-results" id="settings-results" role="listbox" aria-label="Settings found">
+            <div ref={more} className="settings-results" id="settings-results" role="listbox" aria-label="Settings found">
               {results.map((r, i) => (
                 <div
                   key={`${r.section}-${r.key ?? r.title}`}
