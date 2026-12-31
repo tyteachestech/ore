@@ -22,7 +22,7 @@ const past = (d: number) => new Date(Date.now() - d * 86400_000);
 
 const arabic = await addText(lib, article(TITLES.arabic, [
   ["ما هو أثر الاختبار", [
-    "ممارسة الاسترجاع هي سحب المعلومة من الذاكرة بدل إعادتها إليها. تُظهر عقود من الدراسات أن اختبارًا تدريبيًا يترك تعلّمًا أبقى من وقت مساوٍ يُقضى في إعادة القراءة.",
+    "ممارسة الاسترجاع هي سحب المعلومة من الذاكرةِ بدل إعادتها إليها. تُظهر عقود من الدراسات أن اختبارًا تدريبيًا يترك تعلّمًا أبقى من وقت مساوٍ يُقضى في إعادة القراءة.",
     "في دراسة Roediger و Karpicke (2006) تذكّرت مجموعة الاختبار نحو 50% أكثر بعد أسبوع واحد. يسمّى هذا «testing effect» في الأدبيات، ويظهر بعد يوم أو أكثر (FSRS v6، ‎90%‎ retention).",
   ]],
   ["لماذا ينجح", [
@@ -44,7 +44,7 @@ await updateItemMeta(lib, chinese.meta.id, (m) => ({ ...m, url: "https://example
 
 const japanese = await addText(lib, article(TITLES.japanese, [
   ["忘却曲線", ["エビングハウスの忘却曲線は、学習した内容が時間とともにどのように失われるかを示します。復習するたびに曲線はゆるやかになり、次の復習までの間隔を長くできます。", "間隔反復（かんかくはんぷく）は、忘れかけた頃に思い出すことで記憶を強くする方法です。数式で書くと $R = e^{-t/S}$ となります。"]],
-  ["使い方", ["毎日１０分から始めましょう。カードは短く、答えは一つに。"]],
+  ["使い方", ["毎日１０分から始めましょう。カードは短く、答えは一つに。", "| 日 | 復習の間隔 | 覚えている割合 |\n| --- | --- | --- |\n| 一日目 | 翌日まで | およそ九割 |\n| 八日目 | 二週間 | およそ八割 |"]],
 ]), { skills: [skill.japanese!, "learning"] });
 await setItemStatus(lib, japanese.meta.id, "reading");
 
@@ -96,7 +96,7 @@ const tmp = mkdtempSync(join(tmpdir(), "ore-seed-intl-"));
 }
 rmSync(tmp, { recursive: true, force: true });
 
-addHighlight(arabic, { exact: "ممارسة الاسترجاع هي سحب المعلومة من الذاكرة بدل إعادتها إليها.", intent: "keep", note: "هل يصحّ هذا للأطفال؟ (see Karpicke 2008)" }, lib);
+addHighlight(arabic, { exact: "ممارسة الاسترجاع هي سحب المعلومة من الذاكرةِ", intent: "keep", note: "هل يصحّ هذا للأطفال؟ (see Karpicke 2008)" }, lib);
 addHighlight(arabic, { exact: "تذكّرت مجموعة الاختبار نحو 50% أكثر بعد أسبوع واحد", intent: "card" }, lib);
 addHighlight(chinese, { exact: "一周后测验组多记住约50%", intent: "question", note: "这对儿童也成立吗？需要查一下原始论文的样本量和年龄范围。" }, lib);
 addHighlight(japanese, { exact: "忘れかけた頃に思い出すことで記憶を強くする方法です", intent: "keep", note: `${LONG_WORD}!` }, lib);

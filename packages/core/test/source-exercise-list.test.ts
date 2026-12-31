@@ -140,6 +140,19 @@ test("a damaged exercise beside its copy names the file to mend, and its source 
   expect(listCards(lib, a, { readOnly: true }).map((c) => c.meta.id)).toEqual([card.meta.id]);
 });
 
+test("the iPhone's reader, whose errors carry a code, also calls a damaged exercise damaged", async () => {
+  const { lib, a, card } = await pair();
+  copyFileSync(card.path, card.path.replace(/\.md$/, " 2.md"));
+  writeFileSync(card.path, "---\nid: [\n---\n");
+  const { result } = readProbe(lib, `
+    Object.defineProperty(Bun.YAML, "parse", { value: require(Bun.resolveSync("yaml", core)).parse });
+    const { listCards } = await import(core + "cards.ts");
+    let result = "listed";
+    try { listCards(lib, "${a}"); } catch (e) { result = e.message; }
+  `);
+  expect(result).toContain("is damaged");
+});
+
 test("an original busy only for a moment is never called damaged", async () => {
   const { lib, a, card } = await pair();
   copyFileSync(card.path, card.path.replace(/\.md$/, " 2.md"));

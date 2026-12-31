@@ -127,8 +127,8 @@ function topOf(el: HTMLElement): number {
   const fold = foldOf(el);
   if (!fold) {
     const top = rectOf(el).top;
-    // A tall table scrolls in a box of its own: a row past the box's foot counts as at that foot, over the text after it.
-    const box = el.tagName === "TR" ? el.closest("table") : null;
+    // A tall table scrolls in a box of its own: what is past the box's foot counts as at that foot, over the text after it.
+    const box = el.parentElement?.closest("table");
     return box ? Math.min(top, rectOf(box).bottom) : top;
   }
   const row = fold.previousElementSibling;
@@ -162,8 +162,8 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   }
   // Under a shut row he is reading the text before it.
   while (found >= 0 && blocks[found]!.closest("[hidden]")) found--;
-  // Between the table and the text after it: its last row that shows.
-  while (blocks[found]?.tagName === "TR" && rectOf(blocks[found]!).top > topOf(blocks[found]!)) found--;
+  // Between the table and the text after it: the last of it that shows.
+  while (blocks[found]?.parentElement?.closest("table") && rectOf(blocks[found]!).top > topOf(blocks[found]!)) found--;
   // A picture among a paragraph's words (a formula, in a book) is no place of its own: the paragraph is.
   while (blocks[found]?.tagName === "IMG" && blocks[found]!.parentElement?.closest(BLOCKS)?.textContent.trim()) found--;
   const el = blocks[found];

@@ -28,24 +28,30 @@ function spotsOf(range: Range, box: DOMRect): Record<Side, Spot> | null {
   const at = (r: DOMRect, x: number): Spot => ({ left: x - box.left, top: r.top - box.top, height: r.height, visibility: inBox(r, range) ? undefined : "hidden" });
   const first = letterOf(range, "start"), last = letterOf(range, "end");
   return {
-    start: first ? at(first.rect, first.rtl ? first.rect.right : first.rect.left) : at(a, a.left),
-    end: last ? at(last.rect, last.rtl ? last.rect.left : last.rect.right) : at(b, b.right),
+    start: first ? at(first.rect, first.rtl ? first.rect.right : first.rect.left) : at(a, rtlAt(range.startContainer) ? a.right : a.left),
+    end: last ? at(last.rect, last.rtl ? last.rect.left : last.rect.right) : at(b, rtlAt(range.endContainer) ? b.left : b.right),
   };
 }
 
 const RTL = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+const rtlAt = (n: Node) => getComputedStyle((n.nodeType === Node.TEXT_NODE ? n.parentElement : (n as Element))!).direction === "rtl";
 /** The letter a highlight starts or ends on, and which way it runs: a mark or space with no way of its own runs as
- *  its paragraph does, a digit left to right. Null at a formula, which has no letter here. */
+ *  its paragraph does, a digit left to right. A vowel mark has no width: its letter counts. Null at a formula, which has no letter here. */
 function letterOf(range: Range, side: Side): { rect: DOMRect; rtl: boolean } | null {
-  const [node, i] = side === "start" ? [range.startContainer, range.startOffset] : [range.endContainer, range.endOffset - 1];
-  const c = node.nodeType === Node.TEXT_NODE ? (node as Text).data[i] : undefined;
+  const node = side === "start" ? range.startContainer : range.endContainer;
+  if (node.nodeType !== Node.TEXT_NODE) return null;
+  const text = (node as Text).data;
+  let i = side === "start" ? range.startOffset : range.endOffset - 1;
+  const end = i + 1;
+  while (i > 0 && /[\p{M}\u{DC00}-\u{DFFF}]/u.test(text[i] ?? "")) i--;
+  const c = text[i];
   if (!c) return null;
   const one = document.createRange();
   one.setStart(node, i);
-  one.setEnd(node, i + 1);
+  one.setEnd(node, end);
   const rect = one.getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
-  return { rect, rtl: RTL.test(c) || (!/[\p{L}\p{N}]/u.test(c) && getComputedStyle(node.parentElement!).direction === "rtl") };
+  return { rect, rtl: RTL.test(c) || (!/[\p{L}\p{N}]/u.test(c) && rtlAt(node)) };
 }
 
 export function Grab(p: {

@@ -28,7 +28,8 @@ for (const [key, title] of Object.entries(TITLES)) {
       if (cols.some((d) => d !== "rtl")) throw new Error(`the ${key} source's table has its columns ${cols}`);
     }
     if (key === "arabic") {
-      // The open highlight's handles stand at the letters it starts and ends on: here it starts on the right.
+      // The open highlight's handles stand at the letters it starts and ends on: here it starts on the right, and its
+      // last letter carries a vowel mark, which has no width.
       const para = page.locator(".doc p").filter({ hasText: "ممارسة الاسترجاع" }).first();
       await para.evaluate((el) => el.scrollIntoView({ block: "center" }));
       const letter = (i: number) => para.evaluate((el, i) => {
@@ -44,7 +45,7 @@ for (const [key, title] of Object.entries(TITLES)) {
       await start.waitFor();
       const words = (await start.getAttribute("aria-valuetext"))!;
       const mid = async (l: typeof start) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
-      const off = [(await mid(start)) - (await letter(0)).right, (await mid(end)) - (await letter(words.length - 1)).left];
+      const off = [(await mid(start)) - (await letter(0)).right, (await mid(end)) - (await letter(words.length - 2)).left];
       if (off.some((d) => Math.abs(d) > 3)) throw new Error(`the highlight's handles stand ${off.map(Math.round)} px from its first and last letters`);
       await page.keyboard.press("Escape");
       // Find brings a match past the edge of a table's box into sight.
@@ -61,6 +62,29 @@ for (const [key, title] of Object.entries(TITLES)) {
         const box = td.closest("table")!.getBoundingClientRect(), r = td.getBoundingClientRect();
         return r.left >= box.left - 1 && r.right <= box.right + 1;
       }));
+    }
+    if (key === "japanese") {
+      // Left to right, a table's first column stays put over the rest: Find's match never hides under it.
+      const row = page.locator(".doc table tbody tr").first(), cell = (i: number) => row.locator("td").nth(i);
+      const wide = await row.evaluate((tr) => {
+        const box = tr.closest("table")!;
+        for (const td of tr.children) (td as HTMLElement).style.minWidth = "150px";
+        box.style.width = "320px";
+        return box.scrollWidth > box.clientWidth + 100;
+      });
+      if (!wide) throw new Error("the table doesn't scroll sideways, so this checks nothing");
+      await page.keyboard.press("Meta+f");
+      const last = (await row.locator("td").count()) - 1;
+      for (const i of [last, 1]) {
+        await page.getByLabel(/^Find in /).fill((await cell(i).innerText()).trim());
+        await until(`column ${i + 1}'s match shows beside the pinned column`, () => cell(i).evaluate((td) => {
+          const box = td.closest("table")!.getBoundingClientRect(), pin = td.parentElement!.firstElementChild!.getBoundingClientRect();
+          const words = new Range();
+          words.selectNodeContents(td);
+          const r = words.getBoundingClientRect();
+          return r.left >= pin.right - 1 && r.left < box.right;
+        }));
+      }
     }
   });
 }

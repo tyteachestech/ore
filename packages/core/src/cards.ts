@@ -106,7 +106,11 @@ export function renderCardBody(c: CardContent): string {
 }
 
 export function readCardFile(path: string): Card {
-  const { data, body } = parseFrontmatter(readFileSync(path, "utf8"));
+  return parseCardFile(path, readFileSync(path, "utf8"));
+}
+
+function parseCardFile(path: string, text: string): Card {
+  const { data, body } = parseFrontmatter(text);
   const parsed = CardMetaSchema.safeParse(data);
   if (!parsed.success) throw new Error(`${path}: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
   return { meta: parsed.data, path, ...parseCardBody(body) };
@@ -206,13 +210,12 @@ function sourceCards(lib: Library, item: string, readOnly: boolean): Card[] {
     const read = (path: string) => path === original || (path.toLowerCase() === original.toLowerCase() && statSync(path).ino === there?.ino);
     if (!there || knownCards.some(c => read(c.path))) continue;
     // Damaged only if its words are here and don't read as an exercise: a file busy a moment ago is worth another try.
-    let damaged = false;
+    let text = "", damaged = false;
     try {
       requireLocal(original);
-      readCardFile(original);
-    } catch (e) {
-      damaged = !(e as NodeJS.ErrnoException).code && localStat(original)!.size > 0;
-    }
+      text = readFileSync(original, "utf8");
+    } catch { /* still busy */ }
+    try { if (text.trim()) parseCardFile(original, text); } catch { damaged = true; }
     throw new Error(damaged ? `The exercise file cards/${basename(original)} is damaged. Mend it and try again.` : `The original exercise ${f.meta.id} could not be read. Try again in a moment.`);
   }
   return readable(mine.map(f => f.path), (path) => parsed.get(path) ?? readCardFile(path));
