@@ -1838,7 +1838,7 @@ journey("All sources: a bare icon shows even the first 2% read", async (page) =>
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.locator(".home").waitFor();
   await sources.click();
-  // Once the row has its menus: it is first drawn without them, and that one is gone a moment later (F-new-light-row).
+  // Once the row has its menus: it is first drawn without them, and that one is gone a moment later (F3546).
   const line = page.locator(`#${id}[data-menu-row] .thumb-line`);
   await line.waitFor();
   if (!await line.evaluate((el) => parseFloat(getComputedStyle(el, "::after").width) >= 1 && getComputedStyle(el.parentElement!).borderRadius === "0px"))
