@@ -71,7 +71,7 @@ export function highlights(io: {
    *  its popup closes), `on` as it comes back; `moved` when it covers other words than when it left. */
   page: (id: string) => { off: () => void; on: (moved: boolean) => void };
   /** A note he typed whose save failed, kept for the next time its highlight opens. */
-  unsaved: { get: (id: string) => { note: string } | undefined; set: (id: string, v: { note: string; was: string }) => void; delete: (id: string) => void };
+  unsaved: { get: (id: string) => { note: string; was: string } | undefined; set: (id: string, v: { note: string; was: string }) => void; delete: (id: string) => void };
 }) {
   let list: Annotation[] = [];
   /** A stand-in → the save that will give its id. */
@@ -422,7 +422,14 @@ export function highlights(io: {
       const act = (f: "remove" | "bring") => () => track(save.then(() => savedStep?.[f](), () => {}));
       const forget = io.notify("Highlighted", "quiet", act("remove"), act("bring"));
       save.then(
-        ({ had: was, ...ann }) => {
+        ({ had, ...ann }) => {
+          // The one it was given is a selection made only to point, on its way out: this one is new, and stays.
+          const leaving = dropped.delete(ann.id);
+          const was = leaving ? undefined : had;
+          if (leaving && had) annotate(ann.id, "--status", "open").catch((e) => {
+            set((l) => l.filter((a) => a.id !== ann.id));
+            io.notify(errorText(e), "error");
+          });
           savedAs(tmp, ann.id);
           landedAt.set(ann.id, ++landings);
           // The library says whether it was there (`was`). The list can't: another window may have made it since the last
@@ -433,8 +440,7 @@ export function highlights(io: {
             const added = draft.intent !== "keep" && !hasMark(was, draft.intent) && hasMark(ann, draft.intent) ? draft.intent : undefined;
             if (added || was.start !== ann.start || was.end !== ann.end) savedStep = spanStep(ann.id, was, ann, on.moved, added);
             else forget();
-            if (dropped.has(ann.id)) forget();
-            else there.add(ann.id);
+            there.add(ann.id);
           } else savedStep = step(ann.id, ann);
           const row = list.find((a) => a.id === tmp);
           // A type or note he gave the stand-in meanwhile is being written to the one already there: shown on it too.
@@ -512,6 +518,11 @@ export function highlights(io: {
         dropped.delete(rid);
         io.notify(errorText(e), "error");
         s.restore();
+        // A note refused just before is kept as a draft: the highlight shows the one that was saved.
+        for (const field of FIELDS) {
+          const draft = io.unsaved.get(draftKey(rid, field));
+          if (draft) set((l) => l.map((a) => (a.id === rid ? withMarkText(a, field, draft.was) : a)));
+        }
       }
     })()),
     /** Whether words he selected turned out to be this highlight, already in the library: never one to drop unasked. */

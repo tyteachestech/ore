@@ -180,13 +180,13 @@ journey("phone: Play from here over words he has highlighted plays and leaves th
   const play = page.locator(".popup").getByRole("button", { name: "Play from here" });
   const had = await marks();
   // Only pointed with: gone once it plays.
-  await pick(1, 2);
+  await pick(0, 2);
   await tap(page, play);
   await page.locator(".popup").waitFor({ state: "detached" });
   await until("the words he pointed with are plain again", async () => (await marks()).length === had.length);
   // One he keeps, with a note.
-  await pick(1, 2);
-  await page.locator(".popup .field").fill("Try this tomorrow");
+  await pick(0, 2);
+  await page.getByRole("textbox", { name: "Note", exact: true }).fill("Try this tomorrow");
   await page.touchscreen.tap(195, 120);
   await page.locator(".popup").waitFor({ state: "detached" });
   await until("it is kept", async () => (await marks()).length === had.length + 1);
@@ -196,7 +196,7 @@ journey("phone: Play from here over words he has highlighted plays and leaves th
     const out = Promise.withResolvers<void>();
     Object.assign(window, { __ORE_SLOW: { highlight: out.promise }, letHighlight: out.resolve });
   });
-  await pick(1, 4);
+  await pick(0, 4);
   await tap(page, play);
   await page.locator(".popup").waitFor({ state: "detached" });
   await page.evaluate(() => (Object.assign(window, { __ORE_SLOW: {} }) as unknown as { letHighlight: () => void }).letHighlight());

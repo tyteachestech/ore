@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { highlights, marksAfter, tintOf } from "../src/highlights";
+import { draftKey, highlights, marksAfter, tintOf } from "../src/highlights";
 import type { Annotation } from "../src/ore";
 import type { Forget } from "../src/util";
 
@@ -99,7 +99,7 @@ test("words selected inside a highlight he has answer as that one, never as a ne
   expect(t.hl.existed("b")).toBe(false);
 });
 
-test("a selection made only to point, made again before the first is gone, is still nothing he had", async () => {
+test("words selected again before the ones he only pointed with are gone are a new highlight, and stay", async () => {
   const t = open();
   const first = making(t), second = making(t, "pending-2");
   first.save.ok(ann("a"));
@@ -107,7 +107,24 @@ test("a selection made only to point, made again before the first is gone, is st
   void t.hl.remove("a", false);
   second.save.ok({ ...ann("a", { end: 9 }), had: ann("a") });
   await tick();
-  expect([t.hl.existed("a"), t.steps[1]!.forgotten]).toEqual([false, true]);
+  void t.hl.setNote("pending-2", "Mine");
+  (await t.last("annotate a --status deleted")).ok({});
+  (await t.last("annotate a --status open")).ok({});
+  (await t.last("annotate a --field keep --note=Mine --note-was=")).ok({});
+  await tick();
+  expect([t.hl.existed("a"), t.hl.find("a")?.note, t.steps[1]!.forgotten]).toEqual([false, "Mine", false]);
+});
+
+test("a note and then its removal both refused: the highlight is back with the note that was saved", async () => {
+  const t = open([ann("a", { note: "Old" })]);
+  void t.hl.setNote("a", "New");
+  await tick();
+  void t.hl.remove("a");
+  (await t.last("annotate a --field keep --note=New --note-was=Old")).fail("busy");
+  await tick();
+  (await t.last("annotate a --status deleted")).fail("busy");
+  await tick();
+  expect([t.hl.find("a")!.note, t.unsaved.get(draftKey("a", "keep"))]).toEqual(["Old", { note: "New", was: "Old" }]);
 });
 
 test("a type and a note given before the save lands are kept through it, and written to the saved highlight in order", async () => {
