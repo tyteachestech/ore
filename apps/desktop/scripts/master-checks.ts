@@ -26,7 +26,7 @@ export function checkMaster(sha: string, run: Run, cloud = false) {
   const complete = (r?: { status: string; conclusion: string }) => r?.status === "completed" && r.conclusion === "success";
   const checks = {
     "test.yml": ["test", "test (another day)", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)],
-    "bench.yml": ["bench", "stress"],
+    "bench.yml": ["bench", "stress (mac)", "stress (phone)"],
     ...(cloud ? { "cloud.yml": ["image"] } : {}),
   };
   for (const [workflow, names] of Object.entries(checks)) {

@@ -7,9 +7,10 @@ import { $ } from "bun";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  addHighlight, createItem, readAnnotations, recordReview, updateItemMeta, writeNewCard, type Intent,
+  addHighlight, createItem, readAnnotations, updateItemMeta, writeNewCard, type Intent,
 } from "../../../../packages/core/src/index.ts";
 import { vttToBody } from "../../../../packages/core/src/ingest/youtube.ts";
+import { recordMany, type SeedReview } from "./seed-reviews.ts";
 import { LIMITS, STRESS_TITLES as STRESS } from "./stress-limits.ts";
 
 const root = process.argv[2];
@@ -108,6 +109,7 @@ await updateItemMeta(lib, video.meta.id, (m) => ({ ...m, captured_at: ago(5), st
 
 // The backlog: exercises on the book's highlights and the textbook, each last seen weeks ago, so all are due at once.
 const marks = readAnnotations(book).filter((a) => a.intent === "card");
+const seen: SeedReview[] = [];
 for (let i = 0; i < LIMITS.backlog; i++) {
   const onBook = i % 2 === 0 && marks.length;
   const mark = onBook ? marks[i % marks.length] : undefined;
@@ -115,7 +117,8 @@ for (let i = 0; i < LIMITS.backlog; i++) {
     kind: "card", item: onBook ? book.meta.id : textbook.meta.id, annotation: mark?.id, skills: ["learning"], topics: [],
     content_type: "fact", question: `What does part ${i + 1} say about ${pick(WORDS)}?`, answer: sentence(), rubric: [],
   });
-  await recordReview(lib, card.meta.id, { rating: pick([3, 3, 4, 2] as const), confidence: 2, now: new Date(now - (12 + rnd() * 18) * DAY) });
+  seen.push({ card, rating: pick([3, 3, 4, 2] as const), now: new Date(now - (12 + rnd() * 18) * DAY) });
 }
+recordMany(lib, seen);
 
 console.log(`stress library at ${root}: ${(bookText.length / 1e6).toFixed(1)} MB book, ${(textbookText.length / 1e6).toFixed(1)} MB textbook, ${cues} transcript cues, ${LIMITS.backlog} more exercises due`);

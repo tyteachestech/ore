@@ -80,7 +80,7 @@ function mac() {
     }
     if (c.startsWith("gh run list")) { asked = cmd[cmd.indexOf("--commit") + 1]!; if (is.back) is.idle = 1; return JSON.stringify([{ databaseId: c.includes("test.yml") ? 1 : 2 }]); }
     if (c.startsWith("gh run view")) {
-      const jobs = (cmd[3] === "1" ? ["test", "test (another day)", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)] : ["bench", "stress"]).map((name) => ({ name, status: "completed", conclusion: "success" }));
+      const jobs = (cmd[3] === "1" ? ["test", "test (another day)", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)] : ["bench", "stress (mac)", "stress (phone)"]).map((name) => ({ name, status: "completed", conclusion: "success" }));
       return JSON.stringify({ headSha: asked, headBranch: "master", event: "push", status: is.running.includes(asked) ? "in_progress" : "completed", conclusion: is.red.includes(asked) ? "failure" : "success", jobs });
     }
     if (cmd[0] === "lsappinfo") {
