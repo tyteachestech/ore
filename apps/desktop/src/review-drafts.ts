@@ -95,3 +95,8 @@ export function reviewDrafts(store = kept("ore.review-drafts", ANSWER_RETENTION_
     delete: store.delete,
   };
 }
+/** This window's: Review, the quick quiz, and the answer typed on a skill's overview. */
+export const drafts = reviewDrafts();
+/** How a review was started: `true`, by a press on the question itself, so nothing comes before it; "check", by his
+ *  answer to it typed there, so it opens checked. */
+export type Straight = boolean | "check";

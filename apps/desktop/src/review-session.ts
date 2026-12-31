@@ -18,7 +18,7 @@ const staleIfGone = (e: unknown): never => {
 };
 
 /** One card adds at most this much active time (D60, as in core). */
-const ACTIVE_CAP_MS = 3 * 60_000;
+export const ACTIVE_CAP_MS = 3 * 60_000;
 
 /** Keep going reviews every skill, since the button shows for any exercise due. After Review this source it stays on
  *  that source while it has exercises left; staying on one just finished only said nothing was due. */

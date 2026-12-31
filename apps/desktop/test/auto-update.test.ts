@@ -113,7 +113,7 @@ function mac() {
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   mkdirSync(join(at.releases, old));
   writeFileSync(join(at.releases, old, "receipt.json"), JSON.stringify({ sha: old, after: `${hash("ore")}.${hash("ore-cli")}` }));
-  return { is, did, built,  warned, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async (ms) => { if (ms === 20_000) is.checked(); }, now: () => is.now }) };
+  return { is, did, built, warned, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async (ms) => { if (ms === 20_000) is.checked(); }, now: () => is.now }) };
 }
 
 test("automatic installs: an open Ore he has left closes, the checked install runs, and Ore opens again", async () => {
