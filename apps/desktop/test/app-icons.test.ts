@@ -26,7 +26,7 @@ test("the iPhone's icon set is in git and every phone build copies it into the X
 });
 
 // Packed by hand with PNGs in its two smallest slots, icon.icns showed as coloured noise at 16 and 32 px; and without
-// a compiled Assets.car macOS puts a light frame round the icon at those sizes (F-new-icon-noise).
+// a compiled Assets.car macOS puts a light frame round the icon at those sizes (F3439).
 test("the Mac's small icons are in the form macOS reads, and its compiled icon ships with the app", () => {
   for (const app of ["desktop", "phone"]) {
     const icns = readFileSync(join(import.meta.dir, "../..", app, "src-tauri/icons/icon.icns")), types: string[] = [];

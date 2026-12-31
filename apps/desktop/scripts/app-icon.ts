@@ -1,4 +1,4 @@
-// The app icon (D221, D-new-app-icon-flow): a pickaxe in dots that follow its form (arcs along the head, straight rows
+// The app icon (D221, D499): a pickaxe in dots that follow its form (arcs along the head, straight rows
 // down the handle), white at the head fading to gray at the grip, centred on the dark tile. Draws it and writes every
 // icon file for the Mac app (the tile is 824 of 1024, with its shadow) and the iPhone app (the full square, no
 // transparency). The Mac's need Xcode (iconutil and actool).
