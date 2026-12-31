@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { timeLeft } from "../Home";
 import { ore, type Item } from "../ore";
 import { ThumbLine } from "../Ring";
-import { Thumb } from "../Thumb";
+import { KindMark, Thumb } from "../Thumb";
 import { load, useLibraryChanges } from "../util";
 
 /** These sources, by id, read again when the library changes. */
@@ -31,12 +31,12 @@ export function howFar(i: Item): string {
   return started ? (at >= 0.02 ? span ?? "Reading" : ["Started", span].filter(Boolean).join(" · ")) : ["Not started", span].filter(Boolean).join(" · ");
 }
 
-/** A source's picture with his place along its foot. */
-export function Picture({ item }: { item: Item | undefined }) {
+/** A source's picture with his place along its foot. `titled`: without a picture, its title is its cover. */
+export function Picture({ item, titled }: { item: Item | undefined; titled?: boolean }) {
   const at = item ? placeIn(item.id) : 0;
   return (
     <span className="desk-pic">
-      {item ? <Thumb item={item} iconSize={16} /> : <span className="thumb none" />}
+      {item ? <Thumb item={item} iconSize={16} blank={titled && <span className="sh-face" data-kind={item.type}><b>{item.title}</b><KindMark item={item} /></span>} /> : <span className="thumb none" />}
       {item && item.status !== "done" && at >= 0.02 && <ThumbLine share={at} />}
     </span>
   );

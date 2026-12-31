@@ -51,6 +51,7 @@ import { closeFeedPost, dropFeedPost, openFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
 import { asksWhat, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
+import type { Straight } from "./review-drafts";
 import type { KeepGoing } from "./review-session";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
@@ -258,7 +259,7 @@ export function App() {
   /** Review mode (D59) over the window, for these skills (null: all). */
   /** `run` counts sessions, so "Keep going" mounts a fresh Review. */
   /** `paused`: the source he opened from a card (Open in source); Review waits, hidden, on the same card. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number; paused?: string } | null>(null);
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: Straight; run: number; paused?: string } | null>(null);
   /** What to review (D80), asked by ⌘R and the palette; Home asks from its own button. */
   const [asking, setAsking] = useState<Today | null>(null);
   const [homeTick, setHomeTick] = useState(0);
@@ -899,7 +900,7 @@ export function App() {
   /** The source open when review started: leaving review puts him back in it, where he was. */
   const beforeReview = useRef<string | null>(null);
   /** `source`: Review this source, only its exercises. */
-  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean, first?: string, straight?: boolean) => {
+  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean, first?: string, straight?: Straight) => {
     setOpenId((id) => {
       beforeReview.current = id;
       return null;

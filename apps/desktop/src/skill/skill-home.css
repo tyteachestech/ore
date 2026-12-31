@@ -101,3 +101,29 @@
 .phone .sh-open .t { -webkit-line-clamp: 3; }
 .phone .sh-open { min-height: 44px; }
 .phone .sh-cover .row-rename { height: 44px; }
+/* The due question's answer, typed under it: the question whole, since he answers it here. */
+.sh .sh-lead:has(.sh-answer) .sh-ask > span { -webkit-line-clamp: none; }
+.sh .sh-answer { display: block; width: 100%; max-width: 560px; max-height: 40vh; margin-top: 18px; padding: 11px 14px; border-color: transparent; border-radius: 12px; background: var(--field); font-size: 15px; line-height: 22px; resize: none; }
+.sh .sh-answer:focus { box-shadow: var(--halo); }
+.phone .sh .sh-answer { font-size: 17px; line-height: 23px; max-width: none; }
+/* A source with no picture has its title as its cover, and no title under it. */
+.sh-face { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; width: 100%; height: 100%; padding: 12px 14px; color: var(--text); background: color-mix(in srgb, var(--skill) 13%, var(--bg-raised)); }
+.sh-face b { max-width: 100%; overflow-wrap: anywhere; font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.sh-face svg { flex: none; opacity: .6; }
+.sh-face:is([data-kind=youtube], [data-kind=audio]) { color: #fff; background: color-mix(in srgb, var(--skill) 60%, #000); }
+.sh-face:is([data-kind=pdf], [data-kind=epub]) { background: var(--bg-active); }
+.sh-cover .desk-pic:has(.sh-face) + .t { display: none; }
+.sh-shelf:has(.sh-face) .desk-pic { aspect-ratio: 4 / 3; }
+/* Nothing here yet, in the shape it will take: the sentence with its gaps, the page with its lines. */
+.sh-blank { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; width: 100%; padding: 10px 0 8px; font-size: 17px; line-height: 32px; font-weight: 600; text-align: left; }
+.sh-blank i { flex: 0 1 150px; min-width: 60px; height: 2px; border-radius: 1px; background: var(--faint); }
+.sh-blank i:last-child { flex-basis: 210px; }
+.sh-sheet { display: flex; flex-direction: column; gap: 14px; width: 100%; padding: 18px 20px 24px; border-radius: 12px; background: var(--bg-raised); text-align: left; }
+.sh-sheet b { font-size: 15px; font-weight: 600; }
+.sh-sheet i { height: 5px; border-radius: 2px; width: 92%; background: var(--track); }
+.sh-sheet i:nth-of-type(2) { width: 74%; }
+.sh-sheet i:nth-of-type(4) { width: 48%; }
+.sh-blank:hover i { background: var(--muted); }
+.sh-sheet:hover { background: var(--bg-hover); }
+.sh :is(.sh-blank, .sh-sheet):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.phone .sh-sheet b { font-size: 17px; }

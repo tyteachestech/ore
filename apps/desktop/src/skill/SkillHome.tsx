@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import { askAhead } from "../ahead";
 import { ExerciseText } from "../ExerciseText";
 import { keepFocusNear } from "../focus-near";
+import { Grow } from "../Grow";
 import { TryLine, usesOf } from "../Forge";
 import { Hint } from "../Hint";
 import { ArrowRight, BookOpen, NoteIcon, Plus, Question as QuestionIcon, TryIcon, type Icon } from "../icons";
@@ -14,7 +15,8 @@ import { is } from "../keys";
 import { WithMenu, type MenuAction } from "../Menu";
 import type { Item, PartRecall, Question, ReviewOpening, Skill, Try } from "../ore";
 import { questionText } from "../Questions";
-import { openingArgs, pickArgs } from "../review-session";
+import { askedOf, drafts, type Straight } from "../review-drafts";
+import { ACTIVE_CAP_MS, openingArgs, pickArgs } from "../review-session";
 import { SkillDrops, useSkillDrag, type SkillDrop } from "../SkillDrops";
 import { store } from "../store";
 import { TitleField } from "../TitleField";
@@ -24,7 +26,7 @@ import type { NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
 import { plain } from "./Margin";
 import { QuestionMark, TryMark } from "./Marks";
-import { leadOf, nearestThatWay, partsToRecall, readOn, type Opening, type Part } from "./skill-next";
+import { answerable, leadOf, nearestThatWay, partsToRecall, readOn, type Opening, type Part } from "./skill-next";
 import { byNear, mayAnswer } from "./questions-near";
 import { howFar, Picture, useSources } from "./sources";
 import "../home.css";
@@ -46,8 +48,18 @@ export function useSkillOpening(skill: Skill, blocked: boolean): Opening | null 
   useEffect(() => {
     if (blocked || read.current === now) return;
     let live = true;
-    askAhead<ReviewOpening>(...openingArgs(pickArgs([skill.id]))).then((o) => o?.first?.question ? { id: o.first.id, question: o.first.question } : null, () => null)
-      .then((o) => live && ((read.current = now), set(o)));
+    askAhead<ReviewOpening>(...openingArgs(pickArgs([skill.id]))).then((o) => o?.first?.question ? o.first : null, () => null)
+      .then((o) => {
+        // While he types an answer, the question stays the one he is answering; once he has left the field a second, the new one comes.
+        const land = () => {
+          if (!live) return;
+          const at = document.activeElement;
+          if (at?.matches(".sh-answer") && (at as HTMLTextAreaElement).value.trim()) return at.addEventListener("blur", () => setTimeout(land, 1000), { once: true });
+          read.current = now;
+          set(o);
+        };
+        land();
+      });
     return () => void (live = false);
   }, [now, blocked]);
   return skill.archived ? null : first;
@@ -72,10 +84,12 @@ export type SkillHomeProps = {
   /** What could not be read: said here, and its own page has the way to try again. */
   failed: { sources: boolean; tries: boolean; questions: boolean; note: boolean };
   blocked: boolean;
-  /** `short`: two minutes; `straight`: he pressed the question itself, so nothing is asked before it. */
-  onReview: (short: boolean, straight?: boolean) => void;
+  /** `short`: two minutes. */
+  onReview: (short: boolean, straight?: Straight) => void;
   onRead: (id: string) => void;
   onReading: () => void;
+  /** His sources here that he has read or put away. */
+  onPast: () => void;
   onAdd: () => void;
   onTry: (id: string) => void;
   onTries: () => void;
@@ -96,11 +110,11 @@ export type SkillHomeProps = {
   menus: { source: (i: Item) => MenuAction[]; try: (t: Try) => MenuAction[]; question: (q: Question) => MenuAction[] };
 };
 
-/** What a question waits on, in words; `ready` once there are pieces to put together. */
-function waitsOn(q: Question): { said: string; ready?: boolean } {
+/** What a question waits on, in words, if anything has come; `ready` once there are pieces to put together. */
+function waitsOn(q: Question): { said?: string; ready?: boolean } {
   const n = q.answers.length, may = mayAnswer(q);
   if (n > 1) return { said: `${n} pieces, ready to put together`, ready: true };
-  return { said: n ? "One piece so far" : may ? (may === 1 ? "One reading may answer it" : `${may} readings may answer it`) : "Nothing on it yet" };
+  return { said: n ? "One piece so far" : may ? (may === 1 ? "One reading may answer it" : `${may} readings may answer it`) : undefined };
 }
 
 const Head = ({ name, Mark, onAll, onNew, newLabel, children }: { name: string; Mark: Icon; onAll: () => void; onNew?: () => void; newLabel?: string; children?: ReactNode }) => (
@@ -145,7 +159,9 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
             </div>
           </div>
         </WithMenu>
-      ) : failed ? <Go onClick={onTries}>Your tries didn’t load</Go> : tries && <First onClick={onTries}>{tries.length ? "Pick what to try next" : "Plan something to try"}</First>}
+      ) : failed ? <Go onClick={onTries}>Your tries didn’t load</Go> : tries && (tries.length ? <First onClick={onTries}>Pick what to try next</First> : (
+        <button className="sh-blank" aria-label="When…, I’ll…: Plan something to try" onClick={onTries}>When <i /> I’ll <i /></button>
+      ))}
     </section>
   );
 }
@@ -155,12 +171,12 @@ function Cover({ item: i, drags, ref, ...props }: { item: Item; drags: boolean; 
   const { setRef, press } = useSkillDrag(i.id, drags, ref);
   return (
     <button ref={setRef} className="sh-cover" data-id={i.id} {...props} onPointerDown={(e) => (props.onPointerDown?.(e), press(e))}>
-      <Picture item={i} /><span className="t">{i.title}</span><span className="s">{howFar(i)}</span>
+      <Picture item={i} titled /><span className="t">{i.title}</span><span className="s">{howFar(i)}</span>
     </button>
   );
 }
 /** What there is to read, as a shelf of covers. */
-function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus, blocked, drop }: Pick<SkillHomeProps, "skill" | "onRead" | "onReading" | "onAdd" | "onRename" | "menus" | "blocked" | "drop"> & { /** Undefined until read. */ reads: Item[] | undefined; failed: boolean }) {
+function Shelf({ skill, reads, failed, asked, onRead, onReading, onPast, onAdd, onRename, menus, blocked, drop }: Pick<SkillHomeProps, "skill" | "onRead" | "onReading" | "onPast" | "onAdd" | "onRename" | "menus" | "blocked" | "drop"> & { /** Undefined until read. */ reads: Item[] | undefined; failed: boolean; /** The large one asks for a source already. */ asked: boolean }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const shelf = useRef<HTMLDivElement>(null);
   const actions = (i: Item) => menus.source(i).flatMap((a) => (a.id !== "rename" ? [a] : onRename ? [{ ...a, run: () => setRenaming(i.id) }] : []));
@@ -180,7 +196,7 @@ function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus
         <SkillDrops items={reads} {...drop}><div className="sh-shelf" ref={shelf}>
           {reads.map((i) => renaming === i.id ? (
             <div key={i.id} className="sh-cover">
-              <Picture item={i} />
+              <Picture item={i} titled />
               <TitleField value={i.title} onSave={(t) => onRename!(i, t)} onClose={() => {
                 flushSync(() => setRenaming(null));
                 shelf.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(i.id)}"]`)?.focus({ preventScroll: true });
@@ -192,7 +208,7 @@ function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus
             </WithMenu>
           ))}
         </div></SkillDrops>
-      ) : failed ? <Go onClick={onReading}>Your sources didn’t load</Go> : reads && <First onClick={onAdd}>Add something to read</First>}
+      ) : failed ? <Go onClick={onReading}>Your sources didn’t load</Go> : reads && (asked ? <Go onClick={onPast}>See what you’ve read</Go> : <First onClick={onAdd}>Add something to read</First>)}
     </section>
   );
 }
@@ -214,7 +230,7 @@ function Asking({ questions, failed, onRead, onQuestion, onQuestions, onAsk, men
           <WithMenu key={q.id} actions={() => menus.question(q)} hold>
             <div className="sh-asked" onClick={besides(() => onQuestion(q.id))}>
               <QuestionMark q={q} size={28} />
-              <button className="sh-open" onClick={() => onQuestion(q.id)}><span className="t">{questionText(q)}</span><span className="s">{said}</span></button>
+              <button className="sh-open" onClick={() => onQuestion(q.id)}><span className="t">{questionText(q)}</span>{said && <span className="s">{said}</span>}</button>
               {ready ? <button className="settings-btn sh-verb" onClick={() => onQuestion(q.id)}>Answer</button> : (
                 <span className="sh-from">{from(q).flatMap((id) => items.get(id) ?? []).map((i) => <Hint key={i.id} text={i.title}><button aria-label={`Open ${i.title}`} onClick={() => onRead(i.id)}><Picture item={i} /></button></Hint>)}</span>
               )}
@@ -254,15 +270,55 @@ function NotePage({ parts, written, next, ready, failed, onNote, onPart, onRecal
             );
           })}
         </div>
-      ) : failed ? <Go onClick={onNote}>Your note didn’t load</Go> : ready && (written ? <Go onClick={onNote}>Open your note</Go> : <First onClick={onWrite}>Write what you know</First>)}
+      ) : failed ? <Go onClick={onNote}>Your note didn’t load</Go> : ready && (written ? <Go onClick={onNote}>Open your note</Go> : (
+        <button className="sh-sheet" aria-label="What do you already know? Write what you know" onClick={onWrite}><b>What do you already know?</b><i /><i /><i /><i /></button>
+      ))}
     </section>
   );
+}
+
+/** The answer to the question due, typed on the overview: the draft Review keeps for it, so either place shows what he
+ *  typed in the other, and leaving loses none of it. */
+function useAnswer(due: Opening | undefined, blocked: boolean) {
+  const kept = () => (due && drafts.answers(due).active?.text) || "";
+  const [text, setText] = useState(kept);
+  const took = useRef({ ms: 0, at: 0 });
+  /** Adds the time since his last key: a pause counts for half a minute at most, so none of it is time away (a guess). */
+  const spent = () => {
+    const t = took.current, now = Date.now();
+    if (t.at) t.ms += Math.min(now - t.at, 30_000);
+    t.at = now;
+  };
+  // Another question, Review closed, or words typed in the quick quiz: what is kept now.
+  useEffect(() => {
+    if (blocked) return;
+    const again = () => setText(kept());
+    again();
+    took.current = { ms: 0, at: 0 };
+    addEventListener("storage", again);
+    return () => removeEventListener("storage", again);
+  }, [due && `${due.id}\n${askedOf(due)}`, blocked]); // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    text: due ? text : "",
+    type: (words: string) => {
+      spent();
+      setText(words);
+      drafts.keep(due!, words, drafts.answers(due!).active?.conf);
+    },
+    /** The time he took goes with it, as if he had typed it in Review. */
+    done: () => {
+      const { active, at } = drafts.answers(due!), typed = took.current.at > 0;
+      if (typed) spent();
+      if (active && typed) drafts.set(due!.id, { ...active, elapsedMs: Math.min((active.elapsedMs ?? 0) + took.current.ms, ACTIVE_CAP_MS) }, at);
+      took.current = { ms: 0, at: 0 };
+    },
+  };
 }
 
 /** The arrow keys go from one thing to the nearest that way. */
 function moveOn(e: KeyboardEvent<HTMLElement>) {
   if (e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || e.defaultPrevented) return;
-  const all = [...e.currentTarget.querySelectorAll<HTMLElement>(".sh-ask, .sh-does, button.sh-cover, .sh-open, .sh-part")];
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>(".sh-ask, .sh-does, .sh-blank, button.sh-cover, .sh-open, .sh-part, .sh-sheet")];
   const from = all.indexOf(document.activeElement as HTMLElement);
   if (from < 0 || !e.key.startsWith("Arrow")) return;
   e.preventDefault();
@@ -289,22 +345,37 @@ export function SkillHome(d: SkillHomeProps) {
     : lead.kind === "recall" ? { title: plain(lead.part.p.heading), sub: lead.part.r ? `Last recalled ${day(lead.part.r.at)}` : "In your note, not recalled yet", verb: "Recall", go: () => d.onRecall!(lead.part.i) }
     : lead.kind === "failed" ? { title: "Your sources didn’t load", verb: "Open Reading", go: d.onReading }
     : { title: `Add something to read for ${skill.name}`, verb: "Add a source", go: d.onAdd };
+  const typed = useAnswer(lead?.kind === "review" && answerable(lead.first) ? lead.first : undefined, d.blocked);
+  const check = () => (typed.done(), d.onReview(false, "check"));
   return (
     <div className="sh" onKeyDown={moveOn}>
       <section className="sh-lead" aria-label="Next">
         {lead && big ? <>
-          {lead.kind === "read" && <Picture item={lead.item} />}
+          {lead.kind === "read" && lead.item.thumbnail && <Picture item={lead.item} />}
           <button className="home-title sh-ask" onClick={big.press ?? big.go}><span>{big.title}</span></button>
           {big.sub && <p>{big.sub}</p>}
+          {lead.kind === "review" && answerable(lead.first) && <Grow
+            className="field sh-answer" rows={lead.first.kind === "card" ? 1 : 3} placeholder="Answer from memory" aria-label="Your answer" dir="auto"
+            {...(lead.first.kind === "card" ? { autoComplete: "off", autoCorrect: "off", autoCapitalize: "off", spellCheck: false, enterKeyHint: "done" as const } : {})}
+            data-app-undo={typed.text ? undefined : ""} value={typed.text} onChange={(e) => typed.type(e.target.value)} onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              // As in Review: ↵ checks a Fact, and is a new line in an Explain answer.
+              const plain = e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
+              if (!is(e.nativeEvent, "finish") && !(plain && lead.first.kind === "card")) return;
+              e.preventDefault();
+              if (!e.repeat && typed.text.trim()) check();
+            }}
+          />}
           <div className="home-acts">
-            <button className="pill-btn home-go" onClick={big.go}>{big.verb}</button>
+            {typed.text.trim() ? <Hint {...(lead.kind === "review" && lead.first.kind === "card" ? { text: <>Check your answer <kbd>↵</kbd></> } : { text: "Check your answer", keys: "finish" as const })}><button className="pill-btn home-go" onClick={check}>Check answer</button></Hint>
+              : <button className="pill-btn home-go" onClick={big.go}>{big.verb}</button>}
             {lead.kind === "review" && <Hint text="A short review: it ends by itself after about two minutes"><button className="settings-btn home-quiet" onClick={() => d.onReview(true)}>2 minutes</button></Hint>}
           </div>
         </> : late && <Working label={`Opening ${skill.name}…`} />}
       </section>
       <Trying tries={d.tries} failed={failed.tries} onTry={d.onTry} onTries={d.onTries} menus={d.menus} />
       {/* With nothing here at all, the large one asks for the first source. */}
-      {topped && (reads.length > 0 || d.past > 0 || (lead?.kind !== "add" && lead?.kind !== "failed")) && <Shelf {...d} reads={d.toread && reads} failed={failed.sources} />}
+      {topped && (reads.length > 0 || d.past > 0 || (lead?.kind !== "add" && lead?.kind !== "failed")) && <Shelf {...d} reads={d.toread && reads} failed={failed.sources} asked={lead?.kind === "add"} />}
       {shelved && <Asking {...d} failed={failed.questions} />}
       {shelved && asked && <NotePage {...d} parts={shown} next={!lead || lead.kind === "recall" ? undefined : worth?.i} ready={!!d.parts} failed={failed.note} />}
     </div>

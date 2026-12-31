@@ -5,7 +5,7 @@ import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, 
 import { flushSync } from "react-dom";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
-import { ANSWER_RETENTION_MS, askedOf, reviewDrafts } from "./review-drafts";
+import { ANSWER_RETENTION_MS, askedOf, drafts, type Straight } from "./review-drafts";
 import { Ask, type useAskChats } from "./Ask";
 import { EndScreen, SURE } from "./EndScreen";
 import { Mole } from "./Mole";
@@ -54,7 +54,6 @@ type Shown = {
   card: CardFull; phase: "answer" | "checked"; answer: string; skippedFact?: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
-const drafts = reviewDrafts();
 /** An exercise he checked and has not rated yet, by exercise: the app opened again shows it checked, its ratings
  *  there, with no second Check (F1183). For the question as it was asked; gone once it is rated or he answers again. */
 const checkedKept = kept<{ asked: string; shown: Omit<Shown, "card" | "passage" | "passageGone" | "quoteAt" | "asking"> }>("ore.review-checked", DRAFT_MS);
@@ -75,15 +74,15 @@ export const sameText = (a: EditText, b: EditText) => a.question === b.question 
  *  rating is logged at once, so leaving with Esc loses nothing. `quick` is the quick quiz window (D76):
  *  today's ring instead of the session bar, and leaving closes it with no end screen unless the goal
  *  just closed or nothing is left. */
-function Session({ pick, source, short = false, first, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
+function Session({ pick, source, short = false, first, straight, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
   /** Skills to review, or null for all. */
   pick: string[] | null;
   /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
   short?: boolean;
   /** The exercise it opens with, the one Home asked. */
   first?: string;
-  /** He pressed that question itself: no check-in comes before it. */
-  straight?: boolean;
+  /** He started on that question itself: no check-in comes before it. */
+  straight?: Straight;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
   /** Paused while he reads a passage, its keys off. On the phone the inert screen shows through a swipe back. */
@@ -117,6 +116,9 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   // Said only once the save has taken a moment, so a quick end never flashes it.
   const finishing = useLate(s.finishing, 600);
   const [card, setCard] = useState<CardFull | null>(null);
+  /** The answer he typed before Review opened, checked as soon as its question is up. */
+  const answered = useRef(straight === "check" ? first : undefined);
+  const [checkNow, setCheckNow] = useState(false);
   /** The exercise on screen was rated elsewhere after he started on it (another window, the other device): it stays,
    *  with a line that says so and a way on that records nothing (Tyler 2026-12-01, real-use round 19). */
   const [elsewhere, setElsewhere] = useState<{ id: string; turn: number } | null>(null);
@@ -362,11 +364,14 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
         const lastRating = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts)));
         const draft = drafts.open(c, cueSource(c), lastRating);
         const checked = checkedKept.get(c.id);
+        // Asked in other words since he answered, its draft is gone: it is asked, not checked.
+        const here = answered.current === c.id && !!draft?.text.trim();
+        answered.current = undefined;
         // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
         const ratedSince = lastRating > (checkedKept.at(c.id) ?? 0);
         const reopened = !shownThisRun.has(c.id);
         shownThisRun.add(c.id);
-        if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince) {
+        if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince && !(here && draft?.text !== checked.shown.answer)) {
           s.clock(draft?.elapsedMs);
           return showAgain({ ...checked.shown, card: c, passage: null, passageGone: null, quoteAt: 0, asking: false });
         }
@@ -380,6 +385,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
           checks.restore(draft.firstTry);
         }
         s.clock(draft?.elapsedMs);
+        if (here) setCheckNow(true);
       },
       (e) => live && setError(errorText(e)),
     );
@@ -480,6 +486,12 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
     }
     void runGrade();
   };
+
+  useEffect(() => {
+    if (!checkNow) return;
+    setCheckNow(false);
+    void check();
+  }, [checkNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Asks the AI to mark his answer. If it can't, he marks the key points himself (as for an
    *  in-head answer, D68) or tries again. */
