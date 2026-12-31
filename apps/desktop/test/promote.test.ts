@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, renameSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { promote, type Run } from "../scripts/promote";
 
 const dirs: string[] = [];
@@ -41,7 +41,7 @@ function fixture() {
     cloud: result(["image"]),
     missing: "",
   };
-  const local = { fail: "", rewritten: false, running: false, busy: false, alone: false, checks: [] as string[], steps: [] as string[], swaps: 0, pull: () => {} };
+  const local = { certificates: `  1) ${"C".repeat(40)} "Apple Configurator: x"\n  2) ${"A".repeat(40)} "Apple Development: x (Y)"\n     2 valid identities found`, locked: false, fail: "", rewritten: false, running: false, busy: false, alone: false, checks: [] as string[], steps: [] as string[], swaps: 0, pull: () => {} };
   const run: Run = (cmd, opts = {}) => {
     if (cmd[0] === "git") {
       const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
@@ -84,6 +84,16 @@ function fixture() {
       if (local.fail === "interrupted") throw new Error("interrupted");
       return "";
     }
+    if (cmd[0] === "security") {
+      expect(cmd).toContain("-v"); // valid ones only
+      expect(opts.env).toBeUndefined(); // his own home, where his keychain is
+      return local.certificates;
+    }
+    if (cmd[0] === "codesign" && cmd.includes("--sign")) {
+      expect(opts.timeout).toBeGreaterThan(0);
+      if (local.locked) throw new Error("ETIMEDOUT");
+      return "";
+    }
     if (cmd[0] === "codesign") {
       expect(cmd).toContain("--strict");
       expect(cmd).toContain('=identifier "com.tylerpoelking.ore"');
@@ -119,6 +129,8 @@ function fixture() {
         return "";
       }
       if (step === "run app:build") {
+        expect(build!.APPLE_SIGNING_IDENTITY).toBe("A".repeat(40));
+        expect(build!.ORE_SIGNING_KEYCHAIN).toBe(join(homedir(), "Library/Keychains/login.keychain-db"));
         const bin = join(build!.CARGO_TARGET_DIR!, "release/bundle/macos/Ore.app/Contents/MacOS");
         mkdirSync(bin, { recursive: true });
         writeFileSync(join(bin, "ore"), "new shell", { mode: 0o755 });
@@ -185,6 +197,16 @@ test("a signed helper must work in the staged app before it can replace the curr
   await go("promote", sha);
   await go("rollback", sha);
   expect(local.checks).toEqual(["run release:check", "staged helper"]);
+});
+
+test("a Mac that can't sign with its certificate builds and installs nothing, and says why", async () => {
+  const { sha, go, local, read } = fixture();
+  local.locked = true;
+  await expect(go("promote", sha)).rejects.toThrow("keychain may be locked");
+  local.certificates = `  1) ${"C".repeat(40)} "Apple Configurator: x"\n     1 valid identities found`;
+  await expect(go("prepare", sha)).rejects.toThrow("no valid Apple Development certificate");
+  expect(local.steps).toEqual([]);
+  expect(read()).toBe("old");
 });
 
 // F3251

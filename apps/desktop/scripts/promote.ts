@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { withLock } from "../../../packages/core/src/lock";
 import { testSyncEnv } from "./mock/sync-env";
+import { signer } from "./signing";
 
 export type { Run } from "./master-checks";
 type Machine = { repo: string; applications: string; state: string; work: string; run: Run };
@@ -100,9 +101,10 @@ const audit = (run: Run, opts: Parameters<Run>[1]) => run(["bun", "audit", "--au
 
 function build(sha: string, scratch: string, machine: Machine) {
   const { run } = machine;
+  const signing = signer(run);
   const { cwd, env, target, opts } = copy(sha, scratch, machine);
   audit(run, opts);
-  run(["bun", "run", "app:build"], opts);
+  run(["bun", "run", "app:build"], { ...opts, env: { ...env, ...signing } });
   const app = join(target, "release/bundle/macos/Ore.app");
   const fingerprint = verify(app, run);
   const cli = join(app, "Contents/MacOS/ore-cli");

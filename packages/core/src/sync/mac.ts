@@ -14,7 +14,7 @@ import { copyLocal, linkedFolder, settle } from "./local.ts";
 
 // Ore Sync on the Mac (docs/design/ore-sync.md): the library key, this Mac's sync state and the Ore Cloud session,
 // all beside the app's own data, outside the library (which may still sit in iCloud Drive), in files only he can
-// read. Not the Keychain: each auto-update re-signs the app, and the Keychain would ask for his password every time
+// read. Not the Keychain: it would ask for his password after every update of a build signed without a certificate
 // (the same reason the session is a file, D404).
 
 const home = () => process.env.ORE_SYNC_HOME ?? join(homedir(), "Library/Application Support/com.tylerpoelking.ore");

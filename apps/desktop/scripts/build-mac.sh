@@ -18,7 +18,10 @@ fi
 bun run tauri build "$@" --bundles app --no-sign
 identity="${APPLE_SIGNING_IDENTITY:--}"
 set -- --force --sign "$identity" --options runtime
-if [ "$identity" != "-" ]; then set -- "$@" --timestamp; fi
+if [ "$identity" != "-" ]; then
+  set -- "$@" --timestamp
+  if [ -n "${ORE_SIGNING_KEYCHAIN:-}" ]; then set -- "$@" --keychain "$ORE_SIGNING_KEYCHAIN"; fi
+fi
 codesign "$@" --entitlements src-tauri/ore-cli.entitlements.plist "$bundle/Contents/MacOS/ore-cli"
 codesign "$@" "$bundle"
 codesign --verify --deep --strict "$bundle"

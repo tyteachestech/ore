@@ -10,6 +10,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { checkMaster, execute, isSlow, masterFrom, underway, type Run } from "./master-checks";
 import { installedBuild, isReady } from "./promote";
+import { signer } from "./signing";
 
 const LABEL = "com.tylerpoelking.ore.auto-update";
 const APP_ID = "com.tylerpoelking.ore";
@@ -140,6 +141,9 @@ export async function pass(m: Machine): Promise<string> {
     }
   };
 
+  /** Why a build can't be signed now, or nothing. It says nothing about the build, so it waits and doesn't count. */
+  const unsigned = () => { try { signer(run); } catch (e) { return (e as Error).message; } };
+
   let tried = false; // to build or install one, in this pass
   const mac = async () => {
     const { sha: installed } = installedBuild(m.applications, m.releases, run);
@@ -152,12 +156,18 @@ export async function pass(m: Machine): Promise<string> {
     // A newer one whose checks are going will be green in minutes: build that, beside them. One already built goes on now.
     const newer = next.newest.slice(0, next.sha ? next.newest.indexOf(next.sha) : 10);
     const soon = next.sha && ready(next.sha) ? undefined : newer.find(going);
+    const first = soon ?? next.sha, cant = first && !ready(first) && unsigned();
+    if (cant) {
+      // Nothing installs until he acts, and he wouldn't look here. Once, not every five minutes.
+      if (!recall().said?.includes(cant)) answers(run, ["osascript", "-e", `display notification "Updates are waiting: Ore couldn't be signed with your Apple certificate. Ask Claude to look." with title "Ore"`]);
+      return `waiting: ${cant}`;
+    }
     /** Builds it, and waits for checks still going. Returns why it can't go on, or nothing. */
     const holds = async (c: string) => {
       if (!ready(c)) {
         tried = true;
         // Behind whatever he is doing, and Ore can stay open.
-        const said = await attempt("Mac", c, () => run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:prepare", c], { cwd: repo, live: true }), () => !!halted(), "built");
+        const said = await attempt("Mac", c, () => run(["caffeinate", "-i", "nice", "-n", "10", "bun", "run", "app:prepare", c], { cwd: repo, live: true }), () => !!halted() || !!unsigned(), "built");
         if (!said.startsWith("built")) return said;
       }
       if (c !== soon) return;

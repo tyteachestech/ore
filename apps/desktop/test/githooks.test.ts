@@ -55,10 +55,10 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   const entry = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).scripts["app:build"];
   expect(entry).toBe("sh scripts/build-mac.sh");
   const script = join(desktop, "scripts/build-mac.sh");
-  let helperStatus = 0;
+  let helperStatus = 0, keychain = "";
   const run = (verify: number, identity = "", ...args: string[]) => {
     const r = Bun.spawnSync(["/bin/sh", script, ...args], {
-      env: { PATH: tools, CARGO_TARGET_DIR: target, HOME: tmp, APPLE_SIGNING_IDENTITY: identity, VERIFY_STATUS: String(verify), HELPER_STATUS: String(helperStatus) },
+      env: { PATH: tools, CARGO_TARGET_DIR: target, HOME: tmp, APPLE_SIGNING_IDENTITY: identity, VERIFY_STATUS: String(verify), HELPER_STATUS: String(helperStatus), ORE_SIGNING_KEYCHAIN: keychain },
     });
     return { exit: r.exitCode, calls: r.stdout.toString().trim().split("\n") };
   };
@@ -85,6 +85,10 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   ];
   expect(run(0, "Other identity")).toEqual({ exit: 0, calls: [...signed, smoke(bundle, "Other identity")] });
   expect(run(1, "Other identity")).toEqual({ exit: 1, calls: signed });
+  // A build with a home of its own is told where his keychain is.
+  keychain = join(tmp, "his keychain");
+  expect(run(0, "Other identity").calls[1]).toBe(signed[1]!.replace("--timestamp", `--timestamp --keychain ${keychain}`));
+  expect(run(0, "Other identity").calls[2]).toBe(signed[2]!.replace("--timestamp", `--timestamp --keychain ${keychain}`));
   // A launch measurement must include the same local signing as the release build,
   // without using an Apple identity or ever targeting the everyday app.
   const nightly = join(target, "release/bundle/macos/Ore Nightly.app");
