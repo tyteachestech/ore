@@ -2724,7 +2724,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       saved: (ann, was) => {
         if (!was || was.start !== ann.start || was.end !== ann.end) tick.saved();
         keptFromFeed(ann);
-        if (fresh.current === tmp) fresh.current = ann.id;
+        if (fresh.current === tmp) fresh.current = was ? null : ann.id; // one he had is not a selection to drop
         const r = ranges.current.get(tmp);
         // Grown or moved on another screen since this one drew it, it is where the library had it.
         const drawn = annOf(ann.id);
@@ -2954,7 +2954,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!popup) return;
     const id = popup.id;
     const only = keptOnly(id);
-    for (const field of FIELDS) unsavedNotes.delete(draftKey(id, field));
+    // Its last words are saved first, so an Undo brings them back with it.
+    if (undoable) keepNote();
+    else for (const field of FIELDS) unsavedNotes.delete(draftKey(id, field));
     closePopup(false);
     let rid: string;
     try {
@@ -2962,6 +2964,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     } catch {
       return; // creating it failed; already cleaned up
     }
+    // The words he only pointed with were part of a highlight he has: that one stays, its note too.
+    if (!undoable && hl.existed(rid)) return;
     // The one that kept a post goes quietly: an Undo would put a highlight on a post that is no longer kept.
     await hl.remove(rid, undoable && !only);
     if (only) await letGo();
@@ -2970,7 +2974,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** Removes a saved highlight from outside its popup (the Collected tab's menu); Undo brings it back. */
   async function removeSaved(id: string) {
     const only = keptOnly(id);
-    if (popup?.id === id) closePopup(false);
+    if (popup?.id === id) {
+      keepNote();
+      closePopup(false);
+    }
     await hl.remove(id, !only);
     if (only) await letGo();
   }
@@ -3066,7 +3073,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const rid = await realId(id);
       const a = annsRef.current.find((x) => x.id === rid) ?? ann;
       if (!a) return;
-      if (untouched) {
+      if (untouched && !hl.existed(rid)) {
         hl.forget(rid);
         await annotate(rid, "--status", "deleted");
       }

@@ -50,6 +50,25 @@ journey("skill page Questions: a question still saving as he leaves is there on 
   await skillTab(page, "Questions");
   await page.locator(".desk-row[data-kind=question]", { hasText: "Where could spacing help at work?" }).waitFor();
   if (await field.count()) throw new Error("a blank New question opened by itself");
+  // One that is refused after he left keeps its words and says why, also when another question is opened meanwhile.
+  await page.getByRole("button", { name: "Ask a question" }).first().click();
+  await field.fill("And at the gym?");
+  await hold(page, "snippet");
+  await page.keyboard.press("Enter");
+  await until("the second save is out", () => isHeld(page, "snippet"));
+  await page.locator(".desk-home").click();
+  await field.waitFor({ state: "detached" });
+  await page.evaluate(() => {
+    const refused = Promise.reject("The library is busy.");
+    refused.catch(() => {});
+    Object.assign(window, { __ORE_REPLY: { snippet: refused } });
+  });
+  await unhold(page, "snippet");
+  await settled(page);
+  await page.evaluate(() => Object.assign(window, { __ORE_REPLY: {} }));
+  await page.locator(".sh-asked .sh-open").first().click();
+  if ((await field.inputValue()) !== "And at the gym?") throw new Error("the refused question lost its words");
+  await field.press("Escape");
 });
 
 journey("answer pieces: one click rewrites a piece in place, ⌘Z puts the old words back; emptied, it goes with Undo", async (page) => {

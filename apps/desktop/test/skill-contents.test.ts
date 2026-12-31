@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { noteParts } from "../../../packages/core/src/note-parts";
+import { mathView } from "../src/editor/math";
 import { headingsOf, plain } from "../src/skill/Margin";
 
 const page = await Bun.file(new URL("../src/SkillPage.tsx", import.meta.url)).text();
@@ -62,7 +63,19 @@ test("Contents reaches a heading whose marks the note editor escapes", () => {
 
 test("Contents finds a heading with an equation, a link whose address has parentheses, or an escaped link", () => {
   const parts = noteParts("## Area is $\\pi r^2$\n\n## [Sets](https://en.wikipedia.org/wiki/Set_(mathematics))\n\n## [Maps](https://a.org/Map_\\(x\\))\n\n## \\[x\\](y)\n\n## Last");
-  box.innerHTML = '<div class="note-editor"><h2 id="math">Area is <span data-math="\\pi r^2"><span class="katex">πr2πr^2</span></span></h2><h2 id="paren"><a>Sets</a></h2><h2 id="escaped"><a>Maps</a></h2><h2 id="literal">[x](y)</h2><h2 id="last">Last</h2></div>';
+  box.innerHTML = '<div class="note-editor"><h2 id="math">Area is </h2><h2 id="paren"><a>Sets</a></h2><h2 id="escaped"><a>Maps</a></h2><h2 id="literal">[x](y)</h2><h2 id="last">Last</h2></div>';
+  const page = globalThis.document;
+  globalThis.document = box.ownerDocument;
+  try {
+    // The equation as the note editor itself draws it, first with other TeX.
+    const node = (value: string) => ({ type: kind, attrs: { value } }) as never, kind = { name: "math_inline" };
+    const view = mathView(() => {})(node("x"), {} as never, () => 0);
+    view.update!(node("\\pi r^2"), [], {} as never);
+    box.querySelector("#math")!.append(view.dom);
+  } finally {
+    globalThis.document = page;
+  }
+  expect(box.querySelector(".katex")).toBeTruthy();
   expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["math", "paren", "escaped", "literal", "last"]);
   expect(parts.slice(1, 3).map((p) => plain(p.heading))).toEqual(["Sets", "Maps"]);
 });

@@ -182,9 +182,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   useEffect(questionOpened, []);
   // Held here, not in the field: a sheet closed while one saves neither loses its words nor opens on a blank field next time.
   const ask = useQuestionDraft();
-  const setAsking = (on: boolean) => (on ? ask.begin() : ask.setDraft(null));
   const [asked, setAsked] = useState({ query: "", open: false });
-  const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
+  const askSheet = (id: string | null, asks = false) => (setQuestion(id), (asks ? ask.begin() : ask.shut()), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
   const recalls = useRecalls(skill.id);
   const [since] = useState(() => Date.now());
   useLayoutEffect(() => {
@@ -385,11 +384,11 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             ) : <>
               <h2>Questions</h2>
               <HeadSearch label="Search questions" value={asked.query} onChange={(query) => setAsked((a) => ({ ...a, query }))} open={asked.open} setOpen={(open) => setAsked((a) => ({ ...a, open }))} onKeys={toFirstRow} />
-              <button className="phone-icon" aria-label="Ask a question" onClick={() => setAsking(true)}><Plus size={18} aria-hidden="true" /></button>
+              <button className="phone-icon" aria-label="Ask a question" onClick={ask.begin}><Plus size={18} aria-hidden="true" /></button>
             </>}>
               <QuestionsView
                 one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
-                open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={!!ask.draft} onAsking={setAsking} ask={ask}
+                open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={!!ask.draft} onAsking={(on) => (on ? ask.begin() : ask.setDraft(null))} ask={ask}
                 onSource={fromQuestion}
                 onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}
               />

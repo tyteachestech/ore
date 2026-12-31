@@ -86,6 +86,19 @@ test("a new highlight shows at once under a stand-in, and answers to either id o
   expect(t.steps[0]!.forgotten).toBe(false);
 });
 
+test("words selected inside a highlight he has answer as that one, never as a new one to drop", async () => {
+  const t = open([ann("a", { note: "his words" })]);
+  const { save } = making(t);
+  save.ok({ ...ann("a"), had: ann("a", { note: "his words" }) });
+  await tick();
+  expect(await t.hl.realId("pending-1")).toBe("a");
+  expect(t.hl.existed("a")).toBe(true);
+  const fresh = making(t, "pending-2");
+  fresh.save.ok(ann("b"));
+  await tick();
+  expect(t.hl.existed("b")).toBe(false);
+});
+
 test("a type and a note given before the save lands are kept through it, and written to the saved highlight in order", async () => {
   const t = open();
   const { save } = making(t);

@@ -475,7 +475,9 @@ type QuestionDraft = { text: string; busy?: boolean; error?: string };
 export function useQuestionDraft(open = false) {
   const [draft, setDraft] = useState<QuestionDraft | null>(open ? { text: "" } : null);
   const begin = () => setDraft((was) => was ?? { text: "" });
-  return { draft, setDraft, begin };
+  /** Closes a blank field; one that is saving, was refused or has words in it stays. */
+  const shut = () => setDraft((was) => (was?.text.trim() ? was : null));
+  return { draft, setDraft, begin, shut };
 }
 
 /** A question typed in place. Enter or clicking away saves it under these skills. Esc drops it. */

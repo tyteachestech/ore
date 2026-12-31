@@ -76,6 +76,8 @@ export function highlights(io: {
   let list: Annotation[] = [];
   /** A stand-in → the save that will give its id. */
   const making = new Map<string, Promise<Annotation>>();
+  /** Highlights he already had that he selected words of again. */
+  const there = new Set<string>();
   /** A stand-in → the id its save came back with, from the moment it lands. */
   const saved = new Map<string, string>();
   /** Highlights with a write of his still saving: a read again keeps his copy of them. */
@@ -426,6 +428,7 @@ export function highlights(io: {
           const shown = list.find((a) => a.id === ann.id);
           on.saved(ann, was);
           if (was) {
+            there.add(ann.id);
             const added = draft.intent !== "keep" && !hasMark(was, draft.intent) && hasMark(ann, draft.intent) ? draft.intent : undefined;
             if (added || was.start !== ann.start || was.end !== ann.end) savedStep = spanStep(ann.id, was, ann, on.moved, added);
             else forget();
@@ -504,6 +507,8 @@ export function highlights(io: {
         s.restore();
       }
     })()),
+    /** Whether words he selected turned out to be this highlight, already in the library: never one to drop unasked. */
+    existed: (id: string) => there.has(id),
     /** Takes a fresh highlight's step off the history: it goes with something else (the text it marked is cut). */
     forget: (rid: string) => steps.get(rid)?.(),
     /** Marks a highlight looked up; quiet, since the Explain popover is what he is looking at. */

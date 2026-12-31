@@ -109,7 +109,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const toNote = () => (show("note"), requestAnimationFrame(enterNote));
   /** The note opened to read: the arrow keys scroll it, and N or a click is the way into its text. */
   const readNote = () => (show("note"), requestAnimationFrame(() => scroller.current?.focus({ preventScroll: true })));
-  const openQuestion = useCallback((id: string) => (ask.setDraft(null), setQuestion(id), setTab("questions")), []);
+  const openQuestion = useCallback((id: string) => (ask.shut(), setQuestion(id), setTab("questions")), []);
   useEffect(() => {
     const id = wantedQuestion(skill.id);
     if (id) (questionOpened(), openQuestion(id));

@@ -161,6 +161,49 @@ journey("phone: the highlight bar waits for a long press to lift (F2374)", async
   await bar.waitFor();
 }, "phone");
 
+journey("phone: Play from here over words he has highlighted plays and leaves that highlight; words only pointed at are not kept", async (page) => {
+  await phoneSource(page, "Lecture 4");
+  await slid(page);
+  const pick = async (cue: number, words: number) => {
+    await page.evaluate(([cue, words]) => {
+      const p = [...document.querySelectorAll(".phone-reader .doc p")][cue]!;
+      const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      let t = walk.nextNode() as Text;
+      for (let n; (n = walk.nextNode() as Text); ) if (n.data.length > t.data.length) t = n;
+      const from = t.data.search(/\p{L}/u);
+      getSelection()!.setBaseAndExtent(t, from, t, from + t.data.slice(from).split(" ").slice(0, words).join(" ").length);
+    }, [cue, words] as const);
+    await tap(page, page.locator(".touch-highlight .keep"));
+    await page.locator(".popup").waitFor();
+  };
+  const marks = () => page.evaluate(() => [...((CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("hl-keep") ?? [])].map((r) => r.toString().trim()));
+  const play = page.locator(".popup").getByRole("button", { name: "Play from here" });
+  const had = await marks();
+  // Only pointed with: gone once it plays.
+  await pick(1, 2);
+  await tap(page, play);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await until("the words he pointed with are plain again", async () => (await marks()).length === had.length);
+  // One he keeps, with a note.
+  await pick(1, 2);
+  await page.locator(".popup .field").fill("Try this tomorrow");
+  await page.touchscreen.tap(195, 120);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await until("it is kept", async () => (await marks()).length === had.length + 1);
+  // Selected again past its end, and played before the save answers.
+  await page.evaluate(() => {
+    const out = Promise.withResolvers<void>();
+    Object.assign(window, { __ORE_SLOW: { highlight: out.promise }, letHighlight: out.resolve });
+  });
+  await pick(1, 4);
+  await tap(page, play);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await page.evaluate(() => (Object.assign(window, { __ORE_SLOW: {} }) as unknown as { letHighlight: () => void }).letHighlight());
+  await page.waitForTimeout(800);
+  const left = await marks();
+  if (left.length !== had.length + 1) throw new Error(`the highlights are now: ${left.join(" | ")}`);
+}, "phone");
+
 journey("phone: lift offers settled words at once, but a moved handle still has to settle", async (page) => {
   await phoneSource(page, TESTING);
   await slid(page);
