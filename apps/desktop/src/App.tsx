@@ -1,3 +1,4 @@
+import { clampSide } from "./split";
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
 import { tellUndrafted } from "./drafting";
@@ -1024,7 +1025,25 @@ export function App() {
   const feedSplit = !PHONE && !!openId && place === "feed" && feedPost?.id === openId;
   // With the note open too, in a narrow window the list gives way as the sidebar does: the post had no width left.
   const feedAway = narrow && (sideShown || tutorDocked);
-  const autoHide = feedSplit || (!!openId && (sideShown || tutorDocked) && narrow);
+  const onSkillPage = !openId && !!skill && skills.some((s) => s.id === skill);
+  const onHome = !openId && !onSkillPage && place === "home";
+  // Home needs the compact path (260px) and its two 32px margins. Test with the sidebar open
+  // even when folded: the dock can grow into the space a wide sidebar gives back (D193).
+  const [tightHome, setTightHome] = useState(false);
+  useLayoutEffect(() => {
+    const dock = onHome && tutorDocked && document.querySelector<HTMLElement>(".app > .tutor");
+    if (!dock) return;
+    const fit = () => {
+      const width = clampSide(dock.offsetWidth, window.innerWidth, { min: 300, less: 8 + Math.max(0, sideWidth.width - 216) });
+      setTightHome(window.innerWidth - sideWidth.width - width - 8 < 324);
+    };
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(dock);
+    resize.observe(dock.parentElement!);
+    return () => resize.disconnect();
+  }, [onHome, tutorDocked, sideWidth.width]);
+  const autoHide = (onHome && tutorDocked && tightHome) || feedSplit || (!!openId && (sideShown || tutorDocked) && narrow);
   const [showAnyway, setShowAnyway] = useState(false);
   const [newSkill, setNewSkill] = useState(0);
   /** A collection ⌘K found, for the sidebar to go to or rename. */
@@ -1178,7 +1197,6 @@ export function App() {
     openSkill(null);
   };
 
-  const onSkillPage = !openId && !!skill && skills.some((s) => s.id === skill);
   // A skill opens on its note (D440); Back from a source opened there, on the tab he left. So the tab is let go of
   // once he is on another skill or list.
   const lastSkill = useRef(skill);
@@ -1453,7 +1471,6 @@ export function App() {
   /** The selected source; a course row stands for the lesson it opens. */
   const current = currentLine && (currentLine.kind === "item" ? currentLine.item : lessonFirst(currentLine));
   const currentCourse = currentLine?.kind === "course" ? currentLine : null;
-  const onHome = !openId && !onSkillPage && place === "home";
   const onFeed = !openId && !onSkillPage && place === "feed";
   const firstFollow = useFirstFollow(followFeed, notify, onFeed || feedSplit);
   const overlay = palette || adding || help || !!settings || editing !== null || deleting !== null || (reviewing !== null && !reviewing.paused) || asking !== null;

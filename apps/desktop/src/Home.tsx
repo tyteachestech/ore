@@ -225,6 +225,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   // The review is the first step until the goal is met or nothing is left; on a day off it waits without leading.
   const reviewed = !!today && (today.met || !today.due || !today.counts);
   const waits = !reviewed && canStart && first === undefined;
+  // On the phone useOpening defers the read itself by 350 ms.
+  const loadingQuestion = useLate(waits && !blocked && !picking, PHONE ? 650 : 300);
   const said = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(() => Number(load(ROOM)) || 0);
   /** How tall the words over the buttons he sees are now; 0 while he sees none. */
@@ -495,7 +497,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
               ) : first ? (
                 <button className="home-title home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`}><span><ExerciseText text={asking(first.question)} inline /></span></button>
               ) : (
-                <p className={`home-title${waits ? " waits" : ""}`}>{waits ? "" : "Review"}</p>
+                <p className={`home-title${waits ? " waits" : ""}`}>{waits ? loadingQuestion && <Working label="Loading question…" /> : "Review"}</p>
               )}
               <StepSub what={!reviewed && firstSkill && <SkillSaid skill={firstSkill} />} time={PHONE && minutesDone} />
               </div>

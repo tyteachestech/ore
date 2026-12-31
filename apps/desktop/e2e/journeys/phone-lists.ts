@@ -1572,3 +1572,19 @@ journey("phone: Reading names the open question a source may answer on its shelf
     await row.waitFor();
   });
 }, "phone");
+
+journey("phone: Sources names a pin on its row through Unpin and Undo", async (page) => {
+  await phoneTab(page, "Sources");
+  const row = page.locator(".phone-sources li > button", { hasText: AGENTS }).first();
+  const pin = row.getByLabel("Pinned");
+  await row.scrollIntoViewIfNeeded();
+  await press(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Pin to top" }));
+  await pin.waitFor();
+  if (!/\bPinned\b/.test((await row.ariaSnapshot()).split("\n")[0]!)) throw new Error("Pinned runs into the reading time");
+  await press(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Unpin" }));
+  await pin.waitFor({ state: "detached" });
+  await page.keyboard.press("Meta+z");
+  await pin.waitFor();
+}, "phone");

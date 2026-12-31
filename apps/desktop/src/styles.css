@@ -3162,6 +3162,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-lined > small { font-size: 14px; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-sources :is(.phone-lined, .phone-two) > span:first-child { font-weight: 500; overflow-wrap: anywhere; }
 .phone-sources .phone-lined > small { color: var(--muted); }
+.phone-sources .phone-pin { width: 14px; height: 14px; vertical-align: -2px; color: var(--muted); }
 .phone-sources .done-mark { flex: none; color: var(--muted); }
 .phone-row-skills { display: flex; flex: none; align-items: center; gap: 6px; }
 .phone-thumb.none svg { width: 16px; height: 16px; }
@@ -4412,7 +4413,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .settings-search { width: auto; margin: 0 0 8px; height: 30px; }
 .settings-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); }
 .settings-search-clear:hover { background: var(--bg-hover); color: var(--text); }
-.settings-results { display: flex; flex-direction: column; gap: 1px; }
+.settings-side.searching { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+.settings-results { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; }
 .settings-result { display: flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 4px 10px; border-radius: 6px; cursor: default; }
 .settings-result > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-result > small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4425,8 +4427,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 @media (prefers-reduced-motion: reduce) { .settings-found { animation: none; } }
 @media (max-width: 779px) {
   .settings-search { flex: 1 1 90px; min-width: 90px; max-width: 180px; margin: 0; }
-  .settings-side.searching { flex-wrap: wrap; align-content: flex-start; max-height: 50vh; overflow-y: auto; }
-  .settings-side.searching .settings-results, .settings-side.searching .settings-none { flex: 1 0 100%; }
+  .settings-side.searching { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); max-height: 50vh; }
+  .settings-side.searching .settings-results, .settings-side.searching .settings-none { grid-column: 1 / -1; align-self: stretch; }
 }
 .settings-list[hidden] { display: none; }
 /* The iPhone's: iOS Settings' search bar, 44pt to tap. */

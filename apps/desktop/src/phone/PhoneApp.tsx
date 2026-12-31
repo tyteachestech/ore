@@ -6,7 +6,7 @@ import { store } from "../store";
 // Everything inside the screens is the Mac app's own code.
 import { settleOpenNotes } from "../open-notes";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
+import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Pin, Plus, Rss, XSmall } from "../icons";
 import { flushSync } from "react-dom";
 import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
@@ -277,6 +277,7 @@ function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item; 
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
   const said = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
   const line = item.unavailable ? said : passage ?? said;
+  const pin = item.pinned_at && <><Pin className="phone-pin" role="img" aria-label="Pinned" />{" "}</>;
   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
   const { side, swiped } = useRowSwipe(ref, {
     // While he picks, a row only takes taps, as Mail's do in Select.
@@ -309,12 +310,12 @@ function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item; 
           {filling ? (
             <span className="phone-title phone-two">
               <span>{item.title}</span>
-              <FillingLine filling={filling} row />
+              <FillingLine filling={filling} row>{pin}</FillingLine>
             </span>
           ) : (
             <span className="phone-title phone-lined">
               <span>{item.title}</span>
-              {line && <small className={passage ? "palette-passage" : undefined}>{line}</small>}
+              {(line || pin) && <small className={passage ? "palette-passage" : undefined}>{pin}{line}</small>}
             </span>
           )}
           {/* A finished lesson's tick, as in the Mac's list of a course. */}

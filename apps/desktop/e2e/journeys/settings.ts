@@ -947,3 +947,22 @@ journey("Settings search: ⌘F finds a setting in another section, Enter jumps t
   await page.keyboard.press("Escape");
   await settled(page);
 });
+
+journey("Settings: wrapping to the last match keeps search, Close and the active option in sight", async (page) => {
+  await page.keyboard.press("Meta+Comma");
+  const input = page.getByRole("combobox", { name: "Search settings" });
+  for (const width of [780, 779]) {
+    await page.setViewportSize({ width, height: 480 });
+    await input.fill("shortcut");
+    await input.press("ArrowUp");
+    await until("the last match is visible with the focused query", () => input.evaluate((field) => {
+      const pane = field.closest(".settings-side")!;
+      const { top, bottom } = pane.getBoundingClientRect();
+      const last = pane.querySelector('.settings-result:last-child[aria-selected="true"]')?.getBoundingClientRect();
+      return document.activeElement === field && pane.querySelector(".settings-back")!.getBoundingClientRect().top >= top
+        && field.getBoundingClientRect().top >= top && !!last && last.top >= field.getBoundingClientRect().bottom && last.bottom <= bottom;
+    }));
+    await input.press("Escape");
+  }
+  await input.press("Escape");
+});

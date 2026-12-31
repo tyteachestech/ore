@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Working } from "./Working";
 
 /** The source this device is filling in right now (an episode's audio coming down, then heard: D227), and
@@ -19,10 +19,11 @@ export function useFilling(id: string): Filling | null {
 
 /** A wait that says what it is doing and how far it is (the Mac's adding toast, Podcasts' download ring):
  *  the working line, a bar once there is a fraction to draw, and what he has to do for it to finish. */
-export function FillingLine({ filling, row }: { filling: Filling; row?: boolean }) {
+export function FillingLine({ filling, row, children }: { filling: Filling; row?: boolean; children?: ReactNode }) {
   const label = filling.label ?? "Transcribing";
   return (
     <span className={`filling${row ? " in-row" : ""}`}>
+      {children}
       <Working label={label}>
         {!row && <span className="filling-keep">Keep Ore open to finish.</span>}
       </Working>

@@ -27,6 +27,7 @@
 .home-said { display: grid; justify-items: start; min-width: 0; width: 100%; align-content: start; }
 .home-said[style] { align-content: end; }
 .home-said:not([style]) > .home-title.waits { min-height: 80px; }
+.home-title.waits > .working { display: flex; color: var(--muted); font: 400 calc(14px * var(--type, 1))/1.45 var(--font); letter-spacing: normal; }
 .home-acts[data-away], .home-cols[data-moved] .home-acts { opacity: 0; }
 .home-acts[data-away], .home-cols[data-moved] * { pointer-events: none; }
 .home-ask { animation: home-ask-in var(--t-3) var(--ease-out); }
@@ -108,6 +109,10 @@
 /* Beside each other: the sources in the main column, today's path a raised panel on the right, its steps a size down. */
 .home-room { container-type: inline-size; }
 .home-cols[data-beside] { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 48px; align-items: start; max-width: min(1040px, 100% - 72px); /* clear of the mole in the corner */ margin-inline: auto; padding-top: 44px; }
+.app.tutoring .home-cols[data-beside] { max-width: 1040px; }
+/* When the sidebar gives way to chat, leave the bottom left clear for the radio. */
+.app.tutoring.collapsed .home { padding-inline: 64px 16px; }
+.app.tutoring.collapsed [data-beside] > .home-path { padding-inline: 12px; }
 [data-beside] > .home-jump { order: -1; margin: 0; max-width: none; }
 [data-beside] > .home-path { grid-column: 2; max-width: none; margin: 0; padding: 22px 20px 24px; border-radius: 14px; background: var(--bg-raised); }
 [data-beside] .home-step { --node: 32px; column-gap: 14px; padding-bottom: 28px; }
@@ -127,7 +132,6 @@
 [data-beside] .home-read > .more { top: 3px; }
 [data-beside] .home-acts { gap: 6px; margin-top: 16px; }
 [data-beside] .home-acts .settings-btn { background: var(--bg-active); }
-[data-beside] .home-acts .bare { margin-left: -12px; }
 @container (max-width: 860px) {
   .home-cols[data-beside] { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
   [data-beside] > .home-jump { order: 0; }

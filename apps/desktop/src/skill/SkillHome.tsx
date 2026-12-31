@@ -124,11 +124,14 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
   const open = tries?.filter((x) => x.status === "open") ?? [];
   const t = open.find((x) => x.active) ?? open.find((x) => x.when) ?? open[0];
   const last = t?.uses?.findLast((u) => u.reflection)?.reflection;
+  const waiting = !tries && !failed;
+  const late = useLate(waiting, 300);
   return (
-    <section className="sh-try" aria-label="Tries">
+    <section className="sh-try" aria-label="Tries" data-waiting={waiting || undefined}>
       <Head name="Tries" Mark={TryIcon} onAll={onTries}>
         {t && <button className="settings-btn sh-verb" onClick={() => onTry(t.id)}>{t.when || usesOf(t) ? "I used it" : "Plan it"}</button>}
       </Head>
+      {waiting && late && <Working label="Loading tries…" />}
       {t ? (
         <WithMenu actions={() => menus.try(t)} hold>
           <div className="sh-plan" onClick={besides(() => onTry(t.id))}>
@@ -199,9 +202,12 @@ function Asking({ questions, failed, onRead, onQuestion, onQuestions, onAsk, men
   const qs = byNear(questions ?? []).slice(0, 3);
   const from = (q: Question) => [...new Set([...q.answers, ...q.matches].flatMap((x) => x.item ?? []))].slice(0, 3);
   const items = useSources(qs.flatMap(from));
+  const waiting = !questions && !failed;
+  const late = useLate(waiting, 300);
   return (
-    <section className="sh-asks" aria-label="Questions">
-      <Head name="Questions" Mark={QuestionIcon} onAll={onQuestions} onNew={onAsk} newLabel="Ask a question" />
+    <section className="sh-asks" aria-label="Questions" data-waiting={waiting || undefined}>
+      <Head name="Questions" Mark={QuestionIcon} onAll={onQuestions} onNew={questions && !failed && !qs.length ? undefined : onAsk} newLabel="Ask a question" />
+      {waiting && late && <Working label="Loading questions…" />}
       {qs.map((q) => {
         const { said, ready } = waitsOn(q);
         return (
