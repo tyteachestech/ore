@@ -1,0 +1,32 @@
+mac-light-after {
+  theme: 'light',
+  reduce: false,
+  overflow: 0,
+  active: 'Free recall',
+  live: '',
+  alert: undefined
+}
+After one Escape { quiz: false, hints: 0 } {
+  theme: 'light',
+  reduce: false,
+  overflow: 0,
+  active: 'Building Effective Agents',
+  live: '',
+  alert: undefined
+}
+held {
+  theme: 'light',
+  reduce: false,
+  overflow: 0,
+  active: 'Quiz',
+  live: '',
+  alert: undefined
+}
+refused {
+  theme: 'light',
+  reduce: false,
+  overflow: 0,
+  active: 'Quiz',
+  live: '',
+  alert: 'Disk full'
+}

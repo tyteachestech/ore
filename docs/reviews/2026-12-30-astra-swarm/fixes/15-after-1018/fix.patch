@@ -1,0 +1,431 @@
+diff --git a/apps/desktop/e2e/journeys/finish.ts b/apps/desktop/e2e/journeys/finish.ts
+index 31d4f7bd8..af246bd4c 100644
+--- a/apps/desktop/e2e/journeys/finish.ts
++++ b/apps/desktop/e2e/journeys/finish.ts
+@@ -527,6 +527,17 @@ journey("prequestions: a Try again still running when he leaves and opens the so
+   await fail({ __ORE_SLOW: {} });
+ });
+ 
++journey("one Escape closes Finish while the Close quiz hint is showing", async (page) => {
++  await openSource(page, AGENTS);
++  await page.getByRole("button", { name: "Finish", exact: true }).click();
++  const recall = page.getByLabel("Free recall");
++  await recall.waitFor();
++  await page.getByRole("button", { name: "Close quiz" }).hover();
++  await page.getByRole("tooltip").filter({ hasText: "your answers are kept" }).waitFor();
++  await page.keyboard.press("Escape");
++  await recall.waitFor({ state: "hidden" });
++});
++
+ journey("quiz check: one click makes a passage a key point, and marks a highlight already there", async (page) => {
+   await openSource(page, TESTING);
+   // A chip shows only while its count is above 0.
+diff --git a/apps/desktop/src/Finish.tsx b/apps/desktop/src/Finish.tsx
+index 8dabf6bd8..ceaf0a107 100644
+--- a/apps/desktop/src/Finish.tsx
++++ b/apps/desktop/src/Finish.tsx
+@@ -7,7 +7,7 @@ import { Grow } from "./Grow";
+ import { draftExercises, drafting, isDrafting } from "./drafting";
+ import { ExerciseText } from "./ExerciseText";
+ import { spoken } from "./math-md";
+-import { Hint } from "./Hint";
++import { escTaken, Hint } from "./Hint";
+ import { inTextField, is } from "./keys";
+ import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
+ import { leftForMac } from "./home-path";
+@@ -265,9 +265,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
+       }
+     };
+     const restore = async (on: boolean) => {
+-      // Record Undo at the press, before waiting for the save: he may leave in between.
+       if (!on) active = false;
+-      if (!(await saved)) return;
+       try {
+         await ore("status", doc.id, ...statusArgs(doc, on ? "done" : "reading")); // a source Done before keeps its first date
+         active = on;
+@@ -281,10 +279,12 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
+         onMarked?.(on);
+       } else if (on) finishWork(true);
+     };
+-    const forget = notify(message, "quiet", () => restore(false), () => restore(true));
++    const forget = notify(message, "pending", () => restore(false), () => restore(true));
+     const write = ore("status", doc.id, "done");
+-    const saved = write.then(() => true, () => (forget(), false));
++    forget.hold(write);
+     await write;
++    // Undo may already be waiting on this write when he leaves the Reader.
++    if (forget.live?.() === false) active = false;
+     complete.current = finishWork;
+     if (away.current) finishWork(true);
+     else setMarked(true);
+@@ -519,7 +519,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
+ 
+   useEffect(() => {
+     const onKey = (e: KeyboardEvent) => {
+-      if (blocked || e.defaultPrevented || e.isComposing) return;
++      if (blocked || e.isComposing || (e.key === "Escape" ? escTaken(e) : e.defaultPrevented)) return;
+       const t = e.target as HTMLElement;
+       const typing = inTextField(e);
+       if (t.closest?.(".tutor") || (typing && !panel.current?.contains(t))) return;
+diff --git a/apps/desktop/src/Toast.tsx b/apps/desktop/src/Toast.tsx
+index 0c4266803..00a0bc839 100644
+--- a/apps/desktop/src/Toast.tsx
++++ b/apps/desktop/src/Toast.tsx
+@@ -118,8 +118,8 @@ export function useToast() {
+         void settleOpenNotes();
+         stepMade(step);
+         history.current.push(step);
+-        // What was undone before it can no longer be redone, so a toast still up stops offering Redo.
+-        if (list.current.some((x) => x.offer === "redo")) commit(list.current.map((x) => (x.offer === "redo" ? { ...x, offer: undefined, step: undefined } : x)));
++        // Hide a displaced Redo while the new step saves. A failed write can give it back.
++        if (list.current.some((x) => x.offer === "redo")) commit([...list.current]);
+       }
+       // On the iPhone a change that worked says nothing (Tyler 2026-12-01, D398): a shake or a
+       // three-finger swipe takes it back, as in Mail and Notes, and a toast after every move was more noise than
+@@ -130,18 +130,22 @@ export function useToast() {
+       // its result in place, as an add's does. A quiet one lets the slot's toast go (a save that failed has since landed).
+       if (slot) commit(list.current.filter((x) => x.slot !== slot || (as !== "quiet" && x.kind === "progress")));
+       // A slot's toast never takes the place of another step's running one (rehearsal 2026-11-15).
+-      if (as !== "quiet") show({ message, kind: as, offer: step && !PHONE ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? (x) => x.slot === slot : undefined);
+-      else setSaid((was) => (was === message ? `${message}\u00a0` : message));
++      const announce = () => setSaid((was) => (was === message ? `${message}\u00a0` : message));
++      if (as === "quiet") announce();
++      else if (as !== "pending") show({ message, kind: as, offer: step && !PHONE ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? (x) => x.slot === slot : undefined);
+       const forget = () => {
+         if (!step) return;
+         history.current.forget(step);
+         const t = list.current.find((x) => x.step === step);
+         if (t) commit(list.current.map((x) => (x === t ? { ...x, offer: undefined, step: undefined } : x)));
++        else if (list.current.some((x) => x.offer === "redo")) commit([...list.current]);
+       };
+       const hold = (write: Promise<unknown>) => {
+         if (!step) return;
+         history.current.hold(step, write);
+-        write.catch(forget);
++        write.then(() => {
++          if (as === "pending" && history.current.holds(step)) announce();
++        }, forget);
+       };
+       // Finish puts its step on the history at the write, but shows it only after the panel closes.
+       const reveal = (message: string) => {
+@@ -433,7 +437,7 @@ export function useToast() {
+               </button>
+             </Hint>
+           )}
+-          {t.offer === "redo" && (
++          {t.offer === "redo" && t.step && history.current.canRepeat(t.step) && (
+             <Hint text="Redo" keys="redo">
+               <button className="toast-undo" onClick={() => redoOne(t.step)}>
+                 Redo
+diff --git a/apps/desktop/src/Tutor.tsx b/apps/desktop/src/Tutor.tsx
+index 10488a27d..d4f1c6f2b 100644
+--- a/apps/desktop/src/Tutor.tsx
++++ b/apps/desktop/src/Tutor.tsx
+@@ -454,7 +454,7 @@ export function useTutorChat(notify: Notify) {
+     const written = () => window.dispatchEvent(new CustomEvent("ore:note-written", { detail: item }));
+     try {
+       // Only the append itself knows what the note held when it took the lock, also on Redo.
+-      const append = () => ore<AppendedNote>("notes", item, opt("append", lines), opt("heading", "From the tutor"));
++      const append = () => ore<AppendedNote>("notes", item, opt("append", lines), opt("heading", "From the tutor"), "--with-before");
+       let change = await whileOut(append());
+       written();
+       if (!change.added) return notify("Already in your note", "info");
+diff --git a/apps/desktop/src/history.ts b/apps/desktop/src/history.ts
+index a96b39754..ab4047ce7 100644
+--- a/apps/desktop/src/history.ts
++++ b/apps/desktop/src/history.ts
+@@ -71,6 +71,8 @@ export class Stale extends Error {}
+ export class History {
+   private past: Step[] = [];
+   private future: Step[] = [];
++  // Only the latest push can give back what it displaced if its first write fails.
++  private displaced?: { step: Step; oldest?: Step; future: Step[]; branch: number };
+   /** Called whenever what ⌘Z or ⇧⌘Z would take changes (the iPhone tells its shake and swipe gestures, F161). */
+   onChange?: () => void;
+ 
+@@ -116,7 +118,10 @@ export class History {
+   hold(step: Step, write: Promise<unknown>) {
+     step.pending = write;
+     write.then(
+-      () => step.pending === write && (step.pending = undefined),
++      () => {
++        if (step.pending === write) step.pending = undefined;
++        if (this.displaced?.step === step) this.displaced = undefined;
++      },
+       () => this.forget(step),
+     );
+   }
+@@ -130,6 +135,7 @@ export class History {
+       const [from, to] = what === "undo" ? [this.future, this.past] : [this.past, this.future];
+       const drop = (list: Step[]) => void (list.includes(step) && list.splice(list.indexOf(step), 1));
+       drop(from);
++      if (this.displaced) drop(this.displaced.future);
+       if (e instanceof Stale) drop(to);
+       // Back where it was, under anything he did since; a redo he has done something new after is over.
+       else if (!to.includes(step) && (what === "undo" || branch === this.branch)) to.splice(to.findLastIndex((s) => under.includes(s)) + 1, 0, step);
+@@ -145,9 +151,10 @@ export class History {
+   push(step: Step) {
+     stepAt = ++tick;
+     forgetTyping();
++    this.branch++;
++    this.displaced = { step, oldest: this.past.at(-LIMIT), future: this.future, branch: this.branch };
+     this.past = [...this.past.slice(1 - LIMIT), step];
+     this.future = [];
+-    this.branch++;
+     this.onChange?.();
+   }
+ 
+@@ -202,6 +209,17 @@ export class History {
+   forget(step: Step) {
+     this.past = this.past.filter((s) => s !== step);
+     this.future = this.future.filter((s) => s !== step);
++    const lost = this.displaced;
++    if (lost?.step === step) {
++      this.displaced = undefined;
++      if (step.pending) {
++        if (lost.oldest) this.past.unshift(lost.oldest);
++        if (lost.branch === this.branch) this.future.unshift(...lost.future);
++      }
++    } else if (lost) {
++      if (lost.oldest === step) lost.oldest = undefined;
++      lost.future = lost.future.filter((s) => s !== step);
++    }
+     this.onChange?.();
+   }
+ 
+@@ -215,6 +233,7 @@ export class History {
+ 
+   /** Whether `step` can still be taken back: not undone, forgotten, or let go past the limit. */
+   holds = (step: Step) => this.past.includes(step);
++  canRepeat = (step: Step) => this.future.includes(step);
+   get canUndo() {
+     return this.past.length > 0;
+   }
+diff --git a/apps/desktop/src/util.ts b/apps/desktop/src/util.ts
+index a99ead08b..46d68f226 100644
+--- a/apps/desktop/src/util.ts
++++ b/apps/desktop/src/util.ts
+@@ -17,7 +17,8 @@ import { localDay } from "../../../packages/core/src/ids";
+  *  and a quiet one takes it away (what failed has since been saved). */
+ /** `made`: an `info` whose result he can't see where he is (a source added, an exercise made from a cell): the
+  *  iPhone, which keeps a change that worked quiet (D398), still says it. */
+-export type Notify = (message: string, kind?: "info" | "made" | "error" | "progress" | "quiet", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
++/** `pending`: like quiet, but VoiceOver waits for the step's `hold(write)` to succeed. */
++export type Notify = (message: string, kind?: "info" | "made" | "error" | "progress" | "quiet" | "pending", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
+ /** What `notify` returns: call it to take the step off the history; `undo()` takes the step back as ⌘Z would
+  *  (a screen's own Undo button), so it can be redone and a failure is reported the same way. `hold(write)`: the
+  *  step went on the history before its own write landed (so a ⌘Z meanwhile takes back this step, not the one before
+diff --git a/apps/desktop/test/finish-exit.test.tsx b/apps/desktop/test/finish-exit.test.tsx
+index 171f69b6f..16df89ab4 100644
+--- a/apps/desktop/test/finish-exit.test.tsx
++++ b/apps/desktop/test/finish-exit.test.tsx
+@@ -65,6 +65,42 @@ for (const exit of ["Home", "Done", "Home while saving"]) {
+   }));
+ }
+ 
++test("a refused Finish leaves the previous Redo usable", () => panel(async ({ click, history, reply, slot }) => {
++  let redone = false;
++  const point = { message: "Added Key point", undo: async () => {}, redo: async () => { redone = true; } };
++  history.push(point);
++  await act(async () => {
++    slot.dispatchEvent(new window.KeyboardEvent("keydown", { key: "z", code: "KeyZ", metaKey: true, bubbles: true, cancelable: true }));
++  });
++  const redo = () => slot.querySelector<HTMLButtonElement>(".toast-undo");
++  expect(redo()?.textContent).toBe("Redo");
++  const save = Promise.withResolvers<void>();
++  reply.set("status", () => save.promise);
++  await click("Just mark done");
++  expect(history.undoName).toContain("Finished");
++  expect(history.canRedo).toBe(false);
++  expect(redo()).toBeNull();
++  await act(async () => save.reject(new Error("disk full")));
++  expect(history.redoName).toBe(point.message);
++  expect(redo()?.textContent).toBe("Redo");
++  await act(async () => redo()!.click());
++  expect(redone).toBe(true);
++}));
++
++test("Finish announces success only after the status write succeeds", () => panel(async ({ click, reply, slot }) => {
++  const live = () => slot.querySelector('.toasts[aria-live="polite"] .sr-only')?.textContent;
++  const save = Promise.withResolvers<void>();
++  reply.set("status", () => save.promise);
++  await click("Just mark done");
++  expect(live()).toBe("");
++  await act(async () => save.reject(new Error("disk full")));
++  expect(slot.querySelector('[role="alert"]')?.textContent).toContain("disk full");
++  expect(live()).toBe("");
++  reply.delete("status");
++  await click("Just mark done");
++  expect(live()).toBe("Finished “Tides”");
++}));
++
+ test("an undone or failed Finish leaves nothing to draft on exit", () => panel(async ({ click, calls, reply, leave, history }) => {
+   reply.set("status", () => { throw new Error("offline"); });
+   await click("Just mark done");
+diff --git a/apps/desktop/test/fixtures/native-interaction.tsx b/apps/desktop/test/fixtures/native-interaction.tsx
+index ede47013d..bf0075d3c 100644
+--- a/apps/desktop/test/fixtures/native-interaction.tsx
++++ b/apps/desktop/test/fixtures/native-interaction.tsx
+@@ -1,4 +1,4 @@
+-import { mock } from "bun:test";
++import { mock, spyOn } from "bun:test";
+ import { strict as assert } from "node:assert";
+ import { Window } from "happy-dom";
+ import { act, useRef } from "react";
+@@ -273,8 +273,9 @@ async function localRetry(mode: string) {
+   assert.equal(reads, 4);
+ }
+ 
+-async function searchResults() {
+-  const { Profiler } = await import("react");
++async function searchResults(early: boolean) {
++  const react = await import("react");
++  const { Profiler } = react;
+   const { Palette } = await import("../../src/Palette");
+   const hits = Array.from({ length: 189 }, (_, n) => ({ kind: "item", ref: String(n), title: `Report ${n}`, snippet: "Choosing [durability]" }));
+   let answered!: () => void;
+@@ -284,6 +285,8 @@ async function searchResults() {
+   const rows = () => host.querySelectorAll('[role="option"][data-value^="text "]');
+   const none = () => {};
+   const opened: string[] = [];
++  // Hold LongList's background draw so End has to reach the last option from the first batch.
++  const deferred = early ? spyOn(react, "startTransition").mockImplementation(() => {}) : undefined;
+   let first = 0;
+   const count = () => { if (!first) first = rows().length; };
+   await act(async () => root.render(
+@@ -302,12 +305,16 @@ async function searchResults() {
+   });
+   await act(async () => { await searched; });
+   assert.ok(first > 0 && first < hits.length, `first paint waited for ${first} rows`);
+-  assert.equal(rows().length, hits.length, "every option is available without scrolling");
++  if (deferred) {
++    assert.equal(rows().length, first);
++    deferred.mockRestore();
++  } else assert.equal(rows().length, hits.length, "every option is available without scrolling");
+   await press("End");
++  assert.equal(rows().length, hits.length);
+   assert.equal(rows()[hits.length - 1]!.getAttribute("aria-selected"), "true");
+-  await press("ArrowUp");
++  if (!early) await press("ArrowUp");
+   await press("Enter");
+-  assert.deepEqual(opened, [hits.at(-2)!.ref]);
++  assert.deepEqual(opened, [hits.at(early ? -1 : -2)!.ref]);
+ }
+ 
+ async function tab() {
+@@ -339,7 +346,11 @@ try {
+   if (["feed", "questions", "questions-note"].includes(process.argv[2]!)) await localRetry(process.argv[2]!);
+   else if (process.argv[2] === "pull") await pullSearch();
+   else if (process.argv[2] === "deferred") await deferredSwipe();
+-  else if (process.argv[2] === "search-results") await searchResults();
++  else if (process.argv[2] === "search-results") {
++    await searchResults(false);
++    await act(async () => root.render(null));
++    await searchResults(true);
++  }
+   else if (process.argv[2] === "tab") await tab();
+   else if (process.argv[2] === "sections") await sections();
+   else if (process.argv[2] === "row" || process.argv[2] === "overlap") await rowSwipe();
+diff --git a/apps/desktop/test/history.test.ts b/apps/desktop/test/history.test.ts
+index ad6a239f2..af920dabb 100644
+--- a/apps/desktop/test/history.test.ts
++++ b/apps/desktop/test/history.test.ts
+@@ -187,6 +187,38 @@ const slow = () => {
+   return { p, land, fail };
+ };
+ 
++test("a refused edge move leaves all 50 older steps available to Undo", async () => {
++  const h = new History();
++  for (let i = 1; i <= 50; i++) h.push(step(String(i)));
++  const edge = step("Moved the highlight’s edge");
++  const write = slow();
++  h.push(edge);
++  h.hold(edge, write.p);
++  expect(h.undo()).toBe(edge);
++  write.fail(new Error("disk full"));
++  await Bun.sleep(0);
++  expect(h.canRedo).toBe(false);
++  for (let i = 50; i >= 1; i--) expect(h.undo()?.message).toBe(String(i));
++  await Bun.sleep(0);
++});
++
++test("a refused edge move restores Redo unless a newer edit replaced it", async () => {
++  for (const edit of [false, true]) {
++    const h = new History();
++    h.push(step("point"));
++    h.undo();
++    const edge = step("edge");
++    const write = slow();
++    h.push(edge);
++    h.hold(edge, write.p);
++    if (edit) h.push(step("note"));
++    write.fail(new Error("disk full"));
++    await Bun.sleep(0);
++    expect(h.redoName).toBe(edit ? undefined : "point");
++    expect(h.undoName).toBe(edit ? "note" : undefined);
++  }
++});
++
+ test("a held step's undo and redo wait for its write, then run in the order asked (review of #442)", async () => {
+   log.length = 0;
+   const h = new History();
+diff --git a/packages/cli/src/cmd-items.ts b/packages/cli/src/cmd-items.ts
+index d7ed07c05..c497aedb4 100644
+--- a/packages/cli/src/cmd-items.ts
++++ b/packages/cli/src/cmd-items.ts
+@@ -674,8 +674,8 @@ export const itemCommands: Record<string, Command> = {
+   },
+ 
+   notes: {
+-    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" [--heading "<h>" [--at <n>]] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
+-    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, at: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
++    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" [--heading "<h>" [--at <n>]] [--with-before] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name. Use --with-before to return the previous text for Undo), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
++    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, "with-before": { type: "boolean" }, heading: { type: "string" }, at: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
+     async run([ref], f) {
+       const lib = openLibrary();
+       const skill = str(f.skill);
+@@ -694,6 +694,7 @@ export const itemCommands: Record<string, Command> = {
+         [f.set, f.base] = [sent.set, sent.base];
+       }
+       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");
++      if (f["with-before"] && f.append === undefined) throw new Error("--with-before goes with --append");
+       if (f.heading !== undefined && f.append === undefined) throw new Error("--heading goes with --append");
+       if (f.at !== undefined && f.heading === undefined) throw new Error("--at goes with --heading");
+       if (f.base !== undefined && f.set === undefined) throw new Error("--base goes with --set");
+@@ -706,6 +707,8 @@ export const itemCommands: Record<string, Command> = {
+         f.set !== undefined ? await setNotes(lib, note, str(f.set) ?? "", f.base === undefined ? undefined : (str(f.base) ?? ""))
+         : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", f.heading === undefined ? undefined : str(f.heading) ?? "", undefined, place(f.at))
+         : getNotes(lib, note);
++      // Only Tutor needs the text from inside the append lock. Keep other replies to one copy of the note.
++      if (!f["with-before"] && "before" in r0) delete r0.before;
+       // A line in a Feed post's note keeps the post (an emptied note doesn't).
+       const kept = typeof note === "string" && (f.set !== undefined || f.append !== undefined) && r0.text.trim() !== "" && (await keptFromFeed(lib, findItem(lib, note)));
+       const r = kept ? { ...r0, kept_from_feed: true } : r0;
+diff --git a/packages/core/test/cli-json.test.ts b/packages/core/test/cli-json.test.ts
+index 1383ebeb9..971905b33 100644
+--- a/packages/core/test/cli-json.test.ts
++++ b/packages/core/test/cli-json.test.ts
+@@ -42,6 +42,23 @@ function saved(lib: Library): Record<string, string> {
+   return files;
+ }
+ 
++test("notes --append sends the previous text only when requested for Tutor Undo", async () => {
++  const lib = await tempLibrary();
++  const note = ["notes", "--skill=learning"];
++  const before = "## Retrieval\n\n" + "Recall it without peeking. Then look for gaps.\n".repeat(1000);
++  await ore(lib, [...note, "--set", before]);
++  const { data } = await ore(lib, [...note, "--append=My wording.", "--heading=Retrieval", "--at=1"]);
++  expect(data.added).toBe(true);
++  expect(data.text).toBe(before + "\nMy wording.");
++  expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThan(Buffer.byteLength(JSON.stringify(data.text)) + 512);
++  expect("before" in data).toBe(false);
++
++  const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Recall helps." });
++  await ore(lib, ["notes", item.meta.id, "--set=My line."]);
++  const quote = await ore(lib, ["notes", item.meta.id, "--append=> Try first.", "--heading=From the tutor", "--with-before"]);
++  expect(quote.data).toMatchObject({ added: true, before: "My line.", text: "My line.\n\n## From the tutor\n\n> Try first." });
++});
++
+ test("try validates the expected plan lines and never echoes them on failure", async () => {
+   const lib = await tempLibrary();
+   const { id } = (await ore(lib, ["try", "--skill=learning", "--plan=Private words"])).data;

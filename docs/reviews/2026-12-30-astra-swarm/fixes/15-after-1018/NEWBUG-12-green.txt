@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish-exit.test.tsx:
+(pass) Finish announces success only after the status write succeeds [27.78ms]
+
+ 1 pass
+ 12 filtered out
+ 0 fail
+ 4 expect() calls
+Ran 1 test across 1 file. [225.00ms]

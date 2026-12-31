@@ -1,0 +1,19 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+(pass) Feed’s Try again reopens a phone file after automatic reads stop [182.17ms]
+(pass) Questions retry reopens a stalled highlight log on the phone (F1803) [372.22ms]
+(pass) Questions retry reopens a stalled source note without replacing another skill [675.01ms]
+(pass) Search cancels on a second finger or backgrounding, then accepts the next pull [129.13ms]
+(pass) a source row keeps its swipe after its long-press menu mounts [137.30ms]
+(pass) an iPhone action sheet keeps focus through steps and survives an interrupted pull [133.94ms]
+(pass) an interrupted Sections pull restores its previous height and scroll [2156.41ms]
+(pass) Reduce Motion settles the swipe at lift with one haptic per threshold crossing [123.28ms]
+(pass) a new swipe keeps control during spring back without losing a committed action [589.95ms]
+(pass) iPhone Search draws long lists in parts and keeps every option in reach of End, arrows and Return [2382.28ms]
+(pass) Mac sheets recover a lost ⌥Tab at the first or last reachable control [125.63ms]
+
+ 11 pass
+ 0 fail
+ 11 expect() calls
+Ran 11 tests across 1 file. [7.09s]

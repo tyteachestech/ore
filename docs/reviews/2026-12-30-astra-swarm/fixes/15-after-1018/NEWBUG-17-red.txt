@@ -1,0 +1,25 @@
+{
+  version: '4e4f32f9b guard',
+  esc: { target: 'grow field quiz-answer tall', defaultPrevented: true },
+  hint: 0,
+  visibleAfterOne: false,
+  visibleAfterTwo: false
+}
+{
+  version: 'HEAD',
+  esc: { target: 'grow field quiz-answer tall', defaultPrevented: true },
+  hint: 0,
+  visibleAfterOne: true,
+  visibleAfterTwo: false
+}
+AssertionError [ERR_ASSERTION]: One Escape closes the hint and Finish
+
+true !== false
+
+    at ~/Developer/ore-swarm-fix-7/codex-out/fix-after18/escape.cjs:43:12 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: true,
+  expected: false,
+  operator: 'strictEqual'
+}

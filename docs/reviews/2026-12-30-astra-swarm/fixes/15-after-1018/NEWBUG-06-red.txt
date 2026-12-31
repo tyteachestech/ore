@@ -1,0 +1,55 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/history.test.ts:
+196 |   h.hold(edge, write.p);
+197 |   expect(h.undo()).toBe(edge);
+198 |   write.fail(new Error("disk full"));
+199 |   await Bun.sleep(0);
+200 |   expect(h.canRedo).toBe(false);
+201 |   for (let i = 50; i >= 1; i--) expect(h.undo()?.message).toBe(String(i));
+                                                                ^
+error: expect(received).toBe(expected)
+
+Expected: "1"
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/history.test.ts:201:59)
+(fail) a refused edge move leaves all 50 older steps available to Undo [0.69ms]
+212 |     h.push(edge);
+213 |     h.hold(edge, write.p);
+214 |     if (edit) h.push(step("note"));
+215 |     write.fail(new Error("disk full"));
+216 |     await Bun.sleep(0);
+217 |     expect(h.redoName).toBe(edit ? undefined : "point");
+                             ^
+error: expect(received).toBe(expected)
+
+Expected: "point"
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/history.test.ts:217:24)
+(fail) a refused edge move restores Redo unless a newer edit replaced it [0.17ms]
+
+apps/desktop/test/finish-exit.test.tsx:
+79 |   await click("Just mark done");
+80 |   expect(history.undoName).toContain("Finished");
+81 |   expect(history.canRedo).toBe(false);
+82 |   expect(redo()).toBeNull();
+83 |   await act(async () => save.reject(new Error("disk full")));
+84 |   expect(history.redoName).toBe(point.message);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: "Added Key point"
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/finish-exit.test.tsx:84:28)
+      at async <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/finish-exit.test.tsx:43:11)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a refused Finish leaves the previous Redo usable [28.36ms]
+
+ 0 pass
+ 29 filtered out
+ 3 fail
+ 58 expect() calls
+Ran 3 tests across 2 files. [415.00ms]

@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/core/test/cli-json.test.ts:
+48 |   const before = "## Retrieval\n\n" + "Recall it without peeking. Then look for gaps.\n".repeat(1000);
+49 |   await ore(lib, [...note, "--set", before]);
+50 |   const { data } = await ore(lib, [...note, "--append=My wording.", "--heading=Retrieval", "--at=1"]);
+51 |   expect(data.added).toBe(true);
+52 |   expect(data.text).toBe(before + "\nMy wording.");
+53 |   expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThan(Buffer.byteLength(JSON.stringify(data.text)) + 512);
+                                                       ^
+error: expect(received).toBeLessThan(expected)
+
+Expected: < 48543
+Received: 96250
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/packages/core/test/cli-json.test.ts:53:51)
+(fail) notes --append sends the previous text only when requested for Tutor Undo [199.60ms]
+
+ 0 pass
+ 82 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [295.00ms]

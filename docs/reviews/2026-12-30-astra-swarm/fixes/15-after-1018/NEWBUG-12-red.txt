@@ -1,0 +1,25 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish-exit.test.tsx:
+90 | test("Finish announces success only after the status write succeeds", () => panel(async ({ click, reply, slot }) => {
+91 |   const live = () => slot.querySelector('.toasts[aria-live="polite"] .sr-only')?.textContent;
+92 |   const save = Promise.withResolvers<void>();
+93 |   reply.set("status", () => save.promise);
+94 |   await click("Just mark done");
+95 |   expect(live()).toBe("");
+                      ^
+error: expect(received).toBe(expected)
+
+Expected: ""
+Received: "Finished “Tides”"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/finish-exit.test.tsx:95:18)
+      at async <anonymous> (~/Developer/ore-swarm-fix-7/apps/desktop/test/finish-exit.test.tsx:43:11)
+      at async withRoot (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Finish announces success only after the status write succeeds [27.71ms]
+
+ 0 pass
+ 12 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [261.00ms]

@@ -1,0 +1,23 @@
+Planted in memory: setArrowing without flushSync
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+309 |     assert.equal(rows().length, first);
+310 |     deferred.mockRestore();
+311 |   } else assert.equal(rows().length, hits.length, "every option is available without scrolling");
+312 |   await press("End");
+313 |   assert.equal(rows().length, hits.length);
+314 |   assert.equal(rows()[hits.length - 1]!.getAttribute("aria-selected"), "true");
+               ^
+AssertionError: Expected values to be strictly equal:
+
+'false' !== 'true'
+
+ generatedMessage: true,
+     actual: "false",
+   expected: "true",
+   operator: "strictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at searchResults (~/Developer/ore-swarm-fix-7/apps/desktop/test/fixtures/native-interaction.tsx:314:10)
+
+Bun v1.4.4 (macOS arm64)

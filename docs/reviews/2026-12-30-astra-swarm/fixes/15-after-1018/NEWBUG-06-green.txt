@@ -1,0 +1,14 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/history.test.ts:
+(pass) a refused edge move leaves all 50 older steps available to Undo [0.55ms]
+(pass) a refused edge move restores Redo unless a newer edit replaced it [0.13ms]
+
+apps/desktop/test/finish-exit.test.tsx:
+(pass) a refused Finish leaves the previous Redo usable [28.96ms]
+
+ 3 pass
+ 29 filtered out
+ 0 fail
+ 63 expect() calls
+Ran 3 tests across 2 files. [240.00ms]
