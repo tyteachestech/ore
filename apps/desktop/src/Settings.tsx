@@ -19,6 +19,7 @@ import { ore, opt, PHONE, type SyncHistory, type SyncStatus } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
 import { more } from "./more";
+import { pointerMoved } from "./pointer";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
 import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
@@ -370,7 +371,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   aria-selected={i === hit}
                   className="settings-result"
                   ref={i === hit ? (el) => void (pointed.current || el?.scrollIntoView({ block: "nearest" })) : undefined}
-                  onMouseMove={() => i !== hit && ((pointed.current = true), setHit(i))}
+                  onMouseMove={() => i !== hit && pointerMoved() && ((pointed.current = true), setHit(i))}
                   // The field keeps focus, so ↑↓ go on working after a click misses.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jump(r)}
