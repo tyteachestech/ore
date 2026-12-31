@@ -288,6 +288,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const base = { item: item.meta.id, title: item.meta.title, prequestions: (item.meta.prequestions ?? []).map((p) => p.q), skills: item.meta.skills, topics: item.meta.topics, topics_created: [], cards: [] };
   if (!needsQuestions(item) && !pending.length && notes === null && !preqs.length) return { ...base, skipped: "already enriched; no new highlights to plan, note changes or undrafted prequestions" };
 
+  listCards(lib, item.meta.id); // one it couldn't change is refused now, not after the AI has answered
   const all = loadSkills(lib).skills;
   // The AI never files under an archived skill (D173), unless the source already is.
   const skills = all.filter((s) => !s.archived || item.meta.skills.includes(s.id));

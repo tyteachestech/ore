@@ -126,6 +126,16 @@ test("a mark still saving over the words he pointed with keeps the highlight it 
   expect([t.ids(), t.sent.length]).toEqual([["a"], 1]);
 });
 
+test("words he pointed with that he then wrote on, while another mark was saving, stay", async () => {
+  const t = open([ann("a")]);
+  const { save } = making(t, "pending-2");
+  const gone = t.hl.remove("a", false);
+  void t.hl.setNote("a", "Mine");
+  save.ok(ann("b"));
+  await gone;
+  expect(t.hl.find("a")?.note).toBe("Mine");
+});
+
 test("Play from here on words inside a highlight he has takes nothing away", async () => {
   const t = open([ann("a", { note: "his" })]);
   const { save } = making(t);

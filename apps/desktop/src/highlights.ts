@@ -371,7 +371,11 @@ export function highlights(io: {
       if (!list.some((a) => a.id === rid)) return; // gone meanwhile: a second Remove, or ⌘Z took it back
     }
     if (!undoable) {
-      if (others.length) await Promise.allSettled(others);
+      if (others.length) {
+        await Promise.allSettled(others);
+        const now = find(rid);
+        if (!now || marksOf(now).length || FIELDS.some((f) => markText(now, f)?.trim())) return; // gone, or his by now
+      }
       if (there.has(rid)) return; // the words were part of a highlight he has: that one stays, its note too
       steps.get(rid)?.();
     }

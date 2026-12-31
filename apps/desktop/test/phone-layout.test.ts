@@ -106,3 +106,8 @@ test("By feed gives the long-press heading a 44pt target in the space above its 
   expect(target).toContain("align-items: flex-end");
   expect(target).toContain("margin-top: 10px");
 });
+
+test("A message over a skill's note rises above the keyboard bar, not to where the hidden toolbar was", () => {
+  expect(css).toMatch(/\.phone body:has\(\.kb-bar\) \.toasts \{ bottom: calc\(var\(--kb-bar-inset\) \+ 12px\); \}/);
+  expect(css).toMatch(/\.phone body:not\(:has\(\.kb-bar\)\) \.phone-app:has\(\.phone-skill-tools\)[^{]* \.toasts \{/);
+});

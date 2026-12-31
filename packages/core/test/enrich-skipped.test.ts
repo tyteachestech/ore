@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeNewCard } from "../src/cards.ts";
 import { updateItemMeta } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -43,5 +44,10 @@ test("ls and show say why a source's last enrich failed, from the logs read once
   const undrafted = async () => (await ore(lib.root, ["ls"])).find((i: { id: string }) => i.id === a.id).undrafted;
   expect(await undrafted()).toBeUndefined(); // nothing marked or asked: no exercise is missing
   await ore(lib.root, ["highlight", a.id, "--exact", "Its enrich died.", "--intent", "card"]);
+  expect(await undrafted()).toBe("Claude is signed out.");
+  // One damaged exercise beside its copy never takes the whole list down.
+  const card = writeNewCard(lib, { kind: "card", item: a.id, skills: [], topics: [], content_type: "fact", question: "What died?", answer: "Enrich.", rubric: [] });
+  copyFileSync(card.path, card.path.replace(/\.md$/, " 2.md"));
+  writeFileSync(card.path, "---\nid: [\n---\n");
   expect(await undrafted()).toBe("Claude is signed out.");
 });

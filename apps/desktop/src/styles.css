@@ -4499,7 +4499,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 }
 .phone-sheet-layer[data-large] .phone-sheet { left: 0; right: 0; bottom: 0; margin-bottom: var(--keyboard, 0px); top: calc(env(safe-area-inset-top) + 10px); border-radius: 38px 38px 0 0; background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Toasts rise over the skill page's floating toolbar while it is the screen on top. */
-.phone .phone-app:has(.phone-skill-tools):not(:has([inert] .phone-skill-tools)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); }
+.phone body:not(:has(.kb-bar)) .phone-app:has(.phone-skill-tools):not(:has([inert] .phone-skill-tools)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); }
 @media (prefers-reduced-transparency: reduce) { .phone-sheet, .phone-skill-tools { background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) { .phone-sheet, .phone-sheet-scrim { animation: none; transition: none; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }

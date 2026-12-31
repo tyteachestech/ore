@@ -57,7 +57,7 @@ function undrafted(lib: Library, logs: ReturnType<typeof enrichLogs>, row: Sourc
   const why = status === "done" && !row.unavailable ? logs(id).enrich_error : undefined;
   if (!why) return {};
   // An opening question may be covered by an exercise from another source in the skill.
-  const cards = row.meta.prequestions?.some(p => p.asked_by) ? listCards(lib) : listCards(lib, id);
+  const cards = row.meta.prequestions?.some(p => p.asked_by) ? listCards(lib) : listCards(lib, id, { readOnly: true });
   return needsExercises(row, cards) ? { undrafted: why } : {};
 }
 

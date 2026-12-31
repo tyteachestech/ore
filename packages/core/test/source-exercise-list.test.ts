@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { listCards, writeNewCard } from "../src/cards.ts";
 import { createItem } from "../src/items.ts";
@@ -130,4 +130,12 @@ test("a source is filed with its exercise when that exercise's file was renamed 
   renameSync(card.path, join(dirname(card.path), basename(card.path).toLowerCase()));
   for (const skill of ["learning", "teaching"]) await fileItemSkills(lib, meta.id, [skill]); // cold, then from the membership cache
   expect(listCards(lib, meta.id)[0]!.meta.skills).toContain("teaching");
+});
+
+test("a damaged exercise beside its copy names the file to mend, and its source can still be listed", async () => {
+  const { lib, a, card } = await pair();
+  copyFileSync(card.path, card.path.replace(/\.md$/, " 2.md"));
+  writeFileSync(card.path, "---\nid: [\n---\n");
+  expect(() => listCards(lib, a)).toThrow(`cards/${card.meta.id}.md is damaged`);
+  expect(listCards(lib, a, { readOnly: true }).map((c) => c.meta.id)).toEqual([card.meta.id]);
 });

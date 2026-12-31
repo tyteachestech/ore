@@ -1096,7 +1096,7 @@ describe("AI adapter", () => {
     const waiting = join(lib.root, "cards", `.${had.meta.id}.md.icloud`);
     copyFileSync(had.path, had.path.replace(/\.md$/, " 2.md"));
     renameSync(had.path, waiting);
-    fakeClaude([enrichOut(["Q1?", "Q2?"], [noteDraft("Explain it with trains.")]), enrichOut(["Q1?", "Q2?"], [noteDraft("Explain it with trains.")])]);
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [noteDraft("Explain it with trains.")])]); // one answer: refused before any AI is spent
     await expect(enrichItem(lib, id)).rejects.toThrow();
     const left = findItem(lib, id).meta;
     expect([left.notes_drafted, left.enriched_at]).toEqual([undefined, undefined]);
