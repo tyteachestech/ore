@@ -143,6 +143,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
 
   const [query, setQuery] = useState("");
   const [hit, setHit] = useState(0);
+  const pointed = useRef(false); // the pointer chose the match: the list never moves under it
   const results = searchSettings(query);
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -210,6 +211,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!results.length) return;
       e.preventDefault();
+      pointed.current = false;
       setHit((h) => (h + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
     } else if (e.key === "Enter" && results[hit]) {
       e.preventDefault();
@@ -347,7 +349,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
               aria-expanded={searching && results.length > 0}
               aria-controls={searching && results.length ? "settings-results" : undefined}
               aria-activedescendant={searching && results[hit] ? `settings-result-${hit}` : undefined}
-              onChange={(e) => (setQuery(e.target.value), setHit(0))}
+              onChange={(e) => ((pointed.current = false), setQuery(e.target.value), setHit(0))}
               onKeyDown={onSearchKey}
             />
             {query && (
@@ -367,8 +369,8 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   role="option"
                   aria-selected={i === hit}
                   className="settings-result"
-                  ref={i === hit ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
-                  onMouseMove={() => i !== hit && setHit(i)}
+                  ref={i === hit ? (el) => void (pointed.current || el?.scrollIntoView({ block: "nearest" })) : undefined}
+                  onMouseMove={() => i !== hit && ((pointed.current = true), setHit(i))}
                   // The field keeps focus, so ↑↓ go on working after a click misses.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jump(r)}
