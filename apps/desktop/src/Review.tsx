@@ -359,10 +359,11 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       (c) => {
         if (!live) return;
         setCard(c);
-        const draft = drafts.open(c);
+        const lastRating = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts)));
+        const draft = drafts.open(c, cueSource(c), lastRating);
         const checked = checkedKept.get(c.id);
         // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
-        const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
+        const ratedSince = lastRating > (checkedKept.at(c.id) ?? 0);
         const reopened = !shownThisRun.has(c.id);
         shownThisRun.add(c.id);
         if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince) {
@@ -372,6 +373,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
         if (checked) checkedKept.delete(c.id);
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
+        setCued(draft?.cue?.level ?? 0);
         // A second try he left is still his one second try when the exercise comes back.
         if (draft?.firstTry) {
           setTried(true);
@@ -545,6 +547,11 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   );
   /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
   const hints = card ? cueLevels(cueSource(card)) : 0;
+  const hint = () => {
+    if (!card || cued >= hints) return;
+    drafts.hint(card, cueSource(card), cued + 1);
+    setCued(cued + 1);
+  };
   const earlier = card && phase === "answer" && !tried && !answer.trim() ? drafts.answers(card).earlier : undefined;
   const earlierLine = card && earlier && (
     <div className="review-draft">
@@ -553,7 +560,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
         const asked = askedOf(card);
         const { active, at } = drafts.answers(card);
         const before = { ...active, text: "", conf, asked, earlier };
-        const restored = { text: earlier.text, conf: earlier.conf, asked };
+        const restored = { text: earlier.text, conf: earlier.conf, asked, cue: active?.cue };
         const showingAnswer = () => {
           const current = now.current;
           return root.current && current.phase === "answer" && current.card?.id === card.id && askedOf(current.card) === asked;
@@ -589,7 +596,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
-      <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
+      <button className="quiz-ghost" onClick={hint}>
         {cued ? "More" : "Hint"}
       </button>
     </Hint>
@@ -869,7 +876,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       if (is(e, "hint") && hints > 0) {
         e.preventDefault();
         // A held ⌘' gives one hint, never both at once.
-        if (!e.repeat && cued < hints) setCued(cued + 1);
+        if (!e.repeat) hint();
       } else if (is(e, "no-idea")) {
         e.preventDefault();
         void check(!tried, tried);

@@ -41,3 +41,31 @@ test("a late phone Settings read cannot replace a newer goal edit (PARITY-21)", 
   await act(async () => late.resolve(saved(10)));
   expect(minutes.querySelector('[data-state="on"]')?.textContent).toBe("20");
 }));
+
+test("reopened phone Settings follows Undo and Redo of a goal set before it opened", () => withRoot(async (w, slot, root) => {
+  const { PhoneSettings } = await import("../src/phone/Settings");
+  let minutes = 10;
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args?: string[] } = {}) => {
+    if (args?.[0] === "settings") return saved(minutes);
+    if (args?.[0] === "goal") minutes = Number(args[1]?.split("=")[1]);
+    return false;
+  } } });
+  const { useToast } = await import("../src/Toast");
+  let history!: ReturnType<typeof useToast>;
+  function Page({ visit }: { visit: number }) {
+    history = useToast();
+    return <TooltipProvider><PhoneSettings key={visit} reload={0} notify={history.notify} switching={false} /></TooltipProvider>;
+  }
+  const open = (visit: number) => act(async () => root.render(<Page visit={visit} />));
+  const goal = () => slot.querySelector('[aria-label="Minutes a day"]')!;
+  const selected = () => goal().querySelector('[data-state="on"]')?.textContent;
+  await open(1);
+  await act(async () => [...goal().querySelectorAll("button")].find(b => b.textContent === "5")!.click());
+  await open(2);
+  expect(selected()).toBe("5");
+  await act(async () => history.undo());
+  expect(minutes).toBe(10);
+  expect(selected()).toBe("10");
+  await act(async () => history.redo());
+  expect(selected()).toBe("5");
+}));

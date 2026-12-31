@@ -181,3 +181,33 @@ describe("KEYS-05 Review accepts keypad confidence and ratings", () => {
     expect(confidence).toBe(0);
   });
 });
+
+for (const [file, field] of [
+  ["Settings", "After what do you review?"],
+  ["Skills", "Rename ${skill.name}"],
+  ["Reader", "data-field={field}"],
+] as const) {
+  test(`${file} leaves composing Enter and Escape in the field, including WebKit's final 229`, () => {
+    const calls: string[] = [];
+    const on = callback(file, "onKeyDown={", "}}\n", {
+      keepKeysIn, numbered: () => false, saving: false,
+      save: async () => { calls.push("save"); }, commit: () => calls.push("commit"),
+      settled: { current: false }, done: () => calls.push("blur"),
+    }, field);
+    for (const key of ["Enter", "Escape"]) {
+      for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+        let bubbled = true;
+        const e = event(key, { ...composition, stopPropagation: () => { bubbled = false; } });
+        on(e);
+        expect(e.defaultPrevented).toBe(false);
+        expect(bubbled).toBe(false);
+        expect(calls).toEqual([]);
+      }
+    }
+    const enter = event("Enter");
+    on(enter);
+    // Reader's window handler closes the popup on an ordinary Enter.
+    expect(enter.defaultPrevented).toBe(file !== "Reader");
+    expect(calls).toEqual(file === "Settings" ? ["commit", "blur"] : file === "Skills" ? ["save"] : []);
+  });
+}

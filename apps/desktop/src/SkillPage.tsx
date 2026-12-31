@@ -254,6 +254,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
   const tenBtn = useRef<HTMLButtonElement>(null);
   const recall = useSkillRecall({
+    place: phone.covered ? "covered" : sheet ?? sub,
     skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol, home: onNote ? undefined : pageRef,
     toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill,
   });

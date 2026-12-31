@@ -11,7 +11,7 @@ g.window = w;
 g.document = w.document;
 g.localStorage = w.localStorage;
 g.addEventListener = w.addEventListener.bind(w);
-const { reviewDrafts }: typeof import("../src/review-drafts") = await import("../src/review-drafts");
+const { joinDrafts, reviewDrafts }: typeof import("../src/review-drafts") = await import("../src/review-drafts");
 const { kept, flushKept }: typeof import("../src/util") = await import("../src/util?review-drafts-test" as string);
 
 let n = 0;
@@ -134,4 +134,73 @@ test("words typed in one window just after the other rated that exercise stay, a
   main.delete(card.id);
   await flushKept();
   expect(reviewDrafts(kept<never>(key)).answers(card).active).toBeUndefined();
+});
+
+test("a hint in one window never takes back words being typed in the other, whichever is stored first", async () => {
+  for (const [i, before] of ["", "the first words", "", "the first words"].entries()) {
+    const key = `t.review-drafts.hint.${i}`;
+    // The page made first is stored first.
+    const pages = [reviewDrafts(kept(key, undefined, joinDrafts)), reviewDrafts(kept(key, undefined, joinDrafts))];
+    const [review, quiz] = i < 2 ? [pages[0]!, pages[1]!] : [pages[1]!, pages[0]!];
+    const told = () => w.dispatchEvent(Object.assign(new w.Event("storage"), { key }));
+    if (before) {
+      quiz.keep(card, before, 1);
+      await flushKept();
+      told();
+    }
+    review.open(card, "retrieval");
+    quiz.keep(card, "the words he is typing", 2);
+    await Bun.sleep(3);
+    review.hint(card, "retrieval", 1);
+    await flushKept();
+    told();
+    await flushKept();
+    for (const page of [review, quiz, reviewDrafts(kept(key, undefined, joinDrafts))])
+      expect(page.answers(card).active).toMatchObject({ text: "the words he is typing", conf: 2, cue: { level: 1 } });
+    // Words typed after the hint, in the window that gave it, are the newer ones.
+    await Bun.sleep(3);
+    review.keep(card, "typed after the hint");
+    await flushKept();
+    told();
+    expect(quiz.answers(card).active).toMatchObject({ text: "typed after the hint", cue: { level: 1 } });
+  }
+});
+
+test("Hint and More stay with an unfinished attempt, even before typing, through confidence, retry and Later", () => {
+  const [review, quiz] = windows();
+  const source = "Effortful retrieval";
+  review.hint(card, source, 1);
+  expect(quiz.open(card, source)?.cue?.level).toBe(1);
+  quiz.keep(card, "practice");
+  quiz.hint(card, source, 2);
+  quiz.sure(card, "practice", 1);
+  quiz.keep(card, "practice", 1, "practice");
+  quiz.putOff(card.id, true);
+  expect(review.open(card, source)).toMatchObject({ text: "practice", firstTry: "practice", conf: 1, cue: { level: 2 } });
+  expect(review.open(card, "A different answer")?.cue).toBeUndefined();
+  review.clear(card.id);
+  expect(quiz.open(card, source)).toBeUndefined();
+});
+
+test("a hint leaves newer quiz words alone and does not follow them into a new attempt", () => {
+  const [review, quiz] = windows();
+  review.open(card);
+  quiz.keep(card, "newer words");
+  review.hint(card, "retrieval", 1);
+  review.clear(card.id);
+  expect(quiz.open(card, "retrieval")?.text).toBe("newer words");
+  expect(quiz.open(card, "retrieval")?.cue).toBeUndefined();
+});
+
+test("a later rating or changed hint source retires the cue without renewing the words", () => {
+  const [review, quiz] = windows();
+  const at = Date.now() - 1000;
+  for (const source of ["retrieval", "a different answer"]) {
+    review.set(card.id, { asked: "\n" + card.question, text: "my draft", cue: { source: "retrieval", level: 1 } }, at);
+    const rated = source === "retrieval" ? at + 1 : at - 1;
+    expect(quiz.open(card, source, rated)?.cue).toBeUndefined();
+    expect(review.answers(card).at).toBe(at);
+    expect(review.open(card, "retrieval")?.text).toBe("my draft");
+    expect(review.answers(card).active?.cue).toBeUndefined();
+  }
 });

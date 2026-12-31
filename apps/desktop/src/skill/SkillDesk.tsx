@@ -234,6 +234,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   /** Where the recall that is on was started: it takes that page's place, and waits there if he goes to another. */
   const [recallOn, setRecallOn] = useHeld<"home" | "note">(`recall on ${skill.id}`, "note");
   const recall = useSkillRecall({
+    place: opened ? "drawing" : view,
     skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, home: recallOn === "home" ? page : undefined, toPart, onStart: () => (setRecallOn(home ? "home" : "note"), home || show("note")), onNote: toNote,
     tenButton: () => page.current?.querySelector<HTMLElement>(".desk-recall") ?? null, onOpenSource, onOpenAt: openAt, onPassage: onQuestion, onReviewSkill,
   });

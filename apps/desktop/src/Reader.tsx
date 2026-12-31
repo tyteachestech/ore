@@ -5071,9 +5071,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                         if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
                       }}
                       onKeyDown={(e) => {
+                        // The input method owns this key, including WebKit's final Return after compositionend.
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
                         if (numbered(e.nativeEvent)) e.preventDefault();
-                        else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && bulletOnSpace(e.currentTarget)) e.preventDefault();
-                        else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && breakList(e.currentTarget)) e.preventDefault();
+                        else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && bulletOnSpace(e.currentTarget)) e.preventDefault();
+                        else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && breakList(e.currentTarget)) e.preventDefault();
                       }}
                       placeholder={PLACEHOLDER[field === "keep" && selected && hasMark(selected, "card") ? "card" : field]}
                     />

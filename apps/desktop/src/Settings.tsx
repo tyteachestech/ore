@@ -1211,6 +1211,7 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
             commit();
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
             if (e.key === "Enter") {
               e.preventDefault();
               commit();

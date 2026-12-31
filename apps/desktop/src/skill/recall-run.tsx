@@ -1,7 +1,7 @@
 import { markHabit } from "../try-progress";
 // What takes the note's place on a skill's page, Mac and iPhone (D440, D442): writing one part of the note from memory,
 // the recap after it, and Ten minutes. The page says where it is drawn; the steps, and where focus goes after them, are here.
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { askDig, DigPopup, digResult, useDigAsked } from "../Dig";
 import { Formulas } from "../ExerciseText";
 import { Did, planOf, TryLine, whenSaid, type Tries } from "../Forge";
@@ -15,12 +15,14 @@ import { askable, markAsked, resting, useAskable, useAsksPlans } from "../try-as
 import type { Notify } from "../util";
 import type { noteParts } from "../../../../packages/core/src/note-parts";
 
-export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
+export function useSkillRecall({ skill, notes, parts, tries, blocked, place, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
   skill: Skill;
   notes: ReturnType<typeof useNotes>;
   parts: ReturnType<typeof noteParts>;
   tries: Tries;
   blocked: boolean;
+  /** The skill page or sheet he is on while Ten minutes is picking a part. */
+  place?: string | null;
   readNext?: Item;
   notify: Notify;
   /** The note, where each part's Recall is. */
@@ -77,8 +79,12 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const nextPart = (i: number) => parts.findIndex((p, j) => j > i && p.lines.length > 0);
   /** He is done with part `i`: what it showed goes (a recall started there again starts fresh). */
   const leavePart = (i: number) => dropHeld(`${skill.id} ${i} `);
+  // Leaving, even briefly, cancels a pending start. A running session still survives a trip to the Reader.
+  const launch = useRef(0);
+  useLayoutEffect(() => () => { launch.current++; }, [skill.id, place, blocked, recalling]);
   /** Whatever was on ends, and a new run starts. */
   const fresh = () => {
+    launch.current++;
     dropHeld(`${skill.id} `);
     setTen(null);
     setReading(false);
@@ -131,7 +137,9 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const canTen = !skill.archived && (pickPart(parts, []) !== null || askTry || !!ten || tenRan);
   /** Starts Ten minutes on the part he has gone longest without recalling. */
   const startTen = async () => {
+    const request = ++launch.current;
     const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
+    if (request !== launch.current) return;
     const plan = planTen(pickPart(parts, recalls), !!nowTry && asksPlans && askable(nowTry)); // read now: asked since the last draw
     if (!plan) return notify("Nothing for Ten minutes yet: your try was asked about lately, and the note has no part to recall.", "info");
     setTenRan(true);
@@ -172,7 +180,14 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   });
   const recallOf = (i: number) => ({
     skill, part: parts[i]!.heading, lines: parts[i]!.lines, at: i, blocked, overview: !!home,
-    add: (t: string, h: string, at?: number) => notes.append(t, h, at),
+    added: run.added,
+    add: (r: Recalled) => {
+      // Two parts can share a heading. Take back only this append, and only in this run.
+      const step = { attempt: r.id, part: r.part };
+      return notes.append(r.text, r.part, i, false, on => setRun(current => current.id !== run.id ? current : {
+        ...current, added: on ? [...current.added, step] : current.added.filter(a => a !== step),
+      }));
+    },
     onRun: setRun, onOpenAt: openAt,
   });
   const closeRecap = () => {

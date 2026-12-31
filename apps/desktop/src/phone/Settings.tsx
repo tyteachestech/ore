@@ -9,7 +9,7 @@ import { AppearanceRow, CloudAccount, goalOptions, Group, newOptions, PlanField,
 import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
 import { change, valueChange } from "../change";
 import { ore, opt } from "../ore";
-import { errorText, inOrder, type Notify } from "../util";
+import { errorText, inOrder, useLibraryChanges, type Notify } from "../util";
 import { useLate, Working } from "../Working";
 import { allowReminders, planReminders } from "./reminder";
 
@@ -74,6 +74,7 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
   const now = useRef(review);
   now.current = review;
   const [tries, setTries] = useState(0);
+  const changes = useLibraryChanges("steps"); // Undo and Redo can belong to a previous visit.
   const slow = useLate(!review && !error, 500);
   useEffect(() => {
     let live = true;
@@ -85,7 +86,7 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
       (e) => { if (live && now.current === before) setError(errorText(e)); },
     );
     return () => { live = false; };
-  }, [reload, tries]);
+  }, [reload, tries, changes]);
 
   /** At once, put back if the write fails; on the history so Undo takes it back. */
   const set = <K extends Key>(key: K, value: Review[K]): Promise<boolean> => {
