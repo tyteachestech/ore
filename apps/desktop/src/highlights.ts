@@ -1,7 +1,7 @@
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type Mark } from "../../../packages/core/src/marks";
 import { Stale } from "./history";
 import { opt, whileOut, type Annotation, type Intent } from "./ore";
-import { errorText, inOrder, wakeOnLanding, type Notify } from "./util";
+import { errorText, inOrder, wakeOnLanding, type Notify, onLeave } from "./util";
 
 /** A source's highlights read again from the library (a wake after a write elsewhere), merged with what is on
  *  screen: the library's list, but for what he did here that it doesn't know yet.
@@ -360,6 +360,8 @@ export function highlights(io: {
 
   async function remove(rid: string, undoable: boolean) {
     const made = making.get(rid);
+    // Words he marked over a pointed selection, still saving, may come back as that one: then it is his to keep.
+    const others = undoable ? [] : [...making].filter(([tmp]) => !saved.has(tmp) && tmp !== rid).map(([, save]) => save);
     if (made) {
       try {
         rid = (await made).id; // still saving: removed under its saved id, once it has one
@@ -369,6 +371,7 @@ export function highlights(io: {
       if (!list.some((a) => a.id === rid)) return; // gone meanwhile: a second Remove, or ⌘Z took it back
     }
     if (!undoable) {
+      if (others.length) await Promise.allSettled(others);
       if (there.has(rid)) return; // the words were part of a highlight he has: that one stays, its note too
       steps.get(rid)?.();
     }
@@ -447,7 +450,12 @@ export function highlights(io: {
      *  place to the new id), `shown` after; `failed` once the draft is off the list. */
     create(args: string[], draft: Annotation, on: { moved?: (on: boolean) => void; saved: (ann: Annotation, was: Annotation | undefined) => void; shown: (ann: Annotation, existing: boolean) => void; failed: (e: unknown) => void }) {
       const tmp = draft.id;
-      const save = track(leaving.size ? Promise.all(leaving).then(() => io.run<Annotation>(...args)) : io.run<Annotation>(...args));
+      const waits = leaving.size > 0;
+      const save = track(waits ? Promise.all(leaving).then(() => io.run<Annotation>(...args)) : io.run<Annotation>(...args));
+      if (waits) { // not even sent yet: quitting waits for it
+        const off = onLeave(() => save.catch(() => {}));
+        save.then(off, off);
+      }
       wakeOnLanding()(save); // a skill page opened while it is made (4 on the focus is a try) reads it once it lands
       making.set(tmp, save);
       set((l) => [...l, draft]);
