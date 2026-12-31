@@ -40,7 +40,7 @@ function mac() {
   for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
   for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
   const old = "a".repeat(40), sha = "b".repeat(40);
-  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, build: () => {}, running: [] as string[], phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false, moved: false, offline: false, checked: () => {}, signs: true, keychain: "" };
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, build: () => {}, running: [] as string[], phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false, testing: false, speed: () => {}, opening: false, moved: false, offline: false, checked: () => {}, signs: true, keychain: "", now: 1e12, tries: 0 };
   const did: string[] = [], built: string[] = [], warned: string[] = [];
   let asked = "";
   const run: Run = (cmd) => {
@@ -69,6 +69,7 @@ function mac() {
     if (c === `git rev-list --first-parent ${is.newer.at(-1)}^..HEAD`) return [...is.docs, ...is.newer].join("\n");
     if (c.startsWith("bun apps/desktop/scripts/mac-load.ts")) { if (is.crowded || (is.testing && c.endsWith("--alone"))) throw new Error("wait for them"); return ""; }
     if (cmd[0] === "security") return is.signs ? `1) ${"A".repeat(40)} "Apple Development: x"` : "0 valid identities found";
+    if (c.startsWith("codesign --force")) is.tries++;
     if (c.startsWith("codesign --force") && is.keychain === "locked") throw new Error(`${c} failed. ETIMEDOUT`);
     if (cmd[0] === "codesign") return "";
     if (c.startsWith("gh api")) return is.moved ? "ahead" : "identical";
@@ -112,7 +113,7 @@ function mac() {
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   mkdirSync(join(at.releases, old));
   writeFileSync(join(at.releases, old, "receipt.json"), JSON.stringify({ sha: old, after: `${hash("ore")}.${hash("ore-cli")}` }));
-  return { is, did, built, said: (said: string) => writeFileSync(join(at.cache, "auto-update.json"), JSON.stringify({ said })), warned, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async (ms) => { if (ms === 20_000) is.checked(); } }) };
+  return { is, did, built,  warned, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async (ms) => { if (ms === 20_000) is.checked(); }, now: () => is.now }) };
 }
 
 test("automatic installs: an open Ore he has left closes, the checked install runs, and Ore opens again", async () => {
@@ -121,25 +122,28 @@ test("automatic installs: an open Ore he has left closes, the checked install ru
   expect(did).toEqual(["quit", `promote ${sha}`, "open"]);
 });
 
-test("automatic installs: without a valid certificate the update waits, warns once and isn't counted as failed", async () => {
-  const { is, did, built, warned, said, sha, go } = mac();
+test("automatic installs: an update that can't be signed waits, warns once, asks hourly and isn't counted as failed", async () => {
+  const { is, did, built, warned, sha, go } = mac();
   is.signs = false;
   for (let i = 0; i < 3; i++) {
-    const now = await go();
-    expect(now).toStartWith("Mac: waiting: This Mac has no valid Apple Development certificate");
-    said(now); // as the job does after each pass
+    expect(await go()).toStartWith("Mac: waiting: This Mac has no valid Apple Development certificate");
+    is.crowded = !is.crowded; // a pass that waits for something else in between doesn't make it news again
+    await go();
+    is.crowded = !is.crowded;
   }
   expect(warned.length).toBe(1);
   is.signs = true;
   is.keychain = "locked";
-  for (let i = 0; i < 3; i++) said(await go());
+  is.now += 3_600_000;
+  for (let i = 0; i < 3; i++) await go();
   expect(warned.length).toBe(2);
+  expect(is.tries).toBe(1);
   expect([...did.filter((d) => d !== "speed"), ...built]).toEqual([]);
+  // The keychain locks while the build goes on.
+  is.build = () => { is.keychain = "locked"; throw new Error("no identity found"); };
+  for (let i = 0; i < 3; i++) { is.keychain = ""; is.now += 3_600_000; await go(); }
+  expect(built.length).toBe(3);
   is.keychain = "";
-  // It expires, or the keychain locks, while the build goes on.
-  is.build = () => { is.signs = false; throw new Error("no identity found"); };
-  for (let i = 0; i < 3; i++) { is.signs = true; await go(); }
-  is.signs = true;
   is.build = () => {};
   expect(await go()).toStartWith(`Mac: installed ${sha.slice(0, 9)}`);
 });

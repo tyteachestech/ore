@@ -17,9 +17,10 @@ export function signer(run: Run) {
   try {
     const trial = join(dir, "trial");
     copyFileSync("/usr/bin/true", trial);
-    run(["codesign", "--force", "--sign", identity, "--keychain", keychain, trial], { timeout: 30_000 });
+    run(["codesign", "--force", "--sign", identity, "--timestamp", "--keychain", keychain, trial], { timeout: 30_000 });
   } catch (e) {
-    throw new Error(`The Apple Development certificate couldn't sign: the keychain may be locked, or asking for permission. ${(e as Error).message.replaceAll(dir, "")}`); // the same words each time: the updater warns of new ones
+    // The same words each time: the updater warns once for each reason.
+    throw new Error(`The Apple Development certificate couldn't sign: the keychain may be locked or asking for permission, or Apple's time stamp out of reach. ${(e as Error).message.replaceAll(dir, "")}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

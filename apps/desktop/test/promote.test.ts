@@ -41,7 +41,7 @@ function fixture() {
     cloud: result(["image"]),
     missing: "",
   };
-  const local = { certificates: `  1) ${"C".repeat(40)} "Apple Configurator: x"\n  2) ${"A".repeat(40)} "Apple Development: x (Y)"\n     2 valid identities found`, locked: false, fail: "", rewritten: false, running: false, busy: false, alone: false, checks: [] as string[], steps: [] as string[], swaps: 0, pull: () => {} };
+  const local = { certificates: `  1) ${"C".repeat(40)} "Apple Configurator: x"\n  2) ${"A".repeat(40)} "Apple Development: x (Y)"\n     2 valid identities found`, locked: false, adhoc: false, fail: "", rewritten: false, running: false, busy: false, alone: false, checks: [] as string[], steps: [] as string[], swaps: 0, pull: () => {} };
   const run: Run = (cmd, opts = {}) => {
     if (cmd[0] === "git") {
       const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
@@ -96,7 +96,12 @@ function fixture() {
     }
     if (cmd[0] === "codesign") {
       expect(cmd).toContain("--strict");
-      expect(cmd).toContain('=identifier "com.tylerpoelking.ore"');
+      const rule = cmd[cmd.indexOf("-R") + 1]!;
+      expect(rule).toStartWith('=identifier "com.tylerpoelking.ore"');
+      if (rule.includes("anchor apple generic")) {
+        expect(cmd.at(-1)).not.toStartWith(applications); // the one it replaces may be from before
+        if (local.adhoc) { local.adhoc = false; throw new Error("no certificate"); }
+      }
       return "";
     }
     if (cmd[0] === "bun" && cmd[1] === "apps/desktop/scripts/mac-load.ts") {
@@ -197,6 +202,15 @@ test("a signed helper must work in the staged app before it can replace the curr
   await go("promote", sha);
   await go("rollback", sha);
   expect(local.checks).toEqual(["run release:check", "staged helper"]);
+});
+
+test("a build made ahead without the certificate is made again, signed", async () => {
+  const { sha, go, local, read } = fixture();
+  await go("prepare", sha);
+  local.adhoc = true;
+  await go("promote", sha);
+  expect(local.steps.filter((s) => s === "app:build").length).toBe(2);
+  expect(read()).toContain("echo new");
 });
 
 test("a Mac that can't sign with its certificate builds and installs nothing, and says why", async () => {

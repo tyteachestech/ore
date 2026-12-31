@@ -44,10 +44,11 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   const target = join(tmp, "Mac builds");
   const bundle = join(target, "release/bundle/macos/Ore.app");
   mkdirSync(tools);
-  // No real build, signing identity or access to the installed app. Only these four commands are available.
+  // No real build, signing identity or access to the installed app. Only these commands are available.
   for (const [name, command] of Object.entries({
     bun: 'echo "bun $* identity=$APPLE_SIGNING_IDENTITY"; if [ "$1" = scripts/check-bundle.ts ]; then exit "$HELPER_STATUS"; fi',
     codesign: 'echo "codesign $*"; if [ "$1" = --verify ]; then exit "$VERIFY_STATUS"; fi',
+    perl: 'shift 2; echo "limit $*"',
     trash: 'echo "trash $1"',
     ditto: 'echo "copy $1 to $2"',
   })) writeFileSync(join(tools, name), `#!/bin/sh\n${command}\n`, { mode: 0o755 });
@@ -87,8 +88,8 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   expect(run(1, "Other identity")).toEqual({ exit: 1, calls: signed });
   // A build with a home of its own is told where his keychain is.
   keychain = join(tmp, "his keychain");
-  expect(run(0, "Other identity").calls[1]).toBe(signed[1]!.replace("--timestamp", `--timestamp --keychain ${keychain}`));
-  expect(run(0, "Other identity").calls[2]).toBe(signed[2]!.replace("--timestamp", `--timestamp --keychain ${keychain}`));
+  expect(run(0, "Other identity").calls[1]).toBe(signed[1]!.replace("codesign", `limit codesign --keychain ${keychain}`));
+  expect(run(0, "Other identity").calls[2]).toBe(signed[2]!.replace("codesign", `limit codesign --keychain ${keychain}`));
   // A launch measurement must include the same local signing as the release build,
   // without using an Apple identity or ever targeting the everyday app.
   const nightly = join(target, "release/bundle/macos/Ore Nightly.app");

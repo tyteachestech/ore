@@ -53,7 +53,8 @@ function notOlder(sha: string, { repo, applications, state, run }: Machine) {
   return installed;
 }
 
-function verify(app: string, run: Run) {
+/** `signed`: by an Apple certificate too, as every new build is. The one it replaces may be from before that. */
+function verify(app: string, run: Run, signed = false) {
   const hashes: string[] = [];
   for (const name of ["ore", "ore-cli"]) {
     const bin = join(app, "Contents/MacOS", name);
@@ -62,7 +63,7 @@ function verify(app: string, run: Run) {
       throw new Error(`Expected an executable inside the Ore bundle: ${bin}.`);
     hashes.push(createHash("sha256").update(readFileSync(bin)).digest("hex"));
   }
-  run(["codesign", "--verify", "--deep", "--strict", "-R", '=identifier "com.tylerpoelking.ore"', app]);
+  run(["codesign", "--verify", "--deep", "--strict", "-R", `=identifier "com.tylerpoelking.ore"${signed ? " and anchor apple generic" : ""}`, app]);
   return hashes.join(".");
 }
 
@@ -106,7 +107,7 @@ function build(sha: string, scratch: string, machine: Machine) {
   audit(run, opts);
   run(["bun", "run", "app:build"], { ...opts, env: { ...env, ...signing } });
   const app = join(target, "release/bundle/macos/Ore.app");
-  const fingerprint = verify(app, run);
+  const fingerprint = verify(app, run, true);
   const cli = join(app, "Contents/MacOS/ore-cli");
   run(["bun", "run", "release:check"], { ...opts, env: { ...env, ORE_BRIDGE_BIN: cli } });
   exact(sha, cwd, run);
@@ -139,7 +140,7 @@ function withCandidate(sha: string, scratch: string, machine: Machine, work: (ca
   renameSync(at, mine);
   const { cwd, opts } = place(mine), app = join(mine, "Ore.app"), fingerprint = readFileSync(join(mine, "built"), "utf8");
   try {
-    if (verify(app, run) !== fingerprint) throw new Error("The build made ahead changed.");
+    if (verify(app, run, true) !== fingerprint) throw new Error("The build made ahead changed.");
     exact(sha, cwd, run);
   } catch (e) {
     console.log(`${(e as Error).message} Building it again.`);

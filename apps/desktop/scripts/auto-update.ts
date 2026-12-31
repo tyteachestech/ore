@@ -22,8 +22,8 @@ const TRIES = 2;
 /** How many of its own installs can be undone. Each keeps the app it replaced, about 134 MB, and it installs every day. */
 const KEEP = 3;
 
-export type Machine = { repo: string; cache: string; applications: string; releases: string; run: Run; sleep: (ms: number) => Promise<void> };
-type Memory = { said?: string; speed?: { sha: string; missed: number; broke: number; ok?: boolean }; failed?: Partial<Record<Device, Record<string, { times: number; busy?: boolean }>>> };
+export type Machine = { repo: string; cache: string; applications: string; releases: string; run: Run; sleep: (ms: number) => Promise<void>; now: () => number };
+type Memory = { said?: string; unsigned?: { why: string; at: number }; speed?: { sha: string; missed: number; broke: number; ok?: boolean }; failed?: Partial<Record<Device, Record<string, { times: number; busy?: boolean }>>> };
 type Device = "Mac" | "iPhone";
 
 /** What each app is built from. A merge of docs or tests alone installs nothing, and has no bench run to go by. */
@@ -156,10 +156,14 @@ export async function pass(m: Machine): Promise<string> {
     // A newer one whose checks are going will be green in minutes: build that, beside them. One already built goes on now.
     const newer = next.newest.slice(0, next.sha ? next.newest.indexOf(next.sha) : 10);
     const soon = next.sha && ready(next.sha) ? undefined : newer.find(going);
-    const first = soon ?? next.sha, cant = first && !ready(first) && unsigned();
+    const first = soon ?? next.sha;
+    // A locked keychain can put a question on his screen, so it is tried again hourly, not every five minutes.
+    const last = recall().unsigned, lately = !!last && m.now() - last.at < 3_600_000;
+    const cant = first && !ready(first) ? (lately ? last.why : unsigned()) : undefined;
+    if (!lately) writeFileSync(file, JSON.stringify({ ...recall(), unsigned: cant ? { why: cant, at: m.now() } : undefined }));
     if (cant) {
       // Nothing installs until he acts, and he wouldn't look here. Once, not every five minutes.
-      if (!recall().said?.includes(cant)) answers(run, ["osascript", "-e", `display notification "Updates are waiting: Ore couldn't be signed with your Apple certificate. Ask Claude to look." with title "Ore"`]);
+      if (last?.why !== cant) answers(run, ["osascript", "-e", `display notification "Updates are waiting: Ore couldn't be signed with your Apple certificate. Ask Claude to look." with title "Ore"`]);
       return `waiting: ${cant}`;
     }
     /** Builds it, and waits for checks still going. Returns why it can't go on, or nothing. */
@@ -194,7 +198,7 @@ export async function pass(m: Machine): Promise<string> {
     if (busy) return `waiting: ${busy}`;
     // An Ore this closed is open again by the time it is asked; one he opened himself refuses the exchange.
     tried = true;
-    const said = await attempt("Mac", sha, () => install(sha, wasOpen, m), () => (wasOpen ? untouched(run) < AWAY_S : oreOpen(run)) || !!crowded());
+    const said = await attempt("Mac", sha, () => install(sha, wasOpen, m), () => (wasOpen ? untouched(run) < AWAY_S : oreOpen(run)) || !!crowded() || !!unsigned());
     if (said.startsWith("installed")) tidy(m.releases, sha);
     return said;
   };
@@ -272,7 +276,7 @@ if (import.meta.main) {
   mkdirSync(cache, { recursive: true });
   const cmd = process.argv[2];
   if (cmd === "run") {
-    const said = await pass({ repo, cache, applications: "/Applications", releases, run: execute, sleep: (ms) => Bun.sleep(ms) })
+    const said = await pass({ repo, cache, applications: "/Applications", releases, run: execute, sleep: (ms) => Bun.sleep(ms), now: Date.now })
       .catch((e) => `stopped: ${(e as Error).message}`);
     // Only what changed: 288 passes a day would bury the one that failed.
     if (memory().said !== said) console.log(`${new Date().toISOString()} ${said}`);

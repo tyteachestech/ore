@@ -18,12 +18,14 @@ fi
 bun run tauri build "$@" --bundles app --no-sign
 identity="${APPLE_SIGNING_IDENTITY:--}"
 set -- --force --sign "$identity" --options runtime
-if [ "$identity" != "-" ]; then
-  set -- "$@" --timestamp
-  if [ -n "${ORE_SIGNING_KEYCHAIN:-}" ]; then set -- "$@" --keychain "$ORE_SIGNING_KEYCHAIN"; fi
-fi
-codesign "$@" --entitlements src-tauri/ore-cli.entitlements.plist "$bundle/Contents/MacOS/ore-cli"
-codesign "$@" "$bundle"
+if [ "$identity" != "-" ]; then set -- "$@" --timestamp; fi
+sign() {
+  if [ "$identity" = "-" ] || [ -z "${ORE_SIGNING_KEYCHAIN:-}" ]; then codesign "$@"; return; fi
+  # A keychain that locks during the build would hold a background job on a question nobody sees.
+  perl -e 'alarm 120; exec @ARGV' codesign --keychain "$ORE_SIGNING_KEYCHAIN" "$@"
+}
+sign "$@" --entitlements src-tauri/ore-cli.entitlements.plist "$bundle/Contents/MacOS/ore-cli"
+sign "$@" "$bundle"
 codesign --verify --deep --strict "$bundle"
 # Verify the installed layout and runtime permissions, including the CLI's Mac file policy.
 bun scripts/check-bundle.ts "$bundle"
