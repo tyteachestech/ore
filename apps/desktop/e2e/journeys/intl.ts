@@ -40,6 +40,10 @@ for (const [key, title] of Object.entries(TITLES)) {
         return { left, right, y: top + height / 2 };
       }, i);
       const hit = await letter(3);
+      // Its note's preview reads from the right too, the English aside at its end.
+      await page.mouse.move((hit.left + hit.right) / 2, hit.y);
+      await page.locator(".tip").waitFor();
+      await layout(page, "mac-note-preview");
       await page.mouse.click((hit.left + hit.right) / 2, hit.y);
       const start = page.locator(".grab-edge.start"), end = page.locator(".grab-edge.end");
       await start.waitFor();

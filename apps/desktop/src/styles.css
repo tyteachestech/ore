@@ -1177,7 +1177,7 @@ img.doc-thumb { cursor: zoom-in; }
 .popup-tools > .extra { grid-column: 1; }
 .popup-tools .intent { width: 24px; height: 20px; flex: none; }
 .tip {
-  position: fixed; z-index: 15; max-width: 320px; pointer-events: none;
+  position: fixed; z-index: 15; max-width: 320px; pointer-events: none; unicode-bidi: plaintext;
   background: var(--bg-raised); border-radius: 6px;
   padding: 6px 10px; color: var(--text-read); font-size: 13px; box-shadow: var(--float);
 }
