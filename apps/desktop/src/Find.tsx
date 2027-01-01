@@ -174,13 +174,15 @@ function reveal(r: Range) {
   // Sideways too: a table's far column, the end of a long line of code. A table's first column stays put over the rest.
   const at = r.startContainer.parentElement, first = at?.closest("tr")?.firstElementChild;
   const table = first?.closest("table");
-  // Right to left, it scrolls away with the rest.
-  const pinned = first && table && !first.contains(at) && getComputedStyle(first).position === "sticky" && getComputedStyle(table).direction === "ltr" ? first : null;
+  const pinned = first && table && !first.contains(at) && getComputedStyle(first).position === "sticky" ? first : null;
+  // Right to left, it stays at the right.
+  const rtl = !!pinned && getComputedStyle(table!).direction === "rtl";
   for (let el = r.startContainer.parentElement; el; el = el.parentElement) {
     if (el.scrollWidth <= el.clientWidth || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
     const box = el.getBoundingClientRect(), rect = r.getBoundingClientRect();
-    const left = pinned && el.contains(pinned) ? Math.max(box.left, pinned.getBoundingClientRect().right) : box.left;
-    if (rect.left < left || rect.right > box.right) el.scrollLeft += rect.left - (left + (box.right - left) / 3);
+    const left = pinned && !rtl && el.contains(table!) ? Math.max(box.left, pinned.getBoundingClientRect().right) : box.left;
+    const right = rtl && el.contains(table!) ? Math.min(box.right, pinned!.getBoundingClientRect().left) : box.right;
+    if (rect.left < left || rect.right > right) el.scrollLeft += rtl ? rect.right - (right - (right - left) / 3) : rect.left - (left + (right - left) / 3);
   }
 }
 
