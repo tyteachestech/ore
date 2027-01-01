@@ -214,7 +214,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-steps li[data-on]::after { clip-path: inset(0 0 0 0 round 2px); }
 .desk-steps li[aria-current] { color: var(--text); font-weight: 500; }
 .desk-plan { display: grid; gap: 4px; margin-left: -10px; }
-.desk-plan .plan-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; gap: 0; padding: 0; margin: 0; border: 0; }
+.desk-plan .plan-line { display: grid; grid-template-columns: calc(52px * var(--type, 1)) minmax(0, 1fr); align-items: baseline; gap: 0; padding: 0; margin: 0; border: 0; }
 .desk-plan .plan-line > span { padding-left: 10px; font-size: 13px; color: var(--muted); }
 .desk-plan .plan-line .field { width: 100%; min-height: 34px; padding: 5px 10px; border-radius: 6px; font-size: 15px; line-height: 23px; background: none; color: var(--text); }
 .desk-plan .plan-line .field:hover { background: var(--bg-hover); }
