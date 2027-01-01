@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { updateItemMeta } from "../../../../packages/core/src/items";
-import { duringReply, atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, textFile } from "../harness";
+import { duringReply, atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, longPassages, openSource, ore, release, select, settled, TESTING, until, textFile } from "../harness";
 import type { Locator } from "playwright";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
@@ -1278,6 +1278,33 @@ journey("a long table keeps its header row in view down it and its first column 
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+journey("reader: H after Find has gone to another passage never highlights the one he framed before it, now out of view", async (page) => {
+  const made = (await ore("add", await textFile("find-then-h.md", longPassages("Find, then H")), "--no-enrich")) as { id: string };
+  const marked = async () => ((await ore("show", made.id, "--annotations")) as { annotations: { exact: string }[] }).annotations.map((a) => a.exact);
+  try {
+    await page.reload();
+    await openSource(page, "Find, then H");
+    await page.keyboard.press("ArrowDown");
+    await page.locator(".focus-box").waitFor();
+    await page.keyboard.press("Meta+f");
+    await page.getByLabel(/^Find in/).fill("Passage 30 ");
+    await page.locator(".find-count", { hasText: "1/1" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("h");
+    // ↓ frames the passage he is at now, and H takes that one.
+    await page.keyboard.press("ArrowDown");
+    await until("↓ starts where Find went", async () => page.locator(".focus-box").evaluate((b) => b.getBoundingClientRect().top > 0 && b.getBoundingClientRect().bottom < innerHeight));
+    await page.keyboard.press("h");
+    await page.locator(".popup").waitFor();
+    await page.keyboard.press("Escape");
+    await settled(page);
+    const got = await marked();
+    if (got.length !== 1 || !/^Passage (29|3\d) /.test(got[0]!)) throw new Error(`H highlighted ${JSON.stringify(got.map((m) => m.slice(0, 12)))}`);
+  } finally {
+    await ore("archive", made.id).catch(() => {});
   }
 });
 

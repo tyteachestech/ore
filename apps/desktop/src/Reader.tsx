@@ -2821,6 +2821,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
+  /** Some of the focus is in view. Jumped or scrolled away from (Find, the outline), it is no longer what he means. */
+  function focusSeen() {
+    const view = scrollRef.current?.getBoundingClientRect();
+    if (!focus || !view) return false;
+    const [first, last] = focusSpan(focus);
+    return boxOf(first).top < view.bottom && boxOf(last).bottom > view.top;
+  }
+
   function highlightFocus(intent: Intent) {
     if (!focus) return;
     const [first, last] = focusSpan(focus);
@@ -3409,14 +3417,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         return;
       }
       // 1 with nothing selected: Card here, a line of his own from this spot.
-      if (!focus && !popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString()) {
+      if (!focusSeen() && !popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString()) {
         e.preventDefault();
         cardHere();
         return;
       }
       if (focus && !popup && !inField && !inNote && !inSide) {
         const intent = is(e, "highlight") ? "keep" : INTENTS.find((i) => is(e, i));
-        if (intent) {
+        if (intent && focusSeen()) {
           e.preventDefault();
           highlightFocus(intent);
           return;
