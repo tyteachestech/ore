@@ -1,5 +1,5 @@
 // DOM half of highlight mapping. Markdown interpretation lives in core for every caller.
-import { codeOf, MATH, plainSkeleton, skipped, sourceIndex, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
+import { codeOf, FORMULA, MATH, passagesIn, plainSkeleton, skipped, sourceIndex, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
 export { cellsOnLine, FORMULA, passageText, passagesIn, plainSkeleton, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
 import { SLICE } from "./slabs";
 
@@ -7,6 +7,13 @@ import { SLICE } from "./slabs";
 export function codeIn(body: string): (exact: string, at: number) => boolean {
   const code = /`|~~~/.test(body) ? codeOf(body) : undefined;
   return (exact, at) => !!code && body.startsWith(exact, at) && ![...exact.matchAll(/\S/g)].some((m) => !code[at + m.index]);
+}
+
+/** A passage of `body` as he copies it: the words the page shows, line by line, with no mark-up cut at its ends; code and
+ *  formulas as they are written. */
+export function quoteIn(body: string): (exact: string, at: number) => string {
+  const read = passagesIn(body, true, true);
+  return (exact, at) => read(exact, at).replace(FORMULA, (_, tex: string) => `$$${tex}$$`);
 }
 
 /** A rendered formula: KaTeX's drawing, or its error showing the TeX it could not draw. */

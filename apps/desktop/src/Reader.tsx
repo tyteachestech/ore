@@ -68,7 +68,7 @@ import { keptPostHistory } from "./import-actions";
 import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
-import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
+import { chunks, passagesIn, pageChunks, pageOf, quoteIn, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
@@ -4317,7 +4317,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A highlight as a quote with its source (Readwise), and his note under it. */
   const copyHighlight = (id: string) => {
     const a = annOf(id);
-    if (doc && a) void copy(citeQuote(a.exact, doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
+    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
   };
 
   /** The open source’s rename, filing, pin and move are the lists’ (list-actions.ts), this page's one source as the list:
