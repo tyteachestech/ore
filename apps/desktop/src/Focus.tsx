@@ -77,7 +77,34 @@ export function said(first: HTMLElement, last: HTMLElement): string {
   return words.replace(/\s+/g, " ").trim();
 }
 
-/** The focus box over blocks `from`…`to`, drawn beside the text like Marks and the section lines. */
+const cellOf = (el: Element) => el.closest<HTMLTableCellElement>("td, th");
+
+/** The part of a table's own box `cell` can be seen in: under its header row and past its first column, which stay put (D305). */
+function roomFor(cell: HTMLTableCellElement, table: HTMLTableElement) {
+  const box = table.getBoundingClientRect();
+  const head = table.tHead?.rows[0]?.cells[0], first = cell.parentElement!.firstElementChild!;
+  // Right to left, the first column scrolls away with the rest.
+  const beside = first !== cell && getComputedStyle(table).direction === "ltr";
+  return {
+    top: head && !table.tHead!.contains(cell) ? head.getBoundingClientRect().bottom : box.top,
+    left: beside ? first.getBoundingClientRect().right : box.left,
+    right: box.left + table.clientWidth,
+    bottom: box.top + table.clientHeight,
+  };
+}
+
+/** Scrolls a table that scrolls in its own box just enough to show the cell `block` is in. */
+export function showCell(block: HTMLElement) {
+  const cell = cellOf(block), table = cell?.closest("table");
+  if (!cell || !table) return;
+  const at = cell.getBoundingClientRect(), room = roomFor(cell, table);
+  const by = (from: number, to: number, min: number, max: number) => (from < min ? from - min : Math.max(0, Math.min(to - max, from - min)));
+  table.scrollLeft += by(at.left, at.right, room.left, room.right);
+  table.scrollTop += by(at.top, at.bottom, room.top, room.bottom);
+}
+
+/** The focus box over blocks `from`…`to`, drawn beside the text like Marks and the section lines; within one row of a
+ *  table, over its cells, as far as the table shows them. */
 export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
@@ -92,6 +119,13 @@ export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
       const d = article.getBoundingClientRect();
       const a = boxOf(from);
       const z = boxOf(to);
+      const one = cellOf(from), other = cellOf(to), table = one?.closest("table");
+      if (one && other && table && one.parentElement === other.parentElement) {
+        const b = one.getBoundingClientRect(), y = other.getBoundingClientRect(), room = roomFor(one, table);
+        const left = Math.max(b.left, room.left), right = Math.min(y.right, room.right);
+        const top = Math.max(b.top, room.top), bottom = Math.min(b.bottom, room.bottom);
+        return setBox(right > left && bottom > top ? { top: top - p.top, left: left - p.left, width: right - left, height: bottom - top } : null);
+      }
       const top = Math.min(a.top, z.top);
       // A little outside the text on every side, so the box frames it instead of touching it.
       setBox({ top: top - p.top - 4, left: d.left - p.left - 10, width: d.width + 20, height: Math.max(a.bottom, z.bottom) - top + 8 });
@@ -102,7 +136,10 @@ export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
     // A slab parked or laid out again (slabs.ts) moves the blocks without resizing the article.
     const moved = () => (frame ||= requestAnimationFrame(measure));
     article.addEventListener("slabs", moved);
+    // A table scrolled in its own box moves its cells.
+    article.addEventListener("scroll", moved, { capture: true, passive: true });
     return () => {
+      article.removeEventListener("scroll", moved, true);
       article.removeEventListener("slabs", moved);
       ro.disconnect();
       cancelAnimationFrame(frame);

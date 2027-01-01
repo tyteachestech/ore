@@ -1281,6 +1281,45 @@ journey("a long table keeps its header row in view down it and its first column 
   }
 });
 
+journey("reader: ↑ and ↓ through a table wider than the column frame the one cell H highlights, in view inside the table", async (page) => {
+  const cols = Array.from({ length: 9 }, (_, i) => `Heading ${i + 1}`);
+  const rows = Array.from({ length: 40 }, (_, r) => `| ${cols.map((_, c) => `Value ${c + 1} of row ${r + 1}`).join(" | ")} |`);
+  const made = (await ore("add", await textFile("wide-table.md", `# A wide table\n\n| ${cols.join(" | ")} |\n|${cols.map(() => "---").join("|")}|\n${rows.join("\n")}\n\nAnd text after it.\n`), "--no-enrich")) as { id: string };
+  try {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await page.reload();
+    await openSource(page, "A wide table");
+    const status = page.locator('.reader-scroll [role="status"][aria-atomic="true"]');
+    const cell = (text: string) => page.locator(".doc :is(td, th)").filter({ hasText: new RegExp(`^${text}$`) });
+    const to = async (key: string, text: string) => {
+      for (let n = 0; n < 90 && (await status.textContent()) !== text; n++) await page.keyboard.press(key);
+      await until(`${text} is framed`, async () => {
+        const frame = await page.locator(".focus-box").boundingBox(), at = await cell(text).boundingBox();
+        return !!frame && !!at && (["x", "y", "width", "height"] as const).every((k) => Math.abs(frame[k] - at[k]) < 2);
+      }).catch(async () => { throw new Error(`${text} stands at ${JSON.stringify(await cell(text).boundingBox())}, its frame at ${JSON.stringify(await page.locator(".focus-box").boundingBox())}`); });
+      // What is drawn at the cell's corners is the cell: not the table's edge, its header row or its first column.
+      const seen = await cell(text).evaluate((td) => {
+        const r = td.getBoundingClientRect();
+        return [[r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2]].every(([x, y]) => document.elementsFromPoint(x!, y!).find((e) => e.closest("td, th"))?.closest("td, th") === td);
+      });
+      if (!seen) throw new Error(`${text} is framed out of view`);
+    };
+    await to("ArrowDown", "Value 1 of row 4");
+    await to("ArrowDown", "Value 9 of row 4");
+    await to("ArrowUp", "Value 2 of row 4");
+    await to("ArrowDown", "Value 5 of row 11");
+    // The frame goes with its cell as the table scrolls.
+    await page.locator(".doc table").evaluate((t) => void (t.scrollTop += 20));
+    await to("ArrowDown", "Value 5 of row 11");
+    await page.keyboard.press("h");
+    await page.locator(".popup").waitFor();
+    await page.keyboard.press("Escape");
+    await until("H highlights the cell in the frame", async () => ((await ore("show", made.id, "--annotations")) as { annotations: { exact: string }[] }).annotations.map((a) => a.exact).join() === "Value 5 of row 11");
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+  }
+});
+
 journey("reader: H after Find has gone to another passage never highlights the one he framed before it, now out of view", async (page) => {
   const made = (await ore("add", await textFile("find-then-h.md", longPassages("Find, then H")), "--no-enrich")) as { id: string };
   const marked = async () => ((await ore("show", made.id, "--annotations")) as { annotations: { exact: string }[] }).annotations.map((a) => a.exact);

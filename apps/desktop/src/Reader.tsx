@@ -18,7 +18,7 @@ import { useQuestionDraft } from "./Questions";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
-import { blocksOf, boxOf, FocusBox, lastBlockBefore, said, startBlock, textRange } from "./Focus";
+import { blocksOf, boxOf, FocusBox, lastBlockBefore, said, showCell, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
@@ -2817,10 +2817,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (words) following.current = false;
     // Keyboard-driven, so no animation (AGENTS.md, motion).
     layOut(head);
+    showCell(head);
     el.scrollTop += boxOf(head).top - (view.top + view.height / 3);
   }
 
-  /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
   /** Some of the focus is in view. Jumped or scrolled away from (Find, the outline), it is no longer what he means. */
   function focusSeen() {
     const view = scrollRef.current?.getBoundingClientRect();
@@ -2829,6 +2829,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return boxOf(first).top < view.bottom && boxOf(last).bottom > view.top;
   }
 
+  /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
   function highlightFocus(intent: Intent) {
     if (!focus) return;
     const [first, last] = focusSpan(focus);
