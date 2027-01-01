@@ -722,9 +722,12 @@ journey("forge: rehearse from memory, pick a different cue, then undo the plan w
     const practice = page.locator(".rehearsal");
     await practice.waitFor();
     if ((await practice.innerText()).includes("Sketch before outlining")) throw new Error("recall showed the plan");
+    const listed = async () => (await page.locator(".desk-list").innerText()).includes("Sketch before outlining");
+    if (await listed()) throw new Error("the list beside recall showed the plan");
     for (const answer of ["Sketch", "Catch gaps early", "Draw two ideas", "Draw only the ending"]) {
       await practice.locator("textarea").fill(answer);
       await page.keyboard.press("Enter");
+      await until("once recalled, the list names the plan again", listed);
     }
     await practice.locator(".plan-line textarea").first().fill("Before the next script");
     await practice.getByRole("button", { name: "Save plan" }).click();

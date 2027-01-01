@@ -31,6 +31,8 @@ export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item"
 
 export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const [adding, setAdding] = useState(false);
+  /** The try he is recalling: its row keeps its words back. */
+  const [recalling, setRecalling] = useState<string | null>(null);
   const all = tries.ts ?? [];
   const id = typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : null;
   const t = tries.open ?? all.find((x) => x.id === id) ?? all.find((x) => x.active) ?? all[0];
@@ -60,7 +62,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
               <WithMenu key={x.id} actions={tryActions(x, tries, onPassage)} hold>
               <button className="desk-row" data-kind="try" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
                 <TryMark t={x} size={22} />
-                <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{whenSaid(x.when)}</span>}</span>
+                <span><span className="t">{x.id === recalling ? "Recall it" : <TryLine t={x} />}</span>{x.when && x.status !== "done" && <span className="s">{whenSaid(x.when)}</span>}</span>
               </button>
               </WithMenu>
             ))}

@@ -24,11 +24,13 @@ const linesOf = (t: Try): Plan => ({ when: t.when ?? "", plan: t.note ?? "", obs
 
 // A rehearsal is a private draft. Only an explicit plan edit reaches the library.
 // No review rating, use, or reflection can come from this screen.
-export function Rehearsal({ t, skill, onPlan, onClose }: {
+export function Rehearsal({ t, skill, onPlan, onClose, onRecall }: {
   t: Try;
   skill: Skill;
   onPlan: (changes: Partial<Plan>) => Promise<boolean>;
   onClose: () => void;
+  /** Whether he is recalling the technique now: nothing beside him names it until he has. */
+  onRecall?: (on: boolean) => void;
 }) {
   const [draft, set] = useState<Draft>(() => practice.get(t.id) ?? {
     step: 0, answers: ["", "", "", ""], original: {}, edit: {},
@@ -41,6 +43,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
   const [failed, setFailed] = useState(false);
   useFocusWhileMounted(panel, () => document.querySelector<HTMLElement>(".try-rehearse") ?? document.querySelector<HTMLElement>(".desk-one header button"), true, false);
   useLayoutEffect(() => { field.current?.focus(); }, [step]);
+  useLayoutEffect(() => (onRecall?.(step === 0), () => onRecall?.(false)), [step === 0]);
 
   function update(changes: Partial<Draft>) {
     const next = { ...draft, ...changes };
