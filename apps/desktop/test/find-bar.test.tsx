@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { act } from "react";
-import { FindBar } from "../src/Find";
+import { FindBar, viewOf } from "../src/Find";
 import { HintProvider } from "../src/Hint";
 import { withRoot } from "./fixtures/root";
 
@@ -37,4 +37,19 @@ test("choosing Japanese text in Find is the keyboard's: its arrows, Return and E
     expect(count()).toBe("2/3");
     await press("Escape");
     expect(closed()).toBe(1);
+  }));
+
+test("a match is shown above a recording's player at the iPhone's foot, and below a video's at the top", () =>
+  withRoot(async () => {
+    const pane = document.createElement("div");
+    pane.innerHTML = `<div class="player-pin"></div>`;
+    const at = (el: Element, top: number, bottom: number) => (el.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 390, width: 390, height: bottom - top }) as DOMRect);
+    at(pane, 50, 844);
+    const pin = pane.firstElementChild!;
+    at(pin, 700, 772);
+    expect(viewOf(pane)).toEqual({ top: 50, bottom: 700 });
+    at(pin, 50, 270);
+    expect(viewOf(pane)).toEqual({ top: 270, bottom: 844 });
+    at(pin, 0, 0); // put away
+    expect(viewOf(pane)).toEqual({ top: 50, bottom: 844 });
   }));

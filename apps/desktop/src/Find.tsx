@@ -148,14 +148,15 @@ function scrollerOf(node: Node): HTMLElement | null {
   return null;
 }
 
-/** The part of a scroller a match can be seen in: below the pinned video player when there is one, and below the find
- *  bar where the match would lie under it. */
-function viewOf(el: HTMLElement, match?: DOMRect) {
+/** The part of a scroller a match can be seen in: below the pinned video player when there is one (above it at the foot,
+ *  where a recording's is on the iPhone), and below the find bar where the match would lie under it. */
+export function viewOf(el: HTMLElement, match?: DOMRect) {
   const box = el.getBoundingClientRect();
   const pin = el.querySelector(".player-pin")?.getBoundingClientRect();
   const bar = document.querySelector(".find-bar")?.getBoundingClientRect();
   const over = bar && match && bar.bottom < box.bottom && bar.left < match.right && bar.right > match.left ? bar.bottom : box.top;
-  return { top: Math.max(box.top, pin && pin.bottom > box.top ? pin.bottom : box.top, over), bottom: box.bottom };
+  const foot = !!pin?.height && pin.top + pin.bottom > box.top + box.bottom;
+  return { top: Math.max(box.top, pin && !foot ? pin.bottom : box.top, over), bottom: foot ? Math.min(box.bottom, pin.top) : box.bottom };
 }
 
 /** Brings a match into view a third of the way down, as the quiz's passages do (D55); left alone when already in view.
