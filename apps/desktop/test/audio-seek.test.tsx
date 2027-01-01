@@ -378,3 +378,25 @@ test("a recording he pauses while it is still starting stays paused, and plays a
   expect([a.paused, player!.playing]).toEqual([false, true]);
   act(() => root.unmount());
 });
+
+// F1022's other half: a passage looked up from Search or a question moved the player there without saving it, and then
+// leaving the source saved it all the same.
+test("a place only looked at is never saved as where he was listening, until he plays or moves from it", () => {
+  const at = () => localStorage.getItem("ore.video.look");
+  localStorage.setItem("ore.video.look", "15");
+  let player: ReturnType<typeof useAudio> | undefined;
+  const Probe = () => ((player = useAudio("data:audio/mpeg;base64,", "look")), null);
+  const open = (then: () => void) => {
+    const root = createRoot(document.createElement("div"));
+    act(() => root.render(<Probe />));
+    act(() => FakeAudio.last.loaded(600));
+    act(() => player!.seek(30, true));
+    act(then);
+    act(() => root.unmount());
+    return at();
+  };
+  expect(open(() => {})).toBe("15");
+  expect(open(() => void FakeAudio.last.dispatchEvent(new Event("error")))).toBe("15");
+  expect(open(() => player!.skip(-5))).toBe("25");
+  expect(open(() => void FakeAudio.last.dispatchEvent(new Event("play")))).toBe("30");
+});
