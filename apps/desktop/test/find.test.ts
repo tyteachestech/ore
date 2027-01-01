@@ -44,6 +44,15 @@ describe("find in source", () => {
     expect(findRanges("Vitamin B₁₂, 10 m²", "m2")).toEqual([[16, 18]]);
   });
 
+  test("extra spaces, tabs and line breaks between words, in the text or in Find, still match", () => {
+    expect(findRanges("the 東京  إلى\t  京都 line", "東京 إلى 京都")).toEqual([[4, 16]]);
+    expect(findRanges("東京 إلى 京都", "東京   إلى\t京都")).toEqual([[0, 9]]);
+    expect(findRanges("cafe\u0301  au   lait", "café au lait")).toEqual([[0, 16]]);
+    // Two paragraphs are still two, and a dot he types is a dot.
+    expect(findAll("one \u0000 two", "one two")).toEqual([]);
+    expect(findAll("axb a.b", "a.b")).toEqual([4]);
+  });
+
   test("Find keeps Hindi vowel signs and Japanese voicing marks", () => {
     expect(findAll("का कि", "का")).toEqual([0]);
     expect(findAll("が か か\u3099", "か")).toEqual([2]);

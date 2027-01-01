@@ -32,7 +32,7 @@ export const findAll = (hay: string, needle: string): number[] => findRanges(hay
 const withoutAccents = (s: string) =>
   s.normalize("NFD").replace(/((?=\p{L})[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, "$1");
 
-/** Where `needle` is in `hay` (start, end), without overlaps, ignoring case and accents. */
+/** Where `needle` is in `hay` (start, end), without overlaps, ignoring case, accents and how many spaces part the words. */
 export function findRanges(hay: string, needle: string): [number, number][] {
   const n = fold(withoutAccents(needle));
   if (!n.trim()) return [];
@@ -55,13 +55,14 @@ export function findRanges(hay: string, needle: string): [number, number][] {
   h = fold(h);
   const at: [number, number][] = [];
   const mark = /\p{M}/uy;
-  for (let i = h.indexOf(n); i >= 0;) {
-    const after = i + n.length;
+  // Any run of spaces is one space, in the text and in what he typed: the page shows it as one.
+  const words = new RegExp(n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&").replace(/ +/g, " +"), "g");
+  for (let m = words.exec(h); m; m = words.exec(h)) {
+    const after = m.index + m[0].length;
     // A plain kana must not match the start of a decomposed voiced kana.
     mark.lastIndex = after;
-    const partial = mark.test(h);
-    if (!partial) at.push([start(i), end(after)]);
-    i = h.indexOf(n, partial ? i + 1 : after);
+    if (mark.test(h)) words.lastIndex = m.index + 1;
+    else at.push([start(m.index), end(after)]);
   }
   return at;
 }
