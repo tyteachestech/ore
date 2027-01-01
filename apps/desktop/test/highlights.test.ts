@@ -999,3 +999,28 @@ test("two edge moves refused go back to the edge last saved, on the page too, ne
   expect(t.hl.find("a")?.exact).toBe("one");
   expect(painted).toEqual(["one true"]);
 });
+
+test("a highlight resized across a heading is filed by where it now starts, and by where it was once that is taken back or refused", async () => {
+  // Opened from the library, a highlight says where its passage is now (`anchor`), here after text was added above it.
+  const anchor = { start: 40, end: 47 };
+  const t = open([ann("a", { exact: "one two", start: 10, end: 17, anchor } as Partial<Annotation>)]);
+  // As Collected, the page and a copy read it.
+  const at = () => { const a = t.hl.find("a")!; return a.anchor?.start ?? a.start; };
+  const narrow = () => t.hl.resize("a", { start: 10, exact: "one two" }, { start: 44, exact: "two" }, () => {});
+  const save = narrow();
+  expect(at()).toBe(44);
+  (await t.last("annotate a --exact=two --start 44")).fail("disk full");
+  await expect(save).rejects.toThrow("disk full");
+  expect(at()).toBe(40);
+  const again = narrow();
+  (await t.last("annotate a --exact=two --start 44")).ok();
+  await again;
+  const undo = t.steps.at(-1)!.undo!();
+  expect(at()).toBe(40);
+  (await t.last("annotate a --exact=one two --start 10")).ok();
+  await undo;
+  const redo = t.steps.at(-1)!.redo!();
+  expect(at()).toBe(44);
+  (await t.last("annotate a --exact=two --start 44")).ok();
+  await redo;
+});
