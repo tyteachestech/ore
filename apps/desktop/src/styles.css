@@ -4180,6 +4180,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .action-sheet .sheet-steps { overflow: hidden; transition: height var(--t-4) var(--ease-out); }
 .action-sheet .pick-list { max-height: 70vh; }
 .action-sheet .pick-row { width: 100%; font-size: 16px; }
+.phone :is(.sections-sheet, .reading-for-sheet) .pick-row { font-size: 16px; }
+.phone .reading-for-sheet .pick-row .name span { font-size: 14px; }
+.phone :is(.qp-empty, .qp-empty .qp-link) { font-size: 15px; }
+.phone .qp-empty { color: var(--muted); }
 .action-sheet .pick-row .name { flex: 1; min-width: 0; color: inherit; font-weight: 500; }
 .action-sheet .pick-row.danger { color: var(--error); }
 /* Its icon (menu-icons.ts), as in the Mac's menus: the row's own 12px gap to the label. */
