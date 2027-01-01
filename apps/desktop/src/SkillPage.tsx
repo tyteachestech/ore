@@ -179,6 +179,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   // His questions, one open over the note at a time (skill/QuestionsView.tsx).
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
+  /** The try I used it on the overview opened: it is ready to write up. */
+  const [enter, setEnter] = useState<string | null>(null);
   const [question, setQuestion] = useState<string | null>(() => wantedQuestion(skill.id));
   useEffect(questionOpened, []);
   // Held here, not in the field: a sheet closed while one saves neither loses its words nor opens on a blank field next time.
@@ -275,7 +277,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   if (onSubPage)
     return (
       <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
-        <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} />
+        <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} enter={enter} onEntered={() => setEnter(null)} />
       </div>
     );
   const canMenu = !skill.archived && canRecall(skill, noteParts_, [], recall.onTen, !!notes.text?.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0);
@@ -334,7 +336,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
               skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? noteParts_ : null} written={!!notes.text?.trim()} since={since} recalls={recalls} blocked={blocked}
               failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
               onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onPast={() => (sources?.go(shelf?.finished ? "done" : "archived"), setSheet("sources"))} onAdd={onAddSource}
-              onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
+              onTry={(id, write) => (setEnter(write ? id : null), onSub(`try:${id}`))} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
               onNote={() => onSub("note")} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? () => onSub("note") : () => recall.whole("warm")} onRename={onRename}
               recallMenu={canMenu && loaded && recallMenu(<button ref={tenBtn} className="icon-btn" aria-label="Recall"><Pickaxe size={18} aria-hidden="true" /></button>)}
               menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}

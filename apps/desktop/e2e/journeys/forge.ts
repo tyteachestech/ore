@@ -60,7 +60,9 @@ journey("try it: 3 marks a technique, the Forge makes it the one he is trying, e
   const now = page.locator(".sh-plan").filter({ hasText: PLAN });
   await now.filter({ hasText: "Caught two gaps before recording" }).locator(".sh-steps [aria-current]", { hasText: "Used" }).waitFor();
   await page.locator(".sh-try").getByRole("button", { name: "I used it" }).click();
-  await whatHappened(page).fill("Faster this time");
+  // The button asks what happened, so the caret waits there.
+  await until("I used it puts the caret in What happened", async () => whatHappened(page).evaluate((el) => el === document.activeElement));
+  await page.keyboard.type("Faster this time");
   await page.getByRole("button", { name: "Save", exact: false }).last().click();
   await until("the second use is kept", async () => ((await ore("tries")) as { note?: string; uses?: unknown[] }[]).find((t) => t.note === PLAN)?.uses?.length === 2);
   // The third use: it can be his, and then it is under Yours.
