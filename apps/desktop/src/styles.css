@@ -2807,7 +2807,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .fade-more[data-more]::after { opacity: 1; }
 .sidebar.fade-more { --fade-to: var(--bg-side); --fade-pad: 8px; }
 /* Sticky edges sit inside the scroller's padding, so the sidebar's strip reaches past its foot room to the window's foot. */
-.sidebar.fade-more::after { bottom: calc(-1 * var(--mole-room)); height: 56px; margin: -56px -8px 0; }
+.sidebar.fade-more::after { bottom: calc(-1 * var(--mole-room)); height: 108px; margin: -108px -8px 0; background: linear-gradient(to bottom, transparent, var(--fade-to) 36px); }
 .menu-list.fade-more, .note-menu.fade-more, .tutor-mention.fade-more { --fade-pad: 4px; }
 .panel.exercises.fade-more { --fade-pad: 8px; }
 /* What to review and what Settings finds are flex columns: their strip keeps its height there. */
