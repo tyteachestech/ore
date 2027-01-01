@@ -239,6 +239,7 @@ kbd {
 .filter { cursor: text; }
 .filter.filtered { width: min(480px, 55%); padding-left: 8px; gap: 6px; }
 .filter input { min-width: 6ch; }
+.filter.filtered input { min-width: 4ch; } /* room for a tag's whole name first */
 .filter-tag { display: inline-flex; flex: 0 1 auto; min-width: 0; align-items: center; height: 20px; border-radius: 6px; background: var(--bg-hover); font-size: 12px; color: var(--text); }
 .filter-tag-open { min-width: 0; height: 100%; padding: 0 4px 0 8px; border-radius: 6px 0 0 6px; max-width: 22ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .filter-tag-x { display: grid; place-items: center; flex: none; width: 20px; height: 100%; margin-right: 1px; border-radius: 0 6px 6px 0; color: var(--muted); }
