@@ -1698,8 +1698,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
-    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F2200).
-    if (document.activeElement?.closest(".tutor")) return;
+    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F2200), or to Find (⌘F).
+    if (document.activeElement?.closest(".tutor, .find-bar")) return;
     // A box open over the source (⌘N pressed again while what he just added opens) keeps the keys; the
     // source takes them when the box goes and leaves them nowhere.
     const text = scrollRef.current;

@@ -844,6 +844,10 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     if (await inView("quokkaberry").catch(() => false)) throw new Error("the match was drawn already: this checked nothing");
     await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
     await until("Find goes to the match once its text is drawn", () => inView("quokkaberry").catch(() => false));
+    // The text being whole leaves the keys in the Find he opened by key (F-new-find-keeps-keys).
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.keyboard.type("x");
+    await until("the next key goes on in Find once the book is whole", async () => (await page.getByLabel(/^Find in/).inputValue()) === "quokkaberryx");
     await page.keyboard.press("Escape");
   } finally {
     await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false)).catch(() => {});
