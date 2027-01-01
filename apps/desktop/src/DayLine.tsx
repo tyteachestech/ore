@@ -13,10 +13,10 @@ const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 /** Whole days from today to `iso`, by his calendar: 09:00 tomorrow is one, at 22:55 too (F182). */
 export const daysTo = (iso: string, now = Date.now()) => Math.max(0, Math.round((midnight(Date.parse(iso)) - midnight(now)) / DAY));
 
-/** "today", "tomorrow", "Sat, Jan 2", and past ten months the month and its year. */
+/** "Today", "Tomorrow", "Sat, Jan 2" (each stands alone, never in a sentence), and past ten months the month and its year. */
 export function dayName(iso: string, now = Date.now()): string {
   const d = daysTo(iso, now);
-  if (d < 2) return d ? "tomorrow" : "today";
+  if (d < 2) return d ? "Tomorrow" : "Today";
   return new Date(iso).toLocaleDateString(undefined, d > 300 ? { month: "short", year: "numeric" } : { weekday: "short", month: "short", day: "numeric" });
 }
 
