@@ -122,16 +122,6 @@ export function search(roots: HTMLElement[], query: string): Range[] {
       out.push(r);
     }
   }
-  // Library search reads a formula as it was written (\alpha), which the page draws as α: with nothing else found, the formula itself.
-  if (!out.length && query.trim())
-    for (const root of roots)
-      for (const tex of root.querySelectorAll(".katex-mathml annotation")) {
-        const drawn = tex.closest(".katex")?.querySelector(".katex-html");
-        if (!drawn || tex.closest("[hidden], .marks, .margin, .popup, .tip") || !findAll(tex.textContent ?? "", query).length) continue;
-        const r = document.createRange();
-        r.selectNodeContents(drawn);
-        out.push(r);
-      }
   return out;
 }
 

@@ -43,7 +43,7 @@ export function lastBlockBefore(doc: HTMLElement, edge: number): HTMLElement | u
 /** The block where the focus starts: the first one he can see that reaches past a third of the way down the view. */
 export function startBlock(blocks: HTMLElement[], top: number, height: number): HTMLElement | null {
   const line = top + height / 3;
-  return blocks.find((b) => boxOf(b).bottom > line && shown(b)) ?? blocks[blocks.length - 1] ?? null;
+  return blocks.find((b) => boxOf(b).bottom > line && shown(b)) ?? blocks.findLast(shown) ?? null;
 }
 
 /** A range over the text of `first` through `last`, skipping a transcript's timestamps and the

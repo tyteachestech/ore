@@ -44,6 +44,8 @@ describe("keyboard reading focus", () => {
     at(head!, -400, -370), at(one!, 60, 90), at(two!, 300, 330), at(after!, 110, 400);
     expect([one!, two!, after!].map(shown)).toEqual([true, false, true]);
     expect(startBlock([head!, one!, two!, after!], 0, 600)?.textContent).toBe("After");
+    // With nothing further down, the last row in view: never one he can't see.
+    expect(startBlock([head!, one!, two!], 0, 600)?.textContent).toBe("Row 1");
   });
 
   test("a covered cell is said as covered, its answer never read out, also inside a wider selection", () => {
