@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 
 const w = new Window();
 for (const k of ["document", "NodeFilter", "HTMLElement", "Node"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { blocksOf, textRange } = await import("../src/Focus");
+const { blocksOf, said, textRange } = await import("../src/Focus");
 
 const doc = (html: string) => {
   const el = document.createElement("article");
@@ -31,5 +31,12 @@ describe("keyboard reading focus", () => {
     // Widened from the line above it, it ends at its own words; widened down from it, it takes the items too.
     expect(textRange(blocks[0]!, blocks[1]!)!.toString()).toBe("BeforeRetrieval practice");
     expect(textRange(blocks[1]!, blocks[2]!)!.toString().replace(/\s+/g, " ")).toBe("Retrieval practice Child one");
+  });
+
+  test("a covered cell is said as covered, its answer never read out, also inside a wider selection", () => {
+    const d = doc('<table><tbody><tr><td>Japan</td><td class="covered"><strong>Tok</strong>yo</td></tr><tr><td>Egypt</td><td>Cairo</td></tr></tbody></table><p>After  it</p>');
+    const [japan, tokyo, , , after] = blocksOf(d);
+    expect(said(tokyo!, tokyo!)).toBe("Covered");
+    expect(said(japan!, after!)).toBe("Japan Covered Egypt Cairo After it");
   });
 });

@@ -58,6 +58,25 @@ export function textRange(first: HTMLElement, last: HTMLElement): Range | null {
   return r;
 }
 
+/** What VoiceOver is told he selected: the words of `first` through `last`, a covered cell as covered, not its answer. */
+export function said(first: HTMLElement, last: HTMLElement): string {
+  const r = textRange(first, last);
+  if (!r) return "";
+  const top = r.commonAncestorContainer;
+  const walker = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+  let words = "";
+  let was: Element | null | undefined;
+  for (let n = top.nodeType === Node.TEXT_NODE ? top : walker.nextNode(); n; n = walker.nextNode()) {
+    if (!r.intersectsNode(n)) continue;
+    const block = n.parentElement!.closest(BLOCKS);
+    const covered = block?.closest(".covered");
+    if (block !== was) words += covered ? " Covered" : " ";
+    was = block;
+    if (!covered) words += (n as Text).data.slice(n === r.startContainer ? r.startOffset : 0, n === r.endContainer ? r.endOffset : undefined);
+  }
+  return words.replace(/\s+/g, " ").trim();
+}
+
 /** The focus box over blocks `from`…`to`, drawn beside the text like Marks and the section lines. */
 export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
   const ref = useRef<HTMLDivElement>(null);

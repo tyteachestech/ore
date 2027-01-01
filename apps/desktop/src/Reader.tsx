@@ -18,7 +18,7 @@ import { useQuestionDraft } from "./Questions";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
-import { blocksOf, boxOf, FocusBox, lastBlockBefore, startBlock, textRange } from "./Focus";
+import { blocksOf, boxOf, FocusBox, lastBlockBefore, said, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
@@ -1151,9 +1151,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [announcedPassage, setAnnouncedPassage] = useState("");
   useEffect(() => {
     if (PHONE) return;
-    const range = focus && !closedBook && focus.anchor.isConnected && focus.head.isConnected
-      ? textRange(...focusSpan(focus)) : null;
-    setAnnouncedPassage(range?.toString().replace(/\s+/g, " ").trim() ?? "");
+    setAnnouncedPassage(focus && !closedBook && focus.anchor.isConnected && focus.head.isConnected ? said(...focusSpan(focus)) : "");
   }, [focus, closedBook]);
   const pageRef = useRef<HTMLDivElement>(null);
   const [painted, setPainted] = useState<{ a: Annotation; r: Range }[]>([]);
