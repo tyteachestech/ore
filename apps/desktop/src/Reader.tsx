@@ -18,7 +18,7 @@ import { useQuestionDraft } from "./Questions";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
-import { blocksOf, boxOf, FocusBox, lastBlockBefore, said, showCell, startBlock, textRange } from "./Focus";
+import { blocksOf, boxOf, FocusBox, lastBlockBefore, said, showCell, shown, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
@@ -2808,7 +2808,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const blocks = blocksOf(d);
     const view = el.getBoundingClientRect();
     const r = focus && boxOf(focus.head);
-    const at = focus && r && r.bottom > view.top && r.top < view.bottom ? blocks.indexOf(focus.head) : -1;
+    const at = focus && r && r.bottom > view.top && r.top < view.bottom && shown(focus.head) ? blocks.indexOf(focus.head) : -1;
     if (at < 0) {
       const start = startBlock(blocks, view.top, view.height);
       if (start) setFocus({ anchor: start, head: start });
@@ -2828,7 +2828,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const view = scrollRef.current?.getBoundingClientRect();
     if (!focus || !view) return false;
     const [first, last] = focusSpan(focus);
-    return boxOf(first).top < view.bottom && boxOf(last).bottom > view.top;
+    return boxOf(first).top < view.bottom && boxOf(last).bottom > view.top && (shown(first) || shown(last));
   }
 
   /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */

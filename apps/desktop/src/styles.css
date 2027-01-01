@@ -3597,11 +3597,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* A narrow list (beside a post, or in a small window) stands each post in two lines, so a long name never squeezes its title. */
 @container (max-width: 560px) {
   .row.post { height: auto; padding-block: 8px; }
-  .row.post > .cell { flex: 1; min-width: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "thumb title title more" "thumb kind when more"; column-gap: 12px; row-gap: 2px; align-items: center; }
+  .row.post > .cell { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, max-content) 1fr auto; grid-template-areas: "thumb title title more" "thumb kind when more"; column-gap: 12px; row-gap: 2px; align-items: center; }
   .row.post .thumb { grid-area: thumb; }
   .row.post .post-title { grid-area: title; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .row.post .kind { grid-area: kind; max-width: none; font-size: 12px; }
-  .row.post .when { grid-area: when; min-width: 0; text-align: left; }
+  .row.post .when { grid-area: when; min-width: auto; text-align: left; }
   .row.post .more { grid-area: more; }
 }
 .feed-split { position: relative; }

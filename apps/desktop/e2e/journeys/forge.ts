@@ -28,6 +28,10 @@ journey("try it: 3 marks a technique, the Forge makes it the one he is trying, e
   // Another journey's try may be the one in the works: he picks this one.
   const pick = tryPage(page).getByRole("button", { name: "Try this now" });
   if (await pick.count()) await pick.click();
+  // Plan it, on the overview, asks for the plan: not for what happened, which he hasn't done yet.
+  await page.locator(".desk-home").click();
+  await page.locator(".sh-try").getByRole("button", { name: "Plan it" }).click();
+  await until("Plan it puts the caret in When", async () => page.getByLabel("When").evaluate((el) => el === document.activeElement));
   // The plan's cue, written in place: Enter saves it.
   await page.getByLabel("When").fill("I sit down to edit");
   await page.keyboard.press("Enter");

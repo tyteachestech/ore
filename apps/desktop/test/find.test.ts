@@ -82,6 +82,18 @@ describe("find in source", () => {
     root.remove();
   });
 
+  test("a formula's own writing, as library search reads it, finds the formula only when nothing on the page says it", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p>Set ${katex.renderToString("\\alpha = 0.05", { output: "htmlAndMathml" })} first.</p>`;
+    document.body.append(root as unknown as Node);
+    const found = (query: string) => search([root] as unknown as HTMLElement[], query).map((r) => r.toString());
+    expect(found("alpha").length).toBe(1);
+    expect(found("alpha")[0]).toContain("α");
+    expect(found("first")).toEqual(["first"]);
+    expect(found("beta")).toEqual([]);
+    root.remove();
+  });
+
   test("the match he is on stays the current one as a long book's earlier text is drawn above it", () => {
     const root = document.createElement("div");
     root.innerHTML = "<p>memory one</p><p>memory two, memory three</p>";

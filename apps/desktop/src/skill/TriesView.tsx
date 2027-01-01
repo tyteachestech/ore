@@ -100,7 +100,9 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, write, onE
   useEffect(() => {
     if (!write) return;
     // On the iPhone he taps the field himself, which brings up the keyboard.
-    if (!PHONE) (field.current ?? page.current?.querySelector<HTMLElement>(".desk-plan .field"))?.focus();
+    // A try with no plan yet was opened by Plan it, even where what happened can be written too.
+    const plan = page.current?.querySelector<HTMLElement>(".desk-plan .field");
+    if (!PHONE) (t.when || usesOf(t) ? field.current ?? plan : plan ?? field.current)?.focus();
     onEntered?.();
   }, []);
   const source = useSources(t.point ? [] : [t.item]).get(t.item);

@@ -40,10 +40,10 @@ export function lastBlockBefore(doc: HTMLElement, edge: number): HTMLElement | u
   }
 }
 
-/** The block where the focus starts: the first one reaching past a third of the way down the view. */
+/** The block where the focus starts: the first one he can see that reaches past a third of the way down the view. */
 export function startBlock(blocks: HTMLElement[], top: number, height: number): HTMLElement | null {
   const line = top + height / 3;
-  return blocks.find((b) => boxOf(b).bottom > line) ?? blocks[blocks.length - 1] ?? null;
+  return blocks.find((b) => boxOf(b).bottom > line && shown(b)) ?? blocks[blocks.length - 1] ?? null;
 }
 
 /** A range over the text of `first` through `last`, skipping a transcript's timestamps and the
@@ -83,14 +83,22 @@ const cellOf = (el: Element) => el.closest<HTMLTableCellElement>("td, th");
 function roomFor(cell: HTMLTableCellElement, table: HTMLTableElement) {
   const box = table.getBoundingClientRect();
   const head = table.tHead?.rows[0]?.cells[0], first = cell.parentElement!.firstElementChild!;
-  // Right to left, the first column scrolls away with the rest.
-  const beside = first !== cell && getComputedStyle(table).direction === "ltr";
+  // The first column stays at the side a line starts from.
+  const ltr = getComputedStyle(table).direction !== "rtl", pinned = first !== cell ? first.getBoundingClientRect() : null;
   return {
     top: head && !table.tHead!.contains(cell) ? head.getBoundingClientRect().bottom : box.top,
-    left: beside ? first.getBoundingClientRect().right : box.left,
-    right: box.left + table.clientWidth,
+    left: pinned && ltr ? pinned.right : box.left,
+    right: pinned && !ltr ? pinned.left : box.left + table.clientWidth,
     bottom: box.top + table.clientHeight,
   };
+}
+
+/** Whether the table `block` is a cell of shows any of it, the table scrolled in its own box. Any other block: yes. */
+export function shown(block: HTMLElement): boolean {
+  const cell = cellOf(block), table = cell?.closest("table");
+  if (!cell || !table) return true;
+  const at = cell.getBoundingClientRect(), room = roomFor(cell, table);
+  return at.right > room.left && at.left < room.right && at.bottom > room.top && at.top < room.bottom;
 }
 
 /** Scrolls a table that scrolls in its own box just enough to show the cell `block` is in. */
@@ -122,7 +130,7 @@ export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
       const one = cellOf(from), other = cellOf(to), table = one?.closest("table");
       if (one && other && table && one.parentElement === other.parentElement) {
         const b = one.getBoundingClientRect(), y = other.getBoundingClientRect(), room = roomFor(one, table);
-        const left = Math.max(b.left, room.left), right = Math.min(y.right, room.right);
+        const left = Math.max(Math.min(b.left, y.left), room.left), right = Math.min(Math.max(b.right, y.right), room.right);
         const top = Math.max(b.top, room.top), bottom = Math.min(b.bottom, room.bottom);
         return setBox(right > left && bottom > top ? { top: top - p.top, left: left - p.left, width: right - left, height: bottom - top } : null);
       }

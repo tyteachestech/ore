@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 
 const w = new Window();
-for (const k of ["document", "NodeFilter", "HTMLElement", "Node"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { blocksOf, said, textRange } = await import("../src/Focus");
+for (const k of ["document", "NodeFilter", "HTMLElement", "Node", "Range", "Element"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
+globalThis.getComputedStyle ??= w.getComputedStyle.bind(w) as unknown as typeof getComputedStyle;
+const { blocksOf, said, shown, startBlock, textRange } = await import("../src/Focus");
 
 const doc = (html: string) => {
   const el = document.createElement("article");
@@ -31,6 +32,18 @@ describe("keyboard reading focus", () => {
     // Widened from the line above it, it ends at its own words; widened down from it, it takes the items too.
     expect(textRange(blocks[0]!, blocks[1]!)!.toString()).toBe("BeforeRetrieval practice");
     expect(textRange(blocks[1]!, blocks[2]!)!.toString().replace(/\s+/g, " ")).toBe("Retrieval practice Child one");
+  });
+
+  test("the focus starts on a passage he can see, not on a row scrolled out of its table's own box", () => {
+    const d = doc("<table><thead><tr><th>Head</th></tr></thead><tbody><tr><td>Row 1</td></tr><tr><td>Row 2</td></tr></tbody></table><p>After</p>");
+    const at = (el: Element, top: number, bottom: number) => void (el.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 100 }) as DOMRect);
+    const table = d.querySelector("table")!;
+    at(table, -400, 100);
+    Object.defineProperties(table, { clientWidth: { value: 100 }, clientHeight: { value: 500 }, tHead: { value: null } }); // happy-dom has no thead.rows
+    const [head, one, two, after] = blocksOf(d);
+    at(head!, -400, -370), at(one!, 60, 90), at(two!, 300, 330), at(after!, 110, 400);
+    expect([one!, two!, after!].map(shown)).toEqual([true, false, true]);
+    expect(startBlock([head!, one!, two!, after!], 0, 600)?.textContent).toBe("After");
   });
 
   test("a covered cell is said as covered, its answer never read out, also inside a wider selection", () => {

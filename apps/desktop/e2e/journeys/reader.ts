@@ -1314,7 +1314,25 @@ journey("reader: ↑ and ↓ through a table wider than the column frame the one
     await page.keyboard.press("h");
     await page.locator(".popup").waitFor();
     await page.keyboard.press("Escape");
-    await until("H highlights the cell in the frame", async () => ((await ore("show", made.id, "--annotations")) as { annotations: { exact: string }[] }).annotations.map((a) => a.exact).join() === "Value 5 of row 11");
+    const marked = async () => ((await ore("show", made.id, "--annotations")) as { annotations: { exact: string }[] }).annotations.map((a) => a.exact).join();
+    await until("H highlights the cell in the frame", async () => (await marked()) === "Value 5 of row 11");
+    // Framed, then scrolled out of the table's own box: no frame shows, so H takes nothing.
+    await to("ArrowDown", "Value 7 of row 11");
+    await page.locator(".doc table").evaluate((t) => void (t.scrollTop = 0));
+    await until("its frame is gone", async () => !(await page.locator(".focus-box").isVisible()));
+    await page.keyboard.press("h");
+    await settled(page);
+    if ((await marked()) !== "Value 5 of row 11") throw new Error(`H highlighted a cell out of view: ${await marked()}`);
+    // An Arabic table's row names stay at the right: a cell is never framed under them, and two cells share one frame.
+    await page.locator(".doc table").evaluate((t) => void ((t as HTMLElement).dir = "rtl"));
+    await page.keyboard.press("ArrowDown");
+    await to("ArrowDown", "Value 9 of row 12");
+    await to("ArrowUp", "Value 2 of row 12");
+    await page.keyboard.press("Shift+ArrowDown");
+    await until("the frame holds both cells", async () => {
+      const frame = await page.locator(".focus-box").boundingBox(), a = await cell("Value 2 of row 12").boundingBox(), b = await cell("Value 3 of row 12").boundingBox();
+      return !!frame && !!a && !!b && Math.abs(frame.x - b.x) < 2 && Math.abs(frame.x + frame.width - (a.x + a.width)) < 2;
+    });
   } finally {
     await ore("archive", made.id).catch(() => {});
   }
