@@ -10,7 +10,7 @@ import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
 import { onHisScroll } from "./follow";
-import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
+import { ore, opt, oreWith, PHONE, type Backlink, type Notes } from "./ore";
 import { openNotes } from "./open-notes";
 import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
 
@@ -637,7 +637,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     <>
       {/* First, not round the feedback: the highlight popup measures the panel's last child to stay off his words. */}
       <i ref={mark} hidden />
-      <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />
+      <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder={`The big idea, and what it connects to…${PHONE ? "" : " / for blocks, [[ to link."}`} />
       {tail}
       <LinkedFrom target={target} onOpen={onOpen} />
     </>

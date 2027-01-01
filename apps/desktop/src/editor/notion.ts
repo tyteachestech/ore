@@ -8,6 +8,7 @@ import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/
 import { $inputRule, $prose } from "@milkdown/kit/utils";
 import { blockAt, kindOf, turnAtCaret, type Kind } from "./blockops";
 import { menuOpen } from "./tables";
+import { PHONE } from "../ore";
 
 // Notion's editing behaviours that Milkdown's presets lack or do otherwise, each one checked in
 // test/notion-parity.test.ts (the checklist: docs/reviews/2026-11-06-notion-parity.md).
@@ -603,7 +604,8 @@ export function hintFor(state: EditorState): string | null {
   if (up?.type.name === "list_item" && $c.index(-1) === 0) return up.attrs.checked != null ? "To-do" : "List";
   if (up?.type.name === "blockquote" && up.childCount === 1) return "Quote";
   if (up?.type.name === "table_cell" || up?.type.name === "table_header") return null;
-  return "Type / for blocks";
+  // The iPhone has a + over its keyboard.
+  return PHONE ? null : "Type / for blocks";
 }
 
 export const emptyHints = $prose(

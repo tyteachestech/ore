@@ -349,7 +349,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
                 <button className="warm-start" onClick={() => recall.whole("warm")}>Start</button>
               </div>
             )}
-            <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
+            <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing" : "Start writing"} />
             <LinkedFrom target={ref} onOpen={onOpen} />
             {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(lastOf[i])} />}
           </section>
