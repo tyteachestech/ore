@@ -3352,10 +3352,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         copyPath(doc);
         return;
       }
-      // ⌘C with nothing selected: the open highlight, or else the source, with where it came from.
+      // ⌘C with nothing selected: the open highlight, the Collected row the keys are on, or else the source, with where it came from.
       if (doc && !inField && !inNote && is(e, "copy") && !window.getSelection()?.toString()) {
         e.preventDefault();
-        if (popup) copyHighlight(popup.id);
+        const row = document.querySelector<HTMLElement>(".cp :is([data-ann], [data-q]):focus-visible")?.dataset;
+        const one = popup?.id ?? row?.ann ?? row?.q;
+        if (one && annOf(one)) copyHighlight(one);
         else copy(citeSources([doc]), "Copied as Markdown");
         return;
       }

@@ -318,6 +318,21 @@ journey("Collected: marks wrap under their own heading in reading order, with th
   await rows.first().focus();
   await page.keyboard.press("ArrowDown");
   await until("the next key point has focus", () => rows.nth(1).evaluate((el) => document.activeElement === el));
+  // ⌘C takes the row he is on, with its source (D87), a question's passage too.
+  await page.evaluate(() => {
+    const w = window as unknown as { copied?: string; ClipboardItem?: unknown };
+    w.ClipboardItem = undefined;
+    navigator.clipboard.writeText = async (text) => void (w.copied = text);
+  });
+  const copied = (words: string) => until(`⌘C copies “${words}” with its source`, async () => {
+    const text = (await page.evaluate(() => (window as unknown as { copied?: string }).copied)) ?? "";
+    return text.startsWith("> ") && text.includes(words) && text.includes(`> — ${TESTING}`);
+  });
+  await page.keyboard.press("Meta+c");
+  await copied("50% more");
+  for (let n = 0; n < 8 && !(await question.evaluate((el) => document.activeElement === el)); n++) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Meta+c");
+  await copied("this is called the hypercorrection effect");
   await page.locator(".collected-chip.card").click();
   const clear = panel.getByRole("button", { name: "Clear", exact: true });
   await clear.waitFor();
