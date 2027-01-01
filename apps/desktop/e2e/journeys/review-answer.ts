@@ -20,7 +20,10 @@ journey("review: Hint before No idea shows first letters, then half the words; t
       await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
     }
     if (await isFact(page)) throw new Error("no Explain exercise came up");
+    const field = page.locator(".review-card textarea").first();
+    await field.click();
     await hint.click();
+    if (!(await field.evaluate((el) => el === document.activeElement))) throw new Error("Hint took the caret out of his answer");
     const shown = page.getByLabel("Hint", { exact: true });
     const first = await shown.innerText();
     if (!/^\p{L}_*/u.test(first) || !first.includes("_")) throw new Error(`the first hint should be first letters and blanks: ${first}`);

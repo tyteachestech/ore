@@ -624,7 +624,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
           <ToggleGroup.Root type="single" className="quiz-sure" aria-labelledby="quiz-sure" value={conf[qi] ? String(conf[qi]) : ""} onValueChange={(v) => pickSure(v ? Number(v) : conf[qi]!)} onFocus={focusPicked}>
             {SURE.map((label, i) => (
               <Hint key={label} text={<>{label} <kbd>{i + 1}</kbd></>} side="top">
-                <ToggleGroup.Item value={String(i + 1)} aria-disabled={busy || undefined}>
+                <ToggleGroup.Item value={String(i + 1)} aria-disabled={busy || undefined} onMouseDown={(e) => e.preventDefault()}>
                   {label}
                 </ToggleGroup.Item>
               </Hint>

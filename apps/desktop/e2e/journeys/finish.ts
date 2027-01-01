@@ -649,6 +649,7 @@ journey("finish quiz: while Check saves, his answer and how sure he is stay as s
   const field = page.getByLabel("Your answer");
   await field.fill("It feels familiar");
   await page.getByRole("radio", { name: "Think so" }).click();
+  if (!(await field.evaluate((el) => el === document.activeElement))) throw new Error("How sure are you? took the caret out of his answer");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await until("Check is saving", async () => writes.length === 1);
   await field.focus();
