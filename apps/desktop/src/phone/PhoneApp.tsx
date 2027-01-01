@@ -532,7 +532,8 @@ function Back({ label, onClick, stay, title, mark, children, disabled }: { mark?
   const bar = useRef<HTMLElement>(null);
   const [small, setSmall] = useState(false);
   useEffect(() => {
-    const big = title ? bar.current?.parentElement?.querySelector("h1") : null;
+    // The page's own heading, by its words: behind Collected the source still has one.
+    const big = title ? [...(bar.current?.parentElement?.querySelectorAll("h1") ?? [])].find((h) => h.textContent?.trim() === title) : null;
     if (!big || !bar.current) return void setSmall(false);
     const top = bar.current.getBoundingClientRect().bottom;
     const watch = new IntersectionObserver(([e]) => setSmall(!!e && !e.isIntersecting && e.boundingClientRect.top < top), { rootMargin: `-${Math.round(top)}px 0px 0px 0px` });
