@@ -10,7 +10,8 @@ export const VIDEO_END = "<!-- end of video transcript -->";
 /** Matched words only, in order: skeleton offsets of each word's first and last char, and its start time. */
 type WordMap = { pos: Int32Array; end: Int32Array; time: Float64Array };
 
-const inStamp = (idx: TextIndex, at: number) => !!idx.nodes[idx.node[at]!]!.parentElement?.closest(".ts");
+/** In a [mm:ss] stamp, or a chapter's heading: neither is said. */
+const unsaid = (idx: TextIndex, at: number) => !!idx.nodes[idx.node[at]!]!.parentElement?.closest(".ts, h1, h2, h3, h4, h5, h6");
 
 /** Walks the words in order against the rendered text, from the first [mm:ss] on: a page with its
  *  video (D92) has the page's text above the transcript. A word that is not found nearby (the rendered
@@ -34,7 +35,7 @@ export function alignWords(idx: TextIndex, words: Transcript["words"], book = fa
       const next = plainSkeleton(words[k + 1]?.[1] ?? "");
       while (p >= 0 && !idx.chars.startsWith(next, p + s.length)) p = idx.chars.indexOf(s, p + 1);
     }
-    while (p >= 0 && p - cursor <= reach && inStamp(idx, p)) p = idx.chars.indexOf(s, p + 1);
+    while (p >= 0 && p - cursor <= reach && stamp >= 0 && unsaid(idx, p)) p = idx.chars.indexOf(s, p + 1);
     if (p < 0 || p - cursor > reach) {
       miss++;
       continue;

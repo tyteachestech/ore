@@ -56,6 +56,17 @@ describe("transcript alignment", () => {
     expect(m.pos.length).toBe(4);
     expect(idx.nodes[idx.node[m.pos[0]!]!]!.parentElement?.className).toBe("tp");
   });
+
+  test("a chapter's heading never takes the words said under it, in any script", () => {
+    for (const [name, line] of [["Practice", "Practice makes it stick"], ["練習", "練習 が 記憶 を"], ["التدريب", "التدريب يقوي الذاكرة اليوم"]] as const) {
+      const root = document.createElement("article");
+      root.innerHTML = `<h2>Start</h2><p class="tp"><span class="ts">00:00</span>Hello there</p><h2>${name}</h2><p class="tp"><span class="ts">00:30</span>${line}</p>`;
+      const idx = indexText(root as unknown as HTMLElement);
+      const m = alignWords(idx, [[0, "Hello"], [1, "there"], ...line.split(" ").map((w, i): [number, string] => [30 + i * 4, w])]);
+      expect(Array.from(m.time)).toEqual([0, 1, 30, 34, 38, 42]);
+      expect(idx.nodes[idx.node[m.pos[2]!]!]!.parentElement?.tagName).toBe("P");
+    }
+  });
 });
 
 test("a page's own text under its video has no time and no heading of the transcript's", async () => {
