@@ -181,15 +181,15 @@ const components: Components = {
 // inside it, and seeks on click. It stays in the DOM, so the text index still matches the body.
 const STAMP = /^\[(\d+:\d{2})\]\s*/;
 const seconds = (ts: string) => ts.split(":").reduce((a, n) => a * 60 + Number(n), 0);
-const stamped: Components = {
+export const stamped: Components = {
   ...components,
-  p: ({ children }) => {
+  p: ({ children, dir }) => {
     const kids = Children.toArray(children);
     const head = kids[0];
     const m = typeof head === "string" ? head.match(STAMP) : null;
-    if (!m) return <p dir="auto">{children}</p>;
+    if (!m) return <p dir={dir}>{children}</p>;
     return (
-      <p className="tp" dir="auto">
+      <p className="tp" dir={dir}>
         <span className="ts" data-t={seconds(m[1]!)} title="Play from here">
           {m[1]}
         </span>
