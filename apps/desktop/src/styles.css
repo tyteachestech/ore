@@ -3219,6 +3219,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* A pushed screen's name in its bar, once its big title has scrolled up under it (iOS's large title collapsing). */
 .phone-bar-title { position: absolute; left: 96px; right: 96px; text-align: center; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity var(--t-2) var(--ease-out); pointer-events: none; }
 .phone-bar-title[data-shown] { opacity: 1; }
+.phone-bar-title .skill-icon { margin-right: 6px; }
 .phone .phone-bar .phone-back, .phone .phone-source .reader-tools .width-toggle { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: var(--bg-hover); }
 .phone .phone-bar .phone-back { font-size: 0; }
 .phone .phone-bar .phone-back:active:not(:disabled), .phone .phone-source .reader-tools .width-toggle:active:not(:disabled) { background: var(--bg-active); }
