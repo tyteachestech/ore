@@ -18,6 +18,14 @@ const BY_ID: Record<string, Icon> = {
   "edit-card": PencilSimple,
   "retire-card": Archive,
   edit: PencilSimple,
+  // Review's ⋯, and a try's.
+  later: Clock,
+  retire: Archive,
+  "bad-version": ArrowCounterClockwise,
+  rehearse: Play,
+  passage: Quotes,
+  pick: TryIcon,
+  reopen: ArrowCounterClockwise,
   author: User,
   // The iPhone's Filter sheet (Kind, Skill, Author) and a row's Select.
   kind: Stack,
@@ -107,6 +115,7 @@ const BY_ID: Record<string, Icon> = {
 const BY_LABEL: Record<string, Icon> = {
   Restore: ArrowCounterClockwise,
   Reopen: ArrowCounterClockwise,
+  "Delete exercise": Trash,
   "Not tried yet": ArrowCounterClockwise,
   "Mark unread": Circle,
   "Remove highlight": Eraser,
