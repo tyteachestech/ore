@@ -4621,7 +4621,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .recap-did li::marker { color: var(--skill, var(--accent)); }
 .recap-next { display: flex; flex-direction: column; gap: 6px; }
 .recap-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 10px; background: var(--bg-hover); text-align: left; }
-.recap-choice:hover { filter: brightness(1.12); }
+.recap-choice:hover { background: var(--bg-active); }
 .recap-choice .t { font-weight: 500; overflow-wrap: anywhere; }
 .recap-choice .p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 
