@@ -46,6 +46,13 @@ describe("keyboard reading focus", () => {
     expect(startBlock([head!, one!, two!, after!], 0, 600)?.textContent).toBe("After");
     // With nothing further down, the last row in view: never one he can't see.
     expect(startBlock([head!, one!, two!], 0, 600)?.textContent).toBe("Row 1");
+    // A pinned first column as wide as the box hides the rest wherever it scrolls: the keys still step through them.
+    const wide = doc("<table><tbody><tr><td>Name</td><td>Value</td></tr></tbody></table>"), box = wide.querySelector("table")!;
+    at(box, 0, 100);
+    Object.defineProperties(box, { clientWidth: { value: 100 }, clientHeight: { value: 100 }, tHead: { value: null } });
+    const [name, value] = blocksOf(wide);
+    at(name!, 0, 30), at(value!, 0, 30);
+    expect(shown(value!)).toBe(true);
   });
 
   test("a covered cell is said as covered, its answer never read out, also inside a wider selection", () => {

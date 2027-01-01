@@ -2808,7 +2808,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const blocks = blocksOf(d);
     const view = el.getBoundingClientRect();
     const r = focus && boxOf(focus.head);
-    const at = focus && r && r.bottom > view.top && r.top < view.bottom ? blocks.indexOf(focus.head) : -1;
+    const at = focus && r && r.bottom > view.top && r.top < view.bottom && shown(focus.head) ? blocks.indexOf(focus.head) : -1;
     if (at < 0) {
       const start = startBlock(blocks, view.top, view.height);
       if (start) setFocus({ anchor: start, head: start });
@@ -2830,6 +2830,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const [first, last] = focusSpan(focus);
     if (boxOf(first).top >= view.bottom || boxOf(last).bottom <= view.top) return false;
     // In a table scrolled in its own box, the frame shows while any cell of it does.
+    if (shown(first) || shown(last)) return true;
     const blocks = blocksOf(docEl.current!);
     return blocks.slice(blocks.indexOf(first), blocks.indexOf(last) + 1).some(shown);
   }
@@ -3425,7 +3426,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         return;
       }
       // 1 with nothing selected: Card here, a line of his own from this spot.
-      if (!focusSeen() && !popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString()) {
+      if (!popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString() && !focusSeen()) {
         e.preventDefault();
         cardHere();
         return;

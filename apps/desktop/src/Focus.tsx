@@ -98,7 +98,9 @@ export function shown(block: HTMLElement): boolean {
   const cell = cellOf(block), table = cell?.closest("table");
   if (!cell || !table) return true;
   const at = cell.getBoundingClientRect(), room = roomFor(cell, table);
-  return at.right > room.left && at.left < room.right && at.bottom > room.top && at.top < room.bottom;
+  // A first column as wide as the box leaves the rest no room wherever it scrolls: nothing he did hid them.
+  const wide = room.left >= room.right || (at.right > room.left && at.left < room.right);
+  return wide && (room.top >= room.bottom || (at.bottom > room.top && at.top < room.bottom));
 }
 
 /** Scrolls a table that scrolls in its own box just enough to show the cell `block` is in. */
