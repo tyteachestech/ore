@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, unhold, until, awayAndBack } from "../harness";
+import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, searchPick, select, settled, TESTING, unhold, until, awayAndBack } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
   await openSource(page, TESTING);
@@ -469,6 +469,11 @@ journey("search while reading (D219): ⌘F names what it finds in; Collected has
   await page.locator(".cp-section h3", { hasText: "Using it well" }).waitFor();
   await field.press("Escape");
   await until("a second Esc closes the row, focus back on the glass", async () => (await field.count()) === 0 && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Filter collected");
+  // Opened by ⌘K on words in the note, Find looks only there: it goes with the note, never left with nothing to look in.
+  await searchPick(page, "just a measurement", TESTING);
+  await until("⌘K finds the words in the note", async () => (await find.getAttribute("placeholder")) === "Find in note" && (await count.innerText()) === "1/1");
+  await page.getByRole("tab", { name: "Collected" }).click();
+  await page.locator(".find-bar").waitFor({ state: "detached" }).catch(() => { throw new Error("with the note put away, Find in note still stands"); });
 });
 
 journey("Collected shows a plain highlight's note under its passage, and a filter on the note's words shows what it matched (D64)", async (page) => {

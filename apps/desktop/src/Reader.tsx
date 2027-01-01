@@ -2246,8 +2246,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     lastClosed.current = closedBook;
     if (lastOpen.current === notesShown) return;
     lastOpen.current = notesShown;
-    // Both Back and the edge swipe leave the note. Its text can still be loading off screen.
-    if (PHONE && !notesShown) {
+    // A Find in the note alone goes with it, however it is left. Its text can still be loading off screen.
+    if (!notesShown) {
       cancelNoteFind.current?.();
       setFind((f) => f.note ? { open: false, focus: f.focus, query: "" } : f);
     }
