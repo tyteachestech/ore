@@ -10,6 +10,7 @@ import {
   addHighlight, createItem, readAnnotations, updateItemMeta, writeNewCard, type Intent,
 } from "../../../../packages/core/src/index.ts";
 import { vttToBody } from "../../../../packages/core/src/ingest/youtube.ts";
+import { fileByYear } from "./file-by-year.ts";
 import { recordMany, type SeedReview } from "./seed-reviews.ts";
 import { LIMITS, STRESS_TITLES as STRESS } from "./stress-limits.ts";
 
@@ -120,5 +121,6 @@ for (let i = 0; i < LIMITS.backlog; i++) {
   seen.push({ card, rating: pick([3, 3, 4, 2] as const), now: new Date(now - (12 + rnd() * 18) * DAY) });
 }
 recordMany(lib, seen);
+fileByYear(root);
 
 console.log(`stress library at ${root}: ${(bookText.length / 1e6).toFixed(1)} MB book, ${(textbookText.length / 1e6).toFixed(1)} MB textbook, ${cues} transcript cues, ${LIMITS.backlog} more exercises due`);
