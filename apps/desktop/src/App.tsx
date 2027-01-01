@@ -2536,8 +2536,8 @@ export function App() {
             onOpenSource={openSource}
             onOpenSkill={openSkill}
             // Home renames its own rows (onRename) and takes the lists' row keys on its focused row
-            // (D232, D234), so its menu shows them as the lists' do.
-            sourceMenu={rowActions}
+            // (D232, D234), so its menu shows them as the lists' do. Not Show, which picks what the lists' rows say.
+            sourceMenu={(r) => rowActions(r).filter((a) => a !== showMenu)}
             onCopy={(i) => copySources([i])}
             {...skillDrop}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
