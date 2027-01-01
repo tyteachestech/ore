@@ -366,6 +366,15 @@ journey("a recording: a finger's scroll away from the spoken line stops followin
   if (top > 5) throw new Error(`the playing recording pulled the text back to its line (scrollTop ${top})`);
   await page.locator(".back-current").waitFor();
   await page.keyboard.press("Space");
+  // The player's own buttons and its bar bring the text along again, as J and L do.
+  const seeks = [["Back 15 seconds", () => player.getByRole("button", { name: "Back 15 seconds" }).click()], ["the bar", () => player.locator(".scrub [role=slider]").press("End")]] as const;
+  for (const [what, seek] of seeks) {
+    await box.hover();
+    await page.mouse.wheel(0, -2000);
+    await until("he is back at the top", async () => (await box.evaluate((el) => el.scrollTop)) === 0);
+    await seek();
+    await until(`${what} brings the spoken line into view`, async () => (await box.evaluate((el) => el.scrollTop)) > 40);
+  }
   } finally {
     // The text size is kept for every later journey: put it back as it was.
     await page.evaluate((size) => (size === null ? localStorage.removeItem("ore.size") : localStorage.setItem("ore.size", size)), size);

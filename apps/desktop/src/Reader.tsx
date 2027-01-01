@@ -1377,6 +1377,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (play) player.play();
     follow();
   };
+  /** The player as its own buttons and bar drive it: a seek there follows again too (D49). */
+  const driven: Player = { ...player, seek: (t) => seekTo(t), skip: (by) => seekTo(player.time() + by) };
 
   // Every frame while playing; once per change (a seek, a resume) while paused.
   useEffect(() => {
@@ -4686,7 +4688,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
             {/* Folded by CSS, not unmounted, so the player keeps its place in the video. */}
             <VideoPlayer
-              player={player}
+              player={driven}
               ticks={ticks}
               sections={talkParts}
               title={doc.title}
@@ -4921,7 +4923,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           {video && !cardMode && (
             <div className="player-pin" ref={playerRef}>
               <VideoPlayer
-                player={player}
+                player={driven}
                 audio={!!audio}
                 book={!!audio?.book}
                 owed={!!doc.owed?.length}
