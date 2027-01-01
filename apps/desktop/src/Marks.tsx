@@ -24,7 +24,27 @@ export const inBox = (line: { top: number; height: number }, at: Range) => {
   return mid >= box.top + head && mid <= box.bottom;
 };
 
-const STEP = 20; // icons that start on the same line sit side by side, leftwards, one 20px button apart (F21)
+const STEP = 20; // a button's size: icons that start on the same line sit side by side, leftwards (F21)
+
+/** Where each button stands, by the middle of its line: `col` buttons out from the text, or further down once the
+ *  margin is full there. `room`: from the pane's edge to the text. `gap`: from the text to the first button's middle.
+ *  `want`: how many buttons wide each is, `count` how many it has room for. */
+export function place(lines: { top: number; want: number }[], room: number, gap: number): { top: number; col: number; count: number }[] {
+  const cols = Math.max(1, Math.floor((room - gap + STEP / 2) / STEP));
+  const out: { top: number; col: number; count: number }[] = [];
+  for (let { top, want } of lines) {
+    for (;;) {
+      const near = out.filter((o) => Math.abs(o.top - top) < STEP - 2); // two lines of small text may touch
+      const col = Math.max(0, ...near.map((o) => o.col + o.count));
+      if (col < cols) {
+        out.push({ top, col, count: Math.min(want, cols - col) });
+        break;
+      }
+      top = Math.min(...near.map((o) => o.top + STEP));
+    }
+  }
+  return out;
+}
 
 // Memo: the reader re-renders on every cursor step, and a source can carry hundreds of marks.
 export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
@@ -35,32 +55,32 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
     const box = ref.current;
     const article = box?.parentElement?.querySelector<HTMLElement>("article.doc");
     if (!box || !article) return;
+    const pane = box.closest(".reader-scroll");
     let frame = 0;
     const measure = () => {
       frame = 0;
       const b = box.getBoundingClientRect();
       const left = article.getBoundingClientRect().left - b.left;
-      const rows: number[] = [];
-      const out = [];
+      const at: { m: Mark; top: number; want: number }[] = [];
       for (const m of marks) {
         const r = m.range.getClientRects()[0];
         if (!r || !r.height) continue;
         // In a box that scrolls by itself a mark shows only while its line does.
         if (!inBox(r, m.range)) continue;
-        const top = r.top - b.top + r.height / 2;
-        const row = rows.filter((t) => Math.abs(t - top) < 4).length;
         // Show the other marks where the margin has room. A single button still
         // names them all and opens the whole passage on a narrow page.
-        const count = Math.min(m.kinds?.length || 1, Math.max(1, Math.floor(left / STEP) - row - 1));
-        for (let i = 0; i < count; i++) rows.push(top);
-        out.push({ m, top, left: left - row * STEP, count });
+        at.push({ m, top: r.top - b.top + r.height / 2, want: Math.min(m.kinds?.length || 1, Math.max(1, Math.floor(left / STEP) - 1)) });
       }
-      setSpots(out);
+      const room = left + b.left - (pane?.getBoundingClientRect().left ?? b.left);
+      const gap = getComputedStyle(box).getPropertyValue("--mark-gap");
+      const spots = place(at, room, parseFloat(gap) || STEP);
+      setSpots(spots.map(({ top, col, count }, i) => ({ m: at[i]!.m, top, left: left - col * STEP, count })));
     };
     measure();
     const ro = new ResizeObserver(() => (frame ||= requestAnimationFrame(measure)));
     ro.observe(box);
     ro.observe(article);
+    if (pane) ro.observe(pane); // its margins change before the column does
     // A slice of a long text laid out or parked (slabs.ts) moves no box, but its marks now have a place, or none.
     const again = () => (frame ||= requestAnimationFrame(measure));
     article.addEventListener("slabs", again);
