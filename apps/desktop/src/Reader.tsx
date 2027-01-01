@@ -4712,6 +4712,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       within={readerRef.current}
       query={find.query}
       near={find.near}
+      late={!!find.note && p.jumpTo === `note:${find.query}`}
       onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
       focus={find.focus}
       onClose={closeFind}

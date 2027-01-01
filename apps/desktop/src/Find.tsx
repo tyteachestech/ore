@@ -198,7 +198,7 @@ function show(all: Range[], on: Range | undefined) {
 
 /** The find bar at the top right of the source. `roots` lists what it searches, left to right;
  *  `within` is watched so typing in the note or the source finishing loading updates the count. */
-export function FindBar({ roots, scope, within, query, near, onQuery, focus, onClose, onJump }: {
+export function FindBar({ roots, scope, within, query, near, late = false, onQuery, focus, onClose, onJump }: {
   roots: () => (HTMLElement | null | undefined)[];
   /** What `roots` covers, named in the field (D219): "source", "source and note" or "note". */
   scope: string;
@@ -206,6 +206,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
   query: string;
   /** A passage the query was found in (a search result's): the first match is the one in it, not the first in view. */
   near?: string;
+  /** The query is a search result's and its note may still be loading: the match is gone to once it is there. */
+  late?: boolean;
   onQuery: (q: string) => void;
   /** Bumped by ⌘F while the bar is open: focus the field again and select what is in it. */
   focus: number;
@@ -243,13 +245,13 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
     }
     setFound(rs);
     setAt(i);
-    none.current = !!query && !rs.length && drawing();
+    none.current = !!query && !rs.length && (late || drawing());
     if (rs[i]) {
       onJump?.();
       reveal(rs[i]!);
     }
   }, [query, near]);
-  // Nothing found yet in a long book still being drawn (slabs.ts): the first match to arrive is gone to.
+  // Nothing found yet in a long book still being drawn (slabs.ts), or a note still loading: the first match to arrive is gone to.
   const none = useRef(false);
   const drawing = () => !!document.querySelector(".reader-scroll:not([data-whole]) .slab");
 
@@ -273,7 +275,7 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
       setFound(rs);
       setAt(i);
       const first = none.current && rs[0];
-      if (rs.length || !drawing()) none.current = false;
+      if (rs.length || !(late || drawing())) none.current = false;
       if (first) {
         onJump?.();
         reveal(first);
