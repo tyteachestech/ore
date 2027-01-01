@@ -1841,7 +1841,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
   useEffect(() => keepPlace(() => {
-    const back = scrollRef.current && docEl.current ? placeOf(scrollRef.current, docEl.current) : () => {};
+    // A long text still being drawn too: what is drawn so far is where he reads.
+    const text = docEl.current ?? drawing.current;
+    const back = scrollRef.current && text ? placeOf(scrollRef.current, text) : () => {};
     return () => (back(), wayPut());
   }), []);
   const syncPlace = useRef<(() => void) | null>(null);
