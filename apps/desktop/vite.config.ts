@@ -77,7 +77,7 @@ const dynamicType: Plugin = {
   name: "dynamic-type",
   enforce: "pre",
   transform(code, id) {
-    if (!/src\/(styles|retro|skill\/skill-home)\.css($|\?)/.test(id)) return;
+    if (!/src\/(styles|retro|skill\/[\w-]+)\.css($|\?)/.test(id)) return;
     return { code: scaleFontSizes(boldFontWeights(code)), map: null };
   },
 };

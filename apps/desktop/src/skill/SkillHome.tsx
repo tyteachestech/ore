@@ -91,9 +91,10 @@ export type SkillHomeProps = {
   /** His sources here that he has read or put away. */
   onPast: () => void;
   onAdd: () => void;
-  onTry: (id: string) => void;
+  /** `write`: pressed to write in it, so it opens with the caret in the field the button names. */
+  onTry: (id: string, write?: boolean) => void;
   onTries: () => void;
-  onQuestion: (id: string) => void;
+  onQuestion: (id: string, write?: boolean) => void;
   onQuestions: () => void;
   onAsk: () => void;
   onNote: () => void;
@@ -143,7 +144,7 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
   return (
     <section className="sh-try" aria-label="Tries" data-waiting={waiting || undefined}>
       <Head name="Tries" Mark={TryIcon} onAll={onTries}>
-        {t && <button className="settings-btn sh-verb" onClick={() => onTry(t.id)}>{t.when || usesOf(t) ? "I used it" : "Plan it"}</button>}
+        {t && <button className="settings-btn sh-verb" onClick={() => onTry(t.id, true)}>{t.when || usesOf(t) ? "I used it" : "Plan it"}</button>}
       </Head>
       {waiting && late && <Working label="Loading tries…" />}
       {t ? (
@@ -231,7 +232,7 @@ function Asking({ questions, failed, onRead, onQuestion, onQuestions, onAsk, men
             <div className="sh-asked" onClick={besides(() => onQuestion(q.id))}>
               <QuestionMark q={q} size={28} />
               <button className="sh-open" onClick={() => onQuestion(q.id)}><span className="t">{questionText(q)}</span>{said && <span className="s">{said}</span>}</button>
-              {ready ? <button className="settings-btn sh-verb" onClick={() => onQuestion(q.id)}>Answer</button> : (
+              {ready ? <button className="settings-btn sh-verb" onClick={() => onQuestion(q.id, true)}>Answer</button> : (
                 <span className="sh-from">{from(q).flatMap((id) => items.get(id) ?? []).map((i) => <Hint key={i.id} text={i.title}><button aria-label={`Open ${i.title}`} onClick={() => onRead(i.id)}><Picture item={i} /></button></Hint>)}</span>
               )}
             </div>

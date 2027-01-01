@@ -109,12 +109,15 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const toNote = () => (show("note"), requestAnimationFrame(enterNote));
   /** The note opened to read: the arrow keys scroll it, and N or a click is the way into its text. */
   const readNote = () => (show("note"), requestAnimationFrame(() => scroller.current?.focus({ preventScroll: true })));
-  const openQuestion = useCallback((id: string) => (ask.shut(), setQuestion(id), setTab("questions")), []);
+  /** What a button on the overview opened to write in: its page puts the caret there, once. */
+  const [enter, setEnter] = useState<string | null>(null);
+  const entered = useCallback(() => setEnter(null), []);
+  const openQuestion = useCallback((id: string, write = false) => (ask.shut(), setEnter(write ? id : null), setQuestion(id), setTab("questions")), []);
   useEffect(() => {
     const id = wantedQuestion(skill.id);
     if (id) (questionOpened(), openQuestion(id));
   }, [skill.id]);
-  const openTry = useCallback((id: string) => onSub(`try:${id}`), [onSub]);
+  const openTry = useCallback((id: string, write = false) => (setEnter(write ? id : null), onSub(`try:${id}`)), [onSub]);
 
   // Hints on source rows come from the questions still open here.
   useLayoutEffect(() => {
@@ -404,10 +407,10 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={setQuestion} asking={!!ask.draft} onAsking={(on) => (on ? ask.begin() : ask.setDraft(null))} ask={ask}
                 onSource={fromQuestion}
-                onPart={toPart} onReview={onReview} onAdded={onAdded}
+                onPart={toPart} onReview={onReview} onAdded={onAdded} enter={enter} onEntered={entered}
               />
             ) : (
-              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toHome} onReview={onReview} />
+              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toHome} onReview={onReview} enter={enter} onEntered={entered} />
             )}
           </div>
         )}

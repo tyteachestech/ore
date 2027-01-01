@@ -286,7 +286,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     return (
       <WithMenu key={`${i}-${a.id}`} hold actions={actions ? () => actions(a) : []}>
         <div className="cp-line">
-          <button className={`cp-row${a.point ? " point" : ""}${note ? " noted" : ""}`} onClick={() => onJump(a.id)}>
+          <button className={`cp-row${a.point ? " point" : ""}${note ? " noted" : ""}`} data-ann={a.id} onClick={() => onJump(a.id)}>
             {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
             <span className="cp-text">{text || (isCode(a) ? <code>{a.exact}</code> : <Formulas text={passage(a)} />)}</span>
             {t && <span className="cp-time">{t}</span>}

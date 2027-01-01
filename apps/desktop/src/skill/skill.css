@@ -120,7 +120,6 @@ button:hover > .desk-pic .thumb { filter: none; }
   .desk-split .desk-one { padding: 20px 18px 24px; }
   .desk-one > header > .desk-mark { display: none; }
   .desk-one h1 { font-size: 17px; line-height: 23px; }
-  .desk-acts { flex-wrap: wrap; }
 }
 .desk-list { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 80px); overflow-y: auto; padding: 8px 0 var(--mole-room); margin-left: -10px; }
 .desk-list-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 0 0 10px; }
@@ -179,7 +178,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-write label + label { margin-top: 14px; }
 .desk-write label > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .desk-write label + label .field { min-height: 46px; }
-.desk-acts { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.desk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 /* One size and corner for every button beside another, and a fill that shows on the raised panel. */
 :root:not(.phone) .desk-acts > :is(.pill-btn, .settings-btn) { height: 30px; padding-inline: 12px; border-radius: 8px; font: 500 13px var(--font); }
 .desk-one .settings-btn { background: var(--bg-active); }
@@ -214,7 +213,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-steps li[data-on]::after { clip-path: inset(0 0 0 0 round 2px); }
 .desk-steps li[aria-current] { color: var(--text); font-weight: 500; }
 .desk-plan { display: grid; gap: 4px; margin-left: -10px; }
-.desk-plan .plan-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; gap: 0; padding: 0; margin: 0; border: 0; }
+.desk-plan .plan-line { display: grid; grid-template-columns: calc(52px * var(--type, 1)) minmax(0, 1fr); align-items: baseline; gap: 0; padding: 0; margin: 0; border: 0; }
 .desk-plan .plan-line > span { padding-left: 10px; font-size: 13px; color: var(--muted); }
 .desk-plan .plan-line .field { width: 100%; min-height: 34px; padding: 5px 10px; border-radius: 6px; font-size: 15px; line-height: 23px; background: none; color: var(--text); }
 .desk-plan .plan-line .field:hover { background: var(--bg-hover); }

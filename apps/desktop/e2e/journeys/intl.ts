@@ -40,6 +40,10 @@ for (const [key, title] of Object.entries(TITLES)) {
         return { left, right, y: top + height / 2 };
       }, i);
       const hit = await letter(3);
+      // Its note's preview reads from the right too, the English aside at its end.
+      await page.mouse.move((hit.left + hit.right) / 2, hit.y);
+      await page.locator(".tip").waitFor();
+      await layout(page, "mac-note-preview");
       await page.mouse.click((hit.left + hit.right) / 2, hit.y);
       const start = page.locator(".grab-edge.start"), end = page.locator(".grab-edge.end");
       await start.waitFor();
@@ -48,27 +52,10 @@ for (const [key, title] of Object.entries(TITLES)) {
       const off = [(await mid(start)) - (await letter(0)).right, (await mid(end)) - (await letter(words.length - 2)).left];
       if (off.some((d) => Math.abs(d) > 3)) throw new Error(`the highlight's handles stand ${off.map(Math.round)} px from its first and last letters`);
       await page.keyboard.press("Escape");
-      // Find brings a match past the edge of a table's box into sight.
-      const last = page.locator(".doc table tr:last-child td:last-child").first();
-      const wide = await last.evaluate((td) => {
-        const box = td.closest("table")!;
-        box.style.width = "120px"; // narrower than its columns, so it scrolls sideways
-        return box.scrollWidth > box.clientWidth + 40;
-      });
-      if (!wide) throw new Error("the table doesn't scroll sideways, so this checks nothing");
-      await page.keyboard.press("Meta+f");
-      // The middle one too: its row opens with an English word, but the table runs right to left, so nothing is pinned.
-      for (const cell of [last, page.locator(".doc table tr:last-child td:nth-child(2)").first()]) {
-        await page.getByLabel(/^Find in /).fill((await cell.innerText()).trim());
-        await until("the cell's match is inside the table's box", () => cell.evaluate((td) => {
-          const box = td.closest("table")!.getBoundingClientRect(), r = td.getBoundingClientRect();
-          return r.left >= box.left - 1 && r.right <= box.right + 1;
-        }));
-      }
     }
-    if (key === "japanese") {
-      // Left to right, a table's first column stays put over the rest: Find's match never hides under it.
-      const row = page.locator(".doc table tbody tr").first(), cell = (i: number) => row.locator("td").nth(i);
+    if (key === "japanese" || key === "arabic") {
+      // A table's first column stays put over the rest, on the side its words start from: Find's match never hides under it.
+      const row = page.locator(".doc table").first().locator("tbody tr").last(), cell = (i: number) => row.locator("td").nth(i);
       const wide = await row.evaluate((tr) => {
         const box = tr.closest("table")!;
         for (const td of tr.children) (td as HTMLElement).style.minWidth = "150px";
@@ -76,6 +63,13 @@ for (const [key, title] of Object.entries(TITLES)) {
         return box.scrollWidth > box.clientWidth + 100;
       });
       if (!wide) throw new Error("the table doesn't scroll sideways, so this checks nothing");
+      const seen = await row.evaluate((tr) => {
+        const box = tr.closest("table")!;
+        box.scrollLeft = getComputedStyle(box).direction === "rtl" ? -box.scrollWidth : box.scrollWidth;
+        const b = box.getBoundingClientRect(), r = tr.firstElementChild!.getBoundingClientRect();
+        return Math.round(Math.min(b.right, r.right) - Math.max(b.left, r.left)) / Math.round(r.width);
+      });
+      if (seen < 0.95) throw new Error(`at the table's far end ${seen} of the row's label shows`);
       await page.keyboard.press("Meta+f");
       const last = (await row.locator("td").count()) - 1;
       for (const i of [last, 1]) {
@@ -85,7 +79,7 @@ for (const [key, title] of Object.entries(TITLES)) {
           const words = new Range();
           words.selectNodeContents(td);
           const r = words.getBoundingClientRect();
-          return r.left >= pin.right - 1 && r.left < box.right;
+          return getComputedStyle(td.closest("table")!).direction === "rtl" ? r.right <= pin.left + 1 && r.right > box.left : r.left >= pin.right - 1 && r.left < box.right;
         }));
       }
     }

@@ -336,7 +336,9 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     // When he asked for a move while another was under way; null for one alone, and once it has been asked for again.
     let asked: number | null = null;
     now.current = () => (coming.current ? coming.current.to : aim !== null ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
-    const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
+    /** He was shown this place and has not played or moved from it: where he was listening stays saved. */
+    let looking = false;
+    const persist = () => loaded && !looking && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
     // A file that never comes (a stalled disk or address, a part not yet synced) says so after a video's wait,
     // with Try again (Codex sweep 5).
     let late: ReturnType<typeof setTimeout> | undefined;
@@ -353,6 +355,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       wait();
     };
     go.current = (t: number, look = false) => {
+      looking = look;
       const all = line.current;
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
@@ -389,7 +392,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       },
       // A pause while the sound is still starting is undone by WebKit, which hears late that it plays: pause it again.
       // Every play he asks for comes through `press`; one the system makes itself (after a call) follows no Pause of his.
-      play: () => (stopped.current ? a.pause() : (setPlaying(true), setStarted(true), setEnded(false))),
+      play: () => (stopped.current ? a.pause() : ((looking = false), setPlaying(true), setStarted(true), setEnded(false))),
       // Not between a book's parts (a file that plays out says it paused, then that it ended): the next one is on
       // its way, and the player never says it stopped.
       pause: () => !coming.current && !(a.ended && !last()) && (setPlaying(false), persist()),

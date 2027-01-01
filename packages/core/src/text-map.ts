@@ -317,8 +317,8 @@ export const cellsOnLine = (rows: string): string =>
 
 /** Read a source's passages with their original code spans, even when the backticks are
  *  outside the selection. Work out the code once per source and the text once per mark.
- *  The same words at another position can be prose instead. */
-export function passagesIn(body: string, drawn = false) {
+ *  The same words at another position can be prose instead. `lines`: with its lines kept. */
+export function passagesIn(body: string, drawn = false, lines = false) {
   let code: Uint8Array | undefined;
   const cache = new Map<string, string>();
   return (md: string, start?: number) => {
@@ -327,14 +327,14 @@ export function passagesIn(body: string, drawn = false) {
     if (text === undefined) {
       const here = start !== undefined && start >= 0 && body.startsWith(md, start);
       const end = here ? start + md.length : 0;
-      cache.set(key, text = readPassage(md, drawn, here ? (code ??= codeOf(body)).subarray(start, end) : undefined, here ? body.slice(end, end + 40) : ""));
+      cache.set(key, text = readPassage(md, drawn, here ? (code ??= codeOf(body)).subarray(start, end) : undefined, here ? body.slice(end, end + 40) : "", lines));
     }
     return text;
   };
 }
 
 /** `next`: what the body goes on with after the passage. */
-function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = ""): string {
+function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = "", lines = false): string {
   const { code, mask, sub, math } = shown(md, context);
   // Cut from the body, a passage has no definitions: `[text][label]` shows its text alone, and a
   // footnote mark (a raised number on the page) goes; a note's own "[^3]:" shows its number.
@@ -351,6 +351,8 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = ""
       mask[end - 1] = 1;
     } else mask.fill(1, m.index, end);
   }
+  // A code line's own indent.
+  if (lines) for (const m of md.matchAll(/^[ \t]+(?=\S)/gm)) if (code[m.index + m[0].length] === 1) mask.fill(0, m.index, m.index + m[0].length);
   const syntax = (i: number) => !mask[i] && code[i] !== 1 && !(md[i - 1] === "\\" && mask[i - 1]);
   // A closed pair of brackets that isn't a link's is text ("[1]"); one the passage's edge cuts off is a link's.
   const text = new Set<number>();
@@ -389,6 +391,7 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = ""
     }
     out += sub.get(i)?.text ?? c;
   }
+  if (lines) return out.replace(/\n(?:[ \t]*\n)+/g, "\n").trim();
   // One line, but for a drawn formula's own: a TeX comment ends with its line.
   return out.replace(/\u0002[^\u0003]*\u0003|\s+/g, (m) => (m[0] === "\u0002" ? m : " ")).trim();
 }

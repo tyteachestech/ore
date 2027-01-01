@@ -646,6 +646,16 @@ journey("skill page: an answer goes into the note under its part, one ⌘Z takes
     await until("one ⌘Z takes the line out of the note", async () => !(await note()).includes("burr"));
     await page.locator(".desk-write").waitFor(); // and the question is open again
     if (!(await note()).includes("Twenty degrees")) throw new Error("Undo took more than the answer's line");
+    // Answer on the overview opens it with the caret in its field.
+    const answer = page.getByLabel("Your answer to When is an edge done?");
+    for (const piece of ["A burr", "On both sides"]) {
+      await answer.fill(piece);
+      await page.keyboard.press("Enter");
+      await page.locator(".desk-piece", { hasText: piece }).waitFor();
+    }
+    await page.locator(".desk-home").click();
+    await page.locator(".sh-asks").getByRole("button", { name: "Answer" }).click();
+    await until("Answer puts the caret in the answer", async () => answer.evaluate((el) => el === document.activeElement));
     await skillTab(page, "Tries");
     await page.getByRole("button", { name: "Not yet" }).click();
     await page.locator(".sh-ask").waitFor();

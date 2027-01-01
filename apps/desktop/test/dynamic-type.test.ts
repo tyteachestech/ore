@@ -14,12 +14,20 @@ describe("the iPhone's text size", () => {
   });
 
   test("the app's own CSS has no fixed font size left over", () => {
-    for (const f of ["styles.css", "retro.css"]) {
+    for (const f of ["styles.css", "retro.css", "skill/skill.css", "skill/skill-home.css"]) {
       const out = scaleFontSizes(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"));
       const fixed = [...out.matchAll(/(?:font-size|line-height)\s*:\s*([^;}]*\d(?:px|pt)\b[^;}]*)/g)].map((m) => m[1]!).filter((v) => !v.includes("var(--type"));
       expect({ f, fixed }).toEqual({ f, fixed: [] });
       expect(scaleFontSizes(out)).toBe(out); // twice changes nothing
     }
+  });
+
+  // home.css sizes its phone text by hand.
+  test("the iPhone build scales every stylesheet of the app but Home's", () => {
+    const scaled = new RegExp(readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8").match(/if \(!\/(.+)\/\.test\(id\)\) return;\n\s+return \{ code: scaleFontSizes/)![1]!);
+    const all = [...new Bun.Glob("**/*.css").scanSync(new URL("../src", import.meta.url).pathname)].filter((f) => f !== "home.css");
+    expect(all.length).toBeGreaterThan(3);
+    expect(all.filter((f) => !scaled.test(`/ore/apps/desktop/src/${f}`))).toEqual([]);
   });
 
   test("a title grows less than body text, as iOS's Large Title does", () => {

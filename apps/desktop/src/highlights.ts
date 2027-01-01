@@ -49,6 +49,10 @@ function pendingEdits(saved: Annotation, draft: Annotation, row: Annotation) {
   return a;
 }
 
+/** A passage's words and where they start; `anchor`, as the library read it, goes with that place alone. */
+type Place = Pick<Annotation, "exact" | "start"> & Partial<Pick<Annotation, "anchor">>;
+const placed = (a: Annotation, { exact, start, anchor }: Place): Annotation => ({ ...a, exact, start, end: start + exact.length, anchor });
+
 export type Highlights = ReturnType<typeof highlights>;
 
 /** One source's highlights as the Reader holds them: the list on screen, which of them are still being written,
@@ -327,15 +331,14 @@ export function highlights(io: {
 
   /** One history step for a resized passage and any mark added by the same shortcut, or the question asked with it.
    * Only those change, so later edits to other marks survive both directions. */
-  function spanStep(id: string, from: Pick<Annotation, "exact" | "start">, to: typeof from, moved?: (on: boolean) => void, added?: Mark, asked?: { from: string; to: string }) {
+  function spanStep(id: string, from: Place, to: Place, moved?: (on: boolean) => void, added?: Mark, asked?: { from: string; to: string }) {
     const resized = from.start !== to.start || from.exact !== to.exact;
     const show = (on: boolean) => {
-      const { start, exact } = on ? to : from;
       set((l) => l.map((a) => {
         if (a.id !== id) return a;
         if (added) a = marked(a, added, on);
         if (asked) a = withMarkText(a, "question", on ? asked.to : asked.from);
-        return resized ? { ...a, exact, start, end: start + exact.length } : a;
+        return resized ? placed(a, on ? to : from) : a;
       }));
       if (resized) moved?.(on);
     };
@@ -401,11 +404,11 @@ export function highlights(io: {
     /** An edge he let go: shown and on the history at once, even while a stand-in waits for its id; Undo waits for
      *  the write. `moved` paints a span on the page: the one Undo or Redo brings, or with `failed` the last one saved,
      *  which a refused move goes back to, never to an edge that was itself refused. */
-    async resize<S extends Pick<Annotation, "exact" | "start">>(id: string, from: S, to: S, moved: (at: S, failed?: true) => void) {
+    async resize<S extends Place>(id: string, from: S, to: S, moved: (at: S, failed?: true) => void) {
+      from = { ...from, anchor: find(id)?.anchor };
       const current = editing(id, "span"), base = baseOf<S>(id, "span", from);
       let before = from;
-      const show = ({ exact, start }: S) =>
-        set((l) => l.map((a) => same(a.id, id) ? { ...a, exact, start, end: start + exact.length } : a));
+      const show = (at: S) => set((l) => l.map((a) => same(a.id, id) ? placed(a, at) : a));
       show(to);
       const wake = wakeOnLanding();
       const write = track(realId(id).then((rid) => annotateWaking(wake, rid, [opt("exact", to.exact), "--start", String(to.start)])));

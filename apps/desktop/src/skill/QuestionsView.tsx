@@ -58,7 +58,7 @@ function partHolding(text: string, parts: NotePart[], words: string): number {
   return parts.findIndex((p) => (bullet ? p.lines.some((l) => plain(l) === bullet) : plain(p.lines.join(" ")).toLowerCase().includes(want)));
 }
 
-export function QuestionsView({ one, query: asked, open, onOpen, asking, onAsking, ask, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; /** The iPhone's sheet has the search in its own head. */ query?: string; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void; /** Held by the page, so its words outlive this list. */ ask?: ReturnType<typeof useQuestionDraft> }) {
+export function QuestionsView({ one, query: asked, open, onOpen, asking, onAsking, ask, enter, onEntered, ...c }: Common & { /** The question Answer on the overview opened: its field has the caret. */ enter?: string | null; onEntered?: () => void; /** The iPhone: the list or the one that is open, never both. */ one?: boolean; /** The iPhone's sheet has the search in its own head. */ query?: string; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void; /** Held by the page, so its words outlive this list. */ ask?: ReturnType<typeof useQuestionDraft> }) {
   const all = c.qs.qs ?? [];
   const loading = !c.qs.failed && (c.qs.qs === null || c.qs.retrying);
   const late = useLate(loading, 300);
@@ -102,7 +102,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
         {done.length > 0 && <h3>Answered</h3>}
         {done.map(row)}
       </nav>}
-      {one === false && (q || asking || find) ? null : q ? <One key={q.id} q={q} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
+      {one === false && (q || asking || find) ? null : q ? <One key={q.id} q={q} enter={enter === q.id} onEntered={onEntered} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
         <div className="desk-none"><p>What do you want to be able to answer about <SkillSaid skill={c.skill} />?</p><button className="pill-btn" onClick={() => onAsking(true)}>Ask a question</button></div>
       )}
     </div>
@@ -120,12 +120,19 @@ export function questionActions(q: Question, { edits, onSource }: Pick<Common, "
   ];
 }
 
-function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; /** It stays open as it moves to Answered. */ onStay: () => void }) {
+function One({ q, enter, onEntered, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; enter: boolean; onEntered?: () => void; /** It stays open as it moves to Answered. */ onStay: () => void }) {
   const keys = useKeymap();
   const done = q.status === "done";
   // Answered or opened again, the field or button he pressed goes: the keys stay with the question.
   const page = useRef<HTMLElement>(null);
   const was = useRef(done);
+  useEffect(() => {
+    if (!enter) return;
+    const field = page.current?.querySelector<HTMLElement>(".desk-write .field");
+    field?.focus({ preventScroll: true });
+    field?.parentElement?.scrollIntoView({ block: "nearest" }); // with its buttons
+    onEntered?.();
+  }, []);
   useEffect(() => {
     if (was.current === done) return;
     was.current = done;

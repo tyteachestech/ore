@@ -450,6 +450,8 @@ journey("home: a reading row shows ⋯ on hover; it opens its menu without openi
   await row.hover();
   await row.getByRole("button", { name: "Source actions" }).click();
   await page.getByRole("menuitem", { name: "Rename…" }).waitFor();
+  // Show picks what the lists' rows say: here it would change nothing he sees.
+  if (await page.getByRole("menuitem", { name: "Show" }).count()) throw new Error("Home's menu offers Show, which changes only the lists");
   await page.keyboard.press("Escape");
   await until("still on Home", async () => (await page.locator(".home-read").count()) > 0 && (await page.locator(".doc-head").count()) === 0);
 });

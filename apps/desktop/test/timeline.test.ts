@@ -14,8 +14,8 @@ describe("the days ahead on a line", () => {
 
   test("a day is named as he would say it, and a far one by its month and year", () => {
     const now = local(21, 12), name = (d: number) => dayName(new Date(now + d * DAY).toISOString(), now);
-    expect(name(0)).toBe("today");
-    expect(name(1)).toBe("tomorrow");
+    expect(name(0)).toBe("Today"); // it stands alone over the line, as "Sat, Jan 9" does
+    expect(name(1)).toBe("Tomorrow");
     expect(name(9)).toMatch(/Fri/);
     expect(name(400)).toMatch(/2027/);
   });

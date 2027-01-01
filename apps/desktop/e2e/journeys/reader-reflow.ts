@@ -166,6 +166,36 @@ journey("reader: bigger and smaller text keep the passage he is on where it is, 
   }
 });
 
+journey("reader: bigger text while a long text is still being drawn keeps the passage he is on where it is", async (page) => {
+  const passages = Array.from({ length: 2500 }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column at any size.`).join("\n\n");
+  const made = (await ore("add", await textFile("early-size.md", `# A size while it opens\n\n${passages}\n`), "--no-enrich")) as { id: string };
+  const holdDraw = (hold: boolean) => page.evaluate((hold) => void ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = hold), hold);
+  try {
+    await page.reload();
+    await holdDraw(true);
+    await openSource(page, "A size while it opens");
+    const passage = page.locator(".doc p", { hasText: /^Passage 50 / });
+    await passage.waitFor({ state: "attached" });
+    const down = () => passage.evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
+    await passage.evaluate((p) => void (document.querySelector(".reader-scroll")!.scrollTop += p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top - 2));
+    await page.waitForTimeout(300);
+    const was = await down(), still = async (when: string) => {
+      await page.waitForTimeout(300);
+      if (Math.abs((await down()) - was) > 3) throw new Error(`${when}, his passage went from ${was}px to ${await down()}px down`);
+    };
+    for (let i = 0; i < 2; i++) await page.keyboard.press("Meta+Equal");
+    await still("two sizes bigger");
+    if (await page.locator(".reader-scroll[data-whole]").count()) throw new Error("the text was whole before the size changed: this checks nothing");
+    await holdDraw(false);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await still("once the text was whole");
+  } finally {
+    await holdDraw(false).catch(() => {});
+    for (let i = 0; i < 2; i++) await page.keyboard.press("Meta+Minus");
+    await ore("archive", made.id).catch(() => {});
+  }
+});
+
 /** Three pictures come before passage `pictures` of `count`, he is on passage `at` (by way of the passages `by`), and
  *  they get their height. A scroll event comes with it, before the page has been measured again, as WebKit's own did:
  *  the place taken then was the one the pictures had already pushed down. `near`: he is under two screens down, so

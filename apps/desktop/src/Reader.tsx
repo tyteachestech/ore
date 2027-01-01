@@ -18,7 +18,7 @@ import { useQuestionDraft } from "./Questions";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
-import { blocksOf, FocusBox, lastBlockBefore, startBlock, textRange } from "./Focus";
+import { blocksOf, boxOf, FocusBox, lastBlockBefore, said, showCell, shown, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
@@ -68,7 +68,7 @@ import { keptPostHistory } from "./import-actions";
 import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
-import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
+import { chunks, passagesIn, pageChunks, pageOf, quoteIn, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
@@ -181,15 +181,15 @@ const components: Components = {
 // inside it, and seeks on click. It stays in the DOM, so the text index still matches the body.
 const STAMP = /^\[(\d+:\d{2})\]\s*/;
 const seconds = (ts: string) => ts.split(":").reduce((a, n) => a * 60 + Number(n), 0);
-const stamped: Components = {
+export const stamped: Components = {
   ...components,
-  p: ({ children }) => {
+  p: ({ children, dir }) => {
     const kids = Children.toArray(children);
     const head = kids[0];
     const m = typeof head === "string" ? head.match(STAMP) : null;
-    if (!m) return <p dir="auto">{children}</p>;
+    if (!m) return <p dir={dir}>{children}</p>;
     return (
-      <p className="tp" dir="auto">
+      <p className="tp" dir={dir}>
         <span className="ts" data-t={seconds(m[1]!)} title="Play from here">
           {m[1]}
         </span>
@@ -1151,9 +1151,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [announcedPassage, setAnnouncedPassage] = useState("");
   useEffect(() => {
     if (PHONE) return;
-    const range = focus && !closedBook && focus.anchor.isConnected && focus.head.isConnected
-      ? textRange(...focusSpan(focus)) : null;
-    setAnnouncedPassage(range?.toString().replace(/\s+/g, " ").trim() ?? "");
+    setAnnouncedPassage(focus && !closedBook && focus.anchor.isConnected && focus.head.isConnected ? said(...focusSpan(focus)) : "");
   }, [focus, closedBook]);
   const pageRef = useRef<HTMLDivElement>(null);
   const [painted, setPainted] = useState<{ a: Annotation; r: Range }[]>([]);
@@ -1379,6 +1377,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (play) player.play();
     follow();
   };
+  /** The player as its own buttons and bar drive it: a seek there follows again too (D49). */
+  const driven: Player = { ...player, seek: (t) => seekTo(t), skip: (by) => seekTo(player.time() + by) };
 
   // Every frame while playing; once per change (a seek, a resume) while paused.
   useEffect(() => {
@@ -1700,8 +1700,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
-    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F2200).
-    if (document.activeElement?.closest(".tutor")) return;
+    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F2200), or to Find (⌘F).
+    if (document.activeElement?.closest(".tutor, .find-bar")) return;
     // A box open over the source (⌘N pressed again while what he just added opens) keeps the keys; the
     // source takes them when the box goes and leaves them nowhere.
     const text = scrollRef.current;
@@ -1843,7 +1843,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
   useEffect(() => keepPlace(() => {
-    const back = scrollRef.current && docEl.current ? placeOf(scrollRef.current, docEl.current) : () => {};
+    // A long text still being drawn too: what is drawn so far is where he reads.
+    const text = docEl.current ?? drawing.current;
+    const back = scrollRef.current && text ? placeOf(scrollRef.current, text) : () => {};
     return () => (back(), wayPut());
   }), []);
   const syncPlace = useRef<(() => void) | null>(null);
@@ -2246,8 +2248,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     lastClosed.current = closedBook;
     if (lastOpen.current === notesShown) return;
     lastOpen.current = notesShown;
-    // Both Back and the edge swipe leave the note. Its text can still be loading off screen.
-    if (PHONE && !notesShown) {
+    // A Find in the note alone goes with it, however it is left. Its text can still be loading off screen.
+    if (!notesShown) {
       cancelNoteFind.current?.();
       setFind((f) => f.note ? { open: false, focus: f.focus, query: "" } : f);
     }
@@ -2805,8 +2807,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !d) return;
     const blocks = blocksOf(d);
     const view = el.getBoundingClientRect();
-    const r = focus?.head.getBoundingClientRect();
-    const at = focus && r && r.bottom > view.top && r.top < view.bottom ? blocks.indexOf(focus.head) : -1;
+    const r = focus && boxOf(focus.head);
+    const at = focus && r && r.bottom > view.top && r.top < view.bottom && shown(focus.head) ? blocks.indexOf(focus.head) : -1;
     if (at < 0) {
       const start = startBlock(blocks, view.top, view.height);
       if (start) setFocus({ anchor: start, head: start });
@@ -2817,7 +2819,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (words) following.current = false;
     // Keyboard-driven, so no animation (AGENTS.md, motion).
     layOut(head);
-    el.scrollTop += head.getBoundingClientRect().top - (view.top + view.height / 3);
+    showCell(head);
+    el.scrollTop += boxOf(head).top - (view.top + view.height / 3);
+  }
+
+  /** Some of the focus is in view. Jumped or scrolled away from (Find, the outline), it is no longer what he means. */
+  function focusSeen() {
+    const view = scrollRef.current?.getBoundingClientRect();
+    if (!focus || !view) return false;
+    const [first, last] = focusSpan(focus);
+    if (boxOf(first).top >= view.bottom || boxOf(last).bottom <= view.top) return false;
+    // In a table scrolled in its own box, the frame shows while any cell of it does.
+    if (shown(first) || shown(last)) return true;
+    const blocks = blocksOf(docEl.current!);
+    return blocks.slice(blocks.indexOf(first), blocks.indexOf(last) + 1).some(shown);
   }
 
   /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
@@ -3343,10 +3358,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         copyPath(doc);
         return;
       }
-      // ⌘C with nothing selected: the open highlight, or else the source, with where it came from.
+      // ⌘C with nothing selected: the open highlight, the Collected row the keys are on, or else the source, with where it came from.
       if (doc && !inField && !inNote && is(e, "copy") && !window.getSelection()?.toString()) {
         e.preventDefault();
-        if (popup) copyHighlight(popup.id);
+        const row = document.querySelector<HTMLElement>(".cp :is([data-ann], [data-q]):focus-visible")?.dataset;
+        const one = popup?.id ?? row?.ann ?? row?.q;
+        if (one && annOf(one)) copyHighlight(one);
         else copy(citeSources([doc]), "Copied as Markdown");
         return;
       }
@@ -3409,14 +3426,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         return;
       }
       // 1 with nothing selected: Card here, a line of his own from this spot.
-      if (!focus && !popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString()) {
+      if (!popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString() && !focusSeen()) {
         e.preventDefault();
         cardHere();
         return;
       }
       if (focus && !popup && !inField && !inNote && !inSide) {
         const intent = is(e, "highlight") ? "keep" : INTENTS.find((i) => is(e, i));
-        if (intent) {
+        if (intent && focusSeen()) {
           e.preventDefault();
           highlightFocus(intent);
           return;
@@ -4308,7 +4325,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A highlight as a quote with its source (Readwise), and his note under it. */
   const copyHighlight = (id: string) => {
     const a = annOf(id);
-    if (doc && a) void copy(citeQuote(a.exact, doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
+    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
   };
 
   /** The open source’s rename, filing, pin and move are the lists’ (list-actions.ts), this page's one source as the list:
@@ -4675,7 +4692,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
             {/* Folded by CSS, not unmounted, so the player keeps its place in the video. */}
             <VideoPlayer
-              player={player}
+              player={driven}
               ticks={ticks}
               sections={talkParts}
               title={doc.title}
@@ -4703,6 +4720,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       within={readerRef.current}
       query={find.query}
       near={find.near}
+      late={!!find.note && p.jumpTo === `note:${find.query}`}
       onQuery={(query) => setFind((f) => ({ ...f, query, near: undefined }))}
       focus={find.focus}
       onClose={closeFind}
@@ -4909,7 +4927,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           {video && !cardMode && (
             <div className="player-pin" ref={playerRef}>
               <VideoPlayer
-                player={player}
+                player={driven}
                 audio={!!audio}
                 book={!!audio?.book}
                 owed={!!doc.owed?.length}

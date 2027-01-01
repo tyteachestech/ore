@@ -2,6 +2,7 @@
 // For seeing where views break at scale: bun seed-big.ts <root>
 // ORE_SEED_SCALE=4 multiplies the sources (and so highlights, cards, reviews) and adds a ~1.5 MB book (bench.ts).
 // All text is generated here (no copyrighted full texts); titles read like real ones so rows have real lengths.
+import { fileByYear } from "./file-by-year.ts";
 import { addMess } from "./mess.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -190,6 +191,7 @@ for (const m of made.filter((x) => x.status !== "inbox" && x.skills.length)) {
 reviews.sort((a, b) => b.at - a.at);
 recordMany(lib, reviews.map((r) => ({ card: r.card, rating: r.rating, now: new Date(now - r.at * DAY) })));
 
+fileByYear(root);
 addMess(root);
 const count = (s: string) => made.filter((m) => m.status === s).length;
 console.log(`seeded ${root}: ${made.length} sources (${count("inbox")} unopened, ${count("reading")} started, ${count("done")} done), ${reviews.length} reviews`);

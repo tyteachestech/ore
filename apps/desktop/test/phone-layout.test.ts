@@ -34,8 +34,7 @@ test("Reading and Questions leave three whole buttons below the grabber before s
 const overview = readFileSync(new URL("../src/skill/skill-home.css", import.meta.url), "utf8");
 
 test("Skill overview uses the phone type transform and makes room for scaled actions", async () => {
-  const vite = readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8");
-  expect(vite.match(/name: "dynamic-type"[\s\S]*?\.test\(id\)/)?.[0] ?? "").toContain("skill\\/skill-home");
+  // That the build scales its stylesheet: dynamic-type.test.ts.
   const { scaleFontSizes, boldFontWeights } = await import("../src/phone/dynamic-type");
   const scaled = scaleFontSizes(boldFontWeights(overview));
   expect(scaled).toMatch(/\.phone \.sh-name \{[^}]*18px \* var\(--type/);

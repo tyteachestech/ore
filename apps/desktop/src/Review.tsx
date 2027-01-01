@@ -608,7 +608,8 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
-      <button className="quiz-ghost" onClick={hint}>
+      {/* The caret stays in his answer, which the hint is for. */}
+      <button className="quiz-ghost" onMouseDown={(e) => e.preventDefault()} onClick={hint}>
         {cued ? "More" : "Hint"}
       </button>
     </Hint>

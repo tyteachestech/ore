@@ -32,7 +32,7 @@ export const findAll = (hay: string, needle: string): number[] => findRanges(hay
 const withoutAccents = (s: string) =>
   s.normalize("NFD").replace(/((?=\p{L})[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, "$1");
 
-/** Where `needle` is in `hay` (start, end), without overlaps, ignoring case and accents. */
+/** Where `needle` is in `hay` (start, end), without overlaps, ignoring case, accents and how many spaces part the words. */
 export function findRanges(hay: string, needle: string): [number, number][] {
   const n = fold(withoutAccents(needle));
   if (!n.trim()) return [];
@@ -55,21 +55,23 @@ export function findRanges(hay: string, needle: string): [number, number][] {
   h = fold(h);
   const at: [number, number][] = [];
   const mark = /\p{M}/uy;
-  for (let i = h.indexOf(n); i >= 0;) {
-    const after = i + n.length;
+  // Any run of spaces is one space, in the text and in what he typed: the page shows it as one.
+  const words = new RegExp(n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&").replace(/ +/g, " +"), "g");
+  for (let m = words.exec(h); m; m = words.exec(h)) {
+    const after = m.index + m[0].length;
     // A plain kana must not match the start of a decomposed voiced kana.
     mark.lastIndex = after;
-    const partial = mark.test(h);
-    if (!partial) at.push([start(i), end(after)]);
-    i = h.indexOf(n, partial ? i + 1 : after);
+    if (mark.test(h)) words.lastIndex = m.index + 1;
+    else at.push([start(m.index), end(after)]);
   }
   return at;
 }
 
 const parked = (el: Element) => !!slabOf(el)?.classList.contains("away");
 // Text that is not the source or the note: overlays, controls, the find bar. A button whose words are his
-// own (a question, a try's passage) says data-find, and is searched like any text.
-const SKIP = ".marks, .margin, .popup, .tip, .player-pin, .find-bar, button:not([data-find]), [aria-hidden=true]";
+// own (a question, a try's passage) says data-find, and is searched like any text. A formula is on the page twice:
+// its drawing is what he sees, so that one, without KaTeX's spacers; the copy for VoiceOver has no place to go to.
+const SKIP = ".marks, .margin, .popup, .tip, .player-pin, .find-bar, button:not([data-find]), [aria-hidden=true]:not(.katex-html), .katex-mathml, .vlist-s";
 const BLOCK = "p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, figcaption, dt, dd, div";
 // Never inside a match: it stops one from running across two paragraphs.
 const BREAK = "\u0000";
@@ -146,14 +148,15 @@ function scrollerOf(node: Node): HTMLElement | null {
   return null;
 }
 
-/** The part of a scroller a match can be seen in: below the pinned video player when there is one, and below the find
- *  bar where the match would lie under it. */
-function viewOf(el: HTMLElement, match?: DOMRect) {
+/** The part of a scroller a match can be seen in: below the pinned video player when there is one (above it at the foot,
+ *  where a recording's is on the iPhone), and below the find bar where the match would lie under it. */
+export function viewOf(el: HTMLElement, match?: DOMRect) {
   const box = el.getBoundingClientRect();
   const pin = el.querySelector(".player-pin")?.getBoundingClientRect();
   const bar = document.querySelector(".find-bar")?.getBoundingClientRect();
   const over = bar && match && bar.bottom < box.bottom && bar.left < match.right && bar.right > match.left ? bar.bottom : box.top;
-  return { top: Math.max(box.top, pin && pin.bottom > box.top ? pin.bottom : box.top, over), bottom: box.bottom };
+  const foot = !!pin?.height && pin.top + pin.bottom > box.top + box.bottom;
+  return { top: Math.max(box.top, pin && !foot ? pin.bottom : box.top, over), bottom: foot ? Math.min(box.bottom, pin.top) : box.bottom };
 }
 
 /** Brings a match into view a third of the way down, as the quiz's passages do (D55); left alone when already in view.
@@ -171,13 +174,15 @@ function reveal(r: Range) {
   // Sideways too: a table's far column, the end of a long line of code. A table's first column stays put over the rest.
   const at = r.startContainer.parentElement, first = at?.closest("tr")?.firstElementChild;
   const table = first?.closest("table");
-  // Right to left, it scrolls away with the rest.
-  const pinned = first && table && !first.contains(at) && getComputedStyle(first).position === "sticky" && getComputedStyle(table).direction === "ltr" ? first : null;
+  const pinned = first && table && !first.contains(at) && getComputedStyle(first).position === "sticky" ? first : null;
+  // Right to left, it stays at the right.
+  const rtl = !!pinned && getComputedStyle(table!).direction === "rtl";
   for (let el = r.startContainer.parentElement; el; el = el.parentElement) {
     if (el.scrollWidth <= el.clientWidth || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
     const box = el.getBoundingClientRect(), rect = r.getBoundingClientRect();
-    const left = pinned && el.contains(pinned) ? Math.max(box.left, pinned.getBoundingClientRect().right) : box.left;
-    if (rect.left < left || rect.right > box.right) el.scrollLeft += rect.left - (left + (box.right - left) / 3);
+    const left = pinned && !rtl && el.contains(table!) ? Math.max(box.left, pinned.getBoundingClientRect().right) : box.left;
+    const right = rtl && el.contains(table!) ? Math.min(box.right, pinned!.getBoundingClientRect().left) : box.right;
+    if (rect.left < left || rect.right > right) el.scrollLeft += rtl ? rect.right - (right - (right - left) / 3) : rect.left - (left + (right - left) / 3);
   }
 }
 
@@ -195,7 +200,7 @@ function show(all: Range[], on: Range | undefined) {
 
 /** The find bar at the top right of the source. `roots` lists what it searches, left to right;
  *  `within` is watched so typing in the note or the source finishing loading updates the count. */
-export function FindBar({ roots, scope, within, query, near, onQuery, focus, onClose, onJump }: {
+export function FindBar({ roots, scope, within, query, near, late = false, onQuery, focus, onClose, onJump }: {
   roots: () => (HTMLElement | null | undefined)[];
   /** What `roots` covers, named in the field (D219): "source", "source and note" or "note". */
   scope: string;
@@ -203,6 +208,8 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
   query: string;
   /** A passage the query was found in (a search result's): the first match is the one in it, not the first in view. */
   near?: string;
+  /** The query is a search result's and its note may still be loading: the match is gone to once it is there. */
+  late?: boolean;
   onQuery: (q: string) => void;
   /** Bumped by ⌘F while the bar is open: focus the field again and select what is in it. */
   focus: number;
@@ -240,13 +247,13 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
     }
     setFound(rs);
     setAt(i);
-    none.current = !!query && !rs.length && drawing();
+    none.current = !!query && !rs.length && (late || drawing());
     if (rs[i]) {
       onJump?.();
       reveal(rs[i]!);
     }
   }, [query, near]);
-  // Nothing found yet in a long book still being drawn (slabs.ts): the first match to arrive is gone to.
+  // Nothing found yet in a long book still being drawn (slabs.ts), or a note still loading: the first match to arrive is gone to.
   const none = useRef(false);
   const drawing = () => !!document.querySelector(".reader-scroll:not([data-whole]) .slab");
 
@@ -270,7 +277,7 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
       setFound(rs);
       setAt(i);
       const first = none.current && rs[0];
-      if (rs.length || !drawing()) none.current = false;
+      if (rs.length || !(late || drawing())) none.current = false;
       if (first) {
         onJump?.();
         reveal(first);

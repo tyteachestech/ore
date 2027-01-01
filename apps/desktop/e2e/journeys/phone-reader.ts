@@ -876,6 +876,15 @@ journey("phone: a source's Collected page has its title, as Sources and Settings
   const collected = page.locator('aside.mynotes[aria-label="Collected"]');
   await collected.waitFor();
   await collected.getByRole("heading", { level: 1, name: "Collected" }).waitFor();
+  // Opened from further down the source, whose own title is out of sight: the bar names the page only once its heading is.
+  await tap(page, page.locator(".phone-back").last());
+  await page.locator(".phone-tools .collected-chip").waitFor();
+  await page.locator(".reader .doc").evaluate((el) => { let box = el as HTMLElement; while (box.scrollHeight <= box.clientHeight + 1 || getComputedStyle(box).overflowY === "visible") box = box.parentElement!; box.scrollTop = box.scrollHeight / 2; });
+  await Bun.sleep(300);
+  await tap(page, page.locator(".phone-tools .collected-chip"));
+  await collected.getByRole("heading", { level: 1, name: "Collected" }).waitFor();
+  await Bun.sleep(500);
+  if (await page.locator(".phone-bar-title[data-shown]").count()) throw new Error("Collected stands in the bar and under it");
 }, "phone");
 
 journey("phone: a new question in Collected is typed in place, with no line over it and no box (F578)", async (page) => {
