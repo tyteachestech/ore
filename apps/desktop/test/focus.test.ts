@@ -23,4 +23,13 @@ describe("keyboard reading focus", () => {
     expect(textRange(a!, a!)!.toString()).toBe("First words here");
     expect(textRange(a!, z!)!.toString().replace(/\s+/g, " ")).toBe("First words here last line end.");
   });
+
+  test("a list item with items under it is a stop of its own, without their words", () => {
+    const d = doc("<p>Before</p><ul><li>Retrieval <em>practice</em>\n<ul><li>Child one</li><li>Child two</li></ul>\n</li><li><p>Loose</p><ul><li>Under it</li></ul></li></ul>");
+    const blocks = blocksOf(d);
+    expect(blocks.map((b) => textRange(b, b)!.toString())).toEqual(["Before", "Retrieval practice", "Child one", "Child two", "Loose", "Under it"]);
+    // Widened from the line above it, it ends at its own words; widened down from it, it takes the items too.
+    expect(textRange(blocks[0]!, blocks[1]!)!.toString()).toBe("BeforeRetrieval practice");
+    expect(textRange(blocks[1]!, blocks[2]!)!.toString().replace(/\s+/g, " ")).toBe("Retrieval practice Child one");
+  });
 });

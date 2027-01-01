@@ -18,7 +18,7 @@ import { useQuestionDraft } from "./Questions";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
-import { blocksOf, FocusBox, lastBlockBefore, startBlock, textRange } from "./Focus";
+import { blocksOf, boxOf, FocusBox, lastBlockBefore, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
@@ -2805,7 +2805,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !d) return;
     const blocks = blocksOf(d);
     const view = el.getBoundingClientRect();
-    const r = focus?.head.getBoundingClientRect();
+    const r = focus && boxOf(focus.head);
     const at = focus && r && r.bottom > view.top && r.top < view.bottom ? blocks.indexOf(focus.head) : -1;
     if (at < 0) {
       const start = startBlock(blocks, view.top, view.height);
@@ -2817,7 +2817,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (words) following.current = false;
     // Keyboard-driven, so no animation (AGENTS.md, motion).
     layOut(head);
-    el.scrollTop += head.getBoundingClientRect().top - (view.top + view.height / 3);
+    el.scrollTop += boxOf(head).top - (view.top + view.height / 3);
   }
 
   /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */

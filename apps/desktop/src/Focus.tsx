@@ -6,11 +6,24 @@ import { firstBelow, rectOf, slabsIn } from "./slabs";
 
 const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th";
 
-/** The text blocks of `doc` in reading order: innermost only (a list item's paragraph, not the item), and only
- *  those on the page (not a book's folded front matter). */
-export function blocksOf(doc: HTMLElement): HTMLElement[] {
-  return [...doc.querySelectorAll<HTMLElement>(BLOCKS)].filter((el) => !el.querySelector(BLOCKS) && !!el.textContent?.trim() && !el.closest("[hidden]"));
+/** The words of `el` itself, a transcript's timestamp left out: of a list item with items under it, its own line. */
+function textsOf(el: HTMLElement): Text[] {
+  const under = el.querySelector(BLOCKS);
+  const out: Text[] = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode() as Text | null; n && !under?.contains(n); n = walker.nextNode() as Text | null)
+    if (n.data.trim() && !n.parentElement?.closest(".ts")) out.push(n);
+  return out;
 }
+
+/** The text blocks of `doc` in reading order: those with words of their own (a list item's paragraph, not the item),
+ *  and only those on the page (not a book's folded front matter). */
+export function blocksOf(doc: HTMLElement): HTMLElement[] {
+  return [...doc.querySelectorAll<HTMLElement>(BLOCKS)].filter((el) => (el.querySelector(BLOCKS) ? textsOf(el).length > 0 : !!el.textContent?.trim()) && !el.closest("[hidden]"));
+}
+
+/** Where a block's own words are on the page. */
+export const boxOf = (el: HTMLElement): DOMRect => rectOf((el.querySelector(BLOCKS) && textRange(el, el)) || el);
 
 /** Where he stopped reading. Start at the slab crossing the bottom of the view, not the end of the book. */
 export function lastBlockBefore(doc: HTMLElement, edge: number): HTMLElement | undefined {
@@ -30,21 +43,14 @@ export function lastBlockBefore(doc: HTMLElement, edge: number): HTMLElement | u
 /** The block where the focus starts: the first one reaching past a third of the way down the view. */
 export function startBlock(blocks: HTMLElement[], top: number, height: number): HTMLElement | null {
   const line = top + height / 3;
-  return blocks.find((b) => rectOf(b).bottom > line) ?? blocks[blocks.length - 1] ?? null;
+  return blocks.find((b) => boxOf(b).bottom > line) ?? blocks[blocks.length - 1] ?? null;
 }
 
 /** A range over the text of `first` through `last`, skipping a transcript's timestamps and the
  *  whitespace at either end, so it reads like a selection made with the mouse. */
 export function textRange(first: HTMLElement, last: HTMLElement): Range | null {
-  const texts = (el: HTMLElement) => {
-    const out: Text[] = [];
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null)
-      if (n.data.trim() && !n.parentElement?.closest(".ts")) out.push(n);
-    return out;
-  };
-  const a = texts(first)[0];
-  const z = texts(last).at(-1);
+  const a = textsOf(first)[0];
+  const z = textsOf(last).at(-1);
   if (!a || !z) return null;
   const r = document.createRange();
   r.setStart(a, a.data.length - a.data.trimStart().length);
@@ -65,8 +71,8 @@ export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
       frame = 0;
       const p = page.getBoundingClientRect();
       const d = article.getBoundingClientRect();
-      const a = rectOf(from);
-      const z = rectOf(to);
+      const a = boxOf(from);
+      const z = boxOf(to);
       const top = Math.min(a.top, z.top);
       // A little outside the text on every side, so the box frames it instead of touching it.
       setBox({ top: top - p.top - 4, left: d.left - p.left - 10, width: d.width + 20, height: Math.max(a.bottom, z.bottom) - top + 8 });

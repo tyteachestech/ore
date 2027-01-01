@@ -5,7 +5,7 @@ import { lastBlockBefore } from "../src/Focus";
 const w = new Window();
 const g = globalThis as Record<string, unknown>;
 const had = new Map<string, unknown>();
-for (const k of ["Element", "Range", "DOMRect"] as const) {
+for (const k of ["Element", "Range", "DOMRect", "document", "NodeFilter"] as const) {
   had.set(k, g[k]);
   g[k] = w[k];
 }
