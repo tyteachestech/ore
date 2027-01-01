@@ -69,8 +69,9 @@ export function findRanges(hay: string, needle: string): [number, number][] {
 
 const parked = (el: Element) => !!slabOf(el)?.classList.contains("away");
 // Text that is not the source or the note: overlays, controls, the find bar. A button whose words are his
-// own (a question, a try's passage) says data-find, and is searched like any text.
-const SKIP = ".marks, .margin, .popup, .tip, .player-pin, .find-bar, button:not([data-find]), [aria-hidden=true]";
+// own (a question, a try's passage) says data-find, and is searched like any text. A formula is on the page twice:
+// its drawing is what he sees, so that one, without KaTeX's spacers; the copy for VoiceOver has no place to go to.
+const SKIP = ".marks, .margin, .popup, .tip, .player-pin, .find-bar, button:not([data-find]), [aria-hidden=true]:not(.katex-html), .katex-mathml, .vlist-s";
 const BLOCK = "p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, figcaption, dt, dd, div";
 // Never inside a match: it stops one from running across two paragraphs.
 const BREAK = "\u0000";

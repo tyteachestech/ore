@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
+import katex from "katex";
 
 const w = new Window();
 for (const k of ["document", "NodeFilter", "HTMLElement", "Node"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
@@ -69,6 +70,16 @@ describe("find in source", () => {
     expect(rs.map((r) => r.toString())).toEqual(["desirable difficulties", "Desirable difficulties"]);
     expect(rs[0]!.startContainer.parentNode).toBe(left.querySelector("p") as unknown as ParentNode);
     expect(search([left] as unknown as HTMLElement[], "end start")).toEqual([]);
+  });
+
+  test("a formula's words are found once, in the drawing he sees, not in the copy kept for VoiceOver", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p>The count ${katex.renderToString("x_i + 730491", { output: "htmlAndMathml" })} is 730491 <span aria-hidden="true">730491</span></p>`;
+    document.body.append(root as unknown as Node);
+    const where = (query: string) => search([root] as unknown as HTMLElement[], query).map((r) => r.startContainer.parentElement!.closest(".katex-html, .katex-mathml")?.className ?? "prose");
+    expect(where("730491")).toEqual(["katex-html", "prose"]);
+    expect(where("xi+730491")).toEqual(["katex-html"]);
+    root.remove();
   });
 
   test("the match he is on stays the current one as a long book's earlier text is drawn above it", () => {
