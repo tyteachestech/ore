@@ -119,7 +119,7 @@ button:hover > .desk-pic .thumb { filter: none; }
   .desk-split { grid-template-columns: 200px minmax(0, 1fr); gap: 14px; }
   .desk-split .desk-one { padding: 20px 18px 24px; }
   .desk-one > header > .desk-mark { display: none; }
-  .desk-one h1 { font-size: 17px; line-height: 23px; }
+  .desk-one :is(h1, .desk-words) { font-size: 17px; line-height: 23px; }
 }
 .desk-list { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 80px); overflow-y: auto; padding: 8px 0 var(--mole-room); margin-left: -10px; }
 .desk-list-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 0 0 10px; }
@@ -144,6 +144,8 @@ button:hover > .desk-pic .thumb { filter: none; }
 
 .desk-one { min-width: 0; margin: 8px 0 var(--mole-room); padding: 28px 32px 30px; border-radius: 14px; background: var(--bg-raised); align-self: start; }
 .desk-one > header { display: flex; align-items: flex-start; gap: 12px; }
+/* His question open to edit stands where its heading stood, in the heading's own letters. */
+.desk-one .desk-words { flex: 1; min-width: 0; height: auto; margin: -5px 0 -5px -11px; padding: 4px 10px; font-size: 22px; line-height: 29px; font-weight: 600; letter-spacing: -0.01em; }
 .desk-one h1 { flex: 1; min-width: 0; margin: 0; font-size: 22px; line-height: 29px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
 .desk-one h2 { margin: 0 0 10px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); }
 .desk-one h2 small { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--faint); }
@@ -314,7 +316,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .phone .desk-row .t { font-size: 16px; line-height: 21px; }
 .phone .desk-row .s { font-size: 14px; line-height: 19px; }
 .phone .desk-one { margin: 0; padding: 4px 0 24px; border-radius: 0; background: none; }
-.phone .desk-one h1 { font-size: 24px; line-height: 30px; }
+.phone .desk-one :is(h1, .desk-words) { font-size: 24px; line-height: 30px; }
 .phone .desk-one h2 { font-size: 14px; }
 .phone .desk-one .icon-btn { width: 44px; height: 44px; margin: -7px -8px -7px 0; }
 .phone .desk-asked { font-size: 15px; line-height: 21px; }
