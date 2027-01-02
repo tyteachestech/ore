@@ -14,8 +14,8 @@ import { escTaken, Hint } from "../Hint";
 import { Pickaxe, ArrowLeft, Archive, Plus } from "../icons";
 import { ImportanceIcon, levelOf } from "../importance";
 import { is, isNotes } from "../keys";
-import { MoreButton } from "../Menu";
-import { clickBelow, LinkedFrom, NoteBody, useNotes } from "../Notes";
+import { MoreButton, WithMenu } from "../Menu";
+import { clickBelow, copyPart, LinkedFrom, NoteBody, useNotes } from "../Notes";
 import { type Tab } from "../ore";
 import { questionText, useQuestionDraft, useQuestionEdits, useQuestions } from "../Questions";
 import { BadgePicker, Contents, Goal, holdScroll, RecallMarks, StrengthLine, useStats, type Props } from "../SkillPage";
@@ -47,7 +47,7 @@ export const forgetView = (skill: string | null) => (dropHeld(`tab ${skill}`), d
 /** It opens on its note: for a link that quotes a line of it. */
 export const openOnNote = (skill: string) => hold(`tab ${skill}`, "note");
 
-export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, sub, onSub, sourceMenu, onRename, drop }: Props) {
+export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, menu = [], importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, sub, onSub, sourceMenu, onRename, drop }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined, skill.color);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -332,6 +332,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           }}
         />
       )}
+      <WithMenu actions={menu}>
       <header className="desk-bar" data-tauri-drag-region>
         <BadgePicker skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-head-row" data-tauri-drag-region>
@@ -357,6 +358,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           {stats && home && <StrengthLine s={stats} />}
         </div>
       </header>
+      </WithMenu>
       <div className="desk-body">
         <div
           className="desk-note" ref={scroller} tabIndex={-1} data-away={!onNote || undefined} inert={!onNote} data-beside={beside || undefined}
@@ -386,7 +388,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
                 onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => toList(status as Tab)} onPast={() => toList(shelf?.finished ? "done" : "archived")} onAdd={onAddSource}
                 onTry={openTry} onTries={() => show("tries")} onPlan={(t, when) => tries.plan(t, { when })} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (ask.begin(), show("questions"))}
-                onNote={readNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename} drop={drop}
+                onNote={readNote} onPart={toPart} onCopy={(i) => copyPart(text, i, notify)} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename} drop={drop}
                 recallMenu={!skill.archived && loaded && recallMenu(<Hint text="Recall from memory"><button className="icon-btn desk-recall" aria-label="Recall"><Pickaxe size={16} aria-hidden="true" /></button></Hint>)}
                 menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, notify, onQuestion), question: (q) => questionActions(q, { edits, notify, onSource: fromQuestion }) }}
               />

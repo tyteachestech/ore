@@ -101,6 +101,8 @@ export type SkillHomeProps = {
   onAsk: () => void;
   onNote: () => void;
   onPart: (i: number) => void;
+  /** One part of the note, as Markdown. */
+  onCopy: (i: number) => void;
   /** An archived skill has none. */
   onRecall?: (i: number) => void;
   /** The empty note's: write what he already knows. */
@@ -265,7 +267,7 @@ const DAY = 24 * 3600_000;
 /** How dark a part's words are drawn: full on the day he said them from memory, faint 45 days on, none if he never has. A guess. */
 const ink = (r?: PartRecall) => (r ? Math.max(0.35, 1 - (Date.now() - Date.parse(r.at)) / (45 * DAY)) : 0);
 /** The note as its page, each part's words hidden: the heading is the question, and the colour is how fresh it is. */
-function NotePage({ parts, written, next, ready, failed, onNote, onPart, onRecall, onWrite, recallMenu }: Pick<SkillHomeProps, "written" | "onNote" | "onPart" | "onRecall" | "onWrite" | "recallMenu"> & { parts: Part[]; /** The part whose Recall shows without a hover. */ next?: number; ready: boolean; failed: boolean }) {
+function NotePage({ parts, written, next, ready, failed, onNote, onPart, onRecall, onWrite, recallMenu, onCopy }: Pick<SkillHomeProps, "written" | "onNote" | "onPart" | "onRecall" | "onWrite" | "recallMenu" | "onCopy"> & { parts: Part[]; /** The part whose Recall shows without a hover. */ next?: number; ready: boolean; failed: boolean }) {
   return (
     <section className="sh-note" aria-label="Note">
       <Head name="Note" Mark={NoteIcon} onAll={onNote}>{recallMenu}</Head>
@@ -274,7 +276,7 @@ function NotePage({ parts, written, next, ready, failed, onNote, onPart, onRecal
           {parts.map(({ p, i, r }) => {
             const name = plain(p.heading);
             return (
-              <WithMenu key={i} hold actions={[...(onRecall ? [{ id: "recall", label: "Recall", run: () => onRecall(i) }] : []), { id: "open", label: "Open in the note", run: () => onPart(i) }]}>
+              <WithMenu key={i} hold actions={[...(onRecall ? [{ id: "recall", label: "Recall", run: () => onRecall(i) }] : []), { id: "open", label: "Open in the note", run: () => onPart(i) }, { id: "copy", label: "Copy this part", run: () => onCopy(i) }]}>
                 <span className="sh-cell">
                   <Hint text={r ? `Recalled ${day(r.at)}` : "Not recalled yet"}>
                     <button className="sh-part" data-part={i} data-next={(!!onRecall && i === next) || undefined} style={{ "--ink": ink(r) } as CSSProperties} aria-label={onRecall ? `Recall ${name}` : name} onClick={() => (onRecall ?? onPart)(i)}>

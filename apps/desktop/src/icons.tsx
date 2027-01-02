@@ -172,6 +172,7 @@ export const Pause = line("Pause");
 export const PencilSimple = line("PencilSimple");
 
 export const Play = line("Play");
+export const SpeakerLow = line("SpeakerLow");
 
 export const PlayCircle = line("PlayCircle");
 

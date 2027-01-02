@@ -546,6 +546,14 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
   }, [unfolded, matches]);
 
   // His feeds and saved chats, read once, at the first letter. A read that fails only leaves these rows out.
+  // Chats that say his words, beside the ones named for them: a chat's name is often only its first question.
+  const [saying, setSaying] = useState<{ q: string; rows: { id: string; title: string; found?: string }[] }>({ q: "", rows: [] });
+  useEffect(() => {
+    if (!onChat || page || query.length < 3) return;
+    let live = true;
+    const t = setTimeout(() => void ore<{ id: string; title: string; found?: string }[]>("chat", opt("find", query)).then((rows) => live && setSaying({ q: query, rows: rows.slice(0, 5) }), () => {}), 250);
+    return () => void ((live = false), clearTimeout(t));
+  }, [query, page]);
   const [kept, setKept] = useState<{ feeds: { url: string; title: string }[]; chats: { id: string; title: string }[] } | null>(null);
   const asked = useRef(false);
   useEffect(() => {
@@ -675,6 +683,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
       ]) : []),
       group("Feeds", query ? (kept?.feeds ?? []).map((f) => ({ value: `feed ${f.url}`, name: f.title, label: <><Rss size={16} className="palette-icon" aria-hidden="true" /><Name><Marked text={f.title} query={query} /></Name></>, run: () => onFeed!(f.url) })) : []),
       rankGroup("Chats", query ? (kept?.chats ?? []).map((c) => ({ value: `chat ${c.id}`, name: c.title, label: <><ChatCircleDots size={16} className="palette-icon" aria-hidden="true" /><Name><Marked text={c.title} query={query} /></Name></>, run: () => onChat!(c.id) })) : [], query, undefined, 5),
+      group("In your chats", saying.q === query ? saying.rows.filter((c) => c.found).map((c) => ({ value: `chat said ${c.id}`, label: <><ChatCircleDots size={16} className="palette-icon" aria-hidden="true" /><Name>{c.title}</Name></>, extra: <span className="sub course-of"><Marked text={c.found!} query={query} /></span>, run: () => onChat!(c.id) })) : [], 0.45),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
       // so a title match is never pushed down by a word deep in a long source.
       group(

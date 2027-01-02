@@ -86,6 +86,10 @@ const DEFAULTS = [
   { id: "back-alt", label: "Back 15 seconds (second key)", group: "Video and listening", combo: "KeyJ", scope: "sound" },
   { id: "forward", label: "Forward 30 seconds", group: "Video and listening", combo: "ArrowRight" },
   { id: "forward-alt", label: "Forward 30 seconds (second key)", group: "Video and listening", combo: "KeyL", scope: "sound" },
+  { id: "back-5", label: "Back 5 seconds", group: "Video and listening", combo: "Shift+ArrowLeft" },
+  { id: "forward-5", label: "Forward 5 seconds", group: "Video and listening", combo: "Shift+ArrowRight" },
+  { id: "part-prev", label: "Previous section of what plays", group: "Video and listening", combo: "Alt+ArrowLeft" },
+  { id: "part-next", label: "Next section of what plays", group: "Video and listening", combo: "Alt+ArrowRight" },
   { id: "slower", label: "Slower", group: "Video and listening", combo: "BracketLeft" },
   { id: "faster", label: "Faster", group: "Video and listening", combo: "BracketRight" },
   // 1 2 3 are the popup's three buttons, left to right; 0 leaves none on.

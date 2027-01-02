@@ -70,6 +70,14 @@ export function noteParts(text: string): NotePart[] {
   });
 }
 
+/** A part as he wrote it, its heading, code and pictures with it: what copying it gives. */
+export function partText(text: string, i: number): string {
+  const heads = partHeads(noteLines(text)), h = heads[i];
+  if (!h) return "";
+  const end = heads.slice(i + 1).find((n) => n.depth <= h.depth)?.i;
+  return text.split("\n").slice(h.i, end).join("\n").trim();
+}
+
 /** The part headings among a note's prose lines (levels 1 to 3, closing #s off), with their line numbers. */
 export function partHeads(prose: string[]): { i: number; depth: number; heading: string }[] {
   return prose.flatMap((l, i) => {

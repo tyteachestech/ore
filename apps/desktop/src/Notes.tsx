@@ -14,6 +14,7 @@ import { onHisScroll } from "./follow";
 import { ore, opt, oreWith, PHONE, type Backlink, type Notes } from "./ore";
 import { openNotes } from "./open-notes";
 import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
+import { partText } from "../../../packages/core/src/note-parts";
 
 /** Which note: a source note (D31) or a skill note (D41). */
 type NoteRef = { item: string } | { skill: string };
@@ -347,6 +348,10 @@ export const copyNote = (ref: NoteRef, notify: Notify) =>
     await navigator.clipboard.writeText(out);
     notify("Note copied as Markdown");
   }).catch((e) => notify(errorText(e), "error"));
+
+/** One part of a skill note, its heading with it. */
+export const copyPart = (text: string, i: number, notify: Notify) =>
+  void navigator.clipboard.writeText(noteOut(partText(text, i))).then(() => notify("Copied as Markdown"), (e) => notify(errorText(e), "error"));
 
 /** The source note (D31) for one source. */
 export const useSourceNote = (id: string, notify: Notify, onKept?: () => void) => useNotes(useMemo(() => ({ item: id }), [id]), notify, onKept);

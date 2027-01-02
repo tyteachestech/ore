@@ -72,7 +72,7 @@ import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, quoteIn, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
-import { byTime, topLevel } from "./sections";
+import { byTime, sectionStep, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
 import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from "./listen";
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
@@ -1054,6 +1054,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [words, painted, audio]);
 
   /** The outline's top headings at the time each is first spoken: cuts and hover titles on the scrubber. */
+  /** The controls’ right-click: the moment playing, as a link that opens at it, and the start. */
+  const momentMenu = (t: number): MenuAction[] => {
+    const link = doc && momentUrl(playerLink(doc) ?? doc.url, t);
+    return [
+      ...(link && link !== (playerLink(doc!) ?? doc!.url) ? [{ id: "link", label: `Copy link at ${clock(t)}`, run: () => void navigator.clipboard.writeText(link).then(() => p.notify("Link copied"), (e) => p.notify(errorText(e), "error")) }] : []),
+      { id: "start", label: "Play from the start", run: () => seekTo(0) },
+    ];
+  };
   const talkParts = useMemo(() => {
     const index = idx.current;
     const el = docEl.current;
@@ -3133,6 +3141,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             ? () => seekTo(player.time() - 15)
             : is(e, "forward") || is(e, "forward-alt")
               ? () => seekTo(player.time() + 30)
+              : is(e, "back-5") || is(e, "forward-5")
+                ? () => seekTo(player.time() + (is(e, "back-5") ? -5 : 5))
+              : talkParts.length && (is(e, "part-prev") || is(e, "part-next"))
+                ? () => {
+                  const to = sectionStep(talkParts, player.time(), is(e, "part-next") ? 1 : -1);
+                  if (to !== undefined) seekTo(to);
+                }
               : is(e, "slower")
                 ? () => player.setRate(player.rate - 0.25)
                 : is(e, "faster")
@@ -4560,7 +4575,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             <VideoPlayer
               player={driven}
               ticks={ticks}
-              sections={talkParts}
+              sections={talkParts} menu={momentMenu}
               title={doc.title}
               onFinish={() => p.setFinishing(true)}
               // Open on YouTube goes to the video, not the page that plays it (a course's lesson; Codex UX sweep 10).
@@ -4798,7 +4813,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 book={!!audio?.book}
                 owed={!!doc.owed?.length}
                 ticks={ticks}
-                sections={talkParts}
+                sections={talkParts} menu={momentMenu}
                 title={doc.title}
                 onFinish={() => p.setFinishing(true)}
                 onOpen={() => void openOriginal(doc).catch((e) => p.notify(errorText(e), "error"))}

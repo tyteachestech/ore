@@ -25,6 +25,13 @@ export function sectionAt(list: Section[], t: number): string | undefined {
   return title;
 }
 
+/** Where a step between sections goes: the next one's start, or back to this one's, and from its first 3 seconds to the
+ *  one before (a music player's back). Undefined past the last. */
+export function sectionStep(list: Section[], t: number, by: 1 | -1): number | undefined {
+  const starts = list.some((s) => s.t < 1) ? list.map((s) => s.t) : [0, ...list.map((s) => s.t)];
+  return by > 0 ? starts.find((s) => s > t + 0.5) : starts.findLast((s) => s < t - 3) ?? 0;
+}
+
 /** A few pixels of leeway either side of a mark, even on a long audiobook. At the same
  *  instant the last tick is the one drawn on top. The rest of the bar still names its section. */
 export function tickAt<T extends { t: number }>(ticks: T[], time: number, total: number, width: number): T | undefined {

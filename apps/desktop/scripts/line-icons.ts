@@ -65,6 +65,7 @@ const LINE: Record<string, string> = {
   PencilSimple: "pencil_line",
   Play: "play_line",
   PlayCircle: "play_circle_line",
+  SpeakerLow: "volume_line",
   Plus: "add_line",
   Question: "question_line",
   Quotes: "quote_left_line",

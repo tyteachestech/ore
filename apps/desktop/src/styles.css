@@ -1238,6 +1238,9 @@ body.resizing iframe { pointer-events: none; }
 .ctl.rate, .ctl.finish { min-width: 48px; padding: 0 10px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; border: 1px solid transparent; background: var(--bg-hover); height: 26px; border-radius: 999px; }
 .ctl.finish { color: var(--accent); }
 .controls .time { justify-self: start; white-space: nowrap; color: var(--text-read); font-size: 12px; font-variant-numeric: tabular-nums; }
+.controls button.time { border: 0; padding: 4px 6px; margin-left: -6px; border-radius: 6px; background: none; font-family: inherit; }
+.controls button.time:hover { background: var(--bg-hover); }
+.controls button.time:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .controls .time .total { color: var(--faint); }
 @container (max-width: 400px) { .controls .time .total { display: none; } }
 .scrub, .speed-slider { position: relative; flex: 1; min-width: 60px; display: flex; align-items: center; height: 20px; touch-action: none; user-select: none; }
@@ -3918,6 +3921,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-bars i { position: relative; width: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 22%, transparent); }
 .radio-bars i::after { content: ""; position: absolute; inset: 0; background: currentColor; transform: scaleY(var(--h, 0)); transform-origin: 50% 100%; }
 .radio-now .radio-clock { font-weight: 400; }
+.radio-volume { display: flex; align-items: center; gap: 10px; margin: 12px 6px 2px; color: var(--muted); }
+.radio-volume .speed-slider { flex: 1; margin: 0; }
 .radio-pads { display: flex; gap: 6px; margin-top: 10px; }
 .radio-pad { flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--muted); background: var(--bg-hover); transition: transform var(--t-1) var(--ease-out), color var(--t-2), background-color var(--t-2); }
 .radio-pad svg { fill: currentColor; }

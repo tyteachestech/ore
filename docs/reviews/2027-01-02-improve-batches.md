@@ -228,3 +228,12 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 224. Sidebar: the rename key (⌥⌘R) works there: on a collection it edits the name in place, on a skill it opens Edit skill with the name ready.
 225. Sidebar: right-click Home to start a review, the Feed to follow a blog, and All sources to add one.
 226. Edit exercises: retired exercises are listed at the bottom with Bring back. Once Undo was gone there was no way to get one back.
+227. Skill page: right-click the skill's name for its whole menu (review, edit, move, copy note, archive), as in the sidebar.
+228. Skill page: copy one part of the note as Markdown, from the part's menu. On the iPhone too.
+229. Search: finds a tutor chat by what was said in it, and shows the line. It only matched a chat's name.
+230. Search: "review" and a skill's name starts a review of that skill from anywhere.
+231. Video and audio: ⇧← and ⇧→ step 5 seconds, beside the 15 and 30 second jumps.
+232. Video and audio: ⌥← and ⌥→ go to the previous or next section, as cut into the bar.
+233. Video and audio: click the time to see how long is left at your speed, instead of the whole length. It is remembered. On the iPhone too.
+234. Video and audio: right-click the controls to copy a link that opens at the moment playing, or play from the start.
+235. Ambience has its own volume, so it can sit under a podcast or a lecture.

@@ -1968,6 +1968,8 @@ export function App() {
           { id: "delete-skill", label: `Delete skill ${skillOf(skill).name}…`, run: () => setDeleting(skill) },
         ]
       : []),
+    // Any skill, from anywhere: its name after the word is enough.
+    ...skills.filter((s) => !s.archived && s.id !== skill).map((s) => ({ id: `review-skill:${s.id}`, label: `Review ${s.name}`, keywords: ["quiz", "practice", "exercises"], typed: true, run: () => startReview([s.id]) })),
     // Display settings last: ⌘K ↵ on an empty query does the likely thing, never flips a setting (2026-11-08).
     ...THEMES.filter((t) => t.id !== theme).map((t) => ({ id: `theme:${t.id}`, label: `Appearance: ${t.label}`, keywords: ["theme", "light", "dark", "mode"], run: () => setTheme(t.id) })),
     ...CHIP_LOOKS.filter((l) => l.id !== chipLook()).map((l) => ({ id: `chips:${l.id}`, label: `Skill tags: ${l.label}`, keywords: ["chips", "pills", "compact"], run: () => setChipLook(l.id) })),
@@ -2548,6 +2550,7 @@ export function App() {
             onAdded={reload}
             onAddSource={() => setAdding(true)}
             onSkillChanged={reloadSkills}
+            menu={skillMenu(skillOf(skill)).filter((a) => a.id !== "open")}
             importance={importanceActions(skillOf(skill), setImportance)}
             onBringBack={() => archiveSkill(skillOf(skill), false)}
             notify={notify}
