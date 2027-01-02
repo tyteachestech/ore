@@ -300,7 +300,7 @@ test("a source in a skill ends with something to try, saved as a planned try; a 
     expect(wrote.filter((a) => a[0] === "try")).toEqual([]);
     expect(document.activeElement).toBe(will!);
     await write(will!, "Ask one question first");
-    await click("Done");
+    await click("Keep reading");
     expect(wrote.filter((a) => ["try", "notes"].includes(a[0]!))).toEqual([["try", "--skill=sales", "--plan=Ask one question first", "--when=I call someone new"]]);
   }, undefined, undefined, skills);
 });
