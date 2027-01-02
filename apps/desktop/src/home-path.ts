@@ -96,6 +96,8 @@ export function asking(question: string): string {
 
 /** From where a source stands at its end, and only Finish is left. */
 export const AT_END = 0.98;
+/** The same for one source: where its references begin, when a list of them ends it (F2555). */
+export const endOf = (item: Pick<Item, "ends">) => Math.min(AT_END, item.ends ?? 1);
 
 /** On the iPhone a finish whose quiz waits for the Mac leaves the source unfinished, with nothing more to do in it there
  *  (D78.3): when he left it so, by source. */
@@ -134,7 +136,7 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
   // He has read his day's share of it, whatever becomes of it after.
   const earned = (i: Item) => {
     const at = readTo(i.id), start = from[i.id] ?? 0;
-    return kept.over === i.id || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= AT_END && start < AT_END);
+    return kept.over === i.id || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= endOf(i) && start < endOf(i));
   };
   const read = (i: Item) => i.status === "done" || today(left(i)) || earned(i);
   const chosen = items.find((i) => i.id === kept.read && !i.archived_at && !over(i));

@@ -192,6 +192,26 @@ export function wordCount(s: string): number {
   return n;
 }
 
+/** What "min left" counts of a source: its words without what lies folded in the Reader (a book's front and back matter, its
+ *  notes), and, where a list of references ends it, how far down those references begin (0 to 1). A paper eight minutes from its
+ *  end said 50 min left (F2555). Only a list that looks like one counts, so a guide with a chapter called References has none. */
+export function readLength(body: string): { words: number; ends?: number } {
+  const front = body.indexOf("\n<!-- end of front matter -->\n"), back = body.indexOf("\n<!-- back matter -->\n");
+  let text = front < 0 && back < 0 ? body : body.slice(front < 0 ? 0 : front + 31, back < 0 ? undefined : back);
+  if (text.includes("\n[^")) text = text.replace(/^\[\^[^\]\n]+\]:.*(?:\n(?:[ \t]+\S.*|(?=\n[ \t]+\S)))*/gm, "");
+  const words = wordCount(text);
+  let at = -1;
+  for (const name of ["References", "REFERENCES", "Bibliography", "BIBLIOGRAPHY", "Works Cited", "Works cited", "Literature Cited", "Literature cited"]) at = Math.max(at, text.lastIndexOf(` ${name}\n`));
+  const line = at < 0 ? 0 : text.lastIndexOf("\n", at) + 1;
+  if (at < 0 || line < text.length * 0.3 || !/^#{1,4} (?:[\dA-Z]+\.? )?$/.test(text.slice(line, at + 1))) return { words };
+  const entries = text.slice(text.indexOf("\n", at + 1)).split("\n").filter((l) => l.trim()).slice(0, 12);
+  if (entries.length < 3 || entries.filter((l) => /(?:^|\D)(?:1[89]|20)\d\d(?:\D|$)/.test(l)).length < entries.length * 0.6) return { words };
+  // A book's chapter after another's references is reading; an appendix after a paper's is not.
+  const after = /^#{1,3} (?!appendi|supplement|[A-Z]\.?(?:\d|\s)|acknowledg|notes|footnotes|about|author|funding)/im.exec(text.slice(at + 5))?.index;
+  if (after !== undefined && text.length - at - after > text.length * 0.15) return { words };
+  return { words, ends: Number((wordCount(text.slice(0, line)) / words).toFixed(3)) };
+}
+
 /** A title as one line: a PDF's metadata or a pasted rename can carry line breaks and runs of spaces. */
 const oneLine = (title: string) => title.replace(/\s+/g, " ").trim();
 const captureDir = (lib: Library, year: string, name: string, id: string) =>

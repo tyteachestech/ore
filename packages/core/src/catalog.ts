@@ -9,7 +9,7 @@ import {
 import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
-import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginals, wordCount, type Item } from "./items.ts";
+import { findItem, itemFolders, oncePerId, readItemDir, readLength, sourceFile, sourceWaiting, unavailableOriginals, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { linkLines } from "./links.ts";
@@ -70,7 +70,7 @@ function rowFor(lib: Library, item: Item, highlights = highlightDetails(item)) {
     details: {
       path: relative(lib.root, item.docPath), source_file: sourceFile(item),
       thumbnail: thumbnailFile(item), course_cover: meta.course ? courseCoverFile(item) : undefined,
-      words: wordCount(item.body), has_notes: note.trim() !== "",
+      ...readLength(item.body), has_notes: note.trim() !== "",
       ...(original_view && { original_view }),
     },
   };
@@ -153,7 +153,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
             links: prior?.links ?? [],
             details: {
               source_file: undefined, thumbnail: undefined, course_cover: undefined, ...prior?.details,
-              path: relative(lib.root, item.docPath), words: wordCount(item.body),
+              path: relative(lib.root, item.docPath), ...readLength(item.body),
               has_notes: prior?.details.has_notes ?? (names.includes("notes.md") || names.some(waitingForNote)),
             },
           };

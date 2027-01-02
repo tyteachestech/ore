@@ -165,7 +165,7 @@ export function proposalFacts(md: string, url: string): { author?: string; publi
   const blocks = (end < 0 ? "" : md.slice(0, end)).split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   if (!/^(?:PEP|Author):?$/.test(blocks[0] ?? "")) return undefined;
   const of = (name: string) => blocks[blocks.findIndex((b) => b === `${name}:`) + 1];
-  const people = (blocks.includes("Author:") ? of("Author")! : "").replace(/\s*\\?<[^>]*>|\[((?:\\.|[^\]])*)\]\([^)]*\)/g, "$1").split(/,\s+/).filter((n) => /^\p{Lu}[\p{L}.’' -]{2,40}$/u.test(n));
+  const people = (blocks.includes("Author:") ? of("Author")! : "").replace(/\s*\\?<[^>]*>|\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1").split(/,\s+/).filter((n) => /^\p{Lu}[\p{L}.’' -]{2,40}$/u.test(n));
   const made = blocks.includes("Created:") ? Date.parse(`${of("Created")} UTC`) : NaN;
   return { author: people.length ? cleanAuthor(byline(people)) : undefined, published: Number.isNaN(made) ? undefined : new Date(made).toISOString().slice(0, 10), rest: md.slice(end + 5).trim() };
 }

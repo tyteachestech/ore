@@ -277,3 +277,6 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 273. Formulas written "$ w_1 $" on Google's machine learning course are formulas
 274. A picture inlined as PNG in capitals is saved with the page instead of lost
 275. A heading printed again with its words run together is not shown twice under the title
+276. Home and lists: "min left" on a paper stops where its references begin; notes and a book's folded pages don't count either
+277. Search: a result found only in a formula's own code (\alpha) opens on that formula, not on "Not found"
+278. Review: the note that the day's goal is met stays until you have had time to read it

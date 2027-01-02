@@ -168,6 +168,8 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
   const [guard, setGuard] = useState<number | undefined>();
   const guardAt = useRef(0);
   /** What the last rating showed (moment.ts). It sits in the head bar over the next card and never holds it back. */
+  /** When the last rating's words left, and the goal's note under them showed. */
+  const noteUp = useRef(0);
   const [moment, setMoment] = useState<(Moment & { n: number; color?: string }) | null>(null);
   // The end screen has no chip to time it out: one still up would come back when an Undo reopens the session.
   useEffect(() => void (s.end && setMoment(null)), [s.end]);
@@ -660,7 +662,8 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
-      noteSeen: !moment,
+      // On screen long enough to read, not only uncovered as he rated (F3253).
+      noteSeen: !moment && Date.now() - noteUp.current > NOTE_READ,
       saved: () => {
         tick.rate();
         // A rating with nothing to show takes the last one's down: it would read as this one's.
@@ -1057,7 +1060,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
-          <MomentChip key={moment.n} moment={moment} short={PHONE || !!quick} onGone={() => setMoment(null)} />
+          <MomentChip key={moment.n} moment={moment} short={PHONE || !!quick} onGone={() => (noteUp.current = Date.now(), setMoment(null))} />
         )}
         {quick ? (
           // The quick quiz has no fixed length; what matters is that it counts toward today's goal (D60).
@@ -1507,6 +1510,9 @@ export function EditCard({ draft, setDraft, points, ok, busy, onSave, onCancel }
 
 /** What the mole says when the day's goal closes mid-session (D246). */
 const GOAL_SAID = [{ text: "Goal met. The rest is extra." }];
+
+/** How long the goal's note must show before a rating counts it as read. */
+const NOTE_READ = 1500;
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;

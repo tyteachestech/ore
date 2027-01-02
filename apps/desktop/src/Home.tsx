@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { useOpening, useOpenThings } from "./HomeNow";
-import { asking, AT_END, leftAt, lengthOf, loadPath, notToday, savePath, todaysPath } from "./home-path";
+import { asking, endOf, leftAt, lengthOf, loadPath, notToday, savePath, todaysPath } from "./home-path";
 import { TryLine, whenSaid } from "./Forge";
 import { KeyPointOff, Pin, Target } from "./icons";
 import { PathStep, StepBody, stepProps, StepSub } from "./PathStep";
@@ -88,17 +88,17 @@ const movedAt = (id: string) => load(`ore.moved.${id}`) ?? "";
 
 /** How long is left of a source, from where he is in it: "6 min left", "1 h 12 min left"; one not opened yet says
  *  its whole length, "22 min". At its end and not finished yet, that Finish waits. Nothing for a source with no text to count. */
-export function timeLeft(item: Pick<Item, "words" | "type" | "video">, at: number, fresh = false): string | null {
+export function timeLeft(item: Pick<Item, "words" | "ends" | "type" | "video">, at: number, fresh = false): string | null {
   if (!item.words) return null;
-  if (at >= AT_END) return "Ready to finish";
-  const min = Math.max(1, Math.round(lengthOf(item) * (1 - Math.min(1, Math.max(0, at)))));
+  if (at >= endOf(item)) return "Ready to finish";
+  const min = Math.max(1, Math.round(lengthOf(item) * ((item.ends ?? 1) - Math.max(0, at))));
   const span = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
   return fresh ? span : `${span} left`;
 }
 
 /** Under a title in the iPhone's lists: how long is left of it (its whole length before he opens it) and who made it; a
  *  source he has finished says only who made it. */
-export function rowLine(item: Pick<Item, "words" | "type" | "video" | "status" | "author">, at: number): string {
+export function rowLine(item: Pick<Item, "words" | "ends" | "type" | "video" | "status" | "author">, at: number): string {
   const left = item.status === "done" ? null : timeLeft(item, at, at <= 0);
   return [left, item.author?.trim()].filter(Boolean).join(" · ");
 }
@@ -553,7 +553,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
           <StepBody mark={<KindMark item={read} />} ticked={path.read!.done} time={!PHONE && !beside && leftText}>
             {nameOf(read, "home-title", doneWord(path.read!.done))}
             {!path.read!.done && <StepSub what={madeBy(read)} time={(PHONE || beside) && leftText} />}
-            {on === "read" && <div className="home-acts"><button className="pill-btn home-go" onClick={() => onOpenSource(read.id)}>{unopened(read) ? "Read" : at >= AT_END ? "Finish" : "Keep reading"}</button></div>}
+            {on === "read" && <div className="home-acts"><button className="pill-btn home-go" onClick={() => onOpenSource(read.id)}>{unopened(read) ? "Read" : at >= endOf(read) ? "Finish" : "Keep reading"}</button></div>}
           </StepBody>
         ), stepProps(state("read")))}
 

@@ -22,6 +22,7 @@ import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
 import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, IncompletePage, outsideCode, refusal, unanswered, wordCount } from "./check.ts";
+import { addressDate } from "./site-words.ts";
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -814,7 +815,8 @@ export async function addSource(lib: Library, input: string, opts: AddOptions = 
 
 async function prepareSource(input: string, opts: AddOptions, isUrl: boolean) {
   const draft = isUrl ? await arxivListing(input, await fromUrl(input, opts)) : await fromFile(resolve(input), opts, input);
-  if (isUrl && !draft.published && opts.published) draft.published = cleanDate(opts.published);
+  // A day read only from the address says less than the feed's own.
+  if (isUrl && opts.published && (!draft.published || draft.published === addressDate(input))) draft.published = cleanDate(opts.published);
   if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
   return withImages(draft, opts.imagesIn);
 }

@@ -12,7 +12,8 @@ import { paths, type Library } from "./library.ts";
 // write goes through it. A new format invalidates just the display rows, leaving search and the review queue alone.
 // 8: one table with the queue, keyed by the folder's place in the library, the row's paths relative to its folder.
 // 9: a question typed in a highlight's note.
-export const FORMAT = "9";
+// 10: words left to read, without notes and the list of references.
+export const FORMAT = "10";
 /** `dir` is the folder as this process spells it; `data` the row as saved, its paths relative (`encode`). */
 export type Stored = { dir: string; stamp: string; data: string };
 
