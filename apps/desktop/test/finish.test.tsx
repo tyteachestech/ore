@@ -300,15 +300,28 @@ test("a source in a skill ends with something to try, saved as a planned try; a 
     expect(wrote.filter((a) => a[0] === "try")).toEqual([]);
     expect(document.activeElement).toBe(will!);
     await write(will!, "Ask one question first");
-    await write(will!, "");
+    await click("Keep reading");
+    expect(wrote.filter((a) => ["try", "notes"].includes(a[0]!))).toEqual([["try", "--skill=sales", "--plan=Ask one question first", "--when=I call someone new"]]);
+  }, undefined, undefined, skills);
+});
+
+test("leaving with only a When written keeps it for the next Finish, and saves no try", async () => {
+  const doc = { id: "finish-when", title: "Cold calls", body: "Ask first.", skills: ["sales"], prequestions: [] } as unknown as Doc;
+  const wrote: string[][] = [];
+  await finish(doc, (args) => (args[0] === "show" ? { annotations: [] } : (wrote.push(args), {})), async ({ at, click }) => {
+    await click("Skip");
+    const when = at.querySelector<HTMLTextAreaElement>(".quiz-try textarea")!;
+    await act(async () => {
+      when.focus();
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(when), "value")!.set!.call(when, "I call someone new");
+      when.dispatchEvent(new window.Event("input", { bubbles: true }));
+      when.dispatchEvent(new window.Event("keyup", { bubbles: true }));
+    });
     await click("Keep reading");
     expect(wrote.filter((a) => a[0] === "try")).toEqual([]);
     for (let i = 0; i < 40 && !localStorage.getItem("ore.finish-drafts"); i++) await act(() => Bun.sleep(50)); // drafts are stored a moment later
     expect(localStorage.getItem("ore.finish-drafts") ?? "").toContain("I call someone new");
-    await write(will!, "Ask one question first");
-    await click("Keep reading");
-    expect(wrote.filter((a) => ["try", "notes"].includes(a[0]!))).toEqual([["try", "--skill=sales", "--plan=Ask one question first", "--when=I call someone new"]]);
-  }, undefined, undefined, skills);
+  }, undefined, undefined, [{ id: "sales", name: "Sales" }] as Skill[]);
 });
 
 test("Finish takes ⌘⌫ from its answer and leaves the tutor and other editors alone", async () => {
