@@ -27,7 +27,10 @@ export function authorsUnder(lines: string[], title: string, large: (line: numbe
   // A list of three names or more, over as many lines as it takes, needs no marks: no list of places has it.
   let text = "", list: string[] = [];
   for (const [i, l] of rest.slice(0, 12).entries()) {
-    text = `${text} ${l.replace(/\uE010[^\uE011]*\uE011/g, "").replace(/[\uE000-\uE005]/g, "")}`.trim();
+    const line = l.replace(/\uE010[^\uE011]*\uE011/g, "").replace(/[\uE000-\uE005]/g, "").trim();
+    // A line that ends on a whole name, over one that opens on another ("…, Deborah A. Wallach", "Mike Burrows, …").
+    const whole = text.includes(",") && named(bare(text.split(/,|;/).at(-1)!)) && named(bare(line.split(/,|;/)[0]!));
+    text = `${text}${whole ? "," : ""} ${line}`.trim();
     const names = text.split(/\s*(?:,\s*and|,|;|&|\band)\s+/).map(bare).filter(Boolean);
     if (names.length > 2 && names.every(named)) list = names;
     else if (i > 3 || !names.slice(0, -1).every(named)) break;
@@ -63,7 +66,9 @@ export function authorsUnder(lines: string[], title: string, large: (line: numbe
   // Two names on the line under a subtitle ("Henry L. Roediger, III, and Jeffrey D. Karpicke").
   for (const l of rest.slice(0, 3)) {
     const two = flat(l).replace(/, (?=(?:Jr|Sr|I{2,3}|IV)\b)/g, " ").split(/,? and |,? & /).map((n) => n.replace(/ (?:Jr\.?|Sr\.?|I{2,3}|IV)$/, ""));
-    if (two.length === 2 && two.every((n) => named(bare(n)))) return flat(l).replace(/, (?=(?:Jr|Sr|I{2,3}|IV)\b)/g, " ").split(/,? and |,? & /).map(bare);
+    // A third, over a place of their own, before the abstract.
+    const third = rest.slice(1).flatMap((x, i) => (named(bare(x)) && PLACE.test(rest[i + 2] ?? "") ? [bare(x)] : []));
+    if (two.length === 2 && two.every((n) => named(bare(n)))) return [...flat(l).replace(/, (?=(?:Jr|Sr|I{2,3}|IV)\b)/g, " ").split(/,? and |,? & /).map(bare), ...third.slice(0, 3)];
   }
   // A name set large alone under a book's title.
   if (named(one) && large(at) && !large(at + 1)) return [one];
@@ -73,6 +78,9 @@ export function authorsUnder(lines: string[], title: string, large: (line: numbe
   const next = bare(rest[1] ?? "");
   if (named(one) && ((PLACE.test(next) && next.length < 120) || /^abstract\b/i.test(next))) return [one];
   if (/^\p{Lu}[\p{L} ]{2,30}$/u.test(one) && one.split(" ").length < 4 && /^abstract\.?$/i.test(next) && !/^(?:draft|preprint|working paper|technical report)/i.test(one)) return [one];
+  // "Philip Wadler, University of Glasgow".
+  const where = /^([^,]{5,40}), (.+)$/.exec(one);
+  if (where && named(bare(where[1]!)) && /^(?:The )?(?:University|Institute|MIT\b)/.test(where[2]!) && !/ and |;/.test(where[2]!)) return [bare(where[1]!)];
   // A name in capitals, under a line or two that sums it up ("KEN THOMPSON").
   const shout = rest.slice(0, 6).map(bare).find((l) => /^[\p{Lu}.'’ -]{8,30}$/u.test(l) && l.split(" ").length < 4 && named(unshout(l)));
   if (shout && rest.slice(0, 6).filter((l) => /^[\p{Lu}.'’ -]{8,}$/u.test(bare(l))).length < 3 && /^(?:introduction|abstract)\b/i.test(bare(rest[rest.findIndex((l) => bare(l) === shout) + 1] ?? ""))) return [unshout(shout)];
@@ -95,6 +103,13 @@ export function owner(page: string): string | undefined {
 export function bookOwner(pages: string[][]): string | undefined {
   const who = /(?:Copyright(?: ?©)?|©) ?\d{4}(?:[–-]\d{4})? (?:by )?(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){1,2}?)\.(?: |$)/u.exec(pages.flat().map(flat).join(" "))?.[1];
   return who && named(who) && !PLACE.test(who) && pages.some((p) => p.some((l) => bare(l) === who)) ? who : undefined;
+}
+
+/** A title field the page knows nothing of: what the press's program called the file ("atc proceedings", "rfeet.qrk"). */
+export function strayTitle(field: string | undefined, printed: string | undefined, page: string): boolean {
+  const words = (s: string) => s.toLowerCase().match(/\p{L}{3,}/gu) ?? [];
+  const said = new Set(words(page));
+  return !!field && !!printed && words(printed).length > 2 && (/^\S+\.(?:qrk|qxd|qxp|indd|fm|tex|dvi|ps)$/i.test(field) || (/^[^\p{Lu}]{4,40}$/u.test(field) && !words(field).some((w) => said.has(w))));
 }
 
 /** A title that holds more than the title: who gave the talk ("Richard Hamming “You and Your Research”"), the writer's name under it
@@ -129,8 +144,8 @@ export function nber(lines: string[]): { title: string; authors: string[]; date?
 }
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?";
-const DAY = `(?:${MONTH} \\d{1,2}(?:st|nd|rd|th)?,? (?:19|20)\\d\\d|\\d{1,2}(?:st|nd|rd|th)? ${MONTH} (?:19|20)\\d\\d)`;
-const dated = (d: string | undefined) => cleanDate(d?.replace(/(?<=\d)(?:st|nd|rd|th)\b/, "").replace(/\bSept\b/, "Sep"));
+const DAY = `(?:${MONTH} \\d{1,2}(?:st|nd|rd|th)?,? (?:19|20)\\d\\d|\\d{1,2}(?:st|nd|rd|th)? ${MONTH},? (?:19|20)\\d\\d)`;
+const dated = (d: string | undefined) => cleanDate(d?.replace(/(?<=\d)(?:st|nd|rd|th)\b/, "").replace(/\bSept\b/, "Sep").replace(/^(\d+ \p{L}+),/u, "$1"));
 
 /** When it came out: the day the page gives it, else a month or the year of its copyright line. */
 export function printedDate(lines: string[]): string | undefined {
@@ -141,8 +156,11 @@ export function printedDate(lines: string[]): string | undefined {
   const jmlr = /^Journal of Machine Learning Research \d+ \((\d{4})\).*Published (\d{1,2})\/(\d\d)\b/.exec(page.slice(0, 3).join(" "));
   if (jmlr) return `${jmlr[1]}-${jmlr[2]!.padStart(2, "0")}`;
   // A line that is only a day or a month, near the top ("August 23, 2026", "April 2023").
-  const alone = page.slice(0, 25).find((l) => new RegExp(`^(?:(?:Draft|Version|Revised|Date|Dated|Updated|Last updated|This version|This draft)(?: of)?:? )?(?:${DAY}|${MONTH} (?:19|20)\\d\\d)$`, "i").test(l));
-  if (alone) return dated(alone.replace(/^(?:Draft|Version|Revised|Dated?|Updated|Last updated|This version|This draft)(?: of)?:? /i, ""));
+  const alone = page.slice(0, 25).find((l) => new RegExp(`^(?:(?:Draft|Version|Revised|Date|Dated|Updated|Last updated|This version|This draft)(?: of)?:? )?(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,? |\\d{1,2} ?[-–] ?(?=\\d))?(?:${DAY}|${MONTH} (?:19|20)\\d\\d)$`, "i").test(l));
+  if (alone) return dated(alone.replace(/^(?:Draft|Version|Revised|Dated?|Updated|Last updated|This version|This draft)(?: of)?:? /i, "").replace(/^(?:\p{L}+day,? |\d{1,2} ?[-–] ?)/u, ""));
+  // "31st Conference on Neural Information Processing Systems (NIPS 2017), Long Beach, CA, USA."
+  const met = /\b(?:Conference|Symposium|Workshop) on [^.()]{5,90}\(\p{L}[\p{L} -]{1,20} ?[’']?((?:19|20)\d\d)\)/u.exec(text)?.[1];
+  if (met) return met;
   // One year, and no other, after every © on the page.
   const years = new Set([...text.matchAll(/(?:©|\bCopyright(?: ?c?©| ?\(c\))?) ?((?:19|20)\d\d)(?![–-]|\d)/gi)].map((m) => m[1]!));
   return years.size === 1 ? [...years][0] : undefined;

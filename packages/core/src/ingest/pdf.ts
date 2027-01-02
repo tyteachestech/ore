@@ -6,7 +6,7 @@ import type { PDFPageProxy, TextItem } from "pdfjs-dist/types/src/display/api";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { pdfData } from "./pdf-data.ts";
-import { authorsUnder, bookOwner, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unmixed, unplotted } from "./pdf-facts.ts";
+import { authorsUnder, bookOwner, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, strayTitle, tidied, unmixed, unplotted } from "./pdf-facts.ts";
 import { authorList, cleanDate, cleanTitle, lineBreakSpace, MONO_FONT } from "./check.ts";
 import { recognizedPages } from "./ocr.ts";
 import type { Box, Cell, Region } from "./paddle.ts";
@@ -1142,7 +1142,11 @@ function byline(first: Line[], title: string): string[] {
   let text = "";
   // Two or more names alone on the line under the title ("Ada Bell and Tomas Reyes") need no marks.
   const pair = plain(first[at]?.text ?? "").split(/, and |, | and /);
-  if (pair.length > 1 && pair.every((n) => NAME.test(n))) return pair;
+  if (pair.length > 1 && pair.every((n) => NAME.test(n))) {
+    // A long list goes on, on the line under it.
+    const more = plain(first[at + 1]?.text ?? "").split(/, and |, | and /);
+    return pair.length > 2 && more.length > 1 && more.every((n) => NAME.test(n)) ? [...pair, ...more] : pair;
+  }
   // One name with a degree after it ("James M. Shikany, DrPH"), where "Silver Spring, MD" is a place.
   if (NAME.test(pair[0]!) && pair.length > 1 && pair.slice(1).every((d) => /^(?:Ph\.?D|Dr\.?P\.?H|M\.?D|Sc\.?D|Ed\.?D|M\.?P\.?H|M\.?Sc?|R\.?N|R\.?D)\.?$/.test(d)) && (/ \p{Lu}\. /u.test(pair[0]!) || !/^M[DS]$/.test(pair[1]!))) return pair.slice(0, 1);
   for (const [i, l] of first.slice(at, at + 8).entries()) {
@@ -1932,7 +1936,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const cover = lines.length > 1 && (jstor || /\bpaper is included in the Proceedings of\b/i.test(said(lines[0])) || (!!half && bare(said(lines[0])).includes(bare(half))));
   const first = lines[cover ? 1 : 0] ?? [];
   // A title field that holds the whole reference: "Principles of Instruction, by Barak Rosenshine; American Educator Vol. 36".
-  const sheet = nber(said1(lines[0])), file = FILE_NAMED.test(meta.title ?? "") ? undefined : cleanTitle(meta.title);
+  const sheet = nber(said1(lines[0])), file = FILE_NAMED.test(meta.title ?? "") || strayTitle(meta.title, titleFrom(first, body), said(first)) ? undefined : cleanTitle(meta.title);
   const { title: named, author: by } = reference(file) ?? {};
   const court = opinion(file);
   const given = court?.title ?? (sheet ? cased(sheet.title, lines) : named ?? (jstor ? articleTitle(first) : file));
@@ -1944,7 +1948,8 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const mixed = given ? undefined : unmixed(whole, said1(raw[opening])), title = mixed?.title ?? whole;
   // Many a file names only its first author, or none, or spells one it couldn't ("Nicol\uFFFD").
   const field = /\uFFFD/.test(meta.author ?? "") ? undefined : meta.author;
-  const found = sheet?.authors ?? byline(first, title ?? ""), heads = own1 === large ? first : raw[opening] ?? [], names = found.length ? found : authorsUnder(said1(heads), title ?? "", (i) => (heads[i]?.size ?? 0) > body * 1.15);
+  const found = sheet?.authors ?? byline(first, title ?? ""), heads = own1 === large ? first : raw[opening] ?? [], below = authorsUnder(said1(heads), title ?? "", (i) => (heads[i]?.size ?? 0) > body * 1.15),
+    names = found.length && !(below.length > found.length && found.every((n) => below.includes(n))) ? found : below;
   // Set larger than the text, they are its byline and no heading (Frontiers).
   pages[opening] = (pages[opening] ?? "").replace(/^#+ (.+)$/gm, (head, t: string) => (names.length && names.every((n) => t.includes(n)) && bare(t).length < bare(names.join("")).length + 20 ? t : head));
   const markdown = (court ? opinionParts(pages) : pages).map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";

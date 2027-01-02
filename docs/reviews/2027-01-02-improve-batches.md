@@ -381,3 +381,6 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 377. A paper downloaded from Science is titled by its own title, not by the words of its cover sheet.
 378. An article from Communications of the ACM has its title and author in normal capitals, not "a few useful things to Know about machine Learning".
 379. An author's name a PDF spells with a broken letter ("Nicol�") is read from the page instead ("Nicolò").
+380. A PDF whose title field holds a file's name ("rfeet.qrk") or the press's own label ("atc proceedings") is titled by page 1 instead (MapReduce, Bigtable).
+381. A PDF paper's author list that runs onto a second line, a third author set lower down, and a writer set beside their university are all named (Bigtable, deep belief nets, Monads for functional programming).
+382. A PDF is dated by a weekday and day, a range of days or the conference it was given at ("Thursday 4th January, 2018", "16-24 February 2020", "NIPS 2017") instead of an older copyright year or nothing.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { authorsUnder, bookOwner, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unmixed, unplotted } from "../src/ingest/pdf-facts.ts";
+import { authorsUnder, bookOwner, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, strayTitle, tidied, unmixed, unplotted } from "../src/ingest/pdf-facts.ts";
 import { authorList } from "../src/ingest/check.ts";
 
 describe("what a PDF's first page says of it", () => {
@@ -86,5 +86,22 @@ describe("books, talks and papers the live check found", () => {
     expect(unmixed("Retrieval Practice Produces More Learning , et al.Jeffrey D. Karpicke , 772 (2011)", [])).toEqual({ title: "Retrieval Practice Produces More Learning", author: "Jeffrey D. Karpicke et al." });
     expect(unmixed("a few useful things to Know about machine Learning", ["communications of the acm", "by Pedro domingos"])).toEqual({ title: "A few useful things to know about machine learning", author: "Pedro Domingos" });
     expect(unmixed("iPhone repair for Everyone", ["A guide"])).toBeUndefined();
+  });
+  test("names over two lines, a third writer over a place of their own, and one beside where they work", () => {
+    expect(authorsUnder(["Bigtable", "Fay Chang, Jeffrey Dean, Deborah A. Wallach", "Mike Burrows, Tushar Chandra", "Google, Inc."], "Bigtable")).toEqual(["Fay Chang", "Jeffrey Dean", "Deborah A. Wallach", "Mike Burrows", "Tushar Chandra"]);
+    expect(authorsUnder(["Deep belief nets", "Geoffrey E. Hinton and Simon Osindero", "University of Toronto", "Yee-Whye Teh", "National University of Singapore", "Abstract"], "Deep belief nets")).toEqual(["Geoffrey E. Hinton", "Simon Osindero", "Yee-Whye Teh"]);
+    expect(authorsUnder(["Monads for programming", "Philip Wadler, University of Glasgow", "Scotland"], "Monads for programming")).toEqual(["Philip Wadler"]);
+  });
+  test("a title field the page knows nothing of loses to the title the page prints", () => {
+    const page = "MapReduce: Simplified Data Processing on Large Clusters Jeffrey Dean";
+    expect(strayTitle("rfeet.qrk", "MapReduce: Simplified Data Processing", page)).toBe(true);
+    expect(strayTitle("atc proceedings", "MapReduce: Simplified Data Processing", page)).toBe(true);
+    expect(strayTitle("large clusters", "MapReduce: Simplified Data Processing", page)).toBe(false);
+    expect(strayTitle("Counting Boats", "MapReduce: Simplified Data Processing", page)).toBe(false);
+  });
+  test("a day with its weekday, and the year of the conference a paper was given at", () => {
+    expect(printedDate(["Foundations", "Thursday 4th January, 2018", "Copyright 2015. All rights reserved"])).toBe("4 January 2018");
+    expect(printedDate(["A mission", "16-24 February 2020"])).toBe("24 February 2020");
+    expect(printedDate(["Attention", "31st Conference on Neural Information Processing Systems (NIPS 2017), Long Beach, CA, USA."])).toBe("2017");
   });
 });
