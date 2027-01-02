@@ -622,8 +622,10 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     const want = Number(load(key) ?? 0) || 0;
     // The editor lays out over a few frames: set it until the panel is tall enough to hold it. The frames count from
     // when it is drawn: on a busy machine that alone took over a second, and the note opened at its top.
-    let n = 0;
     const since = performance.now();
+    // 60 frames and a second of trying at least, from when the note is drawn: 60 frames alone is half that at 120 Hz.
+    let n = 0, first = 0;
+    const trying = () => (first ||= performance.now(), ++n < 60 || performance.now() - first < 1000);
     let raf = 0;
     let stood = -1;
     const stop = () => {
@@ -640,11 +642,11 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
       const asked = el.querySelector(".chapter-fb[data-asked]");
       if (asked) {
         asked.scrollIntoView({ block: "nearest" });
-        return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
+        return void (raf = requestAnimationFrame(trying() ? put : stop));
       }
       el.scrollTop = want;
       stood = el.scrollTop;
-      if (drawn() ? Math.abs(el.scrollTop - want) > 1 && ++n < 60 : performance.now() - since < 15_000) raf = requestAnimationFrame(put);
+      if (drawn() ? Math.abs(el.scrollTop - want) > 1 && trying() : performance.now() - since < 15_000) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };
     // He scrolls first: his place wins.

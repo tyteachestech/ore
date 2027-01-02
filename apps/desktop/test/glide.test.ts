@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Glob } from "bun";
-import { cssMs, glidePlan } from "../src/glide";
+import { cssMs, easeStep, glidePlan } from "../src/glide";
 
 // D284: a source that leaves closes its gap; one that comes back opens one. Nothing else slides.
 const m = (o: Record<string, number>) => new Map(Object.entries(o));
@@ -45,4 +45,14 @@ test("a motion token's time is only read through motionMs or cssMs", async () =>
   const own: string[] = [];
   for await (const f of new Glob("**/*.{ts,tsx}").scan(src)) if (/parse(?:Float|Int)\((?:css|token|\w+\.getPropertyValue|getComputedStyle\([^)]*\)\.getPropertyValue)\(/.test(await Bun.file(`${src}/${f}`).text())) own.push(f);
   expect(own).toEqual([]);
+});
+
+test("what eases a little each frame keeps its pace at 120 frames a second", () => {
+  const after = (fps: number) => {
+    let left = 1;
+    for (let i = 0; i < fps / 10; i++) left -= left * easeStep(0.16, 1000 / fps);
+    return left;
+  };
+  expect(easeStep(0.16, 1000 / 60)).toBeCloseTo(0.16, 6);
+  expect(after(120)).toBeCloseTo(after(60), 6);
 });

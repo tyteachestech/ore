@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import * as Slider from "@radix-ui/react-slider";
 import { channelName, level, setVolume, toggle, useAmbience } from "./ambience";
 import { CHANNEL_ICON, CHANNELS, clock, type ChannelId } from "./channels";
+import { easeStep } from "./glide";
 import { Hint } from "./Hint";
 import { RadioIcon, SpeakerLow } from "./icons";
 import { still } from "./still";
@@ -32,9 +33,10 @@ function Bars({ on }: { on: boolean }) {
     const shape = bars.map((_, i) => 0.35 + 0.65 * Math.sin((Math.PI * (i + 0.5)) / BARS));
     const draw = (h: (i: number) => number) => bars.forEach((b, i) => b.style.setProperty("--h", String(Math.round(Math.max(0, Math.min(1, h(i))) * ROWS) / ROWS)));
     if (!on || still()) return draw((i) => (on ? shape[i]! * 0.6 : 0));
-    let raf = 0, loud = 0;
+    let raf = 0, loud = 0, last = performance.now();
     const tick = (now: number) => {
-      loud += (level() - loud) * 0.18;
+      loud += (level() - loud) * easeStep(0.18, now - last);
+      last = now;
       const t = now / 1000;
       draw((i) => shape[i]! * (0.18 + loud * (0.62 + 0.38 * Math.sin(t * (2.1 + (i % 5) * 0.55) + i * 1.7))));
       raf = requestAnimationFrame(tick);

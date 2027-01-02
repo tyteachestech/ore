@@ -149,9 +149,10 @@ function asWritten(roots: HTMLElement[], query: string): Range[] {
 export function onceFound(root: () => HTMLElement | null | undefined, query: string, go: () => void): () => void {
   let n = 0;
   let raf = 0;
+  const since = performance.now();
   const look = () => {
     const el = root();
-    if ((el && search([el], query).length) || ++n > 60) go();
+    if ((el && search([el], query).length) || (++n > 60 && performance.now() - since > 1000)) go();
     else raf = requestAnimationFrame(look);
   };
   look();

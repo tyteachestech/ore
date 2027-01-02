@@ -214,6 +214,10 @@ async function native(lib: Library): Promise<Round> {
     }
     if (launch === undefined) throw new Error("Home never became ready");
     await useStepTimeout();
+    // Printed, never a limit: 60 on a 120 Hz screen means macOS took away the setting main.rs lifts (full_frame_rate).
+    await read(`let n = 0; const from = performance.now(); requestAnimationFrame(function f(now) { n++; if (now - from < 1000) requestAnimationFrame(f); else window.__fps = Math.round(n * 1000 / (now - from)); });`);
+    await Bun.sleep(1200);
+    console.log(`Frames a second: ${await read("return window.__fps")}`);
     await read(`window.__ux = null; (async () => { ${walk} })().then(
       result => window.__ux = { result }, e => window.__ux = { error: String(e) }
     );`);

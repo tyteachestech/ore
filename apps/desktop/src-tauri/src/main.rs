@@ -6,6 +6,8 @@
 
 mod cli;
 mod cloud;
+#[cfg(target_os = "macos")]
+mod frame_rate;
 mod sync_assets;
 
 use serde_json::Value;
@@ -777,6 +779,8 @@ fn main() {
         })
         // Images in notes (D38) load from the library through the asset protocol; nothing else on disk does.
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.webview_windows().values().for_each(frame_rate::full);
             // The ground under the page until its first frame: the config's dark one, or the light look's grey.
             if let Some(w) = app.get_webview_window("main") {
                 if matches!(w.theme(), Ok(tauri::Theme::Light)) {

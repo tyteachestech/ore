@@ -5,10 +5,10 @@
 name: phone
 on:
   pull_request:
-    paths: [apps/phone/**, "!apps/phone/**/*.md", "!apps/phone/scripts/install.ts", .github/workflows/phone.yml]
+    paths: [apps/phone/**, apps/desktop/src-tauri/src/frame_rate.rs, "!apps/phone/**/*.md", "!apps/phone/scripts/install.ts", .github/workflows/phone.yml]
   push:
     branches: [master]
-    paths: [apps/phone/**, "!apps/phone/**/*.md", "!apps/phone/scripts/install.ts", .github/workflows/phone.yml]
+    paths: [apps/phone/**, apps/desktop/src-tauri/src/frame_rate.rs, "!apps/phone/**/*.md", "!apps/phone/scripts/install.ts", .github/workflows/phone.yml]
 concurrency:
   group: phone-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -2216,10 +2216,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const find = () => page?.querySelector<HTMLElement>(`.mark-icon[data-key="${CSS.escape(id)}"]`);
     if (!page || !range || find() || still()) return;
     let tries = 0;
+    const since = performance.now();
     requestAnimationFrame(function land() {
       const mark = find(), words = range.getClientRects()[0];
       // The mark is drawn a frame or two after the type changes (the margin measures first).
-      if (!mark) return void (++tries < 6 && requestAnimationFrame(land));
+      if (!mark) return void ((++tries < 6 || performance.now() - since < 100) && requestAnimationFrame(land));
       if (!words) return;
       const at = mark.getBoundingClientRect(), rtl = at.left > words.right;
       const css = getComputedStyle(document.documentElement);

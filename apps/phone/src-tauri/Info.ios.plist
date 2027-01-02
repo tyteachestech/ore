@@ -25,6 +25,9 @@
       </array>
     </dict>
   </array>
+  <!-- Lets the app draw up to 120 frames a second on an iPhone whose screen can (frame_rate.rs). -->
+  <key>CADisableMinimumFrameDurationOnPhone</key>
+  <true/>
   <!-- Ore Sync's silent push wakes the app to pull while it is closed (Push.swift). -->
   <key>UIBackgroundModes</key>
   <array>
