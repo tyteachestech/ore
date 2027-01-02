@@ -1,8 +1,9 @@
 // What a page's site says around an article, and what it says of the article nowhere else: whose site it is, the day in
 // its address, the record it asks to be cited by. Everything here works from the address, the page's own labels and the
 // Markdown, so it runs after the extractor and needs none of its rules.
-import { authorList, byline, cleanAuthor } from "./check.ts";
+import { authorList, byline, cleanAuthor, outsideCode } from "./check.ts";
 import { pageNodes } from "./json-ld.ts";
+import { marginNotes } from "./speakers.ts";
 
 /** Well-known writers whose own sites name them nowhere a reader of the page could find it. */
 const OWNERS: Record<string, string> = {
@@ -71,6 +72,9 @@ const OWNERS: Record<string, string> = {
 };
 /** The same for one part of a site others share. */
 const PARTS: [host: string, path: string, who: string][] = [
+  ["abseil.io", "/resources/swe-book/", "Titus Winters et al."],
+  ["econtalk.org", "/", "Russ Roberts"],
+  ["ncase.me", "/", "Nicky Case"],
   ["git-scm.com", "/book/", "Scott Chacon and Ben Straub"],
   ["web.stanford.edu", "/~jurafsky/slp3", "Dan Jurafsky and James H. Martin"],
   ["explained.ai", "/matrix-calculus", "Terence Parr and Jeremy Howard"],
@@ -197,6 +201,7 @@ export function proposalFacts(md: string, url: string): { author?: string; publi
  *  a name), a speech at the Federal Reserve, Project Gutenberg's header, every author an RFC lists. */
 export function ownFacts(document: Document, url: string): { author?: string; published?: string } {
   const at = URL.parse(url), flat = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  if (at?.hostname.endsWith("deeplearning.ai") && /^Analytics /.test(document.querySelector('meta[name="author"], meta[property="article:author"]')?.getAttribute("content") ?? "")) return { author: "DeepLearning.AI" };
   if (at?.hostname === "gist.github.com") {
     return { author: at.pathname.split("/").filter(Boolean).length > 1 ? at.pathname.split("/")[1] : undefined };
   }
@@ -780,7 +785,11 @@ export function siteWords(md: string, url: string, published?: string, author?: 
   while (blocks.length > 5 && /^#{1,6} [^\n]{1,80}$/.test(blocks.at(-1)!.trim())) blocks.pop();
   // A star or a dagger is raised already.
   blocks = blocks.map((b) => (code(b) ? b : b.replace(/<sup>(?:<(?:em|i)>)?([∗*†‡§¶✝✱]{1,4})(?:<\/(?:em|i)>)?<\/sup>/gu, (_, m: string) => m.replace(/[*∗✱]/g, "∗"))));
-  return blocks.join("\n\n") + "\n";
+  // Lenny's Newsletter opens each free issue on what a subscriber would have had, over a rule.
+  const open = host?.endsWith("lennysnewsletter.com") ? blocks.slice(0, 12).findIndex((b) => b === "---") : -1;
+  if (open > 0 && blocks.slice(0, open).some((b) => b.includes("👋") && b.includes("Lenny"))) blocks.splice(0, open + 1, ...blocks.slice(0, 1).filter((b) => b.startsWith("#")));
+  // "We'll spend $$$s on it" is money, and opened a formula that ran to the page's end.
+  return outsideCode(blocks.join("\n\n"), (t) => t.replace(/(?<![\\$])\${3}(?!\$)/g, "\\$\\$\\$")) + "\n";
 }
 
 /** The box that holds the text, on sites whose pages are mostly menus: the extractor took the menu of every lesson for it. */
@@ -799,6 +808,12 @@ const THERE: [host: string, box: string][] = [
   ["perseus.tufts.edu", "#navbar_wrapper, #left_col, #right_col, .text_container + .citation, #header_side"],
   ["ai-2027.com", '[class*="[grid-area:capability]"], [class*="[grid-area:header]"]'],
   ["longform.asmartbear.com", ".print-end-of-content, .sr-only, .newsletter-signup, .site-promos, p.centered:has(a[href*='skills.asmartbear'])"],
+  ["deeplearning.ai", 'a[href*="/resources/#ebooks"]'],
+  ["every.to", "[data-nosnippet]:has(#paywall-sell-block), .ea-block, .ea-block-footer"],
+  ["commoncog.com", ".grid-cols-2:has(.post-nav)"],
+  ["hubermanlab.com", '.w-dyn-empty, [slot="unavailable"]'],
+  ["changelog.com", ".transcript-item-speaker-image"],
+  ["quantum.country", ".curUser, .newUser"],
   ["fs.blog", ".wp-block-image:has(figcaption a[href*='/tgmm'])"],
 ];
 /** A demo to play with: a slider and what it says beside it ("width:", "Hello", "to", "the", "world") are words of no sentence
@@ -830,6 +845,15 @@ export function siteFurniture(document: Document, url: string): void {
   for (const e of document.querySelectorAll("em, i, strong, b")) if (!e.children.length && /^[\s\u00a0]+$/.test(e.textContent ?? "")) e.replaceWith(" ");
   // Spam a hacked site holds after its article's end, in letters the article never uses (The Gradient's posts sell costumes in Japanese).
   hijacked(document);
+  marginNotes(document);
+  // Commands the page's own formulas are written with draw nothing.
+  for (const s of Array.from(document.querySelectorAll('script[type^="math/tex"]'))) if (/^\s*(?:\\(?:re)?newcommand\*?\{[^{}]+\}(?:\[[^\]]*\])*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}\s*)+$/.test(s.textContent ?? "")) s.remove();
+  // This American Life sets each speaker as a heading over what they say: 271 of them in one episode.
+  if (at?.hostname.endsWith("thisamericanlife.org")) for (const h of Array.from(document.querySelectorAll(".act-inner h4"))) {
+    const who = document.createElement("p");
+    who.textContent = `${h.textContent!.trim()}:`;
+    h.replaceWith(who);
+  }
   // Notes on a program beside its lines, two columns of a table (Go by Example): each note, then its code.
   for (const table of document.querySelectorAll("table")) {
     if (!table.querySelector("td.docs") || !table.querySelector("td.code pre") || table.querySelector("th")) continue;
@@ -1024,6 +1048,8 @@ export function ownTitle(document: Document, url: string, title: string, md: str
   }
   if (!at) return undefined;
   const flat = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  // A chapter of "Software Engineering at Google" is named by its own heading: every page has the book's.
+  if (at.hostname === "abseil.io" && at.pathname.includes("/swe-book/")) return flat(document.querySelector("h1")?.textContent) || undefined;
   // The New Yorker writes a second title for search ("The Coach in the Operating Room"); the story's own is over it.
   const hed = flat(document.querySelector('h1[data-testid="ContentHeaderHed"]')?.textContent);
   if (hed && hed.length < 160) return hed;

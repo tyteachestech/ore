@@ -211,6 +211,8 @@ export function cleanAuthor(a: string | undefined): string | undefined {
   // And the month it was written, held in one field with the name ("Michael Nielsen, January 2019").
   const said = a?.replace(/\s+/g, " ").trim().replace(/, (?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? (?:\d{1,2}, )?\d{4}$/, "");
   if (said && / [·|] Last updated\b/i.test(said)) return cleanAuthor(said.replace(/ [·|] Last updated\b.*$/i, ""));
+  // A byline with its editor and a note's number run on ("Ann LearnerORELINE3ORELINE", "Ann Learner6Edited by Bo Tester").
+  if (said && /ORELINE|\p{Ll}\d{0,2} ?Edited by \p{Lu}/u.test(said)) return cleanAuthor(said.replace(/ORELINE\d+ORELINE/g, "").replace(/(?<=\p{Ll})\d{0,2} ?Edited by \p{Lu}.*$/u, ""));
   // The link's own name counts only where no other is given.
   // An account's number, and the full stop after a book's author ("Marcus Aurelius.").
   if (said && /^\d{5,}$/.test(said)) return undefined;

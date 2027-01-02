@@ -384,3 +384,11 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 380. A PDF whose title field holds a file's name ("rfeet.qrk") or the press's own label ("atc proceedings") is titled by page 1 instead (MapReduce, Bigtable).
 381. A PDF paper's author list that runs onto a second line, a third author set lower down, and a writer set beside their university are all named (Bigtable, deep belief nets, Monads for functional programming).
 382. A PDF is dated by a weekday and day, a range of days or the conference it was given at ("Thursday 4th January, 2018", "16-24 February 2020", "NIPS 2017") instead of an older copyright year or nothing.
+383. A podcast transcript that sets each speaker's name on a line of its own reads as a conversation ("**Andrew Huberman:** …"), with the name said once while they go on (Huberman Lab, The Changelog). This American Life's outline lists its acts, not 271 speaker names.
+384. Notes printed in a page's margin are footnotes you can hover, instead of running on in the middle of the sentence ("Augmenting Long-term Memory", "How can we develop transformative tools for thought?", "Quantum Computing for the Very Curious").
+385. Essays in Y Combinator's library come in, with their headings, links and notes; they were refused as empty.
+386. An Every article that stops at its sign-up wall is refused with what to do next, instead of saved half-read with the sales page under it.
+387. Previous and next post boxes, membership notes and a portrait beside every line of talk no longer come in with articles and transcripts from Commoncog, Huberman Lab, The Changelog, Quantum Country and The Batch.
+388. A free issue of Lenny's Newsletter opens on its article, not on what subscribers had that month.
+389. Chapters of Google's two engineering books are named by chapter and by who wrote them ("Introduction" by Benjamin Treynor Sloss), not by the whole book or a name run into its editor's.
+390. "We'll spend $$$s on it" stays money in the text, where it opened a formula.

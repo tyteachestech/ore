@@ -14,6 +14,7 @@ import { withIngredients } from "./recipe.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
+import { speakers } from "./speakers.ts";
 import { plainText } from "./plain.ts";
 import { drawnMath, joinMatrixTables, mathmlToTex, mathSpan, picturedMath, spacedMath, unknownTex } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
@@ -2771,6 +2772,24 @@ function sentArticle(html: string, url: string, kind: "markdown" | "html" = "mar
   return best.replace(/<\^>/g, "").replace(/^```(?:super_user|command|custom_prefix\(.*?\))$/gm, "```bash").replace(/^(```.*\n)(?:\[(?:label|secondary_label|environment) .*\]\n)+/gm, "$1").replace(/^<\$>(?:\[\w+\])?[ \t]*\n?/gm, "").trim();
 }
 
+/** Simple Markdown as HTML: headings, lists, links, bold and italics, and notes kept as "[1](#footnote1)" and "**1.** … [↩](#…)". */
+function essayHtml(md: string): string {
+  const line = (s: string) => s.replace(/\[(\d+)\]\(#footnote\d*\)/g, '<sup id="fnref:$1"><a href="#fn:$1">$1</a></sup>')
+    .replace(/!\[([^\]\n]*)\]\((https?:[^)\s"]+)\)/g, '<img alt="$1" src="$2">').replace(/\[([^\]\n]+)\]\((https?:[^)\s"]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\*\*(\S(?:[^*\n]*\S)?)\*\*/g, "<strong>$1</strong>").replace(/(?<![*\w])[*_](\S(?:[^*_\n]*\S)?)[*_](?![*\w])/g, "<em>$1</em>");
+  const notes: string[] = [];
+  const body = md.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => {
+    const note = /^\*\*(\d+)\.\*\* ([\s\S]*?)\s*\[↩\uFE0E?\]\(#[^)]*\)$/.exec(p);
+    if (note) return notes.push(`<li id="fn:${note[1]}"><p>${line(note[2]!)}</p></li>`), "";
+    const head = /^(#{1,5}) +(.+)$/.exec(p);
+    if (head) return `<h${head[1]!.length}>${line(head[2]!)}</h${head[1]!.length}>`;
+    const items = p.split("\n"), mark = [/^[-*+] +/, /^\d+[.)] +/].findIndex((m) => items.every((i) => m.test(i)));
+    if (mark >= 0) return `<${mark ? "ol" : "ul"}>${items.map((i) => `<li>${line(i.replace(/^\S+ +/, ""))}</li>`).join("")}</${mark ? "ol" : "ul"}>`;
+    return p.startsWith("&gt;") || p.startsWith(">") ? `<blockquote><p>${line(p.replace(/^(?:&gt;|>) ?/gm, ""))}</p></blockquote>` : `<p>${line(p)}</p>`;
+  }).join("").replace(/<h\d>(?:Foot)?notes<\/h\d>$/i, "").replace(/<h\d>(?:Foot)?notes<\/h\d>(?=<h\d)/i, "");
+  return body + (notes.length ? `<div id="footnotes"><ol>${notes.join("")}</ol></div>` : "");
+}
+
 /** The page as it would be with what its own data holds written in it, where the browser draws it and the page sends none:
  *  an older DigitalOcean tutorial (HTML in the script's data), and Y Combinator's library, whose talks come with a whole
  *  transcript and were refused as empty. */
@@ -2782,12 +2801,14 @@ function drawnPage(html: string, url: string): string | undefined {
   const data = /^(?:www\.)?ycombinator\.com$/.test(URL.parse(url)?.hostname ?? "") ? parseHTML(html).document.querySelector("[data-page]")?.getAttribute("data-page") : undefined;
   if (!data) return undefined;
   try {
-    const a = (JSON.parse(data) as { props?: { article?: { title?: string; content?: string; transcript?: string; authors?: { name?: string }[]; created_at?: string; youtube_id?: string } } }).props?.article;
-    if (!a?.title || !a.transcript || a.transcript.length < 1000) return undefined;
+    const a = (JSON.parse(data) as { props?: { article?: { title?: string; content?: string; transcript?: string; author?: string; authors?: { name?: string }[]; created_at?: string; youtube_id?: string } } }).props?.article;
+    // An essay there is Markdown, and has no transcript.
+    const essay = !a?.transcript && (a?.content?.length ?? 0) > 1500;
+    if (!a?.title || (!essay && (!a.transcript || a.transcript.length < 1000))) return undefined;
     const safe = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
     const paragraphs = (s: string) => s.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${safe(p)}</p>`).join("");
-    const by = (a.authors ?? []).map((n) => n.name).filter(Boolean).join(", ").replace(/"/g, "&quot;");
-    return made(`<head><title>${safe(a.title)}</title><meta name="author" content="${by}"><meta property="article:published_time" content="${/^[\dT:.Z-]+$/.test(a.created_at ?? "") ? a.created_at : ""}"></head>`, `<h1>${safe(a.title)}</h1>${paragraphs(a.content ?? "")}${paragraphs(a.transcript)}`);
+    const by = ((a.authors ?? []).map((n) => n.name).filter(Boolean).join(", ") || a.author || "").replace(/"/g, "&quot;");
+    return made(`<head><title>${safe(a.title)}</title><meta name="author" content="${by}"><meta property="article:published_time" content="${/^[\dT:.Z-]+$/.test(a.created_at ?? "") ? a.created_at : ""}"></head>`, `<h1>${safe(a.title)}</h1>${essay ? essayHtml(safe(a.content!)) : paragraphs(a.content ?? "") + paragraphs(a.transcript!)}`);
   } catch {
     return undefined;
   }
@@ -3162,7 +3183,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const person = !all || /\([^)]*\),/.test(all) || site.some((n) => n && name(n) === name(all)) ? creditLine(markdown, url) ?? graphAuthors(html) ?? keeper(html) : undefined;
       const who = person ?? all ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown);
       const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year ?? dateIn(both?.[1] ?? "") ?? dateIn(/^[*_]*(?:Originally published|Published|Posted)(?: on)?:? ([A-Z][a-z]{2,8} \d{1,2}, (?:19|20)\d\d)\.?[*_]*$/m.exec(markdown)?.[1] ?? "");
-      return { ...(video ? { lessonVideo: video } : {}), title, author: who, published, markdown: rebuilt || sequence ? markdown + "\n" : withIngredients(siteWords(markdown, url, published, who, title), html), ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: who, published, markdown: rebuilt || sequence ? markdown + "\n" : withIngredients(speakers(siteWords(markdown, url, published, who, title)), html), ...(assets.length ? { assets } : {}) };
     }
   } catch (e) {
     if (e instanceof IncompletePage) throw e;
