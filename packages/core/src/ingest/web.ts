@@ -6,7 +6,8 @@ import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress } from "./check.ts";
+import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount } from "./check.ts";
+import { addressDate, ownerAt, ownRecord, siteOwner, siteWords } from "./site-words.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
@@ -2519,13 +2520,23 @@ export function shownDate(document: Document): string | undefined {
     if (iso) return iso;
   }
   const all = Array.from(document.body?.querySelectorAll("*") ?? []);
-  const away = (el: Element) => !!el.closest("nav, script, style, svg, aside, footer, header:not(article header), [class*=comment i]");
+  const away = (el: Element) => !!el.closest("nav, script, style, svg, aside, footer, [class*=comment i]") || (!!el.closest("header:not(article header)") && !el.closest("header")!.contains(h1 ?? null));
   const short = (t: string) => t.split(" ").length <= 12;
   const ownText = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim());
   const isProse = (t: string) => !short(t) && /[.?!]/.test(t);
   // From the title, or with no title from the block that holds the first prose (paulgraham.com's text runs on in
   // one element, its date first), so a site's banner never gives a page its date.
-  const h1 = document.querySelector("article h1, main h1") ?? document.querySelector("h1");
+  // The title set a level down, under the site's own name as the first heading (kentcdodds.com).
+  const flat = (e: Element | null) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const title = flat(document.querySelector("title"));
+  const named = title && !all.some((e) => e.tagName === "H1" && flat(e) && title.startsWith(flat(e))) ? all.find((e) => e.tagName === "H2" && flat(e) && title.startsWith(flat(e))) : undefined;
+  const h1 = named ?? document.querySelector("article h1, main h1") ?? document.querySelector("h1");
+  // A line that is only a date, right over the title (OpenAI's posts).
+  for (const box of [h1?.previousElementSibling, h1?.parentElement?.previousElementSibling])
+    for (const e of box ? [box, ...box.querySelectorAll("*")] : []) {
+      const t = flat(e);
+      if (!away(e) && t.length < 24 && /^(?:\d{1,2} )?\p{Lu}\p{L}+\.? (?:\d{1,2}(?:st|nd|rd|th)?,? )?\d{4}$/u.test(t) && dateIn(t)) return dateIn(t);
+    }
   const first = h1 ? undefined : all.find((el) => !away(el) && ((el.matches("p") && isProse((el.textContent ?? "").replace(/\s+/g, " ").trim())) || ownText(el).some(isProse)));
   const start = h1 ?? (first && (ownText(first).some(isProse) ? first : first.parentElement));
   if (!start) return undefined;
@@ -3042,13 +3053,21 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     }), (n) => heads[n]);
     // A list that starts past 1 (`numberedReferences`) has nothing to say of the numbers before it.
     const markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
+    // A page its own data calls paid, with a paragraph or two and no more: a visitor gets the start of it (Nature's news).
+    if ((/"isAccessibleForFree"\s*:\s*"?false/i.test(html) || /^#+ Access options$/m.test(markdown)) && wordCount(markdown) < 200 && !/"@type"\s*:\s*"?VideoObject/.test(html)) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site), published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      const record = ownRecord(markdown, title);
+      const author = ownerAt(url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site));
+      // The extractor takes one of several authors: the page's own record names them all.
+      const all = record?.author && (!author || (/ et al\.$| and /.test(record.author) && !/,| and | et al\./.test(author))) ? record.author : author;
+      const published = front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year;
+      return { ...(video ? { lessonVideo: video } : {}), title, author: all ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown), published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published), ...(assets.length ? { assets } : {}) };
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof IncompletePage) throw e;
     // fall through to Readability
   }
   // The raw page behind a rebuilt article may hold only an overview or a collapsed paper.

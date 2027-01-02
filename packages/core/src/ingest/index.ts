@@ -673,7 +673,7 @@ async function get(url: string, host: string, again = true): Promise<Response> {
     throw new Error(
       BOT.test(text) || /captcha/i.test(page.slice(0, 100_000))
         ? `${host} showed a bot check instead of the page, so Ore couldn’t read it. Open it in your browser, pass the check, and ${FROM_TAB}, or paste its text here instead.`
-        : res.status === 401 || res.status === 403 || res.status === 406
+        : res.status === 401 || res.status === 402 || res.status === 403 || res.status === 406
           ? `${host} wouldn’t let Ore in (HTTP ${res.status}); it may need a sign-in. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`
           : res.status === 429
             ? `${host} is getting too many requests right now (HTTP 429). Try again in a few minutes, or open it in your browser and ${FROM_TAB}.`
