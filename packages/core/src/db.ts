@@ -1,3 +1,4 @@
+import { asked } from "./asked.ts";
 import { marksOf, visibleWords } from "./marks.ts";
 import { tryWithLock } from "./lock.ts";
 import { bumpGeneration, forgetListing, LISTING, realRoot } from "./index-meta.ts";
@@ -344,7 +345,8 @@ export class LibraryIndex {
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
     // A hyphenated word is one term, which FTS5 reads as its parts side by side: "self-consistency" asked as two
     // words found "self-regulation".
-    const terms = plainDigits(query.normalize("NFC")).match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*[+#]*/gu) ?? [];
+    const { text, phrases, not } = asked(query);
+    const terms = plainDigits(text.normalize("NFC")).match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*[+#]*/gu) ?? [];
     if (!terms.length) return [];
     const literal = terms.filter((t) => /[+#]$/.test(t));
     // A word in a script without spaces is its letters side by side in `chars`; any other letters in it ask as usual.
@@ -353,7 +355,13 @@ export class LibraryIndex {
       const rest = t.replace(UNSPACED, " ").trim();
       return [...runsOf(t).map((r) => `"${spacedOut(r)}"`), ...(rest ? rest.split(/\s+/).map((w) => `"${w}"*`) : [])].join(" ");
     };
-    const match = terms.map((t) => (spacedOut(t) ? ask(t) : /[+#]$/.test(t) ? `"${t.replace(/[+#]+$/, "")}"` : `"${t}"*`)).join(" ");
+    // Words side by side, as FTS5 reads a quoted string. In a script without spaces each word already is.
+    const beside = (p: string) => `"${(plainDigits(p.normalize("NFC")).match(/[\p{L}\p{M}\p{N}_]+/gu) ?? []).join(" ")}"`;
+    const match = [
+      ...terms.map((t) => (spacedOut(t) ? ask(t) : /[+#]$/.test(t) ? `"${t.replace(/[+#]+$/, "")}"` : `"${t}"*`)),
+      ...phrases.filter((p) => !spacedOut(p)).map(beside),
+    ].join(" ");
+    const out = not.map((n) => (spacedOut(n) ? ask(n) : beside(n))).filter((n) => n !== '""').map((n) => `(${n})`).join(" OR ");
     const spelled = literal.map((t) => new RegExp(`(?<![\\p{L}\\p{N}_])${t.replace(/\+/g, "\\+")}(?![+#])`, "iu"));
     // The body is read only to check a spelled-out term, or, of a match kept, to cut a snippet around an unspaced word. A snippet
     // costs about a millisecond on a long source, so only the matches kept get one, and by source only the
@@ -368,9 +376,9 @@ export class LibraryIndex {
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db
       .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, (string | number)[]>(
-        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where body match ? union select rowid from fts where chars match ?))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
+        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where body match ? union select rowid from fts where chars match ?))" : ""}${out ? " and rowid not in (select rowid from fts where fts match ?) and (item is null or item not in (select item from fts where fts match ? and item is not null))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
       )
-      .all(match, ...(only ? [only] : []), ...(own ? [own, own] : []), query.trim().normalize("NFC"), capped ? limit : -1);
+      .all(match, ...(only ? [only] : []), ...(own ? [own, own] : []), ...(out ? [out, out] : []), text.trim().normalize("NFC"), capped ? limit : -1);
     const seen = new Set<string>();
     // Each source's places, by kind and id: a copied folder has every one of them twice.
     const places = new Map<string, Set<string>>();

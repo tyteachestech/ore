@@ -60,6 +60,7 @@ const BY_ID: Record<string, Icon> = {
   show: Eye,
   column: EyeSlash,
   lessons: Stack,
+  "new-lessons": ArrowClockwise,
   reimport: ArrowClockwise,
   "page-text": TextAlignLeft,
   listen: Headphones,

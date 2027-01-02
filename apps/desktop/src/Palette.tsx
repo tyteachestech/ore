@@ -1,3 +1,4 @@
+import { asked } from "../../../packages/core/src/asked";
 import { more } from "./more";
 import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
 import { CaretRight, ChatCircleDots, Check, Folder, GraduationCap, Rss, X } from "./icons";
@@ -720,7 +721,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <Name>Ask your library: “{query}”</Name>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
+      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <Name>Ask your library: “{asked(query).text}”</Name>, run: () => onAsk(asked(query).text) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
     ];
   }
   groups = orderGroups(groups);
@@ -1014,7 +1015,7 @@ const CUT_LINK = new RegExp("^" + LABEL_AND_ADDRESS);
  *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out,
  *  a formula is drawn (one the line's edge cuts goes), and a table's bars are dots. */
 export function snippet(text: string, query: string): ReactNode {
-  const terms = foldWords(query).match(/[\p{L}\p{N}_]+/gu) ?? [];
+  const terms = foldWords(asked(query).text).match(/[\p{L}\p{N}_]+/gu) ?? [];
   const isHit = (s: string) => !s.includes("[") && terms.some((t) => foldWords(s).startsWith(t));
   // What the source's Markdown adds around the words is not why it matched (F380): page markers
   // and other comments (whole, or a page marker cut by the snippet's edge; an arrow in his own words stays), heading and quote marks, code fences, bold and

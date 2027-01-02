@@ -280,3 +280,10 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 276. Home and lists: "min left" on a paper stops where its references begin; notes and a book's folded pages don't count either
 277. Search: a result found only in a formula's own code (\alpha) opens on that formula, not on "Not found"
 278. Review: the note that the day's goal is met stays until you have had time to read it
+279. Courses: Get missing and new lessons, from the course's menu or the list of lessons over the text; lessons you archived stay archived
+280. Reader: a highlight copied with its source, and "Copy link to this passage", give an address that opens the web page scrolled to those words
+281. Reader: right-click a heading for Copy section (its Markdown with the source), Copy link to this section, and Listen from here
+282. Reader: the outline's rows, on the Mac (right-click) and the iPhone (hold), have the same menu
+283. Search: "spaced repetition" in quotes finds the words side by side, in ⌘K, lists and everything he saved
+284. Search: -word leaves out every source that holds it, its highlights too
+285. Shortcuts sheet: lists the keys for the first and last row, exact words and -word, and what Copy link to original covers

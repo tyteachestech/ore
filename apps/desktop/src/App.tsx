@@ -540,7 +540,7 @@ export function App() {
           if ("lessons" in r) {
             // A course (D79): every lesson it could add, in order; adding the link again adds only the lessons still missing.
             last = r.lessons[0] ?? r.first ?? last;
-            const c = courseAdded(r, skills, to);
+            const c = e.kind === "link" && e.update && !r.lessons.length && !r.filled.length && !r.failed.length ? { added: `No new lessons in ${inQuotes(r.course.title)}`, here: true, failure: undefined } : courseAdded(r, skills, to);
             added = c.added;
             if (c.here) here++;
             if (c.failure) {
@@ -1757,12 +1757,14 @@ export function App() {
     if (openId && lessons.some((l) => l.id === openId)) setOpenId(null);
     void sourceList.archiveCourse(c, lessons);
   };
+  /** Lessons the course has gained since, and those that didn't come in the first time (F2563). */
+  const updateCourse = (url: string) => void addSources([{ kind: "link", url, update: true }], []);
   const courseActions = (c: CourseLine): MenuAction[] => [
     { id: "open", label: c.next && c.next.status !== "inbox" ? "Continue" : "Open", hint: "↵", run: () => openSource(lessonFirst(c).id) },
     { id: "lessons", label: c.open ? "Hide lessons" : "Show lessons", hint: c.open ? "←" : "→", run: () => toggleCourse(c.id) },
     { id: "rename", label: "Rename…", hint: label(keys.rename), divider: true, run: () => setRenamingRow(`course:${c.id}`) },
     sourceList.courseMove(c, wholeCourse(c)),
-    ...(c.url ? [{ id: "original", label: "Open course page", hint: label(keys.original), run: () => original({ ...lessonFirst(c), url: c.url }, "open") }] : []),
+    ...(c.url ? [{ id: "original", label: "Open course page", hint: label(keys.original), run: () => original({ ...lessonFirst(c), url: c.url }, "open") }, { id: "new-lessons", label: "Get missing and new lessons", run: () => updateCourse(c.url!) }] : []),
     ...(skills.length
       ? [{
           id: "skills",
@@ -2471,6 +2473,7 @@ export function App() {
             onArchive={(item) => void (item.archived_at ? restoreSource(item) : archiveSource(item))}
             lessons={lessons}
             onOpenLesson={(id) => openSource(id)}
+            onUpdateCourse={updateCourse}
             onSound={setSound}
             onPassages={setPassages}
             onListening={setListening}

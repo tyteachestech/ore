@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { ask, drawn, rectOf, reveal } from "./slabs";
 import { sourceHeadings } from "./source-headings";
+import { WithMenu, type MenuAction } from "./Menu";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
 import { useFocusWhileMounted } from "./util";
@@ -17,7 +18,7 @@ type Heading = { el: HTMLElement; level: number; title: string; ghost?: number }
 
 const HEADS = "h1, h2, h3";
 /** A heading's words as they show: a formula is on the page twice more, as the MathML and TeX for VoiceOver. */
-function titleOf(el: HTMLElement) {
+export function titleOf(el: HTMLElement) {
   if (!el.querySelector(".katex-mathml")) return el.textContent?.trim() ?? "";
   const copy = el.cloneNode(true) as HTMLElement;
   for (const hidden of copy.querySelectorAll(".katex-mathml")) hidden.remove();
@@ -96,7 +97,7 @@ export const stepSection = (by: 1 | -1) => step?.(by) ?? false;
 /** `early`: a long text still being drawn (`ready` not yet): the page so far, its Markdown, and a count that
  *  goes up as more is drawn, so the outline is whole from the start. `was`: how far down he left it, 0 to 1, for the
  *  seconds before any of it is there to measure (month rehearsal: a half-read book said "0% read"). */
-type Place = { was?: number; scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void; early?: { doc: HTMLElement | null; text: string; tick: number } };
+type Place = { was?: number; /** What a right-click (a hold on the iPhone) on a heading's row offers. */ menu?: (title: string, head?: HTMLElement) => MenuAction[]; scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void; early?: { doc: HTMLElement | null; text: string; tick: number } };
 
 /** How far down the source he is and which heading he is in, kept up as he scrolls. */
 function useReadingPlace({ scroll, doc, ready, early, was = 0 }: Place) {
@@ -276,9 +277,11 @@ export function Position(place: Place) {
               (a macOS sidebar's outline). Tab onto it opens it, as hovering does. */}
           <div className="outline-panel" ref={panel} onKeyDown={onKey}>
             {headings.map((h, i) => (
-              <button key={i} className={i === current ? "on" : undefined} tabIndex={i === (stop ?? Math.max(0, current)) ? 0 : -1} onFocus={() => setStop(i)} style={{ paddingLeft: 10 + (h.level - top) * 12 }} onClick={() => jump(h)}>
+              <WithMenu key={i} actions={() => place.menu?.(h.title, h.ghost === undefined ? h.el : undefined) ?? []}>
+              <button className={i === current ? "on" : undefined} tabIndex={i === (stop ?? Math.max(0, current)) ? 0 : -1} onFocus={() => setStop(i)} style={{ paddingLeft: 10 + (h.level - top) * 12 }} onClick={() => jump(h)}>
                 {h.title}
               </button>
+              </WithMenu>
             ))}
           </div>
         </nav>
@@ -312,12 +315,12 @@ export function ReadingSections(place: Place) {
       <button className="read-sections" aria-label={`${percent}% read. ${name ? `In ${name}. ` : ""}Sections`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {ring}Sections
       </button>
-      {open && <SectionsSheet headings={headings} current={current} scroll={scroll} close={() => setOpen(false)} pick={(h) => jumpTo(scroll, h, onJump)} />}
+      {open && <SectionsSheet headings={headings} current={current} scroll={scroll} close={() => setOpen(false)} pick={(h) => jumpTo(scroll, h, onJump)} menu={place.menu} />}
     </>
   );
 }
 
-function SectionsSheet({ headings, current, scroll, close, pick }: { headings: Heading[]; current: number; scroll: Place["scroll"]; close: () => void; pick: (h: Heading) => void }) {
+function SectionsSheet({ headings, current, scroll, close, pick, menu }: { menu?: Place["menu"]; headings: Heading[]; current: number; scroll: Place["scroll"]; close: () => void; pick: (h: Heading) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const top = Math.min(...headings.map((h) => h.level));
   useSwipeDown(box, close, PHONE, true);
@@ -332,9 +335,11 @@ function SectionsSheet({ headings, current, scroll, close, pick }: { headings: H
           <h2>Sections</h2>
           <div className="pick-list">
             {headings.map((h, i) => (
-              <button key={i} className={`pick-row${i === current ? " on" : ""}`} aria-current={i === current ? "location" : undefined} style={{ paddingLeft: 12 + (h.level - top) * 14 }} onClick={() => { close(); pick(h); }}>
+              <WithMenu key={i} actions={() => menu?.(h.title, h.ghost === undefined ? h.el : undefined) ?? []} hold>
+              <button className={`pick-row${i === current ? " on" : ""}`} aria-current={i === current ? "location" : undefined} style={{ paddingLeft: 12 + (h.level - top) * 14 }} onClick={() => { close(); pick(h); }}>
                 <span className="name">{h.title}</span>
               </button>
+              </WithMenu>
             ))}
           </div>
         </div>

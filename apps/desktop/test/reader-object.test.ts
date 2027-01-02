@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { held, zoomTo } from "../src/FigureZoom";
-import { momentUrl, objectMenu, sourceFor } from "../src/reader-object";
+import { momentUrl, objectMenu, passageUrl, sourceFor } from "../src/reader-object";
 
 const o = { open: () => {}, browse: () => {}, copied: () => {} };
 const labels = (at: Parameters<typeof objectMenu>[0], more = {}) => objectMenu(at, { ...o, ...more }).map((a) => a.label);
@@ -33,4 +33,13 @@ test("a figure zooms where the pointer is and never leaves the window", () => {
   expect(v).toEqual({ k: 2, x: -100, y: -50 });
   expect(held({ k: 2, x: -900, y: 900 }, size, win)).toEqual({ k: 2, x: -324, y: 124 });
   expect(zoomTo(v, 0.5, { x: 0, y: 0 }, size, win)).toEqual({ k: 1, x: 0, y: 0 });
+});
+
+test("a passage's link scrolls the page to its words, and a page with none keeps its address", () => {
+  const at = "https://example.com/a";
+  expect(passageUrl(at, "spaced repetition")).toBe(`${at}#:~:text=spaced%20repetition`);
+  expect(passageUrl(`${at}#part`, "self-testing, again")).toBe(`${at}#part:~:text=self%2Dtesting%2C%20again`);
+  expect(passageUrl(at, "one two three four five six seven eight nine ten eleven twelve thirteen")).toBe(`${at}#:~:text=one%20two%20three%20four%20five,nine%20ten%20eleven%20twelve%20thirteen`);
+  expect(passageUrl(at, "First line\nsecond line")).toBe(`${at}#:~:text=First%20line`);
+  for (const [url, words] of [["https://example.com/a.pdf", "some words"], [at, "where $x^2$ grows"], [undefined, "words"]] as const) expect(passageUrl(url, words)).toBe(url!);
 });

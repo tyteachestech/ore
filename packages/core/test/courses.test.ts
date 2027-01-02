@@ -165,6 +165,17 @@ describe("adding a course", () => {
     expect(courseLessons(lib, course.id)).toHaveLength(3);
   });
 
+  test("getting the lessons a course lacks leaves the ones he archived where they are", async () => {
+    const lib = await tempLibrary();
+    serve(new Set(["description"]));
+    const { course } = await addCourse(lib, plan);
+    await setItemArchived(lib, courseLessons(lib, course.id)[0]!.meta.id, true);
+    serve(new Set());
+    const more = await addCourse(lib, plan, { update: true });
+    expect([more.added.map((i) => i.meta.title), more.restored]).toEqual([["description"], []]);
+    expect(courseLessons(lib, course.id).map((l) => l.meta.title)).toEqual(["delegation", "description"]);
+  });
+
   test("a course added again says which lessons it brought back from Archived, so its Undo archives only those (F576)", async () => {
     const lib = await tempLibrary();
     serve(new Set());

@@ -3,7 +3,7 @@ import { land } from "./carry";
 import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { AskIcon, Copy, Eraser, Highlighter, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
+import { ArrowClockwise, AskIcon, Copy, Eraser, Highlighter, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -49,14 +49,14 @@ import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, 
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeMarks, citeQuote, citeSources, copyCited, copyLinks, tableOut, type Cited } from "./cite";
-import { momentUrl, objectAt, objectMenu, type TextObject } from "./reader-object";
+import { momentUrl, objectAt, objectMenu, passageUrl, type TextObject } from "./reader-object";
 import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
 import { clickBelow, copyNote, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
-import { Position, ReadingSections, stepSection } from "./Outline";
+import { Position, ReadingSections, stepSection, titleOf } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
@@ -644,6 +644,8 @@ type Props = {
   /** The course this source is a lesson of, its lessons in order (D79), and opening one of them. */
   lessons?: Item[];
   onOpenLesson: (id: string) => void;
+  /** Gets the lessons a course lacks. On the iPhone a course is added by the Mac. */
+  onUpdateCourse?: (url: string) => void;
   /** Whether the open source has sound of its own (a video or a recording): the menu bar greys out Listen there. */
   onSound?: (sound: boolean) => void;
   onPassages?: (places: { id: string; back: boolean; forward: boolean }) => void;
@@ -1219,7 +1221,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (hidden) stopListening();
   }, [hidden]);
 
-  function startListening() {
+  /** From the first sentence in view, or from `after`, a heading he chose. */
+  function startListening(after?: HTMLElement) {
     const el = docEl.current;
     if (!speechAvailable()) return p.notify("This Mac can’t read aloud here. Check Spoken Content in System Settings › Accessibility, then try again.", "error");
     const list = el ? sentences(el) : [];
@@ -1242,7 +1245,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     following.current = true;
     setListen({ playing: true, rate });
     // From the first sentence in view: scrolling while it was stopped is how he picks the place.
-    speaker.current.play(firstFrom(list, band().top));
+    const from = after ? list.findIndex((r) => after.contains(r.startContainer) || !!(after.compareDocumentPosition(r.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING)) : -1;
+    speaker.current.play(from >= 0 ? from : firstFrom(list, band().top));
   }
   /** Stops and keeps the place: the page is where the voice was, and that is saved as he left it. */
   function stopListening() {
@@ -2902,6 +2906,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       have: at.kind === "link" ? p.linkedSource?.(at.href) : undefined,
       open: (id) => p.onOpenLesson(id),
       add: p.onAddLink,
+      section: (head) => sectionActions(titleOf(head), head),
       moment: (t) => (doc?.url && momentUrl(doc.url, t) !== doc.url ? momentUrl(doc.url, t) : undefined),
       browse: (href) => void openUrl(href).catch((e) => p.notify(`Couldn’t open the link: ${errorText(e)}`, "error")),
       copied: (done, said) => void done.then(() => p.notify(said), (e) => p.notify(`Couldn’t copy it: ${errorText(e)}`, "error")),
@@ -2910,6 +2915,25 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         p.onShowSide("note", true);
       },
     });
+  };
+  /** A web page's address at a passage of it; the source's own where it has no page to scroll (a PDF, a video). */
+  const linkAt = (words: string) => (doc && doc.type === "article" && !doc.video && !doc.transcript ? passageUrl(doc.url, words) : doc?.url);
+  const copyPlain = (text: string, said: string) => void navigator.clipboard.writeText(text).then(() => p.notify(said), (e) => p.notify(`Couldn’t copy it: ${errorText(e)}`, "error"));
+  /** A heading's menu, in the text and in the outline: its section runs to the next heading as high. */
+  const sectionActions = (title: string, head?: HTMLElement): MenuAction[] => {
+    if (!doc) return [];
+    const heads = sourceHeadings(doc.body), same = heads.filter((h) => h.title === title);
+    // Two sections of one name ("Summary"): the one at this heading's count.
+    const before = head && docEl.current ? [...docEl.current.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")].filter((h) => titleOf(h) === title).indexOf(head) : 0;
+    const at = same[Math.max(0, before)] ?? same[0], link = linkAt(title);
+    return [
+      ...(at ? [{ id: "copy", label: "Copy section", run: () => {
+        const text = doc.body.slice(at.start, heads.find((h) => h.start > at.start && h.level <= at.level)?.start).replace(/\[\^[^\]\n]+\](?!:)/g, "").trim();
+        copyPlain(`${text}\n\n— ${citeSources([{ title: doc.title, url: link }]).text}`, "Section copied");
+      } }] : []),
+      ...(link && link !== doc.url ? [{ id: "link", label: "Copy link to this section", run: () => copyPlain(link, "Link copied") }] : []),
+      ...(!video && !PHONE && head?.isConnected ? [{ id: "listen", label: "Listen from here", run: () => startListening(head) }] : []),
+    ];
   };
   const textMenu = (): MenuAction[] => {
     const id = menuHl.current;
@@ -2925,6 +2949,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ...(spokenAt(id) !== null ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
       { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id) },
+      ...(linkAt(range.toString()) !== doc?.url ? [{ id: "link", label: "Copy link to this passage", run: () => copyPlain(linkAt(range.toString())!, "Link copied") }] : []),
       ...quoteAction(id),
       ...(cut ? [{ id: "cut-text", label: heading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), divider: true, run: () => void cutOut(id) }] : []),
       { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
@@ -4217,7 +4242,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A highlight as a quote with its source (Readwise), and his note under it. */
   const copyHighlight = (id: string) => {
     const a = annOf(id);
-    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), { title: doc.title, url: momentUrl(doc.url, spokenAt(id)) }, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
+    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), { title: doc.title, url: spokenAt(id) === null ? linkAt(a.exact) : momentUrl(doc.url, spokenAt(id)) }, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
   };
 
   /** Every highlight, key point and question of his in this source, in reading order under its headings. */
@@ -4753,7 +4778,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {/* A book's cover or a PDF's first page at the top (D77): the picture is the source. A page's
                 og:image or site logo only repeats what the title says, and a video's picture is its player. */}
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
-            {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
+            {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} onUpdate={p.onUpdateCourse} />}
             {renaming ? (
               <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={(byKey) => closeHead(setRenaming, byKey)} />
             ) : (
@@ -5084,7 +5109,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+      {!closedBook && !asTranscript && !PHONE && <Position menu={sectionActions} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -5101,7 +5126,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       )}
       {PHONE && !closedBook && !find.open && (
         <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
-          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+          {!asTranscript && <ReadingSections menu={sectionActions} was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
@@ -5600,7 +5625,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
 
 /** Where a lesson sits in its course (D79), above its title: the course's name opens its lessons to
  *  jump to one, and ‹ › go to the previous and next lesson. */
-function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNullable<Item["course"]>; lessons: Item[]; onOpen: (id: string) => void }) {
+function CourseLine({ id, course, lessons, onOpen, onUpdate }: { onUpdate?: (url: string) => void; id: string; course: NonNullable<Item["course"]>; lessons: Item[]; onOpen: (id: string) => void }) {
   const at = lessons.findIndex((l) => l.id === id);
   if (at < 0) return null;
   const prev = lessons[at - 1];
@@ -5625,6 +5650,15 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
                 {l.status === "done" && <Check size={11} weight="bold" aria-label="Done" />}
               </DropdownMenu.Item>
             ))}
+            {onUpdate && course.url && (
+              <>
+                <DropdownMenu.Separator className="menu-sep" />
+                <DropdownMenu.Item className="menu-item" onSelect={() => onUpdate(course.url!)}>
+                  <span className="part"><ArrowClockwise size={12} aria-hidden="true" /></span>
+                  <span className="menu-label">Get missing and new lessons</span>
+                </DropdownMenu.Item>
+              </>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

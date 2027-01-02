@@ -3,7 +3,7 @@
 import type { MenuAction } from "./Menu";
 import { sameLink } from "./paste";
 
-export type TextObject = { kind: "link"; href: string } | { kind: "figure"; img: HTMLImageElement } | { kind: "math"; tex: string } | { kind: "moment"; t: number };
+export type TextObject = { kind: "link"; href: string } | { kind: "figure"; img: HTMLImageElement } | { kind: "math"; tex: string } | { kind: "moment"; t: number } | { kind: "heading"; el: HTMLElement };
 
 /** The thing under the pointer. A picture that is a link to somewhere else is that link. */
 export function objectAt(target: EventTarget | null, doc: HTMLElement | null): TextObject | null {
@@ -16,7 +16,21 @@ export function objectAt(target: EventTarget | null, doc: HTMLElement | null): T
   const img = el.closest("img");
   if (img?.naturalWidth) return { kind: "figure", img };
   const tex = el.closest(".katex-display, .katex")?.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
-  return tex ? { kind: "math", tex } : null;
+  if (tex) return { kind: "math", tex };
+  const head = el.closest<HTMLElement>("h1, h2, h3, h4, h5, h6");
+  return head ? { kind: "heading", el: head } : null;
+}
+
+/** A web page's address at some of its words: the browser scrolls there and marks them (a text fragment, in Safari and
+ *  Chrome). A long passage is named by its first and last words. Any address with no such page stays as it is. */
+export function passageUrl(url: string | undefined, words: string): string | undefined {
+  if (!url || !/^https?:/i.test(url) || /\.pdf(?:[?#]|$)/i.test(url)) return url;
+  // The browser matches within one line of text, and a formula reads otherwise on the page than here.
+  const line = words.trim().split(/\n+/)[0]!.replace(/\s+/g, " ").trim(), all = line.split(" ");
+  if (line.length < 4 || /[$\\\u2061-\u2064]/.test(line)) return url;
+  const say = (w: string[]) => encodeURIComponent(w.join(" ")).replace(/-/g, "%2D");
+  const text = all.length > 12 ? `${say(all.slice(0, 5))},${say(all.slice(-5))}` : say(all);
+  return `${url}${url.includes("#") ? "" : "#"}:~:text=${text}`;
 }
 
 /** A video's address at a moment, for the sites whose links take one: YouTube and Vimeo. Any other stays as it is. */
@@ -62,6 +76,7 @@ export function objectMenu(at: TextObject, o: {
   moment?: (t: number) => string | undefined;
   browse: (href: string) => void;
   copied: (copy: Promise<void>, said: string) => void;
+  section?: (head: HTMLElement) => MenuAction[];
   /** Left out where the source has no note to take it (a Feed post), and for a picture still on the web. */
   note?: (img: HTMLImageElement) => void;
 }): MenuAction[] {
@@ -70,6 +85,7 @@ export function objectMenu(at: TextObject, o: {
     const url = o.moment?.(at.t);
     return url ? [{ id: "link", label: "Copy link to this moment", run: text(url, "Link copied") }] : [];
   }
+  if (at.kind === "heading") return o.section?.(at.el) ?? [];
   if (at.kind === "math") return [{ id: "copy", label: "Copy as TeX", run: text(at.tex, "Equation copied") }];
   if (at.kind === "figure") {
     const own = !/^https?:\/\/(?!(?:asset\.)?localhost\b)/.test(at.img.currentSrc);

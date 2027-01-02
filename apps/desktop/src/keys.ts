@@ -49,7 +49,7 @@ const DEFAULTS = [
   { id: "questions", label: "Your questions (side panel)", group: "Reader", combo: "KeyQ" },
   { id: "rename", label: "Rename source", group: "Sources", combo: "Alt+Meta+KeyR" },
   { id: "copy", label: "Copy as Markdown, with the source (a highlight, sources)", group: "General", combo: "Meta+KeyC" },
-  { id: "link", label: "Copy link to original", group: "Reader", combo: "Shift+Meta+KeyC", global: true },
+  { id: "link", label: "Copy link to original (a source, a list's, a post)", group: "Reader", combo: "Shift+Meta+KeyC", global: true },
   { id: "path", label: "Copy path (the original file, else doc.md)", group: "General", combo: "Alt+Meta+KeyC", global: true },
   { id: "listen", label: "Listen / stop listening", group: "Reader", combo: "KeyL", scope: "silent" },
   { id: "look-up", label: "Explain a word (Learn this from there)", group: "Reader", combo: "Ctrl+Meta+KeyD" },
@@ -175,7 +175,9 @@ export const BINDINGS: readonly (Binding & { id: KeyId })[] = DEFAULTS;
 
 /** Shown in the shortcuts sheet but not editable. */
 export const FIXED: { label: string; group: string; keys: string }[] = [
+  { label: "Search for exact words · leave out a word", group: "General", keys: "“two words”  -word" },
   { label: "Move through sources", group: "Sources", keys: "↑ ↓" },
+  { label: "First row · last row, in any list", group: "Sources", keys: "⌥↑ ⌥↓  Home End" },
   { label: "Open source", group: "Sources", keys: "↵" },
   { label: "Open a source's actions", group: "Sources", keys: "⌃↵" },
   { label: "Pick a run of sources", group: "Sources", keys: "⇧↑ ⇧↓  ⇧-click" },
