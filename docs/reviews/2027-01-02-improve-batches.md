@@ -358,3 +358,9 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 354. MDN's translated pages start with the article, not the note about who translated it.
 355. Newsletter pleas at the end of pages in Spanish, Portuguese, French, German, Italian and Russian go, as English ones did.
 356. A title its page wrote in codes ("C&#x2B;&#x2B;") reads "C++".
+357. Project Gutenberg books: "By Plato" and "Translated by Benjamin Jowett" are lines of the title page, so the outline starts with the chapters; the note about the cover art is left out.
+358. Project Gutenberg books: the author is "Marcus Aurelius", not "Emperor of Rome Marcus Aurelius".
+359. Project Gutenberg books: an illustration's caption is no longer part of the chapter's name ("I hope Mr. Bingley will like it. CHAPTER II."); it stands under the heading.
+360. Project Gutenberg books: no extra chapter for each picture's larger copy (Dante had 137 of them).
+361. Project Gutenberg books: verse and quotations typed with spaces read as verse and prose, not as 1,200 blocks of code (Montaigne).
+362. A site's "Making sure you're not a bot!" page is refused with a next step instead of saved as the article.

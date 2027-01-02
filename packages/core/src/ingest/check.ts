@@ -154,7 +154,7 @@ export function raised(kind: "sup" | "sub", text: string): string | undefined {
 /** The next step for a page only his browser can open (D96). */
 export const FROM_TAB = "add it from the browser (Browser tab in the add box, or `ore add --tab`)";
 
-export const BOT = /client challenge|just a moment|one moment, please|attention required|verify (?:to continue|you are human)|are you a (?:robot|human)|checking (?:if the site connection is secure|your browser)|security check|access denied|enable javascript and cookies|a required part of this site couldn.t load/i;
+export const BOT = /client challenge|making sure you[’']re not a bot|just a moment|one moment, please|attention required|verify (?:to continue|you are human)|are you a (?:robot|human)|checking (?:if the site connection is secure|your browser)|security check|access denied|enable javascript and cookies|a required part of this site couldn.t load/i;
 const LOGIN = /\b(?:log ?in|sign ?in|sign up|create (?:an|your) account|subscribe to (?:continue|read))\b/i;
 
 /** Why a page can't be kept, as the message to show, or null when it reads as content. */

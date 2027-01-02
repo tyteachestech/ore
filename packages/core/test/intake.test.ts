@@ -6,7 +6,7 @@ import katex from "katex";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { notebookToDoc } from "../src/ingest/notebook.ts";
-import { cleanAuthor, cleanDate, cleanTitle, elsewhere, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
+import { BOT, cleanAuthor, cleanDate, cleanTitle, elsewhere, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
 import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, transcriptOf, undoPageText, undoReimport, VIDEO_SITE } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
@@ -5559,7 +5559,7 @@ describe("import coverage: EPUB", () => {
     // "Recall this chapter" stands where a chapter ends: its files end in the middle of talk II.
     const chapters = body.split(/<!-- chapter \d+ -->/).slice(1);
     expect(chapters.map((c) => c.match(/^#+ .+$/gm))).toEqual([
-      ["# TALKS TO GARDENERS", "### BY ADA M. LEARNER", "#### COPYRIGHT, 1899"],
+      ["# TALKS TO GARDENERS", "#### COPYRIGHT, 1899"],
       ["## PREFACE."],
       ["## TALKS IN SPRING", "## I. BEDS"],
       ["## II. WATER"],
@@ -5595,6 +5595,45 @@ FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:     
     expect(body).toMatch(/16A\S* Edge a path of your own\./);
     expect(body).toContain("I. Paths  \n\u20031\\. Cut them.  \n\u2003\u2003In March.  \nII. Beds");
     expect(body).toMatch(/[-*]\s+a\. a spade\n[-*]\s+b\. a rake/);
+  });
+
+  test("EPUB: what Project Gutenberg's making of a book leaves behind stays out of its text", () => {
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const name = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    const opf = Object.keys(files).find((f) => f.endsWith(".opf"))!;
+    // Pride and Prejudice's captions in its chapter headings, Dante's page for each picture's larger copy, Montaigne's typed verse.
+    const dir = name.includes("/") ? name.slice(0, name.lastIndexOf("/") + 1) : "";
+    files[`${dir}wrap-0.xhtml`] = strToU8(`<html xmlns="http://www.w3.org/1999/xhtml"><body><p><img class="x-ebookmaker-wrapper" src="full.jpg" alt=""/></p><a href="a.xhtml" title="back">back</a></body></html>`);
+    const from = name.slice(opf.lastIndexOf("/") + 1);
+    files[opf] = strToU8(strFromU8(files[opf]!)
+      .replace("</manifest>", `<item id="wrap0" href="${from.replace(/[^/]+$/, "")}wrap-0.xhtml" media-type="application/xhtml+xml"/></manifest>`)
+      .replace("</spine>", `<itemref idref="wrap0"/></spine>`)
+      .replace(/(<dc:creator[^>]*>)[^<]*/, "$1Emperor of Rome Ada M. Learner"));
+    files[name] = strToU8(strFromU8(files[name]!).replace("Wider beds are trodden on.", `$&</p>
+      <h3><span class="caption">“I hope she will like the bed.”</span><br/>A LATER TALK.</h3>
+      <h3>Translated by Lee Marsh</h3>
+      <pre>     The spade goes down,
+       the worm comes up,
+     and both are brown.</pre>
+      <pre>     A gardener who waits for a dry day in the spring will wait
+     until the seed he bought has sprouted in its paper by the
+     door.</pre>
+      <pre>     Beet      2      May
+     Kale      3      June</pre>
+      <ul><li>New original cover art included with this eBook is granted to the public domain.</li></ul><p>`));
+    const { body, author } = epubToDoc(zipSync(files));
+    expect(author).toBe("Ada M. Learner");
+    expect(body).toMatch(/^### A LATER TALK\.$/m);
+    expect(body).toMatch(/^“I hope she will like the bed\.”$/m);
+    expect(body).toMatch(/^Translated by Lee Marsh$/m);
+    expect(body).toContain("The spade goes down,  \n\u2003the worm comes up,  \nand both are brown.");
+    expect(body).toContain("A gardener who waits for a dry day in the spring will wait until the seed he bought has sprouted in its paper by the door.");
+    expect(body).toMatch(/```\n *Beet {6}2 {6}May/);
+    expect(body).not.toMatch(/cover art|\bback\b|full\.jpg/);
+  });
+
+  test("a bot check's own page (\"Making sure you're not a bot!\") is refused, not saved as the article", () => {
+    expect(BOT.test("Making sure you're not a bot!")).toBe(true);
   });
 
   test("EPUB: lettered notes that share a box are each a note of their own, a note's later paragraph with it", () => {
