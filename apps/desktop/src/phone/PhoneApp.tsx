@@ -1235,6 +1235,7 @@ function LibraryApp() {
     actions: skillActions(lists),
     open: (s) => setSkill(s.id),
     review: (s) => startReview({ pick: [s.id] }),
+    reviewAll: (pick) => startReview({ pick }),
     exercises: (s) => setExercisesOf({ skill: s.id }),
     edit: (s) => setEditingSkill(s.id),
     copyNote: (s) => void copyNote({ skill: s.id }, notify),

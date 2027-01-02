@@ -557,7 +557,7 @@ export function useTutorChat(notify: Notify) {
       if (metaNow.current?.id === id) setMeta({ id, title: t });
     };
     try {
-      await put(name);
+      await whileOut(put(name));
       notify("Chat renamed", "quiet", () => put(was), () => put(name));
       return true;
     } catch (e) {

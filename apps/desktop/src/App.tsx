@@ -2410,6 +2410,12 @@ export function App() {
         // A drag is a step too, quietly (Finder): ⌘Z puts the skill or collection back where it was.
         onArrange={(layout, step) => arrange(step ?? "Moved in the sidebar", layout, step ? "info" : "quiet")}
         onDeleteCollection={deleteCollection}
+        onReview={(ids) => startReview(ids)}
+        places={{
+          home: [{ id: "review", label: "Start review", run: () => startReview(null) }],
+          feed: [{ id: "follow", label: "Follow a blog or newsletter…", run: () => (goFeed(), setFollowing(true)) }],
+          all: [{ id: "add", label: "Add a source…", hint: label(keys.add), run: () => setAdding(true) }],
+        }}
       />
 
       <main className="main">

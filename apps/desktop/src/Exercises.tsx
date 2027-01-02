@@ -6,7 +6,7 @@ import { inTextField, is, label, useKeymap } from "./keys";
 import { askFirst, WithMenu, type MenuAction } from "./Menu";
 import { useMore } from "./more";
 import { ore, opt, PHONE, type CardFull } from "./ore";
-import { MagnifyingGlass, X } from "./icons";
+import { CaretRight, MagnifyingGlass, X } from "./icons";
 import { citeExercise, citeExercises, copyCited } from "./cite";
 import { EditCard, editDrafts, sameText } from "./Review";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
@@ -37,6 +37,8 @@ export function Exercises({ of, sourceOf, notify: toast, onOpenSource, onClose }
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [again, setAgain] = useState(0);
+  const [gone, setGone] = useState<Card[]>([]);
+  const [showGone, setShowGone] = useState(false);
   const [find, setFind] = useState("");
   const keys = useKeymap();
   /** Why a change failed: on the iPhone the sheet stands over the toast that says it. */
@@ -55,7 +57,7 @@ export function Exercises({ of, sourceOf, notify: toast, onOpenSource, onClose }
     // A read that takes a moment says so: an empty sheet looked broken (real-use round 16).
     const wait = setTimeout(() => live && setSlow(true), 400);
     ore<Card[]>("cards", key).then(
-      (all) => live && (setError(""), setCards(all.filter((c) => c.state !== "retired"))),
+      (all) => live && (setError(""), setCards(all.filter((c) => c.state !== "retired")), setGone(all.filter((c) => c.state === "retired"))),
       (e) => live && setError(errorText(e)),
     ).finally(() => (clearTimeout(wait), live && setSlow(false)));
     return () => void ((live = false), clearTimeout(wait));
@@ -88,10 +90,17 @@ export function Exercises({ of, sourceOf, notify: toast, onOpenSource, onClose }
     return change(notify, {
       message: "Exercise retired",
       key: c.id,
-      show: (on) => setCards((cs) => cs && (on ? cs.filter((x) => x.id !== c.id) : cs.some((x) => x.id === c.id) ? cs : [...cs.slice(0, at), c, ...cs.slice(at)])),
+      show: (on) => (setGone((cs) => (on ? [c, ...cs.filter((x) => x.id !== c.id)] : cs.filter((x) => x.id !== c.id))), setCards((cs) => cs && (on ? cs.filter((x) => x.id !== c.id) : cs.some((x) => x.id === c.id) ? cs : [...cs.slice(0, at), c, ...cs.slice(at)]))),
       write: (on) => (on ? ore("card", "retire", c.id) : ore("card", "restore", c.id, opt("state", c.state))),
     });
   };
+  /** A retired exercise, back in review on the schedule it had: one he answered before comes back as live, by its reviews. */
+  const bringBack = (c: Card) => change(notify, {
+    message: "Exercise brought back",
+    key: c.id,
+    show: (on) => (setGone((cs) => (on ? cs.filter((x) => x.id !== c.id) : cs.some((x) => x.id === c.id) ? cs : [c, ...cs])), setCards((cs) => cs && (on ? [...cs.filter((x) => x.id !== c.id), { ...c, state: "draft" }] : cs.filter((x) => x.id !== c.id)))),
+    write: (on) => (on ? ore("card", "restore", c.id, opt("state", "draft")) : ore("card", "retire", c.id)),
+  });
   // An edit he has not saved (typed, or its save failed) is Review's own kept draft: the editor opens on it again,
   // here or in Review, even after Ore reopens (F1076; real-use round 16), until it saves or he throws it away.
   /** The saved text the editor opened over: a draft is kept as typed over that, so saved text that changes
@@ -112,6 +121,7 @@ export function Exercises({ of, sourceOf, notify: toast, onOpenSource, onClose }
   }, [editing, draft, typed, busy]);
   const cancel = () => (editing && editDrafts.delete(editing), setEditing(null));
   const shown = cards && matching(cards, find, "skill" in of ? sourceOf : undefined);
+  const lost = matching(gone, find, "skill" in of ? sourceOf : undefined);
   const copy = (cs: Card[]) => {
     const out = cs.map((c) => (c.kind === "prompt" ? c : { question: c.question, answer: c.answer }));
     void copyCited(out.length === 1 ? citeExercise(out[0]!) : citeExercises(out)).then(() => notify("Copied as Markdown"), (e) => notify(errorText(e), "error"));
@@ -174,7 +184,7 @@ export function Exercises({ of, sourceOf, notify: toast, onOpenSource, onClose }
             </Hint>
           </header>
           {failed && <p className="exercises-none err" role="alert">{failed}</p>}
-          {cards && cards.length > CROWDED && (
+          {cards && cards.length + gone.length > CROWDED && (
             <label className="exercises-find">
               <MagnifyingGlass size={13} aria-hidden="true" />
               <input ref={field} type="search" value={find} placeholder="Find an exercise" aria-label="Find an exercise" spellCheck={false} autoCorrect="off" autoCapitalize="off" onChange={(e) => setFind(e.target.value)} />
@@ -210,6 +220,24 @@ export function Exercises({ of, sourceOf, notify: toast, onOpenSource, onClose }
                 </li>
               ))}
             </ul>
+          )}
+          {/* Retire is not delete: what he retired outside an Undo's reach is here to bring back. */}
+          {cards && lost.length > 0 && (
+            <section className="exercises-gone" aria-label="Retired exercises">
+              <button className="exercises-more" aria-expanded={showGone || !!find.trim()} onClick={() => setShowGone((v) => !v)}>
+                {lost.length} retired <CaretRight size={10} weight="bold" aria-hidden="true" />
+              </button>
+              {(showGone || !!find.trim()) && (
+                <ul className="exercises-list">
+                  {lost.map((c) => (
+                    <li key={c.id} className="exercise-gone">
+                      <span className="exercise-q"><ExerciseText text={c.question} inline /></span>
+                      <button className="settings-btn" aria-label={`Bring back “${c.question}”`} onClick={() => void bringBack(c)}>Bring back</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
         </div>
       </Trap>

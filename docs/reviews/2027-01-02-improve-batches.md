@@ -222,3 +222,9 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 218. Edit exercises: copy one exercise, or the whole list, as Markdown.
 219. Edit exercises: an exercise in a skill's list can open its source at the passage.
 220. Edit exercises on the iPhone: a change that failed is now read aloud by VoiceOver.
+221. Sidebar: a collection's menu has Review this collection, one session over every skill in it. On the iPhone too.
+222. Sidebar: Sort skills A to Z in a collection's menu, with Undo. On the iPhone too. It hides when they already are.
+223. Sidebar: option-click a collection to fold or open all of them at once, as in Finder.
+224. Sidebar: the rename key (⌥⌘R) works there: on a collection it edits the name in place, on a skill it opens Edit skill with the name ready.
+225. Sidebar: right-click Home to start a review, the Feed to follow a blog, and All sources to add one.
+226. Edit exercises: retired exercises are listed at the bottom with Bring back. Once Undo was gone there was no way to get one back.

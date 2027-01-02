@@ -3860,7 +3860,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .ask-files .tutor-chip { padding-right: 8px; }
 .ask-picture { padding: 0; border: 0; background: none; border-radius: 8px; cursor: zoom-in; }
 /* Files held over the tutor: the message box they would go into takes the focus ring. */
-.tutor.dropping .ask-input { border-color: var(--accent); }
+.tutor.dropping .ask-input { border-color: var(--accent); /* edge: drop */ }
 .tutor-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; }
 .tutor-chip { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 6px; background: var(--bg-active); color: var(--muted); font-size: 12px; }
 .tutor-chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4454,6 +4454,15 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .exercise-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .exercise-q { color: var(--text); }
 .exercise-a { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.exercises-more { display: inline-flex; align-items: center; gap: 4px; height: 28px; margin-top: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+.exercises-more:hover { background: var(--bg-hover); color: var(--text); }
+.exercises-more:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.exercises-more svg { transition: rotate var(--t-1) ease-out; }
+.exercises-more[aria-expanded="true"] svg { rotate: 90deg; }
+.exercise-gone { display: flex; align-items: center; gap: 12px; padding: 6px 8px; }
+.exercise-gone .exercise-q { flex: 1; min-width: 0; color: var(--muted); }
+.phone .exercises-more { height: 44px; font-size: 15px; }
+.phone .exercise-gone { min-height: 44px; padding: 8px 12px; font-size: 16px; }
 .exercises-none { margin: 0; padding: 8px; color: var(--muted); }
 div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .exercises-head { display: flex; align-items: center; padding: 0 0 4px 8px; }
