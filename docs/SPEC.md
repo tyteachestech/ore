@@ -266,7 +266,7 @@ ore backlinks <item> | --skill <s>    lines in other notes that link here (D39) 
 ore search <query> [--limit N]        FTS over docs, annotations, the source note (kind notes, ref = item id), skill notes (kind skill-notes, ref = skill id), cards, topics
 ore reindex                           rebuild .index from files
 ore optimize                          FSRS optimizer when enough reviews
-ore full-point <annotation>           AI widens a highlight made by ear to the whole point, back and forward (D-new-full-point), and stamps it `widened`; one he moved since stays as it is
+ore full-point <annotation>           AI widens a highlight made by ear to the whole point, back and forward (D507), and stamps it `widened`; one he moved since stays as it is
 ore recap <item> --to N               AI recaps the last pages he read before body offset N, for coming back after a break (D408); writes nothing
 ore snapshot                          commit the library's history now (D5), even within ten minutes of the last snapshot. Waits while a restore is unfinished.
 ore sync [on | code | join <recovery code> | off | status | local --confirm | history [blob] | watch]   Ore Sync (`docs/design/ore-sync.md`). Alone, runs one transfer → {changed, conflicts, refused?, pending?}. On a Mac using Ore's iCloud folder, local --confirm copies it, verifies the copy and switches ~/Ore while preserving the original. on enables sync and prints the recovery code. code shows the active key. join takes another device's code. off pauses sync on this Mac and keeps the key and files. status → {on, signedIn, folder?: "icloud" | "local"}. history lists earlier note versions or reads one by blob. watch reports changes on stderr until the parent quits or sync stops.
