@@ -2397,7 +2397,7 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   // `<image src>` is an `<img>` to every browser (a post of 37 drawings came in with none).
   // An attribute's name is read in any case by a browser, and only in small letters by the parser: a page from the nineties
   // (`<IMG SRC=…>`, `<A HREF=…>`) came in with no picture and no link.
-  html = flattenRuby(whole(html)).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
+  html = spanEnds(flattenRuby(whole(html))).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
   if (SOFT_HYPHEN.test(html)) {
     const { document } = parseHTML(html);
     removeSoftHyphens(document as unknown as Document);
@@ -2406,6 +2406,23 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
   const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
   return { ...d, title: back(d.title)!, author: back(d.author) ?? ownerAt(url), markdown: frameLinks(back(d.markdown)!) };
+}
+/** `<span><div></span>…</div>`: a browser passes over an end tag whose element holds an open box, and the parser closed the box
+ *  with it, so the box's own end tag closed the article and the text after it fell outside (Grammarly: 2,500 words without a
+ *  heading, a link or a picture, from the page's plain copy for search engines). */
+function spanEnds(html: string): string {
+  const open: string[] = [];
+  return html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|<(\/?)(span|div|section|article|aside|main|header|footer|ul|ol|table|blockquote)(?=[\s>/])(?:"[^"]*"|'[^']*'|[^"'>])*>/gi, (all, _raw, end: string | undefined, name: string | undefined) => {
+    if (!name) return all;
+    const tag = name.toLowerCase();
+    if (!end) { if (!all.endsWith("/>") || tag !== "span") open.push(tag); return all; }
+    const at = open.lastIndexOf(tag);
+    if (tag === "span") {
+      if (at < 0 || at < open.length - 1) return at < 0 ? all : "";
+      open.pop();
+    } else if (at >= 0) open.length = at;
+    return all;
+  });
 }
 /** A page may leave out its `<html>`, `<head>` and `<body>` tags (HTML allows it: Eloquent JavaScript, Automate the
  *  Boring Stuff). linkedom doesn't put them back as a browser does, so no reader found the text: the page was refused, or
@@ -3077,9 +3094,13 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     let title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
     title = ownTitle(document as unknown as Document, url, title, full.replace(/^(?:\*\*)?table of contents:?(?:\*\*)?\n+/i, "")) ?? title;
-    const over = nameOverTitle(full, title);
+    // A title the site prints in quotation marks, all of it.
+    title = title.replace(/^(?:"([^"]{4,})"|“([^“”]{4,})”)$/, "$1$2");
+    // A manual's page that says both its days over its title ("Last update: … Created: July 30, 2014").
+    const both = /^Last update: [^\n]{6,30}?\s+Created: ([A-Z][a-z]+ \d{1,2}, \d{4})[^\n]*\n+/.exec(full);
+    const over = nameOverTitle(both ? full.slice(both[0].length) : full, title);
     // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.
-    const text = titleOnce((over?.rest ?? full).replace(/^(?:#+ )?(?:table of )?contents:?\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
+    const text = titleOnce((over?.rest ?? (both ? full.slice(both[0].length) : full)).replace(/^(?:#+ )?(?:table of )?contents:?\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
@@ -3109,7 +3130,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const name = (t?: string) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), site = [named.site, html.match(/<meta[^>]+property="og:site_name"[^>]*content="([^"]+)"/)?.[1]];
       const person = !all || /\([^)]*\),/.test(all) || site.some((n) => n && name(n) === name(all)) ? creditLine(markdown, url) ?? graphAuthors(html) ?? keeper(html) : undefined;
       const who = person ?? all ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown);
-      const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year ?? dateIn(/^[*_]*(?:Originally published|Published|Posted)(?: on)?:? ([A-Z][a-z]{2,8} \d{1,2}, (?:19|20)\d\d)\.?[*_]*$/m.exec(markdown)?.[1] ?? "");
+      const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year ?? dateIn(both?.[1] ?? "") ?? dateIn(/^[*_]*(?:Originally published|Published|Posted)(?: on)?:? ([A-Z][a-z]{2,8} \d{1,2}, (?:19|20)\d\d)\.?[*_]*$/m.exec(markdown)?.[1] ?? "");
       return { ...(video ? { lessonVideo: video } : {}), title, author: who, published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published, who), ...(assets.length ? { assets } : {}) };
     }
   } catch (e) {

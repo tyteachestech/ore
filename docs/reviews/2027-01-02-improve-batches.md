@@ -109,3 +109,31 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 105. Import: a date given only at the end of a post (Melting Asphalt)
 106. Import: a date given as a month and a year sorts as one
 107. Import: twelve more one-person sites and essays name their writer (Better Explained, Raptitude, Situational Awareness, AI 2027)
+108. Import: an article whose page closes a tag too early comes in with its headings, links and pictures, no longer as one 2,500-word paragraph (Grammarly)
+109. Import: notes beside code, in two columns, are words and runnable code in turn (Go by Example)
+110. Import: an email address hidden from programs comes in as the address
+111. Import: names in large and small letters are whole words again ("M artin L uther K ing", American Rhetoric)
+112. Import: a speech is titled by its name and credited to who gave it (American Rhetoric)
+113. Import: a page set in as one long quotation is plain text (MIT's classics, Marxists.org, Fordham's sourcebooks)
+114. Import: a classic is titled by its own name, with its author (MIT's classics)
+115. Import: an archive's, a library guide's or a blog's name stays out of the title (Avalon, Library of Congress, Blogger)
+116. Import: a post whose tab shows only the blog's name gets its own title (Clean Coder)
+117. Import: a title set in quotation marks loses them
+118. Import: the trail above a text and the Previous, Contents, Next rows around it left out
+119. Import: the subjects a post is filed under left out above it (FEE)
+120. Import: a list of a page's parts, each a paragraph of its own, left out (SQLite)
+121. Import: a guide's list of chapters left out above every chapter (Moz)
+122. Import: "Create an account" and "Try for free" links left out at the start and the end (AWS)
+123. Import: "Skip to content" and buttons that lead nowhere left out (wikiHow)
+124. Import: amounts in a recipe stand apart from their units ("1½cups", Bon Appétit)
+125. Import: code loses the empty lines it opens with
+126. Import: footnotes set above an article stand under it, once (Blogger)
+127. Import: a manual's two dates go to the source, and its title is not said twice (cp-algorithms)
+128. Import: the next lesson's card after "Last updated on" left out (GraphQL)
+129. Import: writers' accounts and degrees are no part of their names (Hacking with Swift, Healthline, wikiHow)
+130. Import: words broken by hand at a line's end are whole ("open- minded", Farnam Street)
+131. Import: a shop's pictures come in where the page left their width blank (IDEO U)
+132. Import: an embedded pen is "Demo on CodePen", and a podcast's player "Listen to the episode"
+133. Import: Purdue OWL's printing notice left out of every page
+134. Import: Figma's, IBM's and the Interaction Design Foundation's promotions left out
+135. Import: licence, comment and sign-in lines under the end left out (UNC, Weaviate, Ars Technica)

@@ -397,7 +397,7 @@ export const frameLinks = (md: string, keep = (link: string) => link): string =>
       const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
       const page = URL.parse(src);
       if (!page || !/^https?:$/.test(page.protocol)) return "";
-      return keep(`[${attr(tag, "title").replace(/[[\]\n]/g, " ").trim() || `Interactive on ${page.hostname.replace(/^www\./, "")}`}](${src})`);
+      return keep(`[${attr(tag, "title").replace(/[[\]\n]/g, " ").trim().replace(/^CodePen Embed \S+$/, "Demo on CodePen") || (page.hostname.endsWith("libsyn.com") ? "Listen to the episode" : "") || `Interactive on ${page.hostname.replace(/^www\./, "")}`}](${src})`);
     }));
 
 /** The pictures a Markdown file writes as HTML (a README centring its diagrams: `<p align="center"><img src="…">`) as

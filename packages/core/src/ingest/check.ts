@@ -215,7 +215,9 @@ export function cleanAuthor(a: string | undefined): string | undefined {
   // "Posted by Jakob Uszkoreit, Software Engineer, Natural Language Understanding": the name, not the post.
   const posted = /^(?:Posted|Published|Reviewed) by (\p{Lu}[\p{L}.’'-]*(?: \p{Lu}[\p{L}.’'-]*){1,3})(?:,|$)/u.exec(s);
   if (posted) return posted[1];
-  const parts = s.replace(/,? \((?:PhD|Ph\.D\.|MD|M\.D\.|EdD)\)|, (?:PhD|Ph\.D\.|MD|M\.D\.|EdD)(?=,|$)/g, "").split(/\s*,\s*/);
+  const parts = s.replace(/,? \((?:PhD|Ph\.D\.|MD|M\.D\.|EdD)\)|, (?:PhD|Ph\.D\.|MD|M\.D\.|EdD|BSc|MSc|MPH|RDN?|RN|LCSW|PharmD|PsyD|CSCS|CPT|M\.Ed\.|Ed\.D\.|M\.S\.|M\.A\.)(?=,|$)|, Staff$/g, "")
+    // An account beside the name ("Paul Hudson @twostraws"), and Blogger's link to the writer's page.
+    .replace(/(?<=\p{L}{2}) @\w{2,30}$/u, "").replace(/, View my complete profile$/, "").split(/\s*,\s*/);
   // The same names twice, from two tags of one page; a title won, not a name.
   const once = [...new Set(parts)];
   if (once.length < parts.length || parts.join(", ") !== s) return once.join(", ");
@@ -263,7 +265,8 @@ export function removeSoftHyphens(doc: Document) {
   const text = doc.createTreeWalker(doc, 4 /* SHOW_TEXT */);
   for (let n = text.nextNode(); n; n = text.nextNode()) {
     if (n.nodeValue?.includes("\u00ad") && !n.parentElement?.closest("pre,code,kbd,samp,script,style,textarea,math,svg"))
-      n.nodeValue = n.nodeValue.replaceAll("\u00ad", "");
+      // A word broken by hand at the end of a line ("open-\u00ad minded") is one word again.
+      n.nodeValue = n.nodeValue.replace(/(?<=\p{L})-\u00ad\s+(?=\p{Ll})/gu, "-").replaceAll("\u00ad", "");
   }
   for (const label of doc.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"],meta[name="dc.title" i],img[alt]')) {
     const key = label.matches("img") ? "alt" : "content";

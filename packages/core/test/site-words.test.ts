@@ -299,3 +299,61 @@ describe("manuals, magazines and essays, found on a third hundred live pages", (
     expect(cleanDate("October 2024")).toBe("2024-10");
   });
 });
+
+describe("recipes, classics, manuals and courses, found on a fourth hundred live pages", () => {
+  const ps = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${P} ${n}`).join("\n\n");
+  const out = (md: string, url = "https://quarry.example/a", author?: string) => siteWords(md, url, undefined, author);
+  const doc = (body: string, url = "https://quarry.example/ropes", title = "Ropes") => htmlToDoc(page(title, { body }), url);
+  test("an end tag that closes nothing open leaves the rest of the article inside it", async () => {
+    const { markdown } = await doc(`<div class="post"><div>${prose}<p><span><div class="box"><div></span><i>The dog pulls.</i><span></div></div></span></p><h2>After the box</h2>${prose}</div></div>`);
+    expect(markdown).toContain("## After the box");
+    expect(markdown.match(/Part 6/g)).toHaveLength(2);
+  });
+  test("notes beside a program, in two columns, are notes and code in turn", async () => {
+    const row = (docs: string, code: string) => `<tr><td class="docs">${docs && `<p>${docs}</p>`}</td><td class="code"><pre>${code}</pre></td></tr>`;
+    const { markdown } = await doc(`${prose}<table>${row("A <em>rope</em> is a thread.", "package main")}${row("", "func pull() {}")}${row("Now pull it.", "pull()")}</table>`);
+    expect(markdown).toContain("A *rope* is a thread.\n\n```\npackage main\n\nfunc pull() {}\n```\n\nNow pull it.\n\n```\npull()\n```");
+  });
+  test("an address hidden from programs is the address, and a name in large and small letters is one word", async () => {
+    const hide = (m: string) => "42" + [...m].map((c) => (c.charCodeAt(0) ^ 0x42).toString(16).padStart(2, "0")).join("");
+    const { markdown } = await doc(`<p><b><font size="6">A</font><font size="5"><font color="red">da</font> </font><font size="6">R</font><font size="5">eyes</font></b></p>${prose}<p>Write to <a href="/cdn-cgi/l/email-protection#${hide("ada@quarry.example")}">[email&#160;protected]</a>.</p>`);
+    expect(markdown).toContain("[ada@quarry.example](mailto:ada@quarry.example)");
+    expect(markdown).toContain("**Ada Reyes**");
+  });
+  test("a page that is one long quotation is its text, and a quotation in a page stays one", () => {
+    const quoted = `> ${[...Array(60)].map((_, n) => `${P} ${n}`).join("  \n>   \n> ")}`;
+    expect(out(`Ropes\n\n${quoted}`)).not.toContain(">");
+    expect(out(`${ps}\n\n> ${P}`)).toContain("> ");
+  });
+  test("the trail, turning of pages, subjects, doors and dead buttons around a text go, and its pictures stay", () => {
+    const nav = "| [Prev](https://a.example/1) | [Table of Contents](https://a.example/) | [Next](https://a.example/3) |\n| --- | --- | --- |";
+    for (const first of [nav, "Skip to Main Content", "[Home](https://a.example/): [Ropes](https://a.example/r): [Knots](https://a.example/r/k): Chapter 1", "[Economics](https://a.example/category/economics/)", "[Create an account](https://a.example/signup?x=1)", "[Download PDF](#)", "[1\\. Start](https://a.example/1)\n\n[2\\. Pull](https://a.example/2) [3\\. Knot](https://a.example/3) [4\\. Rest](https://a.example/4)", "[One](#one)\n\n[Two](#two)\n\n[Three](#three)\n\n[Four](#four)"])
+      expect(out(`${first}\n\n${ps}`)).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n${nav}`)).toBe(`${ps}\n`);
+    const picture = "![A rope](assets/rope.png)", facts = "| Rope | [Hemp](https://a.example/hemp) |\n| --- | --- |";
+    expect(out(`${picture}\n\n${facts}\n\n${ps}`)).toBe(`${picture}\n\n${facts}\n\n${ps}\n`);
+  });
+  test("a recipe's amounts stand apart from their units, and a program loses its first empty lines", () => {
+    expect(out(`**Total Time**40 minutes\n\n1½cups flour\n\n750g rope\n\n\`\`\`\n\n$ pull\n\`\`\`\n\n${ps}`)).toStartWith("**Total Time** 40 minutes\n\n1½ cups flour\n\n750g rope\n\n\`\`\`\n$ pull\n\`\`\`");
+  });
+  test("notes set above the text stand under it, once", () => {
+    const note = "Beginning with the verb to pull.";
+    expect(out(`[^1]: ${note}\n\nA rope[^1] holds.\n\n${ps}\n\n**Notes**\n\n\\[1\\] ${note}`)).toBe(`A rope[^1] holds.\n\n${ps}\n\n[^1]: ${note}\n`);
+  });
+  test("titles: a blog's name before the post's, an archive's, a library's guide, one in quotation marks, one only the address knows", async () => {
+    const title = async (t: string, url: string, body = prose) => (await htmlToDoc(page("x", { body }).replace("<title>x<", `<title>${t}<`).replace("<h1>x</h1>", ""), url)).title;
+    expect(await title("Reyes on Ropes: Pull in the Kingdom", "https://reyes.example/2006/03/pull.html", `<a href="/">Reyes on Ropes</a>${prose}`)).toBe("Pull in the Kingdom");
+    expect(await title("The Quarry Project : Ropes No. 10", "https://quarry.example/ropes10.asp")).toBe("Ropes No. 10");
+    expect(await title("Research Guides: Rope Papers: Nos. 1-10", "https://guides.quarry.example/rope-papers/1-10")).toBe("Nos. 1-10");
+    expect(await title("“The Use of Ropes”", "https://quarry.example/use.html")).toBe("The Use of Ropes");
+    expect(await title("Clean Ropes Blog", "https://quarry.example/2012/08/13/the-clean-knot.html", `<h1>The Clean Knot</h1>${prose}`)).toBe("The Clean Knot");
+  });
+  test("names without their accounts and degrees", () => {
+    expect(["Ada Reyes @reyes", "Ada Reyes, BSc", "Ada Reyes, M.Ed.", "Ada Reyes, View my complete profile"].map(cleanAuthor)).toEqual(Array(4).fill("Ada Reyes"));
+  });
+  test("a word broken by hand is one word, and a shop's picture has a width that opens", async () => {
+    const { markdown } = await doc(`<p>Be open-\u00ad minded about ropes.</p>${prose}<p><img src="https://quarry.example/rope_{width}x.png" alt="Rope"></p>${prose}`);
+    expect(markdown).toContain("open-minded");
+    expect(markdown).toContain("rope_1080x.png");
+  });
+});
