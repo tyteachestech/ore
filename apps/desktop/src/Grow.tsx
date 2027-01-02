@@ -21,8 +21,12 @@ export const Grow = forwardRef(function Grow(p: TextareaHTMLAttributes<HTMLTextA
     const el = own.current;
     if (!el) return;
     const fit = () => {
+      // Measured at its least height: what stands round it keeps its own, or a long answer's page would jump to a new scroll place.
+      const box = el.style.height ? el.parentElement : null, was = box?.style.minHeight ?? "";
+      if (box) box.style.minHeight = `${box.offsetHeight}px`;
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; // border-box: add the borders
+      if (box) box.style.minHeight = was;
     };
     fit();
     // A narrower pane rewraps the text, so refit when the width changes.

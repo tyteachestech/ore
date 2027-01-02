@@ -894,7 +894,8 @@ img.doc-thumb { cursor: zoom-in; }
 .preq-actions kbd { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; font: 12px var(--mono); color: inherit; background: var(--key); }
 .phone .preq-head, .phone .front-head { margin-left: -4px; }
 .phone .preq-q { margin-left: -6px; width: calc(100% + 12px); }
-.phone .preq .preq-input { width: calc(100% - 28px); margin-left: 28px; }
+.phone .preq-answer { margin-left: 28px; }
+.phone .preq-actions button { min-height: 44px; padding: 0 10px; font-size: 15px; }
 .field {
   width: 100%; height: 32px; padding: 0 10px;
   background: var(--field); border: 1px solid transparent; border-radius: 8px;
@@ -2121,6 +2122,10 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .quiz-sub { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 .quiz-before { color: var(--text-read); }
 .quiz-answer { margin-top: 16px; width: 100%; min-height: 140px; max-height: 50vh; padding: 10px 12px; font-size: 15px; line-height: 1.5; border-radius: 10px; }
+.quiz-try { display: grid; gap: 8px; }
+.quiz-try .quiz-label { margin-bottom: 0; }
+.quiz-try .plan-line > span { font-size: 14px; color: var(--text); }
+.phone .quiz-try .plan-line .field { min-height: 44px; padding: 10px 12px; font-size: 17px; }
 .quiz-answer.tall { min-height: 240px; }
 .quiz-answer.short { min-height: 84px; margin-top: 6px; }
 .quiz-leave { margin-top: 10px; width: 100%; height: 36px; padding: 0 12px; font-size: 14px; border-radius: 10px; text-overflow: ellipsis; }
@@ -2659,6 +2664,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .end-plan-ask[data-color] .stone { color: var(--try); }
 .end-plan .field { width: 100%; height: auto; min-height: 38px; padding: 7px 10px; line-height: 1.45; }
 .end-plan .settings-btn { justify-self: start; }
+.end-plan-when { margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .end-plan + .review-foot { margin-top: 28px; }
 .end-plan dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; animation: card-in var(--t-3) var(--ease-out); }
 .end-plan dt { color: var(--muted); font-size: 13px; line-height: 22px; }
@@ -3363,7 +3369,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .quiz-close { min-width: 44px; min-height: 44px; }
 /* Thumb reach (F137): what he taps on every exercise sits at the foot of the screen, over the home indicator, as
    Apple puts an app's main actions: how sure he is on an exercise he answers in his head, and the ratings once the
-   answer is out. A typed answer keeps its buttons under the field, which the keyboard already lifts to the thumb. */
+   answer is out. With the keyboard up they come to rest on it, under what he wrote. */
 .phone .review { --foot: max(32px, calc(env(safe-area-inset-bottom, 0px) + 16px)); }
 .phone .review-body { padding-bottom: var(--foot); }
 .phone .review-card { min-height: 100%; }
@@ -3382,8 +3388,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .review-end .review-foot { flex-direction: column; align-self: stretch; gap: 12px; margin-top: auto; padding-top: 32px; }
 .phone .review-end .review-foot .pill-btn.quiz-go { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 .phone .review-end .review-foot .quiz-ghost { height: 44px; font-size: 15px; }
+/* The Explain answer on the iPhone: the page under the question, with no box. It grows with his words. */
+.review-page { flex: 1 0 auto; display: flex; flex-direction: column; margin-top: 16px; padding-bottom: 18px; cursor: text; }
+.phone .review-page .quiz-answer { min-height: 90px; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 20px; }
 .phone .review-memory { padding-top: 12px; } /* its line's 44 pt tap ends below Open in source's */
-.phone .review-card:not(:has(textarea)) > #review-sure, .phone .review-card > .review-after { margin-top: auto; }
+.phone .review-card > #review-sure, .phone .review-card > .review-after { margin-top: auto; }
 /* The ratings bar on the iPhone (F887): it ends at the clear space over the home indicator, which the page then
    no longer keeps for itself, and a toast stands above it as on the Mac. */
 .phone .review-bar { padding: 10px 24px var(--foot); }
@@ -3734,6 +3743,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .checkin > .try-did-actions { display: grid; gap: 10px; }
 .phone .checkin > .try-did-actions > button { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); }
 .phone .checkin > .try-did-actions > .quiz-ghost { margin: 0; }
+/* After “I used it” one button goes on, as wide as the screen; making it part of how he works is the quiet one under it. */
+.phone .try-did-actions[data-one] { display: grid; gap: 8px; }
+.phone .try-did-actions[data-one] > button { width: 100%; min-height: 52px; margin: 0; justify-content: center; border-radius: 999px; font: 600 17px var(--font); }
+.phone .try-did-actions[data-one] > .quiz-ghost { font-size: 15px; }
 .phone .checkin-wait { font-size: calc(17px * var(--type, 1)); }
 .phone .checkin-wait .settings-btn { min-height: 44px; height: auto; padding: 0 16px; font-size: inherit; }
 .phone .phone-settings .phone-time { height: 44px; padding: 0 10px; color: var(--text); }
@@ -4420,8 +4433,12 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .exercises-head { display: flex; align-items: center; padding: 0 0 4px 8px; }
 .exercises-head h2 { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
 .exercise-from { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phone .overlay:has(> .panel.exercises) { padding: 8vh 8px 16px; }
-.phone .exercise-row { min-height: 44px; }
+.phone .overlay:has(.exercises) { padding-bottom: var(--keyboard, 0px); }
+.phone .panel.exercises { max-height: calc(92dvh - var(--keyboard, 0px)); padding: 20px 8px max(16px, env(safe-area-inset-bottom, 0px)); }
+.phone .exercises-head h2 { font-size: 17px; font-weight: 700; color: var(--text); }
+.phone .exercise-row { min-height: 44px; padding: 10px 12px; font-size: 16px; line-height: 1.4; }
+.phone .exercise-a { font-size: 15px; }
+.phone .exercise-from { font-size: 13px; }
 
 /* Settings' search (T3 Code's): a field atop the section list; what it finds takes the list's place. */
 .settings-search { width: auto; margin: 0 0 8px; height: 30px; }

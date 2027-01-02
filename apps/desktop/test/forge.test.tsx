@@ -538,7 +538,7 @@ async function guided() {
       skill: { id, name: "Learning" } as Skill, notes: { text: "Note" } as never,
       parts: ["Retrieval", "Counterexamples"].map(heading => ({ heading, depth: 2, lines: ["A line"] })),
       tries, blocked: false, notify: history.notify, host: { current: host }, toPart() {}, tenButton: () => null,
-      onOpenSource() {}, onPassage() {},
+      onOpenSource() {}, onPassage() {}, onRehearse() {},
     });
     return <TooltipProvider>{recall.view}</TooltipProvider>;
   }

@@ -5,7 +5,7 @@ import { ExerciseText } from "../ExerciseText";
 import { Grow } from "../Grow";
 import { HeadSearch } from "../HeadSearch";
 import { Hint } from "../Hint";
-import { ArrowRight, Check, Plus } from "../icons";
+import { ArrowRight, Check, Plus, TryIcon } from "../icons";
 import { is, keepKeysIn, label, useKeymap } from "../keys";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ranked } from "../match";
@@ -39,6 +39,8 @@ type Common = {
   onSource: (id: string, at?: string) => void;
   onPart: (i: number, words?: string) => void;
   onReview: (item: string) => void;
+  /** Opens the add form in Tries on his answer. None on an archived skill. */
+  onTry?: (question: string, plan: string) => void;
   onAdded: () => void;
   notify: Notify;
 };
@@ -120,7 +122,7 @@ export function questionActions(q: Question, { edits, onSource }: Pick<Common, "
   ];
 }
 
-function One({ q, enter, onEntered, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; enter: boolean; onEntered?: () => void; /** It stays open as it moves to Answered. */ onStay: () => void }) {
+function One({ q, enter, onTry, onEntered, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; enter: boolean; onEntered?: () => void; /** It stays open as it moves to Answered. */ onStay: () => void }) {
   const keys = useKeymap();
   const done = q.status === "done";
   // Answered or opened again, the field or button he pressed goes: the keys stay with the question.
@@ -248,6 +250,7 @@ function One({ q, enter, onEntered, onStay, skill, qs, edits, parts, cites, note
             {card && card.state !== "retired" ? (
               <button onClick={() => onReview(q.item)}><Check size={14} aria-hidden="true" /><span>Exercise: <ExerciseText text={card.question} inline /></span><ArrowRight size={13} aria-hidden="true" /></button>
             ) : card === null && q.card && <p><Check size={14} aria-hidden="true" />An exercise is being written from it</p>}
+            {onTry && <Hint text="Plan when you’ll use it"><button className="desk-try" onClick={() => onTry(q.id, last.text.replace(/\s+/g, " ").trim())}><TryIcon size={14} aria-hidden="true" /><span>Try it</span><ArrowRight size={13} aria-hidden="true" /></button></Hint>}
           </div>
         </section>
       )}

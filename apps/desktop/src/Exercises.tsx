@@ -8,6 +8,7 @@ import { useMore } from "./more";
 import { ore, opt, PHONE, type CardFull } from "./ore";
 import { X } from "./icons";
 import { EditCard, editDrafts, sameText } from "./Review";
+import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 import { onBackdrop, Trap } from "./Trap";
 import { errorText, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 
@@ -108,14 +109,17 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
     if (editing) cancel();
     else onClose();
   };
-  return (
-    <div className="overlay" onMouseDown={onBackdrop(() => !typed && !busy && onClose())}>
+  // A sheet on the iPhone. Words he has not saved hold it open, from a pull as from a tap outside (F1176).
+  useSwipeDown(panel, onClose, PHONE && !typed && !busy);
+  const close = () => letDown(panel.current, onClose);
+  return sheetLayer(
+    <div className="overlay" onMouseDown={onBackdrop(() => !typed && !busy && close())}>
       <Trap>
-        <div ref={panelRef} tabIndex={-1} className="panel exercises" role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
+        <div ref={panelRef} tabIndex={-1} className={`panel exercises${PHONE ? " sheet" : ""}`} role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
           <header className="exercises-head">
             <h2>Exercises</h2>
             <Hint text={<>Close <kbd>Esc</kbd></>}>
-              <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && onClose()}>
+              <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && close()}>
                 <X size={14} weight="bold" aria-hidden="true" />
               </button>
             </Hint>

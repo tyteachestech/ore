@@ -13,7 +13,7 @@ const source = { id: "source", title: "Story spine", status: "reading", type: "a
 const loaded: SkillHomeProps = {
   skill: { id: "learning", name: "Learning" } as Skill, first: null, toread: [source], past: 0, questions: [], tries: [] as Try[], parts: [], written: false, since: 0, recalls: [],
   failed: { sources: false, tries: false, questions: false, note: false }, blocked: false,
-  onReview: nothing, onRead: nothing, onReading: nothing, onPast: nothing, onAdd: nothing, onTry: nothing, onTries: nothing, onQuestion: nothing, onQuestions: nothing, onAsk: nothing, onNote: nothing, onPart: nothing, onWrite: nothing,
+  onReview: nothing, onRead: nothing, onReading: nothing, onPast: nothing, onAdd: nothing, onTry: nothing, onTries: nothing, onPlan: async () => true, onQuestion: nothing, onQuestions: nothing, onAsk: nothing, onNote: nothing, onPart: nothing, onWrite: nothing,
   menus: { source: () => [], try: () => [], question: () => [] },
 };
 

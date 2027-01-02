@@ -49,7 +49,7 @@ async function mount(e: never, roll = 0, quick = false, onDone: () => void = () 
   const random = Math.random;
   Math.random = () => roll;
   try {
-    await act(async () => root.render(<TooltipProvider><EndScreen end={e} skills={skills} quick={quick} onDone={onDone} onAgain={() => {}} onDig={() => {}} /></TooltipProvider>));
+    await act(async () => root.render(<TooltipProvider><EndScreen end={e} notify={() => {}} skills={skills} quick={quick} onDone={onDone} onAgain={() => {}} onDig={() => {}} /></TooltipProvider>));
   } finally {
     Math.random = random;
   }
