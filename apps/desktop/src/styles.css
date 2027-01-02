@@ -3853,6 +3853,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .ask-files { align-self: flex-end; max-width: 80%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-bottom: -6px; }
 .ask-files img { display: block; max-width: 160px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border); /* edge: picture */ object-fit: cover; }
 .ask-files .tutor-chip { padding-right: 8px; }
+.ask-picture { padding: 0; border: 0; background: none; border-radius: 8px; cursor: zoom-in; }
+/* Files held over the tutor: the message box they would go into takes the focus ring. */
+.tutor.dropping .ask-input { border-color: var(--accent); }
 .tutor-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; }
 .tutor-chip { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 6px; background: var(--bg-active); color: var(--muted); font-size: 12px; }
 .tutor-chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4083,6 +4086,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-chat-del { flex: none; width: 22px; height: 22px; visibility: hidden; color: var(--faint); }
 .tutor-chats [cmdk-item]:hover .tutor-chat-del, .tutor-chats [cmdk-item][data-selected="true"] .tutor-chat-del { visibility: visible; }
 .tutor-chat-del:hover { color: var(--text); }
+.tutor-chats .menu-label .under { display: block; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.tutor-chat-name { padding: 2px 6px; }
+.tutor-chat-name .field { width: 100%; }
 .tutor-chats-none { padding: 10px 12px; color: var(--faint); font-size: 12px; }
 /* A piece of his answer: reads as text, one click edits it in place. */
 .qa-piece { all: unset; vertical-align: top; cursor: text; border-radius: 4px; } /* top: a long one's dot stood at its last line */

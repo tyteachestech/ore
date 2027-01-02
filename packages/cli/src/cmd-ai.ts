@@ -1,5 +1,5 @@
 import {
-  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, recapAt, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
+  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, recapAt, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, renameChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
 } from "@ore/core";
 import { retryResult, startCatchUp } from "./background.ts";
 import type { Command } from "./types.ts";
@@ -161,8 +161,8 @@ export const aiCommands: Record<string, Command> = {
   },
 
   chat: {
-    usage: "[<id> [--set [--merge] [--keep-time] | --delete]] | <exercise-id> --exercise | --attach <file> | --attach - --name <name>   Saved chats (D61, D172), chats/<id>.json: list Tutor's chats (last changed first), print one, replace one with the chat JSON on stdin ({id, title, carry, turns}; --merge keeps turns and replies saved since that copy was read, as the app saves so two windows lose nothing; --keep-time keeps its `updated`, as Undo of a delete does), or delete one (prints it, so it can be set back). --exercise reads the chat for an exercise. --attach copies a file for a message into chats/files/ (an image, a PDF or a text file, 20 MB at most; --attach -: its bytes in base64 on stdin, as pasted) and prints {name, path, kind} (D189)",
-    options: { set: { type: "boolean" }, merge: { type: "boolean" }, "keep-time": { type: "boolean" }, delete: { type: "boolean" }, exercise: { type: "boolean" }, attach: { type: "string" }, name: { type: "string" } },
+    usage: "[--find <words>] | <id> [--set [--merge] [--keep-time] | --title <name> | --delete] | <exercise-id> --exercise | --attach <file> | --attach - --name <name>   Saved chats (D61, D172), chats/<id>.json: list Tutor's chats (last changed first), print one, replace one with the chat JSON on stdin ({id, title, carry, turns}; --merge keeps turns and replies saved since that copy was read, as the app saves so two windows lose nothing; --keep-time keeps its `updated`, as Undo of a delete does), --find lists those whose name or messages hold every word; --title names one; or delete one (prints it, so it can be set back). --exercise reads the chat for an exercise. --attach copies a file for a message into chats/files/ (an image, a PDF or a text file, 20 MB at most; --attach -: its bytes in base64 on stdin, as pasted) and prints {name, path, kind} (D189)",
+    options: { set: { type: "boolean" }, merge: { type: "boolean" }, "keep-time": { type: "boolean" }, delete: { type: "boolean" }, find: { type: "string" }, title: { type: "string" }, exercise: { type: "boolean" }, attach: { type: "string" }, name: { type: "string" } },
     async run([id], f) {
       const lib = openLibrary();
       if (str(f.attach)) {
@@ -177,6 +177,10 @@ export const aiCommands: Record<string, Command> = {
         const c = await saveChat(lib, json, { touch: !f["keep-time"], merge: !!f.merge });
         return { data: c, text: `Saved chat ${c.id}` };
       }
+      if (str(f.title) !== undefined) {
+        const c = await renameChat(lib, need(id, "<id>"), str(f.title)!);
+        return { data: c, text: `Named chat ${c.id} “${c.title}”` };
+      }
       if (f.delete) {
         const c = await deleteChat(lib, need(id, "<id>"));
         return { data: c, text: `Deleted chat ${c.id}` };
@@ -189,7 +193,7 @@ export const aiCommands: Record<string, Command> = {
         const c = readChat(lib, id);
         return { data: { ...c, root: lib.root }, text: [c.title, ...c.turns.map((t) => `\n> ${t.message}\n${typeof t.reply === "string" ? t.reply : ""}`)].join("\n") };
       }
-      const rows = listChats(lib);
+      const rows = listChats(lib, str(f.find));
       return { data: rows, text: rows.map((r) => `${r.id}  ${r.updated.slice(0, 16).replace("T", " ")}  ${r.title}`).join("\n") || "No chats yet." };
     },
   },

@@ -642,6 +642,12 @@ export function App() {
       const el = document.elementFromPoint(x, y)?.closest<HTMLElement>(".note-editor");
       return el ? { el, x, y } : null;
     };
+    /** The tutor under the pointer: files dropped there go with his message. */
+    const tutorAt = (p: { x: number; y: number }) => {
+      const { x, y } = dropPoint(p, MAC, devicePixelRatio);
+      return paths.length ? (document.elementFromPoint(x, y)?.closest<HTMLElement>(".tutor") ?? null) : null;
+    };
+    const overTutor = (to: HTMLElement | null) => document.querySelectorAll<HTMLElement>(".tutor").forEach((el) => tell(el, "ore-tutor-drag", el === to));
     const tell = (el: HTMLElement, type: string, detail: unknown) => el.dispatchEvent(new CustomEvent(type, { detail }));
     /** Moves the note's drop line to `to`, taking it off a note the pointer left. */
     const over = (to: ReturnType<typeof noteAt>) => {
@@ -658,9 +664,12 @@ export function App() {
       if (p.type === "enter" || p.type === "over") {
         const n = noteAt(p.position);
         over(n);
-        setDropping(kinds.length && !n ? { kinds, skill: target(p.position) } : null);
+        const t = tutorAt(p.position);
+        overTutor(t);
+        setDropping(kinds.length && !n && !t ? { kinds, skill: target(p.position) } : null);
       } else if (p.type === "leave") {
         over(null);
+        overTutor(null);
         setDropping(null);
       }
       else if (p.type === "drop") {
@@ -668,7 +677,9 @@ export function App() {
         paths = p.paths;
         const n = noteAt(p.position);
         over(null);
-        if (n) tell(n.el, "ore-image-drop", { paths: p.paths, x: n.x, y: n.y });
+        const t = tutorAt(p.position);
+        if (t) tell(t, "ore-tutor-drop", p.paths);
+        else if (n) tell(n.el, "ore-image-drop", { paths: p.paths, x: n.x, y: n.y });
         else if (p.paths.length) {
           const to = target(p.position);
           void dropRef.current.addSources(files(p.paths), to ? [to] : []);

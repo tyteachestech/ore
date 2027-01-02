@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "../src/library.ts";
-import { attachToChat, chatFilePath, deleteChat, listChats, readChat, readExerciseChat, saveChat } from "../src/chats.ts";
+import { attachToChat, chatFilePath, deleteChat, listChats, readChat, renameChat, readExerciseChat, saveChat } from "../src/chats.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // D172: the tutor's chats are saved in the library, one file each.
@@ -211,4 +211,17 @@ describe("chat attachments", () => {
     expect(existsSync(join(lib.root, "chats", "files"))).toBe(false);
     expect(() => chatFilePath(lib, "skills.yaml")).toThrow('no attached file "skills.yaml"');
   });
+});
+
+test("a chat is found by words in it, with their line, and a new name keeps its place", async () => {
+  const { lib } = tempLibrary();
+  const turn = (id: string, message: string, reply: string) => ({ id, message, reply });
+  await saveChat(lib, JSON.stringify({ id: "a-1", title: "Spacing", turns: [turn("a-1", "Why does spacing work?", "Forgetting a little makes each **retrieval** stronger [1].")] }));
+  await saveChat(lib, JSON.stringify({ id: "b-1", title: "Attention", turns: [turn("b-1", "What is attention?", "A weighting.")] }));
+  expect(listChats(lib, "retrieval stronger").map((r) => [r.id, r.found])).toEqual([["a-1", "Forgetting a little makes each retrieval stronger."]]);
+  expect(listChats(lib, "attention").map((r) => [r.id, r.found])).toEqual([["b-1", undefined]]);
+  expect(listChats(lib, "retrieval attention")).toEqual([]);
+  await renameChat(lib, "a-1", "  Why spacing\nworks ");
+  expect(listChats(lib).map((r) => r.title)).toEqual(["Attention", "Why spacing works"]);
+  expect(renameChat(lib, "a-1", " ")).rejects.toThrow();
 });

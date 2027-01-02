@@ -197,3 +197,12 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 193. Videos: right-click a time in a transcript to copy a link to that moment.
 194. Videos: a highlight copied with its source links to the moment it was said.
 195. Add and Search: a page already here is recognised through a share's tracking tags and YouTube's short links.
+196. Tutor: files dropped on it go with the message.
+197. Tutor: rename a chat (right-click it in the list), with Undo.
+198. Tutor: Find a chat looks in what was said, not only the chat's name, and shows the line.
+199. Tutor: copy a whole chat as Markdown, with the sources each reply cites.
+200. Tutor: right-click a reply to copy it, put all of it in the source note, or try another.
+201. Tutor: right-click any of your messages to copy it.
+202. Tutor: select words in a reply and press Ask to ask about them.
+203. Tutor: a click on a picture you attached opens it large.
+204. Tutor: ⌥⌘N starts a new chat from the tutor.

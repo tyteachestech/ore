@@ -32,6 +32,7 @@ const DEFAULTS = [
   { id: "next-post", label: "Next post", group: "Feed", combo: "KeyJ", scope: "silent" },
   { id: "prev-post", label: "Previous post", group: "Feed", combo: "KeyK", scope: "silent" },
   { id: "tutor", label: "Tutor chat", group: "General", combo: "Meta+KeyJ", global: true },
+  { id: "tutor-new", label: "New tutor chat (from the tutor)", group: "General", combo: "Alt+Meta+KeyN", global: true },
   { id: "ambience", label: "Ambience", group: "General", combo: "Alt+Meta+KeyA", global: true },
   { id: "tutor-stop", label: "Stop a reply being written", group: "General", combo: "Meta+Period", global: true },
   { id: "review", label: "Start review", group: "General", combo: "Meta+KeyR", global: true },

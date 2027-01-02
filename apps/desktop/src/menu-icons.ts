@@ -18,6 +18,8 @@ const BY_ID: Record<string, Icon> = {
   "edit-card": PencilSimple,
   "retire-card": Archive,
   edit: PencilSimple,
+  "to-note": NotePencil,
+  again: ArrowClockwise,
   // Review's ⋯, and a try's.
   later: Clock,
   retire: Archive,
