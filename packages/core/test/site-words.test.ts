@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { addressDate, ownRecord, siteWords } from "../src/ingest/site-words.ts";
+import { cleanAuthor } from "../src/ingest/check.ts";
+import { addressDate, creditLine, dataAuthors, datedByline, ownRecord, proposalFacts, siteWords } from "../src/ingest/site-words.ts";
 import { htmlToDoc } from "../src/ingest/web.ts";
 
 const P = "I have kept a list of what I tried for a year, and I read it again when I start something new. I’ve changed my mind about most of it, and I think that is the point.";
@@ -95,4 +96,91 @@ test("a paid article's first lines are refused with the next step, not saved as 
   await expect(htmlToDoc(html, "https://journal.example/a")).rejects.toThrow("only shows the start of this article to visitors");
   // A subscriber's page holds all of it.
   expect((await htmlToDoc(html.replace(`<p>${P}</p>`, prose.repeat(2)), "https://journal.example/a")).markdown).toContain("Part 6");
+});
+
+describe("what a page's site puts round it, found on 240 live pages", () => {
+  const html = (body: string, head = "<title>Gauges</title>") => `<!doctype html><html><head>${head}</head><body><article><h1>Gauges</h1>${body}</article></body></html>`;
+  const prose = Array.from({ length: 6 }, (_, i) => `<p>Paragraph ${i + 1} says how a river gauge is read, when the water is high, and who wrote the number down that day.</p>`).join("");
+  const read = (body: string, url = "https://rivers.example/gauges/reading", head?: string) => htmlToDoc(html(body, head), url);
+
+  test("a lesson on W3Schools or Hugging Face is its text, not the menu of every lesson", async () => {
+    const menu = `<div class="w3-sidebar" id="sidenav">${Array.from({ length: 80 }, (_, i) => `<a href="/sql/${i}">SQL Lesson ${i}</a>`).join(" ")}</div>`;
+    const page = `<!doctype html><html><head><title>SQL Joins</title></head><body>${menu}<div id="main"><h1>SQL Joins</h1>${prose}</div></body></html>`;
+    const sql = await htmlToDoc(page, "https://www.w3schools.com/sql/sql_join.asp");
+    expect(sql.markdown).toContain("Paragraph 6");
+    expect(sql.markdown).not.toContain("SQL Lesson");
+    const hf = await htmlToDoc(page.replace('id="main"', 'class="prose-doc"').replace(' class="w3-sidebar"', ""), "https://huggingface.co/learn/agents-course/unit1/introduction");
+    expect(hf.markdown).not.toContain("SQL Lesson");
+  });
+  test("a talk in Y Combinator's library comes in with its transcript", async () => {
+    const article = { title: "How to get ideas", content: "A partner shares advice.", transcript: Array.from({ length: 12 }, (_, i) => `Part ${i} of the talk goes on about finding a problem worth solving, and why <b> is only a letter here, for a good while.`).join("\n\n"), authors: [{ name: "Jared Friedman" }], created_at: "2022-11-17T16:17:33.000Z" };
+    const d = await htmlToDoc(`<html><head><title>x : YC</title></head><body><div data-page="${JSON.stringify({ props: { article } }).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></div></body></html>`, "https://www.ycombinator.com/library/8g-how-to-get-ideas");
+    expect([d.title, d.author, d.published?.slice(0, 10)]).toEqual(["How to get ideas", "Jared Friedman", "2022-11-17"]);
+    expect(d.markdown).toContain("Part 11 of the talk");
+  });
+  test("an article sent as HTML in the page's script is the article (an older DigitalOcean tutorial)", async () => {
+    const text = `<h2>Creating a branch</h2>${prose.repeat(3)}`;
+    const size = new TextEncoder().encode(text).length.toString(16);
+    const push = (s: string) => `<script>self.__next_f.push(${JSON.stringify([1, s]).replace(/</g, "\\u003c")})</script>`;
+    const d = await htmlToDoc(`<html><head><title>How To Use Git Branches | DigitalOcean</title></head><body><p>Get paid to write technical tutorials.</p>${push(`5c:T${size},${text}`)}${push('5b:["$","div",null,{"slug":"how-to-use-git-branches","title":"How To Use Git Branches","content":"$5c"}]\n')}</body></html>`, "https://www.digitalocean.com/community/tutorials/how-to-use-git-branches");
+    expect(d.markdown).toContain("## Creating a branch");
+    expect(d.markdown).not.toContain("Get paid");
+  });
+  test("a TypeScript sample is its code, the compiler's words as a comment", async () => {
+    const sample = `<pre class="shiki twoslash lsp"><div class="language-id">ts</div><div class="code-container"><code><div class="line">let n: string = 4;</div><span class="error"><span>Type 'number' is not assignable.</span><span class="code">2322</span></span><span class="error-behind">Type 'number' is not assignable.</span></code><a class="playground-link" href="#">Try</a></div></pre>`;
+    expect((await read(prose + sample)).markdown).toContain("```ts\nlet n: string = 4;\n// Error: Type 'number' is not assignable.\n```");
+  });
+  test("names linked to their own pages in a line of thanks stay in it", async () => {
+    const d = await read(`${prose}<p>Special thanks to <a href="https://rivers.example/author/jay/">Jay Rughani</a> and <a href="https://rivers.example/author/sonal/">Sonal Chokshi</a> for their help with this piece.</p>`);
+    expect(d.markdown).toContain("[Jay Rughani](https://rivers.example/author/jay/)");
+    expect(d.markdown).toContain("[Sonal Chokshi]");
+  });
+  test("a note's own number, a joiner no one sees, dots and a like count go", () => {
+    const md = "First paragraph here.\n\n19\n\n.\n\nSecond one.\n\nThird⁠ one.\n\nFourth one.\n\n[^1]: 1\n\nSee the paper.";
+    expect(siteWords(md, "https://a.example/b")).toBe("First paragraph here.\n\nSecond one.\n\nThird one.\n\nFourth one.\n\n[^1]: See the paper.\n");
+  });
+  test("steps numbered on lines of their own are a list", () => {
+    expect(siteWords("Five steps:\n\n1\n\n**Find** words.\n\n2\n\n**Write** a page.\n\nDone.", "https://a.example/b")).toContain("1. **Find** words.\n\n2. **Write** a page.");
+  });
+  test("what a site asks at the end goes", () => {
+    const end = "\n\n[Edit this page on GitHub](https://github.com/a/b) [View as Markdown](https://a.example/b.md)\n\nprevious next";
+    expect(siteWords(`One.\n\nTwo.\n\nThree.\n\nFour.${end}`, "https://a.example/b")).toBe("One.\n\nTwo.\n\nThree.\n\nFour.\n");
+    expect(siteWords("One.\n\nTwo.\n\nThree.\n\nFour.\n\nWas this article helpful?", "https://a.example/b")).toBe("One.\n\nTwo.\n\nThree.\n\nFour.\n");
+  });
+  test("two line breaks between paragraphs are paragraphs", () => {
+    expect(siteWords("One.  \n  \nTwo.  \n \u00a0 \nThree.", "https://a.example/b")).toBe("One.\n\nTwo.\n\nThree.\n");
+  });
+  test("who a page credits or is signed by", () => {
+    expect(creditLine("An overview.\n\nLesson by [Grant Sanderson](https://x.example)\n\nText.", "https://www.3blue1brown.com/lessons/a")).toBe("Grant Sanderson");
+    expect(creditLine("This article was contributed by Ulrich Drepper\n\nText.", "https://lwn.net/Articles/1/")).toBe("Ulrich Drepper");
+    expect(creditLine("Text.\n\n—Julian Shapiro", "https://www.julian.com/blog/a")).toBe("Julian Shapiro");
+    expect(creditLine("Text.\n\nRegards,\n\nPatrick McKenzie", "https://training.example/a")).toBe("Patrick McKenzie");
+    expect(creditLine("Text.\n\n—Marcus Aurelius", "https://quotes.example/a")).toBeUndefined();
+    expect(creditLine("Text.\n\nRed Hat", "https://a.example/a")).toBeUndefined();
+    expect(datedByline("Dr Piotr Wozniak, February, 1999 (updated)\n\nText.")).toBe("Piotr Wozniak");
+    expect(datedByline("New York, March 2020\n\nText.")).toBeUndefined();
+  });
+  test("the writers a page names only in its data", () => {
+    expect(dataAuthors('"authors":[{"name":"K. Anders Ericsson","bio":"x"},{"name":"Edward T. Cokely","bio":"y"}]', "https://hbr.org/2007/07/a")).toBe("K. Anders Ericsson and Edward T. Cokely");
+    expect(dataAuthors("&quot;blogAuthor&quot;:&quot;Phil Wittig,Rita Kozlov&quot;", "https://blog.cloudflare.com/a/")).toBe("Phil Wittig and Rita Kozlov");
+    expect(dataAuthors('"authors":[{"name":"K. Anders Ericsson"}]', "https://a.example/")).toBeUndefined();
+  });
+  test("a byline's day, \"By\", a button and a footer are no name", () => {
+    expect(cleanAuthor("Andrew Gerrand 5 January 2011")).toBe("Andrew Gerrand");
+    expect(cleanAuthor("By Jason Kurtz")).toBe("Jason Kurtz");
+    expect(cleanAuthor("Buy the Books")).toBeUndefined();
+    expect(cleanAuthor("PermissionsAccessibilityDigital Accessibility")).toBeUndefined();
+  });
+  test("a Python proposal's facts are the source's", () => {
+    const md = "Author:\n\nGuido van Rossum \\<guido at python.org>, Barry Warsaw \\<barry at python.org>\n\nCreated:\n\n05-Jul-2001\n\n---\n\n## Introduction\n\nText.";
+    expect(proposalFacts(md, "https://peps.python.org/pep-0008/")).toEqual({ author: "Guido van Rossum and Barry Warsaw", published: "2001-07-05", rest: "## Introduction\n\nText." });
+    expect(proposalFacts(md, "https://a.example/")).toBeUndefined();
+  });
+  test("a page whose tab shows its site's name is named by its heading", async () => {
+    const home = '<a href="/">CS231n Deep Learning</a>';
+    const page = `<!doctype html><html><head><title>CS231n Deep Learning</title></head><body>${home}<article><p>Table of Contents:</p><h2>Convolutional Neural Networks</h2>${prose}</article></body></html>`;
+    const d = await htmlToDoc(page, "https://cs231n.github.io/convolutional-networks/");
+    expect(d.title).toBe("Convolutional Neural Networks");
+    expect(d.markdown.startsWith("Paragraph 1")).toBe(true);
+  });
 });

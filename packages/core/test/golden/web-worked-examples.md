@@ -4,7 +4,7 @@ type: article
 title: Slices of Cake
 url: https://example.org/cake
 captured_at: <time>
-text_sha256: ed32789ec823aee49780990e411cc6941d2257941c87cca24509ccf2d8fd03ad
+text_sha256: df9cc45b65479dffece3174fc147bea15c965ef202289fbeaa3bb2c5142c813c
 status: inbox
 skills: []
 topics: []
@@ -42,7 +42,6 @@ b $$\displaystyle \int{{dn}}$$
 
 With nothing in front of it, this counts the people: $$n + c$$
 
-  
 [Sharing & counting](https://slices.example.org/play)
 
 Both answers hold for any cake that is cut by the same rule from its first slice to its last.

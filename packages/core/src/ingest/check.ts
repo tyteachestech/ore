@@ -196,8 +196,15 @@ export function cleanAuthor(a: string | undefined): string | undefined {
   const others = /[\s,(|·–—-]*\b(?:(?:view|see|read|show) (?:all|more) (?:posts|articles|stories) by|(?:(?:learn|read|see|find out|know) )?more about) /i;
   const said = a?.replace(/\s+/g, " ").trim();
   // The link's own name counts only where no other is given.
-  const s = fileAuthor(said?.replace(others.exec(said)?.index ? new RegExp(`${others.source}[^,]*`, "gi") : others, ""));
+  const s = fileAuthor(said?.replace(/^(?:written )?by:? (?=\p{Lu})/iu, "").replace(others.exec(said)?.index ? new RegExp(`${others.source}[^,]*`, "gi") : others, ""));
   if (!s || s.length > 120 || !/^[\p{Lu}\p{Lo}\d@]/u.test(s)) return undefined;
+  // A footer's links run together ("PermissionsAccessibilityDigital Accessibility", HBR).
+  if (/^(?:Permissions|Accessibility|Privacy|Terms|Contact|Careers)(?=\p{Lu}|$)/u.test(s)) return undefined;
+  // A button, not a person ("Buy the Books").
+  if (/^(?:Buy|Shop|Subscribe|Sign (?:up|in)|Log ?in|Download|Follow|Share|Donate|Read (?:more|the)) ?(?:the|our|your|us|to|now|this|all|$)/.test(s)) return undefined;
+  // A byline's day beside its name: "Andrew Gerrand 5 January 2011".
+  const dated = /^(\p{Lu}.*?\p{L}{2})[\s,|·–—-]+(?:\d{1,2} [A-Z][a-z]{2,8}|[A-Z][a-z]{2,8} \d{1,2},?) (?:19|20)\d\d$/u.exec(s);
+  if (dated) return dated[1];
   const parts = s.split(/\s*,\s*/);
   if (parts.length > 1 && parts.every((p) => p.replace(/\W/g, "").length <= 3)) return undefined;
   return s;

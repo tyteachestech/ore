@@ -7,7 +7,7 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount } from "./check.ts";
-import { addressDate, ownerAt, ownRecord, siteOwner, siteWords } from "./site-words.ts";
+import { addressDate, ownerAt, ownRecord, creditLine, dataAuthors, datedByline, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
@@ -2319,7 +2319,7 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
   const led = new Set([...doc.querySelectorAll('a[href*="#"]')].map((a) => a.getAttribute("href")!.replace(/^[^#]*#/, "")));
   for (const el of marks) {
     // Gwern marks how long ago a year was, in small letters after it ("2008<sub>18ya</sub>"): it read as "200818ya".
-    if (/^\d+ya$/.test(el.textContent ?? "") && el.querySelector('[title$=" ago."]')) {
+    if (/^\d+ya$/.test((el.textContent ?? "").trim())) {
       el.remove();
       continue;
     }
@@ -2385,6 +2385,7 @@ function hackerNews(doc: Document, url: string): string | undefined {
 /** `min`: the fewest characters a page's article holds before the plain reader is tried instead; a
  *  paste is all content, however short. */
 export async function htmlToDoc(html: string, url: string, min = 200): Promise<WebDoc> {
+  html = drawnPage(html, url) ?? html;
   // Defuddle deletes every zero-width joiner, which splits a joined emoji (👩🏽‍🔬 into 👩🏽🔬) and some Indic
   // letters: held as a private-use letter through it, then put back (Codex sweep 4).
   // Ruby flattened first, as in a Markdown file: Defuddle spaced its reading off, 東京 （ とうきょう ）.
@@ -2690,7 +2691,7 @@ function prePage(html: string, url: string): WebDoc | undefined {
 /** An article a Next.js page sends only in its script's data, for the browser to draw (DigitalOcean's tutorials: the page
  *  itself held the site's promotions, which were saved in its place): the longest text the data files under this page's
  *  own name, when it is Markdown with an outline and none of it is on the page. */
-function sentArticle(html: string, url: string): string | undefined {
+function sentArticle(html: string, url: string, kind: "markdown" | "html" = "markdown"): string | undefined {
   if (!html.includes("self.__next_f.push")) return undefined;
   // An old link may have been sent on to the page's new address, so its title says which article it is too.
   const slug = URL.parse(url)?.pathname.split("/").filter(Boolean).at(-1);
@@ -2715,13 +2716,38 @@ function sentArticle(html: string, url: string): string | undefined {
     if (used < 0 || !named(data.slice(Math.max(0, used - 2000), used + 500))) continue;
     if (text.length > best.length) best = text;
   }
-  if (best.length < 1500 || (best.match(/^#{1,4} \S/gm) ?? []).length < 2 || /^\s*[<{[]/.test(best)) return undefined;
+  if (best.length < 1500) return undefined;
+  if (kind === "html" ? !/^\s*<(?:p|h[1-6]|div|article|section)\b/i.test(best) || (best.match(/<p\b/gi) ?? []).length < 4 : (best.match(/^#{1,4} \S/gm) ?? []).length < 2 || /^\s*[<{[]/.test(best)) return undefined;
+  if (kind === "html") best = best.replace(/<[^>]+>/g, (t) => t.replace(/\s+/g, " "));
   const flat = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, " ");
-  const words = flat(best.replace(/\]\([^)]*\)/g, "]"));
+  const words = flat(best.replace(kind === "html" ? /<[^>]+>/g : /(?<=\])\([^)]*\)/g, " "));
   const page = flat(html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " "));
   if ([0.3, 0.5, 0.7].some((f) => page.includes(words.slice(Math.floor(words.length * f)).slice(0, 60).trim()))) return undefined;
+  if (kind === "html") return best;
   // DigitalOcean's own marks: a word to change in a command, what a block of code is, a boxed note's edges.
   return best.replace(/<\^>/g, "").replace(/^```(?:super_user|command|custom_prefix\(.*?\))$/gm, "```bash").replace(/^(```.*\n)(?:\[(?:label|secondary_label|environment) .*\]\n)+/gm, "$1").replace(/^<\$>(?:\[\w+\])?[ \t]*\n?/gm, "").trim();
+}
+
+/** The page as it would be with what its own data holds written in it, where the browser draws it and the page sends none:
+ *  an older DigitalOcean tutorial (HTML in the script's data), and Y Combinator's library, whose talks come with a whole
+ *  transcript and were refused as empty. */
+function drawnPage(html: string, url: string): string | undefined {
+  const head = html.match(/<head\b[\s\S]*?<\/head>/i)?.[0].replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "") ?? "";
+  const made = (head: string, body: string) => `<!doctype html><html>${head}<body><article>${body}</article></body></html>`;
+  const sent = sentArticle(html, url, "html");
+  if (sent) return made(head, sent);
+  const data = /^(?:www\.)?ycombinator\.com$/.test(URL.parse(url)?.hostname ?? "") ? parseHTML(html).document.querySelector("[data-page]")?.getAttribute("data-page") : undefined;
+  if (!data) return undefined;
+  try {
+    const a = (JSON.parse(data) as { props?: { article?: { title?: string; content?: string; transcript?: string; authors?: { name?: string }[]; created_at?: string; youtube_id?: string } } }).props?.article;
+    if (!a?.title || !a.transcript || a.transcript.length < 1000) return undefined;
+    const safe = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const paragraphs = (s: string) => s.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${safe(p)}</p>`).join("");
+    const by = (a.authors ?? []).map((n) => n.name).filter(Boolean).join(", ").replace(/"/g, "&quot;");
+    return made(`<head><title>${safe(a.title)}</title><meta name="author" content="${by}"><meta property="article:published_time" content="${/^[\dT:.Z-]+$/.test(a.created_at ?? "") ? a.created_at : ""}"></head>`, `<h1>${safe(a.title)}</h1>${paragraphs(a.content ?? "")}${paragraphs(a.transcript)}`);
+  } catch {
+    return undefined;
+  }
 }
 
 /** What a page holds to read: the length of its paragraphs, list items, cells and code outside its menus, asides, forms
@@ -2819,6 +2845,12 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell; LibreTexts' number for the page ("Page ID 4520").
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, #pageNumberHolder, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    siteFurniture(document as unknown as Document, url);
+    // A link to a writer's page inside a sentence ("Special thanks to Jay Rughani, …"): the extractor took the names out as a byline.
+    for (const a of document.querySelectorAll('p a[href*="/author/"]')) {
+      const line = a.closest("p")!.textContent!.replace(/\s+/g, " ").trim();
+      if (line.length > 60 && /^\p{Lu}\p{Ll}+ .*\b(?:thanks?|to|and|with|from)\b/u.test(line)) a.setAttribute("href", a.getAttribute("href")!.replace("/author/", `/${HELD_AUTHOR}/`));
+    }
     // The year in a copyright line is not the page's date.
     for (const t of document.querySelectorAll("time")) if (/^\s*\d{4}\s*$/.test(t.textContent ?? "") && /(?:©|\bcopyright\b)[^\p{L}]*$/iu.test(t.previousSibling?.textContent ?? "")) t.replaceWith(t.textContent ?? "");
     // A Tumblr post's list of who liked and shared it.
@@ -3036,11 +3068,12 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // names its book and author in one line.
     const ebook = /^The Project Gutenberg eBook of (.+?),? by (.+)$/i.exec(r.title);
     const found = ebook?.[1] || siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named);
-    const title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
+    let title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
+    title = ownTitle(document as unknown as Document, url, title, full.replace(/^(?:\*\*)?table of contents:?(?:\*\*)?\n+/i, "")) ?? title;
     const over = nameOverTitle(full, title);
     // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.
-    const text = titleOnce((over?.rest ?? full).replace(/^#+ (?:table of )?contents\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
+    const text = titleOnce((over?.rest ?? full).replace(/^(?:#+ )?(?:table of )?contents:?\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
@@ -3052,7 +3085,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       return own.has(id) && !(place.startsWith("ORELINE") ? drawn.includes(place) : lands(slugs, place)) ? own.get(id) : place;
     }), (n) => heads[n]);
     // A list that starts past 1 (`numberedReferences`) has nothing to say of the numbers before it.
-    const markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
+    let markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
     // A page its own data calls paid, with a paragraph or two and no more: a visitor gets the start of it (Nature's news).
     if ((/"isAccessibleForFree"\s*:\s*"?false/i.test(html) || /^#+ Access options$/m.test(markdown)) && wordCount(markdown) < 200 && !/"@type"\s*:\s*"?VideoObject/.test(html)) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
@@ -3060,11 +3093,13 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
       const record = ownRecord(markdown, title);
-      const author = ownerAt(url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site));
+      const facts = proposalFacts(markdown, url);
+      if (facts) markdown = facts.rest;
+      const author = ownerAt(url) ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site));
       // The extractor takes one of several authors: the page's own record names them all.
       const all = record?.author && (!author || (/ et al\.$| and /.test(record.author) && !/,| and | et al\./.test(author))) ? record.author : author;
-      const published = front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: all ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown), published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published), ...(assets.length ? { assets } : {}) };
+      const published = front.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year;
+      return { ...(video ? { lessonVideo: video } : {}), title, author: all ?? creditLine(markdown, url) ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown), published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published), ...(assets.length ? { assets } : {}) };
     }
   } catch (e) {
     if (e instanceof IncompletePage) throw e;
