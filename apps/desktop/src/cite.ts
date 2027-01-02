@@ -22,6 +22,33 @@ export function citeQuote(quote: string, src: Source, note?: string): Cited {
   };
 }
 
+/** His marks in a source, in reading order under its headings: each passage as a quote, then what he wrote on it. */
+export type CitedMark = { heading?: string; /** None for a key point of his own. */ quote?: string; words: string[] };
+export function citeMarks(src: Source, marks: CitedMark[]): Cited {
+  const text = [`# ${mdLink(src)}`], html = [`<h1>${htmlLink(src)}</h1>`];
+  let under: string | undefined;
+  for (const m of marks) {
+    if (m.heading && m.heading !== under) (text.push(`## ${m.heading}`), html.push(`<h2>${esc(m.heading)}</h2>`));
+    under = m.heading;
+    if (m.quote) {
+      const lines = m.quote.trim().split(/\n+/);
+      text.push(lines.map((l) => `> ${l}`).join("\n"));
+      html.push(`<blockquote>${lines.map((l) => `<p>${esc(l)}</p>`).join("")}</blockquote>`);
+    }
+    for (const w of m.words) (text.push(w), html.push(`<p>${esc(w)}</p>`));
+  }
+  return { text: text.join("\n\n"), html: html.join("") };
+}
+
+/** A question and what he has answered, piece by piece. */
+export const citeAnswer = (question: string, pieces: string[]): Cited => ({
+  text: [`**${question}**`, ...pieces].join("\n\n"),
+  html: `<p><b>${esc(question)}</b></p>${pieces.map((p) => `<p>${esc(p)}</p>`).join("")}`,
+});
+
+/** His note as Markdown for another app: a link into Ore goes nowhere there, so it is its words. */
+export const noteOut = (md: string) => md.replace(/\[((?:\\.|[^\]\\])*)\]\(ore:[^)]*\)/g, "$1").trim();
+
 /** A source as its linked title; several as a list. */
 export function citeSources(srcs: Source[]): Cited {
   if (srcs.length === 1) return { text: mdLink(srcs[0]!), html: htmlLink(srcs[0]!) };

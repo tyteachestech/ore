@@ -47,13 +47,13 @@ import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
-import { citeQuote, citeSources, copyCited, copyLinks, type Cited } from "./cite";
+import { citeMarks, citeQuote, citeSources, copyCited, copyLinks, type Cited } from "./cite";
 import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
-import { clickBelow, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
+import { clickBelow, copyNote, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
 import { Position, ReadingSections } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
@@ -4327,6 +4327,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
   };
 
+  /** Every highlight, key point and question of his in this source, in reading order under its headings. */
+  const copyMarks = () => {
+    if (!doc) return;
+    const quote = quoteIn(doc.body), heads = sourceHeadings(doc.body), at = (a: Annotation) => a.anchor?.start ?? a.start;
+    const marks = anns.filter((a) => a.status !== "deleted").sort((a, b) => at(a) - at(b)).map((a) => ({
+      heading: headingAt(heads, at(a), doc.body)?.title,
+      ...(a.point ? {} : { quote: quote(a.exact, at(a)) }),
+      words: [previewWords(a)].filter(Boolean),
+    }));
+    void copy(citeMarks(doc, marks), `Copied ${count(marks.length, "highlight")}`);
+  };
+
   /** The open source’s rename, filing, pin and move are the lists’ (list-actions.ts), this page's one source as the list:
    *  shown at once, on the history. Counted in the window's store from when it is asked (store.ts): a read of this
    *  source begun around it keeps the skills as he set them, and this page and the lists read its row again once it
@@ -4486,6 +4498,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         ...(doc.url || doc.source_file ? [{ id: "original", label: "Open original", hint: label(keys.original), run: () => void openOriginal(doc).catch((e) => p.notify(errorText(e), "error")) }] : []),
         ...(doc.url ? [{ id: "link", label: "Copy link", hint: label(keys.link), run: () => copyLink(doc) }] : []),
         { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), paletteOnly: !PHONE, run: () => void copy(citeSources([doc]), "Copied as Markdown") },
+        ...(anns.length ? [{ id: "copy-marks", label: "Copy highlights", run: copyMarks }] : []),
+        ...(notes.text?.trim() ? [{ id: "copy-note", label: "Copy source note", run: () => void notes.flush().then(() => copyNote({ item: doc.id }, p.notify)) }] : []),
         { id: "path", label: "Copy path", hint: label(keys.path), run: () => copyPath(doc) },
         { id: "reveal", label: "Reveal in Finder", hint: label(keys.reveal), run: () => void revealInFinder(doc).catch((e) => p.notify(errorText(e), "error")) },
         ]),

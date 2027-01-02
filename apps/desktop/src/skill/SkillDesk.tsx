@@ -388,7 +388,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 onTry={openTry} onTries={() => show("tries")} onPlan={(t, when) => tries.plan(t, { when })} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (ask.begin(), show("questions"))}
                 onNote={readNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename} drop={drop}
                 recallMenu={!skill.archived && loaded && recallMenu(<Hint text="Recall from memory"><button className="icon-btn desk-recall" aria-label="Recall"><Pickaxe size={16} aria-hidden="true" /></button></Hint>)}
-                menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
+                menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, notify, onQuestion), question: (q) => questionActions(q, { edits, notify, onSource: fromQuestion }) }}
               />
             ) : view === "read" ? (
               <div className="desk-reading">
@@ -412,7 +412,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 onPart={toPart} onReview={onReview} onAdded={onAdded} enter={enter} onEntered={entered} onTry={skill.archived ? undefined : (question, plan) => (setTryEntry({ question, plan }), show("tries"))}
               />
             ) : (
-              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toHome} onReview={onReview} enter={tryEntry} onEntered={() => setTryEntry(null)} />
+              <TriesView notify={notify} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toHome} onReview={onReview} enter={tryEntry} onEntered={() => setTryEntry(null)} />
             )}
           </div>
         )}

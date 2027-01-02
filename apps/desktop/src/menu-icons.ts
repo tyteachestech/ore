@@ -48,6 +48,8 @@ const BY_ID: Record<string, Icon> = {
   reveal: Folder,
   copy: Copy,
   "copy-highlight": Copy,
+  "copy-marks": Quotes,
+  "copy-note": NotePencil,
   path: Path,
   show: Eye,
   column: EyeSlash,

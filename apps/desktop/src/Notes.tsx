@@ -9,6 +9,7 @@ import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/Not
 import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
+import { noteOut } from "./cite";
 import { onHisScroll } from "./follow";
 import { ore, opt, oreWith, PHONE, type Backlink, type Notes } from "./ore";
 import { openNotes } from "./open-notes";
@@ -337,6 +338,15 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     [text, dir, error, retry, version, edit, flush, append, strike, attach, close, key, notify],
   );
 }
+
+/** His note, as Markdown for another app. Read from the file, so a menu can copy one that isn't open. */
+export const copyNote = (ref: NoteRef, notify: Notify) =>
+  ore<Notes>("notes", ...args(ref)).then(async ({ text }) => {
+    const out = noteOut(text);
+    if (!out) return notify("This note is empty");
+    await navigator.clipboard.writeText(out);
+    notify("Note copied as Markdown");
+  }).catch((e) => notify(errorText(e), "error"));
 
 /** The source note (D31) for one source. */
 export const useSourceNote = (id: string, notify: Notify, onKept?: () => void) => useNotes(useMemo(() => ({ item: id }), [id]), notify, onKept);

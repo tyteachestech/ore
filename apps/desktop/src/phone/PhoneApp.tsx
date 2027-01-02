@@ -28,7 +28,7 @@ import { planReminders } from "./reminder";
 import { followAppearance } from "./appearance";
 import { useNativeUndo } from "./native-undo";
 import { SkillIcon } from "../IconPicker";
-import { settleNote, type SideTab } from "../Notes";
+import { copyNote, settleNote, type SideTab } from "../Notes";
 import type { LinkTarget } from "../editor/NoteEditor";
 import { BAR_OPEN } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
@@ -1233,6 +1233,7 @@ function LibraryApp() {
     review: (s) => startReview({ pick: [s.id] }),
     exercises: (s) => setExercisesOf({ skill: s.id }),
     edit: (s) => setEditingSkill(s.id),
+    copyNote: (s) => void copyNote({ skill: s.id }, notify),
   });
   /** Every listed lesson of a course, whatever this list shows of it. */
   const wholeCourse = (id: string) => (items ?? []).filter((i) => i.course?.id === id);

@@ -1,8 +1,12 @@
 // His tries: the list at the left by how far each has come, one open at the right. The plan is one sentence he can
 // change in place; under it, what happened the last time, and the line he takes from it into the next.
 import { useEffect, useRef, useState } from "react";
+import { citeAnswer, copyCited } from "../cite";
 import { ExerciseText } from "../ExerciseText";
-import { AddTry, bare, drafts, keepField, MoleLine, nextPlan, planSettled, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, whenSaid, type Sub, type Tries } from "../Forge";
+import { HeadSearch } from "../HeadSearch";
+import { ranked } from "../match";
+import { errorText, useFocusBack, type Notify } from "../util";
+import { AddTry, bare, drafts, keepField, MoleLine, nextPlan, planSettled, nexts, planOf, PlanField, TechniqueStatus, tryLabel, TryLine, useMoleLine, usesOf, whenSaid, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { ArrowRight, Check, Plus } from "../icons";
@@ -13,7 +17,7 @@ import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
 import { day } from "./drawn";
 import { NewRow, TryMark } from "./Marks";
-import { moveRow } from "./rows";
+import { moveRow, toFirstRow } from "./rows";
 import { SourceLine, useSources } from "./sources";
 
 const STEPS = ["Idea", "Planned", "Used", "Used again", "Part of how I work"] as const;
@@ -25,14 +29,21 @@ export const whole = (s: string, word: string, was: string | undefined) => (s &&
 /** What brought him here to do: write up or plan a try, rehearse it, or turn an answer into one. */
 export type TryEntry = { id: string; to: "write" | "rehearse" } | { question: string; plan: string };
 
+/** Each use, first to last: the plan it was made under and what happened. */
+const roundsOf = (t: Try) => [...(t.uses ?? []), ...(t.status === "done" ? [{ ts: t.done_at ?? t.ts, plan: t.used_under ? t.used_under.plan : planOf(t) || undefined, reflection: t.reflection, when: (t.used_under ?? t).when, line: t.line }] : [])];
+/** A try with what happened each time, for another app. */
+const copyTry = (t: Try, notify: Notify) =>
+  copyCited(citeAnswer(tryLabel(t), roundsOf(t).map((u) => `${day(u.ts)}: ${u.reflection || "Used it"}`))).then(() => notify("Copied as Markdown"), (e) => notify(errorText(e), "error"));
+
 /** What he can do to a try from its row; the rest is on its page. */
-export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item" | "id">) => void): MenuAction[] => [
+export const tryActions = (x: Try, tries: Tries, notify: Notify, onPassage: (t: Pick<Try, "item" | "id">) => void): MenuAction[] => [
   ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
   ...(x.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(x) }]),
+  { id: "copy", label: "Copy as Markdown", run: () => void copyTry(x, notify) },
   askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) }, "Remove this try", !!x.point),
 ];
 
-export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview, enter, onEntered }: { /** The try a button on the overview opened to write in: its use, or its plan. */ enter?: TryEntry | null; onEntered?: () => void; /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
+export function TriesView({ one, notify, skill, tries, sub, onSub, onPassage, onNotYet, onReview, enter, onEntered }: { /** The try a button on the overview opened to write in: its use, or its plan. */ enter?: TryEntry | null; onEntered?: () => void; /** The iPhone: the list or the one that is open, never both. */ one?: boolean; notify: Notify; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const [adding, setAdding] = useState<boolean | { question: string; plan: string }>(() => (enter && "plan" in enter ? enter : false));
   useEffect(() => { if (enter && "plan" in enter) onEntered?.(); }, []);
   /** The try he is recalling: its row keeps its words back. */
@@ -46,7 +57,10 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
   useEffect(() => {
     if (document.activeElement === document.body) (list.current?.querySelector<HTMLElement>(".desk-row[aria-current]") ?? list.current)?.focus({ preventScroll: true });
   }, [t?.id]);
-  const groups: [string, Try[]][] = [
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const find = query.trim();
+  const groups: [string, Try[]][] = find ? [["Found", ranked(all, find, (x) => [tryLabel(x), x.when, x.item_title, ...roundsOf(x).map((u) => u.reflection)])]] : [
     ["Trying now", all.filter((x) => x.active)],
     ["Planned", all.filter((x) => x.status === "open" && !x.active && stepOf(x) > 0)],
     ["Ideas", all.filter((x) => x.status === "open" && !x.active && stepOf(x) === 0)],
@@ -57,6 +71,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
       {one !== true && <nav className="desk-list" aria-label="Tries" ref={list} tabIndex={-1}>
         <div className="desk-list-head forge-head">{PHONE ? <h2>Tries</h2> : <NewRow label="Add something to try" onClick={() => setAdding(true)} />}
           {PHONE && <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
+          {(all.length > 6 || searching) && <HeadSearch label="Search tries" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}
         </div>
         <TechniqueStatus tries={tries} />
         {adding && <AddTry skill={skill.id} from={typeof adding === "object" ? adding : undefined} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} />}
@@ -64,7 +79,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
           <section key={name} aria-label={name}>
             <h3>{name}</h3>
             {list.map((x) => (
-              <WithMenu key={x.id} actions={tryActions(x, tries, onPassage)} hold>
+              <WithMenu key={x.id} actions={tryActions(x, tries, notify, onPassage)} hold>
               <button className="desk-row" data-kind="try" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
                 <TryMark t={x} size={22} />
                 <span><span className="t">{x.id === recalling ? "Recall it" : <TryLine t={x} />}</span>{x.when && x.status !== "done" && <span className="s">{whenSaid(x.when)}</span>}</span>
@@ -73,16 +88,17 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
             ))}
           </section>
         ))}
+        {find && !groups[0]![1].length && <p className="quiet">No try matches.</p>}
       </nav>}
       {one && <TechniqueStatus tries={tries} />}
-      {one === false && t ? null : t ? <One key={t.id} to={to} onEntered={onEntered} onRecall={(on) => setRecalling(on ? t.id : null)} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} onReview={onReview} /> : tries.ts && !adding && (
+      {one === false && t ? null : t ? <One key={t.id} notify={notify} to={to} onEntered={onEntered} onRecall={(on) => setRecalling(on ? t.id : null)} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} onReview={onReview} /> : tries.ts && !adding && (
         <div className="desk-none"><p>What will you do differently next time?</p><button className="pill-btn" onClick={() => setAdding(true)}>Plan a try</button></div>
       )}
     </div>
   );
 }
 
-function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, to, onEntered, onRecall }: { to?: "write" | "rehearse"; onEntered?: () => void; onRecall: (on: boolean) => void; onNotYet: () => void; skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; onReview: (item: string) => void }) {
+function One({ notify, skill, t, tries, onSub, onPassage, onNotYet, onReview, to, onEntered, onRecall }: { notify: Notify; to?: "write" | "rehearse"; onEntered?: () => void; onRecall: (on: boolean) => void; onNotYet: () => void; skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; onReview: (item: string) => void }) {
   const mine = t.status === "done";
   const step = stepOf(t);
   const write = to === "write";
@@ -112,7 +128,11 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, to, onEnte
     if (!PHONE) (t.when || usesOf(t) ? field.current ?? plan : plan ?? field.current)?.focus();
   }, []);
   const source = useSources(t.point ? [] : [t.item]).get(t.item);
-  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: t.used_under ? t.used_under.plan : planOf(t) || undefined, reflection: t.reflection, when: (t.used_under ?? t).when, line: t.line }] : [])];
+  const rounds = roundsOf(t);
+  /** The last use, while the try is open: its words are his to change. */
+  const [rewording, setRewording] = useState(false);
+  const words = useRef<HTMLButtonElement>(null);
+  useFocusBack(rewording, words);
   const mole = useMoleLine(t, rounds);
   // It became his while this page was open: the tool lands with a pop.
   const was = useRef(mine);
@@ -157,6 +177,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, to, onEnte
     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
     ...(mine ? [] : [{ id: "rehearse", label: hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse", run: rehearse }]),
     ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
+    { id: "copy", label: "Copy as Markdown", run: () => void copyTry(t, notify) },
     askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) }, "Remove this try", !!t.point),
   ];
   if (rehearsing && !mine) return <div className="desk-one"><Rehearsal skill={skill} t={t} onPlan={(p) => tries.plan(t, p, true)} onClose={() => setRehearsing(false)} onRecall={onRecall} /></div>;
@@ -211,7 +232,9 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, to, onEnte
               <div key={i} data-new={fresh === i || undefined}>
                 <small>{day(u.ts)}{u.when ? ` · ${u.when}` : ""}</small>
                 {u.plan && <p className="did">{u.plan}</p>}
-                <p className="said">{u.reflection || "Used it"}</p>
+                {mine || i < rounds.length - 1 ? <p className="said">{u.reflection || "Used it"}</p>
+                  : rewording ? <Said text={u.reflection ?? ""} onSave={(v) => tries.rewrite(t, v)} onClose={() => setRewording(false)} />
+                  : <p className="said"><Hint text="Edit"><button ref={words} className="qa-piece" onClick={() => setRewording(true)}>{u.reflection || "Used it"}</button></Hint></p>}
                 <MoleLine text={mole.of(u, i)} thinks={mole.thinks && i === rounds.length - 1} spoke={mole.spoke && i === rounds.length - 1} />
                 {after && u.plan && after !== u.plan && <p className="next"><ArrowRight size={13} aria-label="Next time" /> {after}</p>}
               </div>
@@ -230,5 +253,33 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, to, onEnte
         </section>
       )}
     </article>
+  );
+}
+
+/** What happened last time, open to edit in place: Enter or clicking away saves, Esc keeps the old words. */
+function Said({ text, onSave, onClose }: { text: string; onSave: (v: string) => Promise<boolean>; onClose: () => void }) {
+  const [v, setV] = useState(text);
+  const done = useRef(false);
+  const save = () => {
+    if (done.current) return;
+    done.current = true;
+    void onSave(v.trim()).then((ok) => (ok ? onClose() : (done.current = false)));
+  };
+  return (
+    <Grow
+      autoFocus
+      className="field qa-piece-edit"
+      aria-label="What happened"
+      value={v}
+      onFocus={(e) => e.currentTarget.setSelectionRange(v.length, v.length)}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => document.hasFocus() && save()}
+      onKeyDown={(e) => {
+        keepKeysIn(e);
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), save());
+        else if (e.key === "Escape") (e.preventDefault(), (done.current = true), onClose());
+      }}
+    />
   );
 }

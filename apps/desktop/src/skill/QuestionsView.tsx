@@ -11,7 +11,7 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ranked } from "../match";
 import { ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill } from "../ore";
 import { addedAgain, importHistory } from "../import-actions";
-import { announce, AskQuestion, Piece, questionText, typedQuestion, useAnswer, type useQuestionDraft, type useQuestions } from "../Questions";
+import { announce, AskQuestion, copyQuestion, Piece, questionText, QuestionWords, typedQuestion, useAnswer, type useQuestionDraft, type useQuestions } from "../Questions";
 import { spokenPassage } from "../math-md";
 import { SkillSaid } from "../Skills";
 import { passageText } from "../text";
@@ -25,7 +25,7 @@ import { partFor, plain } from "./Margin";
 import { Picture, useSources } from "./sources";
 import { byNear, soFar } from "./questions-near";
 
-type Edits = { setStatus: (q: Question, s: "open" | "done") => unknown; remove: (q: Question) => unknown };
+type Edits = { setStatus: (q: Question, s: "open" | "done") => unknown; remove: (q: Question) => unknown; reword: (q: Question, text: string) => Promise<boolean> };
 type Common = {
   skill: Skill;
   qs: ReturnType<typeof useQuestions>;
@@ -64,6 +64,8 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
   const all = c.qs.qs ?? [];
   const loading = !c.qs.failed && (c.qs.qs === null || c.qs.retrying);
   const late = useLate(loading, 300);
+  /** The question whose own words are open to edit. */
+  const [wording, setWording] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const find = (asked ?? query).trim();
@@ -81,7 +83,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
     if (one === undefined && document.activeElement === document.body) (list.current?.querySelector<HTMLElement>(".desk-row[aria-current]") ?? list.current)?.focus({ preventScroll: true });
   }, [q?.id]);
   const row = (x: Question) => (
-    <WithMenu key={x.id} actions={questionActions(x, c)} hold>
+    <WithMenu key={x.id} actions={questionActions(x, { ...c, onEdit: () => (onOpen(x.id), setWording(x.id)) })} hold>
     <button className="desk-row" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
       <QuestionMark q={x} size={22} />
       <span><span className="t">{questionText(x)}</span>{x.status !== "done" && soFar(x) && <span className="s">{soFar(x)}</span>}</span>
@@ -104,7 +106,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
         {done.length > 0 && <h3>Answered</h3>}
         {done.map(row)}
       </nav>}
-      {one === false && (q || asking || find) ? null : q ? <One key={q.id} q={q} enter={enter === q.id} onEntered={onEntered} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
+      {one === false && (q || asking || find) ? null : q ? <One key={q.id} q={q} wording={wording === q.id} onWording={(on) => setWording(on ? q.id : null)} enter={enter === q.id} onEntered={onEntered} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
         <div className="desk-none"><p>What do you want to be able to answer about <SkillSaid skill={c.skill} />?</p><button className="pill-btn" onClick={() => onAsking(true)}>Ask a question</button></div>
       )}
     </div>
@@ -112,17 +114,19 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
 }
 
 /** What he can do to a question, from its row and on its page. */
-export function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" | "onSource">, more: MenuAction[] = []): MenuAction[] {
+export function questionActions(q: Question, { edits, onSource, notify, onEdit }: Pick<Common, "onSource" | "notify"> & { edits: Edits; /** Opens its words to edit. */ onEdit?: () => void }, more: MenuAction[] = []): MenuAction[] {
   const done = q.status === "done";
   return [
     ...(typedQuestion(q) ? [] : [{ id: "open", label: "Open passage", run: () => onSource(q.item, q.id) }]),
+    ...(onEdit ? [{ id: "edit", label: "Edit question…", run: onEdit }] : []),
     ...more,
+    { id: "copy", label: "Copy as Markdown", run: () => void copyQuestion(q, notify) },
     { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void edits.setStatus(q, done ? "open" : "done") },
     askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void edits.remove(q) }, "Delete this question"),
   ];
 }
 
-function One({ q, enter, onTry, onEntered, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; enter: boolean; onEntered?: () => void; /** It stays open as it moves to Answered. */ onStay: () => void }) {
+function One({ q, wording, onWording, enter, onTry, onEntered, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; wording: boolean; onWording: (on: boolean) => void; enter: boolean; onEntered?: () => void; /** It stays open as it moves to Answered. */ onStay: () => void }) {
   const keys = useKeymap();
   const done = q.status === "done";
   // Answered or opened again, the field or button he pressed goes: the keys stay with the question.
@@ -214,7 +218,7 @@ function One({ q, enter, onTry, onEntered, onStay, skill, qs, edits, parts, cite
     }
   };
   const openQuestion = () => onSource(q.item, q.id);
-  const actions = questionActions(q, { edits, onSource }, done ? [] : [{ id: "research", label: "Find more to read", run: () => void seek() }]);
+  const actions = questionActions(q, { edits, onSource, notify, onEdit: () => onWording(true) }, done ? [] : [{ id: "research", label: "Find more to read", run: () => void seek() }]);
   const inNote = done && last ? partHolding(noteText ?? "", parts, last.text) : -1;
   const put = inNote >= 0 || (!!last && holds(noteText ?? "", last.text));
   const pieces = done ? answers.slice(0, -1) : answers;
@@ -231,7 +235,9 @@ function One({ q, enter, onTry, onEntered, onStay, skill, qs, edits, parts, cite
       <WithMenu actions={actions}>
         <header>
           <QuestionMark q={q} size={30} />
-          <h1>{questionText(q)}</h1>
+          {wording ? (
+            <QuestionWords q={q} className="desk-words" onSave={(t) => edits.reword(q, t)} onClose={() => (onWording(false), settleFocus(() => page.current?.querySelector<HTMLElement>("header button")))} />
+          ) : <h1>{questionText(q)}</h1>}
           <MoreButton label="Question actions" actions={actions} className="icon-btn" />
         </header>
       </WithMenu>
@@ -240,7 +246,7 @@ function One({ q, enter, onTry, onEntered, onStay, skill, qs, edits, parts, cite
       {done && last && (
         <section className="desk-answer" aria-label="Your answer">
           {pieces.length > 0 && <div className="then"><h2>First <small>{day(pieces[0]!.ts)}</small></h2><p>{pieces[0]!.text}</p></div>}
-          <div className="now"><h2>Now <small>{day(last.ts)}</small></h2><p>{last.text}</p>{last.item && <button className="desk-asked" onClick={() => onSource(last.item!)}><span>{last.item_title}</span></button>}</div>
+          <div className="now"><h2>Now <small>{day(last.ts)}</small></h2><ul className="desk-piece"><Piece {...a.piece(last)} /></ul>{last.item && <button className="desk-asked" onClick={() => onSource(last.item!)}><span>{last.item_title}</span></button>}</div>
           <div className="desk-earned">
             {put ? (
               <button onClick={() => onPart(inNote, last.text)}><Check size={14} aria-hidden="true" /><span>In your note{inNote >= 0 && <>, under <b>{plain(parts[inNote]!.heading)}</b></>}</span><ArrowRight size={13} aria-hidden="true" /></button>
@@ -263,7 +269,7 @@ function One({ q, enter, onTry, onEntered, onStay, skill, qs, edits, parts, cite
               <li key={p.ts}>
                 {p.item ? <Hint text={`Open “${p.item_title}”`}><button className="pic" aria-label={`Open ${p.item_title}`} onClick={() => onSource(p.item!)}><Picture item={sources.get(p.item)} /></button></Hint> : <span className="pic own" aria-hidden="true">Your own try</span>}
                 <div>
-                  <ul className="desk-piece">{done ? <li>{p.text}</li> : <Piece {...a.piece(p)} />}</ul>
+                  <ul className="desk-piece"><Piece {...a.piece(p)} /></ul>
                   {p.quote && <blockquote>{p.quote}</blockquote>}
                   {p.item && <small>{p.item_title}</small>}
                 </div>

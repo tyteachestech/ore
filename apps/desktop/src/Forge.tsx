@@ -313,6 +313,13 @@ export function useTries(skill: string, notify: Notify, openId?: string, color?:
       if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;
     },
+    /** What happened in the last use, in better words. The mole's line on the old ones goes with them. */
+    rewrite: (t: Try, text: string) => {
+      const use = t.uses?.at(-1);
+      if (!use || (use.reflection ?? "") === text) return Promise.resolve(true);
+      const write = (words: string) => ore("tried", t.id, opt("last", use.ts), opt("text", words));
+      return step("Changed what happened", () => write(text), () => write(use.reflection ?? ""));
+    },
     /** A tool goes back to being tried. The use that made it his stays: it happened, and its gem with it. */
     reopen: (t: Try) => {
       let ts = "";

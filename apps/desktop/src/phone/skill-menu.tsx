@@ -10,13 +10,14 @@ import type { skillActions } from "../list-actions";
  *  the Mac where a slip can't take a skill's exercises with it. With it, a collection heading's menu and its
  *  rename: the Mac sidebar's Rename…, Move up, Move down and Delete collection (parity by default, Tyler
  *  2026-11-22). What each does is the Mac's own (list-actions.ts): at once, with Undo. */
-export function skillMenu({ skills, actions, open, review, exercises, edit }: {
+export function skillMenu({ skills, actions, open, review, exercises, edit, copyNote }: {
   skills: Skill[];
   actions: ReturnType<typeof skillActions>;
   open: (s: Skill) => void;
   review: (s: Skill) => void;
   exercises: (s: Skill) => void;
   edit: (s: Skill) => void;
+  copyNote: (s: Skill) => void;
 }) {
   const { move: moveSkill, setImportance, archive } = actions;
   const collections = actions.collections();
@@ -52,7 +53,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
     const at = placeIn(s);
     return [
     { id: "open", label: "Open", run: () => open(s) },
-    { id: "review", label: "Review this skill", run: () => review(s) },
+    ...(s.archived ? [] : [{ id: "review", label: "Review this skill", run: () => review(s) }]),
     { id: "exercises", label: "Edit exercises…", run: () => exercises(s) },
     { id: "edit", label: "Edit skill…", run: () => edit(s) },
     ...(at.i > 0 ? [{ id: "up", label: "Move up", run: () => nudgeSkill(s, -1) }] : []),
@@ -69,6 +70,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
         }]
       : []),
     { id: "importance", label: "Importance", run: () => {}, sub: importanceActions(s, setImportance) },
+    { id: "copy-note", label: "Copy skill note", run: () => copyNote(s) },
     s.archived ? { id: "unarchive", label: "Bring back", run: () => archive(s, false) } : { id: "archive", label: "Archive skill", danger: true, divider: true, run: () => archive(s, true) },
   ];
   };

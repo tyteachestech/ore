@@ -35,7 +35,7 @@ import { FullText } from "./full-text";
 import { CHANNELS } from "./channels";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
 import { Reader, type PracticeRef } from "./Reader";
-import { settleNote, setSidebarShown, useSideWidth, type SideTab } from "./Notes";
+import { copyNote, settleNote, setSidebarShown, useSideWidth, type SideTab } from "./Notes";
 import type { LinkTarget } from "./editor/NoteEditor";
 import { Settings, useReminderAgent, type SettingsSection } from "./Settings";
 import { Shortcuts } from "./Shortcuts";
@@ -1726,6 +1726,7 @@ export function App() {
         }]
       : []),
     { id: "importance", label: "Importance", run: () => {}, sub: importanceActions(s, setImportance) },
+    { id: "copy-note", label: "Copy skill note", run: () => void copyNote({ skill: s.id }, notify) },
     s.archived ? { id: "unarchive", label: "Bring back", divider: true, run: () => archiveSkill(s, false) } : { id: "archive", label: "Archive skill", divider: true, run: () => archiveSkill(s, true) },
     { id: "delete", label: "Delete skill…", danger: true, run: () => setDeleting(s.id) },
   ];

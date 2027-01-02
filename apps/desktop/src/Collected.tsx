@@ -1,5 +1,6 @@
 import { hasMark, markText, triedText } from "../../../packages/core/src/marks";
-import { keepKeysIn } from "./keys";
+import { inTextField, keepKeysIn } from "./keys";
+import { toEnd } from "./typeahead";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
@@ -254,12 +255,13 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
 
   // ↑ ↓ move between rows, as in any list here; Enter or a click opens one.
   const onKey = (e: ReactKeyboardEvent) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const end = inTextField(e.nativeEvent) ? 0 : toEnd(e);
+    if (!end && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const box = e.currentTarget as HTMLElement;
     const rows = [...box.querySelectorAll<HTMLButtonElement>(COLLECTED_ROW)];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
     if (at < 0 && document.activeElement?.tagName === "INPUT") return;
-    const next = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
+    const next = end ? rows.at(end < 0 ? 0 : -1) : rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
     if (next) {
       e.preventDefault();
       next.focus();
