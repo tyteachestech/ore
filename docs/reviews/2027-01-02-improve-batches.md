@@ -167,3 +167,17 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 163. Notes: Copy in a block's menu
 164. Notes: [words](address) typed out becomes a link
 165. One spelling: "color" and "center" everywhere, not half "colour"
+166. Diagrams: a compare matrix's rows and columns can be added beside the one you right-click, not only at the end.
+167. Diagrams: a matrix row or column can be deleted whole.
+168. Diagrams: a matrix row or column can be moved up, down, left or right.
+169. Diagrams: Copy as a table gives the matrix as a table a note, Notion or a chat takes.
+170. Diagrams: a table pasted from a spreadsheet or a note becomes a compare matrix, filled in.
+171. Diagrams: a Mermaid flowchart, which is what an AI writes, pastes in (or types into Map) as an Ore map.
+172. Diagrams: lines with drawn arrows (A → B) paste as a map, so a map copied as text comes back as a map.
+173. Diagrams: Turn text into a map makes a typed outline or list of links into nodes and arrows.
+174. Diagrams: Reverse the arrow turns a link around without redrawing it or losing its label.
+175. Diagrams: Select this branch picks a node and everything it leads to, to move or copy as one.
+176. Diagrams: Select all like this picks every shape of the same kind and color.
+177. Diagrams: Make the same size evens out picked shapes.
+178. Diagrams: Copy as SVG and Copy as text take only what is selected, as Copy as PNG did.
+179. Diagrams: a pasted web address becomes the picked shape's link, or a linked name on an empty spot.

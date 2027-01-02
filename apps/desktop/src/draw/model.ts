@@ -1344,26 +1344,6 @@ export function layoutMatrix(els: Els, mid: string): El[] {
   return syncAll(next);
 }
 
-/** Adds a row or column at the end of a matrix. */
-export function growMatrix(els: Els, mid: string, what: "row" | "col"): El[] {
-  const cells = cellsOf(els, mid);
-  if (!cells.length) return [...els];
-  const nr = Math.max(...cells.map((e) => cellOf(e)!.row)) + 1;
-  const nc = Math.max(...cells.map((e) => cellOf(e)!.col)) + 1;
-  // Individual cells can be deleted. Grow from a surviving cell even when the last corner is gone.
-  const template = cells.find((e) => cellOf(e)!.row === nr - 1 && cellOf(e)!.col === nc - 1) ?? cells[cells.length - 1]!;
-  const head = cells.find((e) => cellOf(e)!.row === 0 && cellOf(e)!.col === 1) ?? template;
-  const add: El[] = [];
-  const count = what === "row" ? nc : nr;
-  for (let i = 0; i < count; i++) {
-    const row = what === "row" ? nr : i;
-    const col = what === "row" ? i : nc;
-    const isHead = row === 0 || col === 0;
-    add.push({ ...template, id: uid(), backgroundColor: isHead && (row || col) ? head.backgroundColor : "transparent", boundElements: null, customData: { oreCell: { matrix: mid, row, col } } });
-  }
-  return layoutMatrix([...els, ...add], mid);
-}
-
 /** The next cell in reading order (Tab), or the previous (⇧Tab); null past either end. */
 export function nextCell(els: Els, id: string, back: boolean): El | null {
   const e = els.find((x) => x.id === id);
