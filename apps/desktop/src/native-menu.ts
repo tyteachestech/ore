@@ -16,6 +16,8 @@ export function nativeMenu(target: EventTarget | null, selection: Selection | nu
   if (!el.closest(".phone") && el.closest(".doc table[data-cells] td:not(:first-child)")?.textContent?.trim() && !el.closest("a[href]") && (!selection || selection.isCollapsed)) return false;
   // A cell of a note's table with no words selected: its row's and column's actions (Notion). Selected words keep the Mac's.
   if (el.closest(".note-editor .note-table :is(td, th)") && (!selection || selection.isCollapsed)) return false;
+  // An equation or a link in a note, with no words selected: what it is for (open, edit, copy), which the Mac's menu lacks.
+  if (el.closest(".note-editor .note-math") || (el.closest(".note-editor a[href]") && (!selection || selection.isCollapsed))) return false;
   if (el.closest("input, textarea, [contenteditable]:not([contenteditable=false])")) return true;
   if (selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(el)) return true;
   return !!el.closest(".doc") && !el.closest("a[href]");

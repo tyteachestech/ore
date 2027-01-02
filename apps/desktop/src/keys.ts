@@ -98,7 +98,7 @@ const DEFAULTS = [
   { id: "note-underline", label: "Underline", group: "Notes", combo: "Meta+KeyU" },
   { id: "note-strike", label: "Strikethrough", group: "Notes", combo: "Shift+Meta+KeyX" },
   { id: "note-code", label: "Inline code", group: "Notes", combo: "Meta+KeyE" },
-  { id: "note-last-color", label: "Last text colour or highlight", group: "Notes", combo: "Shift+Meta+KeyH" },
+  { id: "note-last-color", label: "Last text color or highlight", group: "Notes", combo: "Shift+Meta+KeyH" },
   { id: "cut-text", label: "Remove the selected text (from a heading: its section)", group: "Highlight", combo: "Shift+Backspace" },
   // The diagram editor (D103) owns the keyboard while it is open, so its keys only clash with each other.
   // Tools take Excalidraw's letters and numbers, so his muscle memory carries over.
@@ -137,8 +137,8 @@ const DEFAULTS = [
   { id: "d-align-right", label: "Align right", group: "Diagram", combo: "Shift+Meta+ArrowRight", scope: "diagram" },
   { id: "d-align-top", label: "Align top", group: "Diagram", combo: "Shift+Meta+ArrowUp", scope: "diagram" },
   { id: "d-align-bottom", label: "Align bottom", group: "Diagram", combo: "Shift+Meta+ArrowDown", scope: "diagram" },
-  { id: "d-align-hcenter", label: "Align centres horizontally", group: "Diagram", combo: "Alt+KeyH", scope: "diagram" },
-  { id: "d-align-vcenter", label: "Align centres vertically", group: "Diagram", combo: "Alt+KeyV", scope: "diagram" },
+  { id: "d-align-hcenter", label: "Align centers horizontally", group: "Diagram", combo: "Alt+KeyH", scope: "diagram" },
+  { id: "d-align-vcenter", label: "Align centers vertically", group: "Diagram", combo: "Alt+KeyV", scope: "diagram" },
   { id: "d-dist-h", label: "Space evenly across", group: "Diagram", combo: "Alt+Shift+KeyH", scope: "diagram" },
   { id: "d-dist-v", label: "Space evenly down", group: "Diagram", combo: "Alt+Shift+KeyV", scope: "diagram" },
   { id: "d-flip-h", label: "Flip horizontal", group: "Diagram", combo: "Shift+KeyH", scope: "diagram" },
@@ -195,7 +195,7 @@ export const FIXED: { label: string; group: string; keys: string }[] = [
   { label: "Pan", group: "Diagram", keys: "Space-drag  scroll" },
   { label: "Zoom", group: "Diagram", keys: "⌘-scroll  pinch" },
   { label: "Copy while dragging", group: "Diagram", keys: "⌥-drag" },
-  { label: "Keep proportions, grow from the centre", group: "Diagram", keys: "⇧ ⌥ while resizing" },
+  { label: "Keep proportions, grow from the center", group: "Diagram", keys: "⇧ ⌥ while resizing" },
   { label: "Straight or 15° steps", group: "Diagram", keys: "⇧ while drawing or turning" },
   { label: "No snapping for this drag", group: "Diagram", keys: "⌘ while dragging" },
   { label: "Finish a line drawn point by point", group: "Diagram", keys: "↵ Esc  double-click" },

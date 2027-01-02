@@ -11,7 +11,7 @@ import { insertTableCommand } from "@milkdown/kit/preset/gfm";
 import { toggleMark, wrapIn } from "@milkdown/kit/prose/commands";
 import { Fragment as PmFragment, Slice, type Node as PmNode } from "@milkdown/kit/prose/model";
 import { closeHistory, isHistoryTransaction } from "@milkdown/kit/prose/history";
-import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type ViewMutationRecord } from "@milkdown/kit/prose/view";
 import { $prose, $view, callCommand } from "@milkdown/kit/utils";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -44,7 +44,12 @@ import { TableControls } from "./TableControls";
 import { EDITOR_UPDATE, KeyboardBar } from "./KeyboardBar";
 import { SelectionBar, type Sel } from "./SelectionBar";
 import { WithMenu, type MenuAction } from "../Menu";
-import { blockAt, duplicate, moveBy, selectBlocks, selectedBlock, topGaps, turnAtCaret, type Kind } from "./blockops";
+import { blockAt, duplicate, moveBy, remove, selectBlocks, selectedBlock, topGaps, turnAtCaret, type Block, type Kind } from "./blockops";
+import { CALLOUTS } from "./block-extras";
+import { codeView } from "./code-view";
+import { linkIn, linkMenu, mathMenu } from "./object-menu";
+import { FigureZoom, type Zoomed } from "../FigureZoom";
+import { FigureView } from "../phone/FigureView";
 import { is } from "../keys";
 import { lineShown, menuPlace, type Side } from "../popup-place";
 
@@ -311,7 +316,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       original,
       // Also when the edit is taken back to the text as loaded, so the undone version is saved over.
       (md) => base !== null && live.current.p.onChange(keepUnedited(original, base, md)),
-      [menuPlugin(live, setMenu, setIndex), ...(PHONE ? [] : [selBarPlugin(host, showSel)]), ...(PHONE ? [barWatch] : []), imagePaste(live), imageView(live), ...mathViews((pos) => live.current.editMath(pos)), followRenames(live), toggleView, $prose(ghostPlugin), blockStartPlugin],
+      [menuPlugin(live, setMenu, setIndex), ...(PHONE ? [] : [selBarPlugin(host, showSel)]), ...(PHONE ? [barWatch] : []), imagePaste(live), imageView(live), codeView, ...mathViews((pos) => live.current.editMath(pos)), followRenames(live), toggleView, $prose(ghostPlugin), blockStartPlugin],
     ).then((e) => {
       if (gone) return void e.destroy();
       if (unreadable(original, markdownOf(e))) {
@@ -401,8 +406,25 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   const rowsFor = (menu: Menu | null): Row[] => {
     if (!menu) return [];
     const q = menu.query.trim().toLowerCase();
+    const linkTo = (t: LinkTarget, icon?: Icon): Row => ({
+      label: t.title,
+      sub: t.kind === "skill" ? "Skill" : undefined,
+      icon,
+      run: () => {
+        const v = clear(menu);
+        if (!v) return;
+        const mark = linkSchema.type(editor.current!.ctx).create({ href: `ore:${t.kind}/${t.id}` });
+        v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.text(t.title, [mark]), false));
+        v.focus();
+      },
+    });
+    const named = () => {
+      const hits = p.targets.filter((t) => t.title.toLowerCase().includes(q));
+      return hits.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q)));
+    };
+    // Notion's @: a day, or a page by its name once two letters of it are typed.
     if (menu.kind === "date")
-      return dateRows(menu.query).map((d) => ({
+      return [...dateRows(menu.query).map((d): Row => ({
         label: d.label,
         sub: d.iso, // what it saves
         run: () => {
@@ -411,22 +433,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           v.dispatch(v.state.tr.insertText(d.iso));
           v.focus();
         },
-      }));
-    if (menu.kind === "link") {
-      const hits = p.targets.filter((t) => t.title.toLowerCase().includes(q));
-      hits.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q)));
-      return hits.slice(0, 8).map((t) => ({
-        label: t.title,
-        sub: t.kind === "skill" ? "Skill" : undefined,
-        run: () => {
-          const v = clear(menu);
-          if (!v) return;
-          const mark = linkSchema.type(editor.current!.ctx).create({ href: `ore:${t.kind}/${t.id}` });
-          v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.text(t.title, [mark]), false));
-          v.focus();
-        },
-      }));
-    }
+      })), ...(q.length > 1 ? named().slice(0, 6).map((t) => linkTo(t)) : [])];
+    if (menu.kind === "link") return named().slice(0, 8).map((t) => linkTo(t));
     const cmd = (key: Parameters<typeof callCommand>[0], payload?: unknown) => () => {
       clear(menu);
       editor.current?.action(callCommand(key, payload));
@@ -434,11 +442,12 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     const call = (key: Parameters<typeof callCommand>[0], payload?: unknown) => () => editor.current?.action(callCommand(key, payload));
     /** Turns the caret's line, as Notion's / does, in a list item too; `there` where Turn into would take
      *  a whole toggle, quote or callout around it. */
-    const turn = (kind: Kind, there: () => void) => () => {
+    const turn = (kind: Kind, there: () => void, then?: (v: EditorView) => void) => () => {
       const v = clear(menu);
       const tr = v && turnAtCaret(v.state, kind);
       if (tr) v.dispatch(tr.scrollIntoView());
       else there();
+      if (v) then?.(v);
     };
     const all: Row[] = [
       { label: "Text", icon: TextT, group: "Text", names: ["plain"], run: turn("text", call(turnIntoTextCommand.key)) },
@@ -570,6 +579,38 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           if (v) v.dispatch(v.state.tr.insertText("@"));
         },
       },
+      // Notion's /duplicate, /delete and /move: the caret's block, found only by a search. So are the other callouts, by name.
+      ...(q
+        ? [
+            ...(
+              [
+                ["Duplicate", ["copy"], (v, b) => duplicate(v.state, b)],
+                ["Delete", ["remove"], (v, b) => remove(v.state, b)],
+                ["Move up", [], (v, b) => moveBy(v.state, b, -1)],
+                ["Move down", [], (v, b) => moveBy(v.state, b, 1)],
+              ] as [string, string[], (v: EditorView, b: Block) => Transaction | null][]
+            ).map(([label, names, make]): Row => ({
+              label,
+              names,
+              group: "Actions",
+              run: () => {
+                const v = clear(menu);
+                const b = v && selectedBlock(v.state);
+                const tr = b && make(v, b);
+                if (tr) v.dispatch(tr.scrollIntoView());
+              },
+            })),
+            ...CALLOUTS.slice(1).map((c): Row => ({
+              label: `${c.label} callout`,
+              icon: Callout,
+              group: "Text",
+              run: turn("callout", () => {}, (v) => {
+                const { $from } = v.state.selection;
+                for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === "callout") return v.dispatch(v.state.tr.setNodeAttribute($from.before(d), "kind", c.kind));
+              }),
+            })),
+          ]
+        : []),
       // Notion's /red, /red background and /default: the caret's whole block, found only by a search.
       ...(q
         ? ([null, ...COLORS] as (Color | null)[]).flatMap((c) =>
@@ -687,6 +728,44 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     ];
   };
 
+  /** A right-click on a drawing, an equation, a link or a table's cell: what that thing is for. */
+  const objectActions = (): MenuAction[] => {
+    const v = view();
+    const dom = rightClicked.current;
+    if (!v || !dom) return [];
+    if (dom.matches("td, th")) return tableMenu.current(dom);
+    if (dom.matches(".note-math")) return mathMenu(v, dom, live.current.editMath);
+    if (!dom.matches("a")) return diagramActions();
+    const at = linkIn(v, dom);
+    return at ? linkMenu(v, at, { open: openLink, edit: () => live.current.linkNow() }) : [];
+  };
+  const openLink = (href: string) => {
+    const target = parseLinkUrl(href);
+    if (target) p.onOpen(target);
+    else void openUrl(href);
+  };
+
+  /** Another picture in the place of the one at `pos`, as one editor step. */
+  const replacePicture = async (pos: number) => {
+    let from: { ext: string; data: string } | undefined;
+    if (PHONE) {
+      const [f] = await pickPictures();
+      if (!f) return;
+      from = await bytes(f);
+    }
+    const src = await live.current.p.onAttach(from);
+    const v = view();
+    const img = v?.state.doc.nodeAt(pos);
+    if (src && v && img?.type.name === "image") v.dispatch(v.state.tr.setNodeMarkup(pos, undefined, { ...img.attrs, src }));
+  };
+  /** The picture open to fill the window: a double-click on the Mac, a tap on the phone. */
+  const [figure, setFigure] = useState<Zoomed | null>(null);
+  const openPicture = (t: EventTarget) => {
+    if (!(t instanceof HTMLImageElement) || !t.matches(".note-image") || !t.naturalWidth) return;
+    view()?.dom.blur();
+    setFigure({ img: t, from: t.getBoundingClientRect() });
+  };
+
   live.current.editMath = (pos) => {
     const v = view();
     const dom = v?.nodeDOM(pos) as HTMLElement | null;
@@ -782,6 +861,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         const a = (e.target as HTMLElement).closest?.("a");
         if (a && !a.contains(e.relatedTarget as Node | null)) peek.leave();
       }}
+      onDoubleClick={PHONE ? undefined : (e) => openPicture(e.target)}
+      onClick={PHONE ? (e) => openPicture(e.target) : undefined}
       // Typing puts the peek away.
       onKeyDown={peek.close}
     >
@@ -793,14 +874,15 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           <pre className="note-raw">{unread}</pre>
         </>
       )}
-      <WithMenu actions={() => (rightClicked.current?.matches("td, th") ? tableMenu.current(rightClicked.current) : diagramActions())} keepFocus>
-        <div ref={root} onContextMenuCapture={(e) => (rightClicked.current = (e.target as HTMLElement).closest?.<HTMLElement>(".note-diagram, .note-table td, .note-table th") ?? null)} />
+      <WithMenu actions={objectActions} keepFocus>
+        <div ref={root} onContextMenuCapture={(e) => (rightClicked.current = (e.target as HTMLElement).closest?.<HTMLElement>(".note-diagram, .note-math, a[href], .note-table td, .note-table th") ?? null)} />
       </WithMenu>
       {math && <MathField key={math.pos} at={math} view={view} onClose={() => setMath(null)} />}
       {dropLine && <div className="block-drop" style={{ left: dropLine.x, top: dropLine.y, width: dropLine.w }} />}
-      {!PHONE && <BlockHandle view={view} host={host} />}
+      {figure && (PHONE ? <FigureView img={figure.img} from={figure.from} onClose={() => setFigure(null)} /> : <FigureZoom fig={figure} item="" notify={p.notify} onClose={() => setFigure(null)} />)}
+      {!PHONE && <BlockHandle view={view} host={host} replacePicture={(pos) => void replacePicture(pos)} />}
       {!PHONE && <TableControls view={view} host={host} menu={tableMenu} />}
-      {PHONE && <KeyboardBar view={view} targets={p.targets} onPicture={() => void live.current.putImages([undefined])} />}
+      {PHONE && <KeyboardBar view={view} targets={p.targets} replacePicture={(pos) => void replacePicture(pos)} onPicture={() => void live.current.putImages([undefined])} />}
       {sel && !menu && <SelectionBar key={`${sel.from}-${sel.to}`} view={view} sel={sel} targets={p.targets} onDone={() => showSel(null)} askLink={askLink} linkNow={linkNow} />}
       {menu && (menu.kind !== "date" || rows.length > 0) && (
         <div ref={menuRef} className="note-menu" role="listbox" onMouseDown={(e) => e.preventDefault()}>

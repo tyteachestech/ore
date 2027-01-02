@@ -26,10 +26,23 @@ export function dateRows(q: string, now = new Date()): DateRow[] {
   const words = named.filter(([n]) => n.startsWith(s));
   if (words.length) return words.map(([n, k]) => row(plus(today, k), n[0]!.toUpperCase() + n.slice(1)));
 
+  // "next week", "last month": the same day then.
+  const MONTH = (n: number) => {
+    const t = new Date(today.getFullYear(), today.getMonth() + n, 1);
+    // The 31st of a month with 30 days is its last day, never the 1st of the one after.
+    return new Date(t.getFullYear(), t.getMonth(), Math.min(today.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()));
+  };
+  const whole: [string, () => Date][] = [["next week", () => plus(today, 7)], ["last week", () => plus(today, -7)], ["next month", () => MONTH(1)], ["last month", () => MONTH(-1)]];
+  const spans = s.length > 2 ? whole.filter(([n]) => n.startsWith(s)) : [];
+  if (spans.length) return spans.map(([n, d]) => row(d(), n[0]!.toUpperCase() + n.slice(1)));
+
   let m: RegExpMatchArray | null;
   const one = (d: Date | null) => (d ? [row(d)] : []);
   if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return one(on(+m[1]!, +m[2]! - 1, +m[3]!));
   if ((m = s.match(/^in (\d{1,3}) (day|days|week|weeks)$/))) return one(plus(today, +m[1]! * (m[2]!.startsWith("week") ? 7 : 1)));
+  if ((m = s.match(/^in (\d{1,2}) months?$/))) return one(MONTH(+m[1]!));
+  if ((m = s.match(/^(\d{1,2}) months? ago$/))) return one(MONTH(-m[1]!));
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/))) return one(on(m[3] ? +m[3] : today.getFullYear(), +m[1]! - 1, +m[2]!));
   if ((m = s.match(/^(\d{1,3}) (day|days|week|weeks) ago$/))) return one(plus(today, -m[1]! * (m[2]!.startsWith("week") ? 7 : 1)));
   if ((m = s.match(/^(next |last )?([a-z]+)$/))) {
     const day = prefix(m[2]!, DAYS);

@@ -4,6 +4,8 @@ import { resizeDrag } from "../drag";
 import { Hint } from "../Hint";
 import { DotsSix, Plus } from "../icons";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
+import type { EditorState, Transaction } from "@milkdown/kit/prose/state";
+import { beforeDeletes, colMore, rowMore } from "./table-menu";
 import { canEdit, editTable, moveLine, sizeOf, type TableEdit } from "./tables";
 
 /** The table under the pointer, the cell it is on, and where the controls sit (in the note's box). */
@@ -89,6 +91,20 @@ export function TableControls({ view, host, menu }: { view: () => EditorView | u
     // The controls stay on the table, so the + adds a run of rows (Notion).
     requestAnimationFrame(() => setAt(again(v, el, a)));
   };
+  /** An action that makes its own editor step on the table under the pointer. */
+  const act = (a: At) => (make: (s: EditorState, c: At) => Transaction | null) => () => {
+    const v = view();
+    const el = host.current;
+    if (v && !tableAt(v, a.table)) return setAt(null);
+    const tr = v && make(v.state, a);
+    if (tr) v.dispatch(tr);
+    v?.focus();
+    if (v && el) requestAnimationFrame(() => setAt(again(v, el, a)));
+  };
+  const cols = (a: At, label: string) => {
+    const v = view();
+    return v && tableAt(v, a.table) ? colMore(v.state, a, act(a), label) : [];
+  };
   const actions = (a: At, list: [TableEdit, string][]): MenuAction[] =>
     list.filter(([e]) => canEdit(a.rows, a.cols, a.row, a.col, e)).map(([e, label]) => ({ id: e, label, run: run(e, a), danger: e.endsWith("delete"), divider: e.endsWith("delete") }));
   if (menu)
@@ -98,11 +114,11 @@ export function TableControls({ view, host, menu }: { view: () => EditorView | u
       if (!a) return [];
       const list = actions(a, [["row-above", "Insert row above"], ["row-below", "Insert row below"], ["col-left", "Insert column left"], ["col-right", "Insert column right"], ["row-up", "Move row up"], ["row-down", "Move row down"], ["col-move-left", "Move column left"], ["col-move-right", "Move column right"], ["row-delete", "Delete row"], ["col-delete", "Delete column"]]);
       // One line before the two deletes, not one before each.
-      return list.map((x) => (x.id === "col-delete" && list.some((y) => y.id === "row-delete") ? { ...x, divider: false } : x));
+      return beforeDeletes(list, [...rowMore(act(a), "Duplicate row"), ...cols(a, "Duplicate column")]).map((x) => (x.id === "col-delete" && list.some((y) => y.id === "row-delete") ? { ...x, divider: false } : x));
     };
   if (!at) return null;
-  const rowActions = () => actions(at, [["row-above", "Insert above"], ["row-below", "Insert below"], ["row-up", "Move up"], ["row-down", "Move down"], ["row-delete", "Delete row"]]);
-  const colActions = () => actions(at, [["col-left", "Insert left"], ["col-right", "Insert right"], ["col-move-left", "Move left"], ["col-move-right", "Move right"], ["col-delete", "Delete column"]]);
+  const rowActions = () => beforeDeletes(actions(at, [["row-above", "Insert above"], ["row-below", "Insert below"], ["row-up", "Move up"], ["row-down", "Move down"], ["row-delete", "Delete row"]]), rowMore(act(at), "Duplicate"));
+  const colActions = () => beforeDeletes(actions(at, [["col-left", "Insert left"], ["col-right", "Insert right"], ["col-move-left", "Move left"], ["col-move-right", "Move right"], ["col-delete", "Delete column"]]), cols(at, "Duplicate"));
   // A drag on a grip moves its row or column (Notion): press, move past 4 px, release where the line
   // shows; Esc cancels. A press that never moved is a click, which opens the menu.
   const onGripDown = (kind: "row" | "col") => (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -157,7 +173,7 @@ export function TableControls({ view, host, menu }: { view: () => EditorView | u
           label={kind === "row" ? "Row actions" : "Column actions"}
           className={`table-grip ${kind}s${open === kind ? " on" : ""}`}
           icon={<DotsSix size={14} aria-hidden="true" />}
-          hint="Drag to move, click for insert, move, delete"
+          hint="Drag to move, click for more"
           align="start"
           keepFocus
           actions={list}

@@ -3,7 +3,8 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import type { MenuAction } from "../Menu";
 import { kindIcon } from "./kind-icons";
 import { COLORS, NAMES, paint, type Color, type Paint } from "./colors";
-import { blockAt, duplicate, kindOf, KINDS, remove, selectedBlock, turnInto, type Block } from "./blockops";
+import { CALLOUTS, LANGUAGES, pictureIn, setAttr, tickedIn, untick, dropTicked } from "./block-extras";
+import { BlockSelection, blockAt, duplicate, kindOf, KINDS, remove, selectBlocks, selectedBlock, turnInto, type Block } from "./blockops";
 
 /** The colours on all of a block's text, as Notion's block menu ticks them: one where every letter has it, else none. */
 export function blockColors(state: EditorState, b: Block): { text: Color | null; back: Color | null } {
@@ -31,7 +32,7 @@ export const swatch = (c: Color | null, fg: boolean) => (
 /** The ⋮⋮ menu of the block at the caret or the selected blocks, once for the Mac's handle and the iPhone's
  *  keyboard bar (Notion's block menu): Turn into, Color, Duplicate, each device's own Move, Delete. Each action is
  *  one editor step, so ⌘Z takes it back; `after` runs once it is done. */
-export function blockMenu(v: EditorView, o: { move: MenuAction[]; duplicateHint?: string; after?: () => void }): MenuAction[] {
+export function blockMenu(v: EditorView, o: { move: MenuAction[]; duplicateHint?: string; after?: () => void; /** Asks for another picture, for the one at `pos`. */ replacePicture?: (pos: number) => void }): MenuAction[] {
   const b = selectedBlock(v.state);
   if (!b) return [];
   const run = (make: (b: Block) => Transaction | null) => () => {
@@ -51,6 +52,19 @@ export function blockMenu(v: EditorView, o: { move: MenuAction[]; duplicateHint?
     divider,
     run: run((x) => paint(v.state, x.from, x.to, { on: fg ? "text" : "back", color: c })),
   });
+  const ticked = tickedIn(v.state.doc, b);
+  const picture = pictureIn(b);
+  // What the block is, past its kind: a callout's sign, a code block's language, a to-do list's ticks, a picture.
+  const own: MenuAction[] = [
+    ...(b.node.type.name === "callout" && kind
+      ? [{ id: "callout", label: "Callout", run: () => {}, sub: CALLOUTS.map((c) => ({ id: c.kind, label: c.label, checked: b.node.attrs.kind === c.kind, run: run((x) => setAttr(v.state, x, "kind", c.kind)) })) }]
+      : []),
+    ...(b.node.type.name === "code_block" && kind
+      ? [{ id: "language", label: "Language", run: () => {}, sub: LANGUAGES.map((l) => ({ id: l.id || "none", label: l.label, checked: (b.node.attrs.language ?? "") === l.id, run: run((x) => setAttr(v.state, x, "language", l.id)) })) }]
+      : []),
+    ...(ticked.length ? [{ id: "untick", label: "Untick all", run: run((x) => untick(v.state, x)) }, { id: "drop-ticked", label: ticked.length === 1 ? "Delete the ticked to-do" : `Delete the ${ticked.length} ticked to-dos`, run: run((x) => dropTicked(v.state, x)) }] : []),
+    ...(picture !== null && o.replacePicture ? [{ id: "replace", label: "Replace picture…", run: () => o.replacePicture!(b.from + picture) }] : []),
+  ];
   return [
     { id: "turn", label: "Turn into", run: () => {}, sub: KINDS.map((k) => ({ id: k.kind, label: k.label, icon: kindIcon(k.kind), checked: k.kind === kind, run: run((x) => turnInto(v.state, x, k.kind)) })) },
     {
@@ -59,10 +73,21 @@ export function blockMenu(v: EditorView, o: { move: MenuAction[]; duplicateHint?
       run: () => {},
       sub: [colour(true, null), ...COLORS.map((c) => colour(true, c)), colour(false, null, true), ...COLORS.map((c) => colour(false, c))],
     },
+    ...own,
+    { id: "copy", label: "Copy", run: () => copyBlock(v) },
     { id: "duplicate", label: "Duplicate", hint: o.duplicateHint, run: run((x) => duplicate(v.state, x)) },
     ...o.move,
     { id: "delete", label: "Delete", danger: true, divider: true, run: run((x) => remove(v.state, x)) },
   ];
+}
+
+/** The block on the clipboard as ⌘C puts it there: its blocks for another note, Markdown for anywhere else. */
+function copyBlock(v: EditorView) {
+  const b = selectedBlock(v.state);
+  const sel = b && !(v.state.selection instanceof BlockSelection) ? selectBlocks(v.state.doc, b.from, b.from) : null;
+  if (sel) v.dispatch(v.state.tr.setSelection(sel));
+  v.focus();
+  document.execCommand("copy");
 }
 
 /** Paints all of the caret's block, as Notion's /red and /red background do. */

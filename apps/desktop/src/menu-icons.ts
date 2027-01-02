@@ -1,4 +1,4 @@
-import { ReadIcon, KeyPointIcon, PageIcon, AskIcon, TryIcon, Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, CheckSquare, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, ImportanceFocus, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
+import { Callout, CaretUpDown, Code, Image, Square, ReadIcon, KeyPointIcon, PageIcon, AskIcon, TryIcon, Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, CheckSquare, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, ImportanceFocus, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
 import type { MenuAction } from "./Menu";
 
 /* The icon at the left of each ⋯ and right-click menu item (ChatGPT's menus, Tyler 2026-11-12): one table, so
@@ -104,6 +104,16 @@ const BY_ID: Record<string, Icon> = {
   turn: ArrowClockwise,
   color: Palette,
   duplicate: Copy,
+  callout: Callout,
+  language: Code,
+  untick: Square,
+  "drop-ticked": Eraser,
+  replace: Image,
+  unlink: X,
+  "row-copy": Copy,
+  "col-copy": Copy,
+  sort: CaretUpDown,
+  align: TextAlignLeft,
   "row-above": Plus,
   "row-below": Plus,
   "col-left": Plus,

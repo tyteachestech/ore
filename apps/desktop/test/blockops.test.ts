@@ -499,3 +499,40 @@ test("a click below the note puts the caret on a new empty line (Notion), reuses
   expect(size).toBe(2);
   expect(left.trim()).toBe("Last line.");
 });
+
+describe("a block's own menu", () => {
+  const extras = () => import("../src/editor/block-extras");
+  const TODO = "Plan.\n\n- [x] Read\n- [ ] Quiz\n  - [x] Part one\n- [x] Explain\n\nEnd.\n";
+  test("the ticked to-dos go at once, or are all unticked to use the list again", async () => {
+    const x = await extras();
+    await act(TODO, "Quiz", (v, b) => (expect(x.tickedIn(v.state.doc, b)).toHaveLength(3), null));
+    expect(await act(TODO, "Quiz", (v, b) => x.dropTicked(v.state, b))).toBe("Plan.\n\n- [ ] Quiz\n\nEnd.\n");
+    expect(await act(TODO, "Read", (v, b) => x.untick(v.state, b))).toBe("Plan.\n\n- [ ] Read\n- [ ] Quiz\n  - [ ] Part one\n- [ ] Explain\n\nEnd.\n");
+    expect((await act("Plan.\n\n- [x] Read\n- [x] Quiz\n\nEnd.\n", "Read", (v, b) => x.dropTicked(v.state, b))).replace(/\n+/g, "\n")).toBe("Plan.\nEnd.\n");
+  });
+  test("a callout's sign and a code block's language are saved in the file", async () => {
+    const x = await extras();
+    expect(await act("> [!note]\n> Words.\n", "Words", (v) => x.setAttr(v.state, ops.blockAt(v.state.doc, 0)!, "kind", "tip"))).toBe("> [!tip]\n> Words.\n");
+    expect(await act("```\nx = 1\n```\n", "x", (v, b) => x.setAttr(v.state, b, "language", "python"))).toBe("```python\nx = 1\n```\n");
+  });
+  test("only a picture alone in its block can be replaced, and never a drawing", async () => {
+    const x = await extras();
+    await act("Top\n\n![](images/a.png)\n\n![Diagram](diagrams/d.excalidraw)\n", "Top", (v) => {
+      const at: (number | null)[] = [];
+      v.state.doc.forEach((n, p) => void at.push(x.pictureIn({ from: p, to: p + n.nodeSize, node: n, item: false })));
+      expect(at).toEqual([null, 1, null]);
+      return null;
+    });
+  });
+  test("a link's menu takes all of its words, bold ones too", async () => {
+    const { linkMenu } = await import("../src/editor/object-menu");
+    const md = "See [the **whole** page](https://quarry.example/a) now.\n";
+    const out = await act(md, "See", (v) => {
+      const mark = v.state.doc.nodeAt(6)!.marks.find((m) => m.type.name === "link")!;
+      const list = linkMenu(v, { from: 5, to: 19, href: "https://quarry.example/a", mark }, { open: () => {}, edit: () => {} });
+      expect(list.map((a) => a.label)).toEqual(["Open in browser", "Copy link", "Edit link…", "Remove link"]);
+      return null;
+    });
+    expect(out).toBe(md);
+  });
+});

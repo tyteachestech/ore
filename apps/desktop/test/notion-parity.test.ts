@@ -121,6 +121,12 @@ describe("markdown shortcuts at the start of a block", () => {
     expect(await md("<details><summary>T</summary>\n\n1. a\n2. ‸b\n\n</details>", "# ")).toBe("<details><summary>T</summary>\n\n1. a\n\n# b\n\n</details>");
   });
 
+  test("[words](address) typed out is that link, and what follows is not", async () => {
+    expect(await md("‸", "See [the docs](https://ore.app/a) now")).toBe("See [the docs](https://ore.app/a) now");
+    expect(await md("- a\n- ‸", "[the docs](https://ore.app/a)")).toBe("- a\n- [the docs](https://ore.app/a)");
+    expect(await md("‸", "`[a](https://ore.app)` x")).toBe("`[a](https://ore.app)` x");
+  });
+
   test("- 1. [] in a list item switch its kind", async () => {
     expect(await md("1. a\n2. ‸b", "- ")).toBe("1. a\n\n- b");
     expect(await md("- a\n- ‸b", "1. ")).toBe("- a\n\n1. b");

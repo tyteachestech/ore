@@ -33,6 +33,16 @@ test("a month and day, either way round, and ISO dates", () => {
   expect(iso("banana")).toEqual([]);
 });
 
+test("whole weeks and months, and 11/20", () => {
+  expect(iso("in 2 months").length).toBe(1);
+  expect(iso("11/20")).toEqual(["2026-11-20"]);
+  expect(iso("2/30")).toEqual([]);
+  expect(iso("next w").length).toBe(1);
+  // A 31st goes to the last day of a shorter month.
+  expect(dateRows("in 1 month", new Date(2026, 0, 31)).map((r) => r.iso)).toEqual(["2026-02-28"]);
+  expect(dateRows("last month", new Date(2026, 2, 31)).map((r) => r.iso)).toEqual(["2026-02-28"]);
+});
+
 test("@ opens the menu only at the start of a word, so an email address stays typing", () => {
   expect(menuTrigger("Quiz on @fri")).toEqual({ kind: "date", query: "fri", typed: 4 });
   expect(menuTrigger("@")).toEqual({ kind: "date", query: "", typed: 1 });

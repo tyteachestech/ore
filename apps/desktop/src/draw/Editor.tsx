@@ -659,10 +659,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     { id: "front", label: "Bring to front", key: "d-front", group: "Arrange", when: nonEmpty, run: () => apply(reorder(live.current.els, selIds(), "front")) },
     { id: "back", label: "Send to back", key: "d-back", group: "Arrange", when: nonEmpty, run: () => apply(reorder(live.current.els, selIds(), "back")) },
     { id: "align-left", label: "Align left", key: "d-align-left", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "left")) },
-    { id: "align-hcenter", label: "Align centres horizontally", key: "d-align-hcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "hcenter")) },
+    { id: "align-hcenter", label: "Align centers horizontally", key: "d-align-hcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "hcenter")) },
     { id: "align-right", label: "Align right", key: "d-align-right", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "right")) },
     { id: "align-top", label: "Align top", key: "d-align-top", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "top")) },
-    { id: "align-vcenter", label: "Align centres vertically", key: "d-align-vcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "vcenter")) },
+    { id: "align-vcenter", label: "Align centers vertically", key: "d-align-vcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "vcenter")) },
     { id: "align-bottom", label: "Align bottom", key: "d-align-bottom", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "bottom")) },
     { id: "dist-h", label: "Space evenly across", key: "d-dist-h", group: "Arrange", when: () => units().length > 2, run: () => apply(distribute(live.current.els, units(), "x")) },
     { id: "dist-v", label: "Space evenly down", key: "d-dist-v", group: "Arrange", when: () => units().length > 2, run: () => apply(distribute(live.current.els, units(), "y")) },
@@ -1626,7 +1626,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
             {(kinds.has("text") || tool === "text" || selected.some((e) => e.type === "rectangle" && labelOf(els, e.id))) && (
               <Row label="Align">
                 {(["left", "center", "right"] as const).map((a) => (
-                  <Seg key={a} on={(alignOf() ?? "left") === a} onPick={() => setAlign(a)} label={{ left: "Left", center: "Centre", right: "Right" }[a]}>
+                  <Seg key={a} on={(alignOf() ?? "left") === a} onPick={() => setAlign(a)} label={{ left: "Left", center: "Center", right: "Right" }[a]}>
                     <span className="mono">{{ left: "L", center: "C", right: "R" }[a]}</span>
                   </Seg>
                 ))}
@@ -2122,9 +2122,9 @@ function CustomColour({ label, value, presets, used, onPick, onDone }: { label: 
   };
   return (
     <Popover.Root open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
-      <Hint text={`Custom ${label} colour`}>
+      <Hint text={`Custom ${label} color`}>
         <Popover.Trigger asChild>
-          <button className="draw-swatch draw-custom" aria-pressed={custom} aria-label={`Custom ${label} colour`} style={custom ? ({ "--swatch": onPage(value) } as CSSProperties) : undefined} data-empty={!custom || undefined}>
+          <button className="draw-swatch draw-custom" aria-pressed={custom} aria-label={`Custom ${label} color`} style={custom ? ({ "--swatch": onPage(value) } as CSSProperties) : undefined} data-empty={!custom || undefined}>
             {!custom && <span aria-hidden="true">+</span>}
           </button>
         </Popover.Trigger>
@@ -2136,7 +2136,7 @@ function CustomColour({ label, value, presets, used, onPick, onDone }: { label: 
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          aria-label={`Custom ${label} colour`}
+          aria-label={`Custom ${label} color`}
           onCloseAutoFocus={(e) => e.preventDefault()}
           // The hex field takes the caret once the popover's focus scope is up, so the diagram sheet's trap
           // has let go (an autoFocus would land first, and the trap would pull it back).
@@ -2155,7 +2155,7 @@ function CustomColour({ label, value, presets, used, onPick, onDone }: { label: 
           )}
           <label className="draw-colour-hex">
             <span aria-hidden="true">#</span>
-            <HexColorInput color={custom ? value : ""} onChange={onPick} aria-label="Hex colour" spellCheck={false} />
+            <HexColorInput color={custom ? value : ""} onChange={onPick} aria-label="Hex color" spellCheck={false} />
           </label>
         </Popover.Content>
       </Popover.Portal>

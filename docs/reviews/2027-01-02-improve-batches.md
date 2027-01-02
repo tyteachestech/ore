@@ -148,3 +148,22 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 144. Import: a day only the page's script writes is read (Sam Altman's blog), and "Posted on June 25, 2007" is a date
 145. Import: a site's logo above the text, "Cite", archive notices and published lines left out (NASA Space Place, Scitable, HISTORY)
 146. Import: members' offers and "Originally published" lines under the end left out (Huberman Lab, Melting Asphalt)
+147. Notes: duplicate a table's row or column, on Mac and iPhone
+148. Notes: sort a table by a column
+149. Notes: a table column's words to the left, the middle or the right
+150. Notes: code is colored in its language, as in the Reader
+151. Notes: pick a code block's language from its menu
+152. Notes: Copy on a code block
+153. Notes: callouts can be a Tip, Important, Warning, Question or Example (/tip)
+154. Notes: untick all of a to-do list, to use it again
+155. Notes: delete a list's ticked to-dos at once
+156. Notes: @ finds sources and skills by name, as well as days
+157. Notes: @next week, @in 2 months and @11/20 are days
+158. Notes: /duplicate, /delete and /move work on the line
+159. Notes: right-click a link to open, copy, edit or remove it
+160. Notes: right-click an equation to edit it or copy its TeX
+161. Notes: double-click a picture (tap on the iPhone) to see it full size
+162. Notes: Replace picture, in place
+163. Notes: Copy in a block's menu
+164. Notes: [words](address) typed out becomes a link
+165. One spelling: "color" and "center" everywhere, not half "colour"
