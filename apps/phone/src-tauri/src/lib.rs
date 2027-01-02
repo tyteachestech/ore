@@ -1,5 +1,8 @@
 // The iPhone app is a web view: the core runs inside it (apps/desktop/src/phone/core.ts). This shell
 // gives it this phone's own library (D435).
+#[cfg(target_os = "ios")]
+#[path = "../../../desktop/src-tauri/src/frame_rate.rs"]
+mod frame_rate;
 mod handoff;
 mod scan;
 use scan::{inside, land, picture, stamp, Scan};
@@ -826,6 +829,8 @@ pub fn run() {
         .setup(|app| {
             let _ = APP.set(app.handle().clone());
             hide_keyboard_accessory();
+            #[cfg(target_os = "ios")]
+            app.webview_windows().values().for_each(frame_rate::full);
             // The ground under the page until its first frame: the config's dark one, or white in Light mode.
             #[cfg(target_os = "ios")]
             if !unsafe { ore_system_dark() } {
