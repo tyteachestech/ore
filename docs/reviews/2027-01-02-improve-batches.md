@@ -392,3 +392,8 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 388. A free issue of Lenny's Newsletter opens on its article, not on what subscribers had that month.
 389. Chapters of Google's two engineering books are named by chapter and by who wrote them ("Introduction" by Benjamin Treynor Sloss), not by the whole book or a name run into its editor's.
 390. "We'll spend $$$s on it" stays money in the text, where it opened a formula.
+391. Letters an article's own page saved twice over read as they were meant ("KÃ¶hler" is "Köhler", "Â¼" is "¼"), as in Scott Young's guide to memory.
+392. A probability given that something didn't happen keeps its index in the Stanford Encyclopedia's formulas, where raw HTML tags showed.
+393. On the iPhone, Aa shows the text size between its two letters, and a tap on it puts the size back to the default, as the Mac's Settings can.
+394. On the iPhone, the Sections sheet of a long book has a field to find a section by its words.
+395. On the iPhone, the time in the player is as easy to tap as the buttons beside it.

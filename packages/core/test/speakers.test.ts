@@ -61,3 +61,16 @@ test("a chapter of Software Engineering at Google is named by its own heading", 
   const doc = await htmlToDoc(html, "https://abseil.io/resources/swe-book/html/ch01.html");
   expect([doc.title, doc.author]).toEqual(["Time and Change", "Titus Winters et al."]);
 });
+
+test("letters a page saved twice over read as they were meant, and a page about them keeps its own", async () => {
+  const body = `${[1, 2, 3, 4].map((n) => `<p>${said(n)}</p>`).join("")}<p>About Â¼ of the time, by KÃ¶hler. Stateâ€“dependent recall.Â&nbsp;Journal of Memory.</p>`;
+  expect((await htmlToDoc(page(body), "https://example.org/memory")).markdown).toContain("About ¼ of the time, by Köhler. State–dependent recall. Journal of Memory.");
+  expect((await htmlToDoc(page(body + "<p>This is called mojibake.</p>"), "https://example.org/letters")).markdown).toContain("KÃ¶hler");
+});
+
+test("a probability given that something didn't happen keeps its index", async () => {
+  const body = `${[1, 2, 3, 4].map((n) => `<p>${said(n)}</p>`).join("")}<p>When <strong>P</strong><sub>~<em>H</em></sub>(<em>E</em>) is known, <strong>P</strong><em><sub>E</sub></em>(<em>H</em>) follows.</p>`;
+  const { markdown } = await htmlToDoc(page(body), "https://plato.stanford.edu/entries/a-theorem/");
+  expect(markdown).not.toContain("<sub>");
+  expect(markdown).toContain("\\textasciitilde H");
+});

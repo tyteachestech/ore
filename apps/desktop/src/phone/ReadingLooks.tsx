@@ -3,7 +3,7 @@
 // tap applies at once and keeps the passage in view (reading.ts), the text left showing above the sheet.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleHalf } from "../icons";
-import { FONTS, PAGES, pageShown, setFont, setPage, setSpacing, setWidth, SIZES, SPACINGS, WIDTHS, bigger, smaller, useReading } from "../reading";
+import { DEFAULT_SIZE, FONTS, PAGES, pageShown, setFont, setPage, setSize, setSpacing, setWidth, SIZES, SPACINGS, WIDTHS, bigger, smaller, useReading } from "../reading";
 import { themeShown } from "../theme";
 import { appBars, lightBars } from "./appearance";
 import { Trap } from "../Trap";
@@ -62,6 +62,8 @@ export function ReadingLooks() {
             <div ref={box} className="panel sheet looks-sheet" role="dialog" aria-modal="true" aria-label="Text and page" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
               <div className="looks-size" role="group" aria-label={`Text size, ${size}`}>
                 <button aria-label="Smaller text" disabled={size === SIZES[0]} onClick={smaller}>A</button>
+                {/* The size it is now, which a tap puts back as it came (the Mac's Default). */}
+                <button className="looks-default" aria-label="Default text size" disabled={size === DEFAULT_SIZE} onClick={() => setSize(DEFAULT_SIZE)}>{size === DEFAULT_SIZE ? "Default" : size}</button>
                 <button aria-label="Larger text" disabled={size === SIZES[SIZES.length - 1]} onClick={bigger}>A</button>
               </div>
               <div className="looks-pair">

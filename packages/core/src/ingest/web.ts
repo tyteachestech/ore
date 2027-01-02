@@ -2378,6 +2378,7 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
     const named = kind === "sub" && !lowered && /^\p{L}[\p{L}\d]*$/u.test(t) && (index ? before.at(-1)! : prev && /^(?:em|i)$/i.test(prev.nodeName) ? /^\p{L}{2,4}$/u.exec(before)?.[0] : undefined);
     // Its bold or italics would go from all they hold, and a heading or a link is its words.
     const held = el.closest("em, i, strong, b, a, h1, h2, h3, h4, h5, h6, title");
+    const sole = held && /^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === t ? held : undefined;
     if (named && last?.nodeType === 3 && last.textContent!.endsWith(named) && (last === prev || !last.parentElement!.closest("a")) && (!held || (/^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === named + t))) {
       last.textContent = last.textContent!.slice(0, -named.length);
       if (!prev!.textContent && prev!.nodeType === 1) prev!.remove();
@@ -2387,7 +2388,8 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
     const mapped = lowered ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
     if (mapped) el.replaceWith(doc.createTextNode(mapped));
     // What has no such letters (the median in quantile<sub>0.5</sub>) is a formula too: the reader draws no HTML, so it read "quantile0.5".
-    else if (!held && /\S$/.test(before) && /^[\p{L}\d .,:;/+–−*∗†‡§¶-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) el.replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t}}}`, false));
+    // So is one whose italics hold nothing else ("<em><sub>E</sub></em>"), and the event that doesn't happen (P<sub>~H</sub>).
+    else if ((!held || sole) && /\S$/.test(sole ? sole.previousSibling?.textContent ?? "" : before) && /^[\p{L}\d .,:;/+–−*∗†‡§¶~¬|=()-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) (sole ?? el).replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t.replace(/~/g, "\\textasciitilde ")}}}`, false));
   }
 }
 
@@ -2405,10 +2407,26 @@ function hackerNews(doc: Document, url: string): string | undefined {
   return name && /^[\w-]{2,15}$/.test(name) ? name : undefined;
 }
 
+/** Letters the page's own writer saved twice over ("KÃ¶hler", "stateâ€dependent"), as they were meant. A page that writes
+ *  about such letters keeps them. */
+const HIGH = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
+const SCRAMBLED = new RegExp(`Â(?:&nbsp;|[\\u00a0-\\u00bf])|Ã[\\u00a0-\\u00bf${HIGH}]|â€[\\u0080-\\u00bf${HIGH}]`, "g");
+function unscrambled(html: string): string {
+  if ((html.match(SCRAMBLED)?.length ?? 0) < 3 || /mojibake|double[- ]encod|windows-1252|cp1252/i.test(html)) return html;
+  return html.replace(SCRAMBLED, (run) => {
+    const bytes = [...run.replace("&nbsp;", "\u00a0")].map((c) => (HIGH.includes(c) ? 0x80 + HIGH.indexOf(c) : c.charCodeAt(0)));
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
+    } catch {
+      return run;
+    }
+  });
+}
+
 /** `min`: the fewest characters a page's article holds before the plain reader is tried instead; a
  *  paste is all content, however short. */
 export async function htmlToDoc(html: string, url: string, min = 200): Promise<WebDoc> {
-  html = drawnPage(html, url) ?? html;
+  html = unscrambled(drawnPage(html, url) ?? html);
   // Defuddle deletes every zero-width joiner, which splits a joined emoji (👩🏽‍🔬 into 👩🏽🔬) and some Indic
   // letters: held as a private-use letter through it, then put back (Codex sweep 4).
   // Ruby flattened first, as in a Markdown file: Defuddle spaced its reading off, 東京 （ とうきょう ）.

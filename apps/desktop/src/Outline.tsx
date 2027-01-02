@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { ask, drawn, rectOf, reveal } from "./slabs";
 import { sourceHeadings } from "./source-headings";
+import { MagnifyingGlass } from "./icons";
 import { WithMenu, type MenuAction } from "./Menu";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
@@ -9,6 +10,10 @@ import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 
 /** Most lines the collapsed outline shows; deeper levels drop out until it fits. */
 const MAX_LINES = 40;
+/** Sections past this many get a field to find one by its words (a textbook's two hundred, in a sheet of eight rows). */
+const CROWDED = 24;
+/** Words as he'd type them: small letters, no accents. */
+const plainOf = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** A heading counts as current once its top passes this far below the top of the pane. */
 const READ_LINE = 96;
 
@@ -322,6 +327,8 @@ export function ReadingSections(place: Place) {
 
 function SectionsSheet({ headings, current, scroll, close, pick, menu }: { menu?: Place["menu"]; headings: Heading[]; current: number; scroll: Place["scroll"]; close: () => void; pick: (h: Heading) => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const [find, setFind] = useState("");
+  const wanted = plainOf(find).split(/\s+/).filter(Boolean);
   const top = Math.min(...headings.map((h) => h.level));
   useSwipeDown(box, close, PHONE, true);
   useFocusWhileMounted(box, () => scroll.current, true, false);
@@ -331,10 +338,17 @@ function SectionsSheet({ headings, current, scroll, close, pick, menu }: { menu?
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>
       <Trap>
-        <div ref={box} className="panel sheet sections-sheet" role="dialog" aria-modal="true" aria-label="Sections" data-gives-back="" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
+        <div ref={box} className={`panel sheet sections-sheet${headings.length > CROWDED ? " long" : ""}`} role="dialog" aria-modal="true" aria-label="Sections" data-gives-back="" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
           <h2>Sections</h2>
+          {headings.length > CROWDED && (
+            <label className="exercises-find">
+              <MagnifyingGlass size={13} aria-hidden="true" />
+              <input type="search" value={find} placeholder="Find a section" aria-label="Find a section" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setFind(e.target.value)} />
+            </label>
+          )}
           <div className="pick-list">
-            {headings.map((h, i) => (
+            {!!wanted.length && !headings.some((h) => wanted.every((w) => plainOf(h.title).includes(w))) && <p className="exercises-none">No section has those words.</p>}
+            {headings.map((h, i) => wanted.every((w) => plainOf(h.title).includes(w)) && (
               <WithMenu key={i} actions={() => menu?.(h.title, h.ghost === undefined ? h.el : undefined) ?? []} hold>
               <button className={`pick-row${i === current ? " on" : ""}`} aria-current={i === current ? "location" : undefined} style={{ paddingLeft: 12 + (h.level - top) * 14 }} onClick={() => { close(); pick(h); }}>
                 <span className="name">{h.title}</span>
