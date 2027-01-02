@@ -249,7 +249,7 @@ async function localRetry(mode: string) {
   };
   if (mode === "feed") {
     const { PhoneFeed } = await import("../../src/phone/Feed");
-    await act(async () => root.render(<PhoneFeed tick={0} notify={() => assert.fail()} onOpen={async () => {}} onFollow={() => assert.fail()} refresh={{ current: null }} />));
+    await act(async () => root.render(<PhoneFeed skills={[]} tick={0} notify={() => assert.fail()} onOpen={async () => {}} onFollow={() => assert.fail()} refresh={{ current: null }} />));
   } else await skillPage("ai");
   const again = () => document.body.querySelector<HTMLButtonElement>('[role="alert"] button')!;
   assert.equal(again().textContent, "Try again");

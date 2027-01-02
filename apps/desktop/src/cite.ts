@@ -1,3 +1,5 @@
+import { errorText, type Notify } from "./util";
+
 /** Copy with the source attached (Readwise, Kindle): Markdown for text fields, HTML alongside so it
  *  pastes rich into Notes or Mail. Plain ⌘C on selected text never comes here. */
 export type Cited = { text: string; html: string };
@@ -25,6 +27,12 @@ export function citeSources(srcs: Source[]): Cited {
   if (srcs.length === 1) return { text: mdLink(srcs[0]!), html: htmlLink(srcs[0]!) };
   return { text: srcs.map((s) => `- ${mdLink(s)}`).join("\n"), html: `<ul>${srcs.map((s) => `<li>${htmlLink(s)}</li>`).join("")}</ul>` };
 }
+
+/** Their addresses alone, one a line, for a message or a browser (Safari's Copy Link). */
+export const copyLinks = (srcs: Source[], notify: Notify) => {
+  const urls = srcs.flatMap((s) => s.url ?? []);
+  return navigator.clipboard.writeText(urls.join("\n")).then(() => notify(urls.length > 1 ? `Copied ${urls.length} links` : "Link copied"), (e) => notify(errorText(e), "error"));
+};
 
 /** Puts both forms on the clipboard; plain text only where rich copy isn't offered. */
 export async function copyCited(c: Cited): Promise<void> {

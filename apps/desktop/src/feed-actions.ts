@@ -2,7 +2,8 @@ import { HUNG } from "./reads";
 import { store as windowStore, type Store } from "./store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
-import { ore, rereadLocal, type FeedData } from "./ore";
+import { ore, opt, rereadLocal, type FeedData } from "./ore";
+import { unfile } from "./Skills";
 import { count, errorText, inQuotes, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
@@ -59,6 +60,11 @@ export const markFeedLater = <T extends { url: string; later?: boolean }>(post: 
   message: (later, what) => (later ? `Kept${what || " it"} for later` : `Took${what || " it"} off Later`),
   args: (later) => (later ? ["later"] : ["later", "--undo"]),
 });
+
+/** The unread posts of Recent and By feed, newest first, that one press marks read: every one, one feed's (`feed`),
+ *  or only those older than a post (`than`). A post on Later is his to get to, so it is never among them. */
+export const unreadPosts = (posts: FeedPost[], { feed, than }: { feed?: string; than?: FeedPost } = {}) =>
+  (than ? posts.slice(posts.findIndex((p) => p.url === than.url) + 1) : posts).filter((p) => !p.read && !p.later && (!feed || p.feed === feed));
 
 /** One word muted in a feed, or taken off it (D383): one history step. The step knows only its own
  *  word, as a skill refiled does (`unfile`): shown, undone or put back after a failed save, it adds or takes off
@@ -359,6 +365,38 @@ export function screenFeedsIo(now: { current: FeedData | null }, setData: (updat
   };
 }
 
+/** A feed's own name for him, on its header and its posts' rows. False when the write failed (a toast said why), so
+ *  the field keeps what he typed. */
+export function renameFeed(f: FeedInfo, typed: string, io: FeedsIo): Promise<boolean> {
+  const t = typed.replace(/\s+/g, " ").trim(), before = f.title;
+  if (!t || t === before) return Promise.resolve(true);
+  const put = (name: string) => io.set((d) => ({ ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, title: name } : x)), posts: d.posts.map((p) => (p.feed === f.url ? { ...p, feed_title: name } : p)) }));
+  return change(io.notify, { out: io.out, message: `Renamed to “${t}”`, kind: "quiet", key: f.url, show: (on) => put(on ? t : before), write: (on) => io.run("feed", "set", f.url, opt("name", on ? t : before)) });
+}
+
+/** The skills a feed's kept posts are filed under. */
+export function fileFeed(f: FeedInfo, next: string[], io: FeedsIo): Promise<boolean> {
+  const before = f.skills;
+  const put = (s: (now: string[]) => string[]) => io.set((d) => ({ ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, skills: s(x.skills) } : x)) }));
+  const flags = (to: string[]) => (to.length ? to.map((k) => opt("skill", k)) : [opt("skill", "")]);
+  let refused = false;
+  return change(io.notify, {
+    out: io.out,
+    message: `Changed the skills for ${f.title}`,
+    kind: "quiet",
+    key: f.url,
+    // Undo and Redo show the list their write saves. A write that failed takes only its own skills back:
+    // another change he made meanwhile stays.
+    show: (on) => {
+      const [to, from] = on ? [next, before] : [before, next];
+      const back = refused;
+      refused = false;
+      put((now) => (back ? unfile(now, from, to) : to));
+    },
+    write: (on) => io.run("feed", "set", f.url, ...flags(on ? next : before)).catch((e) => ((refused = true), Promise.reject(e))),
+  });
+}
+
 /** The feeds in a new order (By feed), saved whole. */
 export function arrangeFeeds(next: FeedInfo[], io: FeedsIo): Promise<boolean> {
   const before = io.get()?.feeds ?? [];
@@ -383,7 +421,7 @@ export function moveFeed(f: FeedInfo, by: -1 | 1, io: FeedsIo): Promise<boolean>
 }
 
 /** What a feed has, so he can tell a link really is a feed before and after following it. */
-export type FoundFeed = { url: string; title: string; posts: number; newest?: string };
+export type FoundFeed = { url: string; title: string; posts: number; newest?: string; /** What he calls it, when he follows it already. */ following?: string };
 export const feedProof = (f: FoundFeed) =>
   !f.posts ? "no posts yet" : `${count(f.posts, "post")}${f.newest ? `, newest ${postDay(f.newest).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}` : ""}`;
 

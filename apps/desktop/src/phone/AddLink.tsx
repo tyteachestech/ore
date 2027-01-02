@@ -154,7 +154,7 @@ export function AddLink({ skill, follow, start, notify, onClose, have, onOpen, o
   const candidate = link && !saved && !article && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
   const { feed, find } = useFeedOf(candidate);
   const direct = feed?.url === candidate;
-  const preview = saved ? saved.said : direct ? `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
+  const preview = saved ? saved.said : direct ? feed.following ? `You follow ${feed.following}` : `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
     if (busy || (follow ? !url.trim() : !only.length)) return;

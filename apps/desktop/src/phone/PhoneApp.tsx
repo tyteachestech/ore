@@ -38,6 +38,7 @@ import { FIELDS, kindLabel, oneSkill, options, passes, sinceLabel, summary, togg
 import { Palette, snippet } from "../Palette";
 import { SkillEditor, SkillSaid, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
+import { citeSources, copyCited, copyLinks } from "../cite";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
@@ -52,7 +53,7 @@ import { Working } from "../Working";
 import { change, type Change } from "../change";
 import { skillActions, sourceActions, type Lists } from "../list-actions";
 import { motionMs } from "../glide";
-import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
+import { count, errorText, inQuotes, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
 if (PHONE) followAppearance();
@@ -259,7 +260,8 @@ type RowActions = {
   retitle: (item: Item, title: string) => Promise<boolean>;
   /** A course row: a tap opens its lessons; a long press its menu. */
   course: (id: string) => void;
-  courseMenu: (line: Extract<Line, { kind: "course" }>) => MenuAction[];
+  courseMenu: (line: Extract<Line, { kind: "course" }>, rename?: () => void) => MenuAction[];
+  renameCourse: (line: Extract<Line, { kind: "course" }>, title: string) => Promise<boolean>;
   /** Picking several sources (Mail's Select, the Mac's ⌘-click): the ids picked, or null when a tap opens. */
   picked: string[] | null;
   pick: (id: string) => void;
@@ -333,13 +335,20 @@ function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item; 
 }
 
 /** A course as one row (Podcasts' show): its picture, its title and the lesson a tap goes on with; the tap opens its lessons. */
-function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Line, { kind: "course" }>; onCourse: (id: string) => void; menu: (line: Extract<Line, { kind: "course" }>) => MenuAction[] }) {
+function CourseRow({ id, line, row }: { id: string; line: Extract<Line, { kind: "course" }>; row: RowActions }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [renaming, setRenaming] = useState(false);
   const cover = courseThumb(line.lessons);
   const started = line.lessons.some((l) => l.status !== "inbox");
   return (
-    <WithMenu actions={() => menu(line)} hold>
+    <WithMenu actions={() => row.courseMenu(line, () => setRenaming(true))} hold>
       <li id={id}>
-        <button className="phone-course" onClick={() => onCourse(line.id)}>
+        {renaming && (
+          <div className="phone-row-rename">
+            <TitleField value={line.title} onSave={(t) => row.renameCourse(line, t)} onClose={() => (flushSync(() => setRenaming(false)), ref.current?.focus({ preventScroll: true }))} />
+          </div>
+        )}
+        <button ref={ref} hidden={renaming} className="phone-course" onClick={() => row.course(line.id)}>
           {cover ? <Thumb item={cover} className="thumb phone-thumb" /> : <span className="thumb phone-thumb none" aria-hidden="true"><GraduationCap size={16} /></span>}
           <span className="phone-title phone-two">
             <span>{line.title}</span>
@@ -368,7 +377,7 @@ const Rows = memo(function Rows({ lines, row, onOpen, place, search }: { lines: 
           return (
             <OnScreen id={id} key={key} full={i < 24}>
               {search && snip === "" && <WantsLine id={key} want={search.wantSnippet} />}
-              {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} passage={search && snip ? snippet(snip, search.hits.q) : undefined} />}
+              {l.kind === "course" ? <CourseRow id={id} line={l} row={row} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} passage={search && snip ? snippet(snip, search.hits.q) : undefined} />}
             </OnScreen>
           );
         })}
@@ -1225,6 +1234,8 @@ function LibraryApp() {
     exercises: (s) => setExercisesOf({ skill: s.id }),
     edit: (s) => setEditingSkill(s.id),
   });
+  /** Every listed lesson of a course, whatever this list shows of it. */
+  const wholeCourse = (id: string) => (items ?? []).filter((i) => i.course?.id === id);
   /** A course archived from its menu: every lesson, at once, with Undo; out of its lessons' list too. */
   const archiveCourse = (c: Extract<Line, { kind: "course" }>) => {
     setCourse((now) => (now === c.id ? null : now));
@@ -1271,6 +1282,7 @@ function LibraryApp() {
         : []),
       { id: "pin", label: sel.every((i) => i.pinned_at) ? `Unpin ${what}` : `Pin ${what} to top`, run: stay(() => sources.pinMany(sel)) },
       { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(sel, skills, (p) => void sources.importanceMany(sel, p)) },
+      { id: "copy", label: `Copy ${what} as Markdown`, run: () => void copyCited(citeSources(sel)).then(() => notify(`Copied ${what} as Markdown`), (e) => notify(errorText(e), "error")) },
       { id: "archive", label: `Archive ${what}`, danger: true, run: act(() => sources.archiveMany(sel)) },
     ];
   };
@@ -1461,9 +1473,24 @@ function LibraryApp() {
     picked,
     pick: (id) => setPicking(picked?.includes(id) ? picked.filter((x) => x !== id) : [...(picked ?? []), id]),
     course: setCourse,
-    courseMenu: (c) => [
+    renameCourse: (c, t) => sources.renameCourse(c, [...wholeCourse(c.id), ...(archived ?? []).filter((i) => i.course?.id === c.id)], t),
+    courseMenu: (c, rename) => [
       { id: "open", label: c.next && c.next.status !== "inbox" ? "Continue" : "Open", run: () => open((c.next ?? c.lessons[0]!).id) },
       { id: "lessons", label: "Show lessons", run: () => setCourse(c.id) },
+      ...(rename ? [{ id: "rename", label: "Rename…", run: rename }] : []),
+      sources.courseMove(c, wholeCourse(c.id)),
+      ...(skills.length
+        ? [{
+            id: "skills",
+            label: "Skills",
+            run: () => {},
+            sub: skills.map((k) => {
+              const all = wholeCourse(c.id).every((i) => i.skills.includes(k.id));
+              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: () => void sources.fileItems(wholeCourse(c.id), inQuotes(c.title), k, !all) };
+            }),
+          }]
+        : []),
+      { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(wholeCourse(c.id), skills, (p) => void sources.importanceMany(wholeCourse(c.id), p, inQuotes(c.title))) },
       ...(c.url ? [{ id: "original", label: "Open original", run: () => void openUrl(c.url!).catch((e) => notify(errorText(e), "error")) }] : []),
       { id: "archive", label: "Archive course", danger: true, divider: true, run: () => archiveCourse(c) },
     ],
@@ -1482,7 +1509,10 @@ function LibraryApp() {
         { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
         ...pinMoves(item),
         { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
-        ...(item.url ? [{ id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) }] : []),
+        ...(item.url ? [
+          { id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) },
+          { id: "link", label: "Copy link", run: () => void copyLinks([item], notify) },
+        ] : []),
         ...(skills.length
           ? [{ id: "skills", label: "Skills", run: () => {}, sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: item.skills.includes(k.id), run: () => void fileUnder(item, k) })) }]
           : []),
@@ -1588,7 +1618,7 @@ function LibraryApp() {
               </div>
             )}
             {rootTab === "feed" ? (
-              <PhoneFeed tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
+              <PhoneFeed skills={skills} tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
             ) : rootTab === "today" ? (
               <Home
                 onAdd={() => (setNaming(false), setAdding({}))}

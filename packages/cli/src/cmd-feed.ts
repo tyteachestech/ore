@@ -1,6 +1,6 @@
 import { cachedCatalog } from "@ore/core/catalog";
 import { readFileSync } from "node:fs";
-import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, keepPreviewVersion, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
+import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, listFeeds, FeedSchema, importOpml, keepPreviewVersion, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
 import { startEnrich, startTeach } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, str, strs, table } from "./util.ts";
@@ -25,7 +25,8 @@ export const feedCommands: Record<string, Command> = {
       if (sub && !(SUBS as readonly string[]).includes(sub)) throw new Error(`unknown subcommand "${sub}" (${SUBS.join("|")})`);
       if (sub === "find") {
         const found = await findFeed(need(args[0], "<url>"));
-        return { data: found, text: `${found.title}: ${found.posts} posts${found.newest ? `, newest ${found.newest.slice(0, 10)}` : ""}\n  ${found.url}` };
+        const mine = listFeeds(lib).find((x) => x.url === found.url);
+        return { data: { ...found, ...(mine ? { following: mine.title } : {}) }, text: `${found.title}: ${found.posts} posts${found.newest ? `, newest ${found.newest.slice(0, 10)}` : ""}\n  ${found.url}` };
       }
       if (sub === "follow") {
         const r = await followFeed(lib, need(args[0], "<url>"), { skills: strs(f.skill) });

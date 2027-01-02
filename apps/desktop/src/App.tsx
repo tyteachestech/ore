@@ -42,7 +42,7 @@ import { Shortcuts } from "./Shortcuts";
 import { SkillIcon } from "./IconPicker";
 import { Hint } from "./Hint";
 import { LongList, OnScreen } from "./Lite";
-import { citeSources, copyCited } from "./cite";
+import { citeSources, copyCited, copyLinks } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
 import { comingBackHome, EmptyStart, Home, timeLeft } from "./Home";
@@ -56,7 +56,7 @@ import type { KeepGoing } from "./review-session";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
 import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
-import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
+import { toEnd, TYPE_GAP, typeJump, typesTitle } from "./typeahead";
 import { store } from "./store";
 import { change, type Change } from "./change";
 import { skillJump } from "./cite-pills";
@@ -1601,6 +1601,11 @@ export function App() {
       const i = itemIds.indexOf(currentLine.item.id);
       setKeyed(true);
       pickRange(itemIds[Math.max(0, Math.min(itemIds.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]!);
+    } else if (!inTextField(e.nativeEvent) && toEnd(e)) {
+      e.preventDefault();
+      unpick();
+      setKeyed(true);
+      setCursor(lineKey(lines.at(toEnd(e) < 0 ? 0 : -1)!));
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       unpick();
@@ -1636,6 +1641,9 @@ export function App() {
     } else if (is(e.nativeEvent, "rename") && keyed) {
       e.preventDefault();
       setRenamingRow(lineKey(currentLine));
+    } else if (is(e.nativeEvent, "link") && (many.length > 1 ? many : keyed && currentLine.kind === "item" ? [currentLine.item] : []).some((i) => i.url)) {
+      e.preventDefault();
+      void copyLinks(many.length > 1 ? many : [(currentLine as Extract<Line, { kind: "item" }>).item], notify);
     } else if (is(e.nativeEvent, "pin") && many.length > 1 && !many.some((i) => i.archived_at)) {
       e.preventDefault();
       pinMany();
@@ -1739,6 +1747,7 @@ export function App() {
     { id: "open", label: c.next && c.next.status !== "inbox" ? "Continue" : "Open", hint: "↵", run: () => openSource(lessonFirst(c).id) },
     { id: "lessons", label: c.open ? "Hide lessons" : "Show lessons", hint: c.open ? "←" : "→", run: () => toggleCourse(c.id) },
     { id: "rename", label: "Rename…", hint: label(keys.rename), divider: true, run: () => setRenamingRow(`course:${c.id}`) },
+    sourceList.courseMove(c, wholeCourse(c)),
     ...(c.url ? [{ id: "original", label: "Open course page", hint: label(keys.original), run: () => original({ ...lessonFirst(c), url: c.url }, "open") }] : []),
     ...(skills.length
       ? [{
@@ -1748,6 +1757,7 @@ export function App() {
           sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: c.lessons.every((l) => l.skills.includes(k.id)), run: () => fileCourse(c, k) })),
         }]
       : []),
+    { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(wholeCourse(c), skills, (p) => void sourceList.importanceMany(wholeCourse(c), p, inQuotes(c.title))) },
     showMenu,
     { id: "archive", label: "Archive course", hint: label(keys.archive), danger: true, divider: true, run: () => void archiveCourse(c) },
   ];
@@ -1797,6 +1807,7 @@ export function App() {
       { id: "pin", label: sel.every((i) => i.pinned_at) ? `Unpin ${what}` : `Pin ${what} to top`, hint: label(keys.pin), run: () => pinMany(sel) },
       { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(sel, skills, (p) => importanceMany(p, sel)) },
       { id: "copy", label: `Copy ${what} as Markdown`, hint: label(keys.copy), divider: true, run: () => copySources(sel) },
+      ...(sel.some((i) => i.url) ? [{ id: "link", label: "Copy links", hint: label(keys.link), run: () => void copyLinks(sel, notify) }] : []),
       { id: "path", label: "Copy paths", hint: label(keys.path), run: () => copyPaths(sel) },
       showMenu,
       { id: "archive", label: `Archive ${what}`, hint: label(keys.archive), danger: true, divider: true, run: () => archiveMany(sel) },
@@ -1858,6 +1869,7 @@ export function App() {
     ...(r.url || r.source_file ? [{ id: "original", divider: true, label: "Open original", hint: label(keys.original), run: () => original(r, "open") }] : []),
     { id: "reveal", label: "Reveal in Finder", hint: label(keys.reveal), divider: !(r.url || r.source_file), run: () => original(r, "reveal") },
     { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), run: () => copySources([r]) },
+    ...(r.url ? [{ id: "link", label: "Copy link", hint: label(keys.link), run: () => void copyLinks([r], notify) }] : []),
     { id: "path", label: "Copy path", hint: label(keys.path), run: () => copyPaths([r]) },
     showMenu,
     ...(r.archived_at ? [] : [{ id: "archive", label: "Archive", hint: label(keys.archive), danger: true, divider: true, run: () => void archiveSource(r) }]),

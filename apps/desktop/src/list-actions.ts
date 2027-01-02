@@ -209,11 +209,12 @@ export function sourceActions(env: SourceLists) {
   };
   const archiveMany = (sel: Item[]) => batch(`Archived ${count(sel.length, "source")}`, sel, (f) => away(sel, f), (i, f) => ore("archive", i.id, ...(f ? [] : ["--undo"])));
   const restoreMany = (sel: Item[]) => batch(`Restored ${count(sel.length, "source")}`, sel, (f) => away(sel, !f), (i, f) => ore("archive", i.id, ...(f ? ["--undo"] : [])));
-  const moveMany = (sel: Item[], to: Item["status"]) =>
-    batch(`Moved ${count(sel.length, "source")} to ${to === "done" ? "Done" : "To read"}`, sel, each(sel, "status", () => to), (i, f) => ore("status", i.id, ...statusArgs(i, f ? to : i.status)));
+  /** `what`: what they are together, a course's title; else their count. */
+  const moveMany = (sel: Item[], to: Item["status"], what = count(sel.length, "source")) =>
+    batch(`Moved ${what} to ${to === "done" ? "Done" : "To read"}`, sel, each(sel, "status", () => to), (i, f) => ore("status", i.id, ...statusArgs(i, f ? to : i.status)));
   /** How much each of these matters, set at once ("" hands each back to its skills); Undo gives each its own back. */
-  const importanceMany = (sel: Item[], p: Priority | "") =>
-    batch(`${count(sel.length, "source")}: ${p ? LEVELS.find((l) => l.p === p)!.label : "same as their skills"}`, sel, each(sel, "priority", () => p || undefined), (i, f) => ore("edit", i.id, opt("priority", f ? p : (i.priority ?? ""))));
+  const importanceMany = (sel: Item[], p: Priority | "", what = count(sel.length, "source")) =>
+    batch(`${what}: ${p ? LEVELS.find((l) => l.p === p)!.label : "same as their skills"}`, sel, each(sel, "priority", () => p || undefined), (i, f) => ore("edit", i.id, opt("priority", f ? p : (i.priority ?? ""))));
   /** Pins those of these not pinned yet, in the list's order under the ones already pinned; when all are pinned,
    *  unpins them. Undo puts each back where it was among the pinned. */
   const pinMany = (sel: Item[]) => {
@@ -278,6 +279,17 @@ export function sourceActions(env: SourceLists) {
     }));
   };
 
+  /** A course's Move to Done, or back to To read once every lesson is done: only the lessons not there yet, so each
+   *  one's own day it was finished stays. */
+  const courseMove = (c: { title: string }, lessons: Item[]) => {
+    const to: Item["status"] = lessons.every((i) => i.status === "done") ? "reading" : "done";
+    return {
+      id: to === "done" ? "done" : "toread",
+      label: `Move to ${to === "done" ? "Done" : "To read"}`,
+      run: () => void moveMany(lessons.filter((i) => (i.status === "done") !== (to === "done")), to, inQuotes(c.title)),
+    };
+  };
+
   /** Archives a course's listed lessons (files and exercises kept), in one write. Undo brings back the lessons
    *  this Archive put away, not one he archived before it (F573): the write's answer names them. */
   const archiveCourse = (c: { id: string; title: string }, lessons: Item[]) => {
@@ -295,7 +307,7 @@ export function sourceActions(env: SourceLists) {
     });
   };
 
-  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, renameCourse, archiveCourse, rearchive };
+  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, renameCourse, courseMove, archiveCourse, rearchive };
 }
 
 /** A layout from an earlier step, under the names its collections have now: a collection of `to` that no longer

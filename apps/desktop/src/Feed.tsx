@@ -9,7 +9,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
-import { pickRun, typeSelect } from "./typeahead";
+import { pickRun, toEnd, typeSelect } from "./typeahead";
 import { Article, CaretDown, Check, Clock, Plus, Rss, Tick, YoutubeLogo } from "./icons";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
 import { Hint } from "./Hint";
@@ -18,13 +18,12 @@ import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { more } from "./more";
-import { change } from "./change";
-import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
-import { ore, opt, type Skill } from "./ore";
-import { SkillChips, SkillPicker, unfile } from "./Skills";
+import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, fileFeed, renameFeed, unreadPosts, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { ore, type Skill } from "./ore";
+import { SkillChips, SkillPicker } from "./Skills";
 import { errorText, load, save, typedLast, type Notify } from "./util";
 import { useLate, Working } from "./Working";
-import { citeSources, copyCited } from "./cite";
+import { citeSources, copyCited, copyLinks } from "./cite";
 import { focusQuietly } from "./focus-near";
 
 export type { FeedPost };
@@ -243,34 +242,6 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   const arrange = (next: FeedInfo[]) => arrangeFeeds(next, feedsIo);
   const move = (f: FeedInfo, by: -1 | 1) => void moveFeed(f, by, feedsIo);
 
-  /** False when the write failed (and a toast said why), so the field keeps what he typed. */
-  const retitle = async (f: FeedInfo, before: string, t: string): Promise<boolean> => {
-    if (!t || t === before) return true;
-    const put = (name: string) => feedsIo.set((d) => ({ ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, title: name } : x)), posts: d.posts.map((p) => (p.feed === f.url ? { ...p, feed_title: name } : p)) }));
-    return change(notify, { out: feedsIo.out, message: `Renamed to “${t}”`, kind: "quiet", key: f.url, show: (on) => put(on ? t : before), write: (on) => ore("feed", "set", f.url, opt("name", on ? t : before)) });
-  };
-
-  const refile = (f: FeedInfo, next: string[], before = f.skills) => {
-    const put = (s: (now: string[]) => string[]) => feedsIo.set((d) => ({ ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, skills: s(x.skills) } : x)) }));
-    const flags = (to: string[]) => (to.length ? to.map((k) => opt("skill", k)) : [opt("skill", "")]);
-    let refused = false;
-    return change(notify, {
-      out: feedsIo.out,
-      message: `Changed the skills for ${f.title}`,
-      kind: "quiet",
-      key: f.url,
-      // Undo and Redo show the list their write saves. A write that failed takes only its own skills back:
-      // another change he made meanwhile stays.
-      show: (on) => {
-        const [to, from] = on ? [next, before] : [before, next];
-        const back = refused;
-        refused = false;
-        put((now) => (back ? unfile(now, from, to) : to));
-      },
-      write: (on) => ore("feed", "set", f.url, ...flags(on ? next : before)).catch((e) => ((refused = true), Promise.reject(e))),
-    });
-  };
-
   const openMute = (f: FeedInfo, el: Element | null | undefined, align: "start" | "end") => el && setMuting({ feed: f.url, at: el.getBoundingClientRect(), align });
 
   /** A post as its linked title, as a source row copies (⌘C). */
@@ -316,9 +287,12 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
       { id: "read", label: unread ? `Mark ${ps.length} read` : `Mark ${ps.length} unread`, hint: label(keys["mark-read"]), run: () => (setPicked([]), unread && show === "unread" && view !== "later" && moveOn(ps[0]!, (x) => ps.includes(x)), setRead(ps, unread)) },
       // Either way the posts leave the list he is in: onto Later from Recent and By feed, off it from Later.
       { id: "read-later", label: later ? `Read ${ps.length} later` : `Remove ${ps.length} from Later`, hint: label(keys["read-later"]), run: () => (setPicked([]), moveOn(ps[0]!, (x) => ps.includes(x)), setLater(ps, later)) },
+      { id: "link", label: `Copy ${ps.length} links`, hint: label(keys.link), run: () => void copyLinks(ps, notify) },
       { id: "copy", label: `Copy ${ps.length} as Markdown`, hint: label(keys.copy), run: () => copyPost(ps) },
     ];
   };
+  /** What he has passed by, under the post he got to (Reeder's Mark Below as Read): that feed's alone in By feed. */
+  const older = (p: FeedPost) => (view === "later" ? [] : unreadPosts(data?.posts ?? [], { than: p, feed: view === "byfeed" ? p.feed : undefined }));
   const postActions = (p: FeedPost): MenuAction[] => {
     if (pick.length > 1 && picked.includes(p.url)) return manyActions(pick);
     const f = feeds.find((x) => x.url === p.feed);
@@ -326,7 +300,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
       { id: "open", label: "Open", hint: "↵", run: () => open(p) },
       { id: "read", label: p.read ? "Mark unread" : "Mark read", hint: label(keys["mark-read"]), run: () => (!p.read && show === "unread" && view !== "later" && moveOn(p, (x) => x === p), setRead(p, !p.read)) },
       { id: "read-later", label: p.later ? "Remove from Later" : "Read later", hint: label(keys["read-later"]), run: () => (moveOn(p, (x) => x === p), setLater(p, !p.later)) },
+      ...(older(p).length ? [{ id: "older", label: "Mark older read", run: () => void setRead(older(p), true) }] : []),
       { id: "original", label: "Open original", divider: true, run: () => void openUrl(p.url).catch((e) => notify(errorText(e), "error")) },
+      { id: "link", label: "Copy link", hint: label(keys.link), run: () => void copyLinks([p], notify) },
       { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), run: () => copyPost(p) },
       // Reached from a post too: Recent has no feed headers, and a post he doesn't want is where he thinks of it.
       ...(f ? [{ id: "mute", label: `Mute words in ${f.title}…`, divider: true, run: () => void openMute(f, document.getElementById(`post-${p.url}`), "start") }] : []),
@@ -335,7 +311,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   };
   const feedActions = (f: FeedInfo): MenuAction[] => {
     const i = feeds.indexOf(f);
+    const unread = unreadPosts(data?.posts ?? [], { feed: f.url });
     return [
+      ...(unread.length ? [{ id: "read", label: "Mark all read", run: () => void setRead(unread, true) }] : []),
       { id: "rename", label: "Rename…", run: () => setRenaming(f.url) },
       { id: "mute", label: "Mute words…", run: () => void openMute(f, [...(listRef.current?.querySelectorAll<HTMLElement>(".feed-head") ?? [])].find((el) => el.dataset.feed === f.url)?.querySelector(".feed-tools"), "end") },
       ...(f.site ? [{ id: "site", label: "Open site", run: () => void openUrl(f.site!).catch((e) => notify(errorText(e), "error")) }] : []),
@@ -357,7 +335,16 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     }
     const at = order.findIndex((p) => p.url === cursor);
     const jump = inTextField(e.nativeEvent) ? null : typed(e, order.map((x) => x.title), keyed ? at : -1);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const end = inTextField(e.nativeEvent) ? 0 : toEnd(e);
+    if (end && order.length) {
+      e.preventDefault();
+      const p = order.at(end < 0 ? 0 : -1)!;
+      setPicked([]);
+      anchor.current = p.url;
+      setKeyed(true);
+      setCursor(p.url);
+      document.getElementById(`post-${p.url}`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!order.length) return;
       const next = !keyed || at < 0 ? (e.key === "ArrowDown" ? 0 : order.length - 1) : Math.max(0, Math.min(order.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
@@ -388,6 +375,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     } else if (current && is(e.nativeEvent, "copy") && !getSelection()?.toString()) {
       e.preventDefault();
       copyPost(current);
+    } else if ((pick.length || current) && is(e.nativeEvent, "link")) {
+      e.preventDefault();
+      void copyLinks(pick.length ? pick : [current!], notify);
     } else if (pick.length && is(e.nativeEvent, "mark-read")) {
       // The key acts on the pick, as its menu's Mark N read does (D234).
       e.preventDefault();
@@ -514,10 +504,10 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
               feed={g.feed}
               menu={() => feedActions(g.feed)}
               renaming={renaming === g.feed.url}
-              onRename={(t) => retitle(g.feed, g.feed.title, t.replace(/\s+/g, " ").trim())}
+              onRename={(t) => renameFeed(g.feed, t, feedsIo)}
               onCancelRename={(byKey = true) => (setRenaming(null), byKey && listRef.current?.focus({ preventScroll: true }))}
               skillsPicker={
-                <SkillPicker skills={skills} value={g.feed.skills} title={g.feed.title} onChange={(next) => refile(g.feed, next)} onCreate={onCreateSkill}>
+                <SkillPicker skills={skills} value={g.feed.skills} title={g.feed.title} onChange={(next) => void fileFeed(g.feed, next, feedsIo)} onCreate={onCreateSkill}>
                   {g.feed.skills.length ? <SkillChips ids={g.feed.skills} skills={skills} /> : (
                     // Where the posts he keeps from this feed are filed; shown on hover until one is set.
                     <span className="add-dest feed-skill">
@@ -552,7 +542,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
               if (!typedLast()) setTimeout(() => listRef.current && focusQuietly(listRef.current));
             }} />
             {checking && !!shown.length && <Working label="Checking…" />}
-            <FeedViewMenu view={view} show={show} setShow={setShow} check={checking ? undefined : () => void check()} />
+            <FeedViewMenu view={view} show={show} setShow={setShow} check={checking ? undefined : () => void check()} readAll={unreadPosts(data?.posts ?? []).length ? () => void setRead(unreadPosts(data!.posts), true) : undefined} />
           </>
         )}
       </div>
@@ -679,7 +669,7 @@ const FEED_TABS: HeadTab<View>[] = [
 
 /** Unread or All, and a check for new posts, at the bar's right. Later lists every post kept for later, read or not:
  *  Unread / All has nothing to switch there. */
-function FeedViewMenu({ view, show, setShow, check }: { view: View; show: Show; setShow: (s: Show) => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+function FeedViewMenu({ view, show, setShow, check, readAll }: { view: View; show: Show; setShow: (s: Show) => void; /** Marks every unread post read; none while there is nothing to mark. */ readAll?: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
   const item = (value: Show, text: string) => (
     // Toggling keeps the menu open so he sees the list change (Linear's display options).
     <DropdownMenu.RadioItem value={value} className="menu-item check" onSelect={(e) => e.preventDefault()}>
@@ -708,6 +698,12 @@ function FeedViewMenu({ view, show, setShow, check }: { view: View; show: Show; 
             {item("all", "All")}
           </DropdownMenu.RadioGroup>}
           {view !== "later" && <DropdownMenu.Separator className="menu-sep" />}
+          {view !== "later" && (
+            <DropdownMenu.Item className="menu-item check" disabled={!readAll} onSelect={readAll}>
+              <span className="menu-tick" />
+              <span className="menu-label">Mark all read</span>
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item className="menu-item check" disabled={!check} onSelect={check}>
             <span className="menu-tick" />
             <span className="menu-label">{check ? "Check for new posts" : "Checking…"}</span>

@@ -47,7 +47,7 @@ import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
-import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
+import { citeQuote, citeSources, copyCited, copyLinks, type Cited } from "./cite";
 import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
@@ -4311,8 +4311,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     (PHONE && notesShown ? sideBody : scrollRef).current?.focus({ preventScroll: true });
   };
 
-  const copyLink = (item: Item) =>
-    navigator.clipboard.writeText(item.url!).then(() => p.notify("Link copied"), (e) => p.notify(errorText(e), "error"));
+  const copyLink = (item: Item) => copyLinks([item], p.notify);
   const copyPath = (item: Item) =>
     navigator.clipboard.writeText(pathOf(item)).then(() => p.notify("Path copied"), (e) => p.notify(errorText(e), "error"));
   const copy = (c: Cited, done: string) => copyCited(c).then(() => p.notify(done), (e) => p.notify(errorText(e), "error"));

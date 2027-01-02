@@ -77,6 +77,8 @@ const BY_ID: Record<string, Icon> = {
   unarchive: ArrowCounterClockwise,
   delete: Trash,
   read: Check,
+  "read-all": Check,
+  older: Check,
   "read-later": Clock,
   follow: Rss,
   mute: EyeSlash,
