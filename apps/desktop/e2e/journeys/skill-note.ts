@@ -538,6 +538,8 @@ journey("skill overview: a cover's keys act on that source alone; Reading and Qu
     await until("the row opens the note it quotes", async () => (await page.locator("h1.skill-name").innerText()).includes("Habits") && (await view(page)) === "note");
 
     // One part, recalled on this visit through the recall view, which takes the overview's place.
+    // With a try planned, the recap offers to rehearse it in Back's place: none is here.
+    for (const t of (await ore("tries", "--skill=learning")) as { id: string; when?: string }[]) if (t.when) await ore("try", t.id, "--when=");
     await ore("notes", "--skill", "learning", "--set", "## Retrieval\n\nPulling an answer out of memory changes the memory.\n");
     await page.reload();
     await LEARNING(page).click();
@@ -548,8 +550,6 @@ journey("skill overview: a cover's keys act on that source alone; Reading and Qu
     await ore("recall-part", "learning", "--part", "Retrieval", "--text", "Pulling it out.", "--left-out", JSON.stringify({ lines: ["Pulling an answer out of memory changes the memory."], left_out: [] }));
     await page.keyboard.type("Pulling it out of memory is what makes it stick.");
     await page.keyboard.press("Meta+Enter");
-    // With a try planned, the recap offers to rehearse it in Back's place: none is here.
-    for (const t of (await ore("tries", "--skill=learning")) as { id: string; when?: string }[]) if (t.when) await ore("try", t.id, "--when=");
     // What is due comes in while he presses Back: Review never takes Back's place under the press (F3326).
     await hold(page, "due", 9);
     await page.getByRole("button", { name: "End with a recap" }).click();
