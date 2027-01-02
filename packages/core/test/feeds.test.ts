@@ -136,6 +136,15 @@ describe("which feed a site's address follows", () => {
     expect((await findFeed("https://a.example.com/")).url).toBe("https://a.example.com/posts.xml");
   });
 
+  test("a blog gone quiet for some months is followed, not the news of the site it is on", async () => {
+    serve(new Set(), {
+      "https://uni.example.com/~ada/blog": PAGE("", LINK("/~ada/blog.xml")),
+      "https://uni.example.com/~ada/blog.xml": FEED("Ada's blog", 240),
+      "https://uni.example.com/feed": FEED("University news"),
+    });
+    expect((await findFeed("https://uni.example.com/~ada/blog")).title).toBe("Ada's blog");
+  });
+
   test("the RSS link a page shows its readers, and the place under the page he gave", async () => {
     serve(new Set(), {
       "https://a.example.com/": PAGE(`<a href="/essays/rss.xml">RSS</a>`),

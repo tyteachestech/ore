@@ -38,6 +38,11 @@ test("whole weeks and months, and 11/20", () => {
   expect(iso("11/20")).toEqual(["2026-11-20"]);
   expect(iso("2/30")).toEqual([]);
   expect(iso("next w").length).toBe(1);
+  // A weekday before the month or the week it could also start.
+  const said = (q: string) => dateRows(q, new Date(2026, 9, 29)).map((r) => r.label.split(",")[0]);
+  expect(said("next mon")).toEqual(["Monday", "Next month"]);
+  expect(said("last we")).toEqual(["Wednesday", "Last week"]);
+  expect(said("next week")).toEqual(["Next week"]);
   // A 31st goes to the last day of a shorter month.
   expect(dateRows("in 1 month", new Date(2026, 0, 31)).map((r) => r.iso)).toEqual(["2026-02-28"]);
   expect(dateRows("last month", new Date(2026, 2, 31)).map((r) => r.iso)).toEqual(["2026-02-28"]);

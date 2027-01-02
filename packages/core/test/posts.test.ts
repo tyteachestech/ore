@@ -48,4 +48,16 @@ describe("a thread of posts", () => {
     expect([meta.title, meta.author, meta.published]).toEqual(["Sleep fixes memories", "Ann Learner", "2026-04-01"]);
     expect(body.replace(/\s+/g, " ").trim()).toBe("Sleep fixes memories. The study: https://example.org/a/long/paper So nap.");
   });
+
+  test("Mastodon: a thread longer than one answer holds comes in from its first post to its last", async () => {
+    const toot = (n: number) => ({ id: `${n}`, created_at: new Date(Date.UTC(2026, 3, 1, 0, n)).toISOString(), content: `<p>Point ${n}.</p>`, visibility: "public", in_reply_to_id: n > 1 ? `${n - 1}` : null, account: { id: "1", username: "ann" }, media_attachments: [] });
+    const all = Array.from({ length: 150 }, (_, i) => toot(i + 1)), noise = Array.from({ length: 55 }, (_, i) => ({ ...toot(900 + i), in_reply_to_id: "70", account: { id: "9", username: "bo" } }));
+    globalThis.fetch = (async (to: string) => {
+      const m = /statuses\/(\d+)(\/context)?$/.exec(String(to)), n = Number(m?.[1]);
+      // As the server answers someone not signed in: 40 before, 60 after, others' replies among them.
+      return Response.json(!m?.[2] ? all[n - 1] : { ancestors: all.slice(Math.max(0, n - 41), n - 1), descendants: n === 70 ? [...noise, ...all.slice(n, n + 5)] : all.slice(n, n + 60) });
+    }) as unknown as typeof fetch;
+    const { body } = await addSource(await tempLibrary(), "https://social.example/@ann/70");
+    expect([...body.matchAll(/Point (\d+)\./g)].map((m) => Number(m[1]))).toEqual(all.map((_, i) => i + 1));
+  });
 });

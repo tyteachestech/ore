@@ -79,3 +79,10 @@ test("a page's plea for its newsletter in its own language goes, and MDN's note 
   const es = await doc("https://developer.mozilla.org/es/docs/Web/HTTP", `<div class="translation-banner notecard"><p>Esta página ha sido traducida del inglés por la comunidad.</p></div>${words("tea")}${words("milk")}`);
   expect(es.markdown).toStartWith("Every cup of tea");
 });
+
+test("a README's code keeps its empty lines, a card with blanks too, and a raised number stays raised", () => {
+  const code = "```py\ndef one(): ...\n\n\ndef two(): ...\n```";
+  expect(readmeText(`# Kiln\n\n${code}\n`).trim()).toBe(`# Kiln\n\n${code}`);
+  expect(readmeText(`# Kiln\n\n${code}\n\n## Bias\n\n[More Information Needed]\n`).trim()).toBe(`# Kiln\n\n${code}`);
+  expect(htmlToMarkdown("10<sup>6</sup> samples, H<sub>2</sub>O, x<sup>1/2</sup>, <sub>Built by us</sub>")).toBe("10⁶ samples, H₂O, x^(1/2), Built by us");
+});

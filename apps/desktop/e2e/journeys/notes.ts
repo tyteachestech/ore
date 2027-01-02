@@ -949,7 +949,7 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   });
   await until("the words are selected", async () => (await page.evaluate(() => String(getSelection()))) === "learning event");
   await page.locator(".sel-bar").waitFor();
-  await page.locator(".sel-bar button[aria-label=Colour]").click();
+  await page.locator(".sel-bar button[aria-label=Color]").click();
   await page.getByRole("button", { name: "Highlight: Blue" }).click();
   const marked = () => page.locator('.note-editor mark[data-color="blue"]', { hasText: "learning event" }).isVisible();
   // Once failed on CI in WebKit with only "learning " selected: say what was selected and marked (F943).

@@ -1,5 +1,5 @@
 import TurndownService from "turndown";
-import { flattenRuby, outsideCode } from "./check.ts";
+import { flattenRuby, outsideCode, raised } from "./check.ts";
 import { mathmlToTex } from "./mathml.ts";
 import { lineStart, passageText } from "../text-map.ts";
 
@@ -428,7 +428,10 @@ const inlineTags = (md: string): string =>
     return out.replace(/<a\b[^>]*>([^<\n]*?\S[^<\n]*?)<\/a>/gi, (tag, words: string) => {
       const to = attr(tag.slice(0, tag.indexOf(">") + 1), "href");
       return /^(?:https?:|#|mailto:)/i.test(to) && !/\]\(/.test(words) ? `[${words.trim()}](${to.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : words;
-    }).replace(/<(?:sup|sub|span|small|u|ins|font)\b[^>]*>([^<\n]*)<\/(?:sup|sub|span|small|u|ins|font)>/gi, "$1");
+    })
+      // 10<sup>6</sup> is no 106. Words set small ("<sub>Built by us</sub>") are words.
+      .replace(/<(sup|sub)\b[^>]*>([^<\n]*)<\/\1>/gi, (_, kind: string, t: string) => raised(kind.toLowerCase() as "sup" | "sub", t.trim()) ?? (/^\S{1,12}$/.test(t) && /\d/.test(t) ? `${/sup/i.test(kind) ? "^" : "_"}(${t})` : t))
+      .replace(/<(?:span|small|u|ins|font)\b[^>]*>([^<\n]*)<\/(?:span|small|u|ins|font)>/gi, "$1");
   });
 
 /** Rewrite rendered Markdown images, including references, without touching examples inside code. */

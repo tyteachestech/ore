@@ -2417,7 +2417,7 @@ export function App() {
         onReview={(ids) => startReview(ids)}
         places={{
           home: [{ id: "review", label: "Start review", run: () => startReview(null) }],
-          feed: [{ id: "follow", label: "Follow a blog or newsletter…", run: () => (goFeed(), setFollowing(true)) }],
+          feed: [{ id: "follow", label: "Follow a blog or newsletter…", run: () => (goFeed(), setFollowing(true), setAdding(true)) }],
           all: [{ id: "add", label: "Add a source…", hint: label(keys.add), run: () => setAdding(true) }],
         }}
       />

@@ -844,7 +844,8 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
     const was = lastKey.current;
     if (!e.repeat) lastKey.current = e.key;
     // WebKit can clear isComposing on the confirmation key; 229 still belongs to the IME.
-    if (paused || under || e.isComposing || e.keyCode === 229) return;
+    // A figure opened large has the keys: Esc closes it, and a number rates nothing behind it.
+    if (paused || under || zoom || e.isComposing || e.keyCode === 229) return;
     // A sheet over Review (its ⋯ on the phone) or a panel with its own keys (the ambience radio) is portaled out of it
     // and takes its keys: Esc closes it only, a number picks a channel instead of rating (F93).
     // Whatever has focus: in the frame before the sheet takes it, the key's target is the page (F61).

@@ -1343,7 +1343,7 @@ journey("phone: over selected words the format bar's Turn into, link field and c
     await pick();
     await fits44(page, '.kb-bar .sel-bar button[aria-label="Bold"]', "the format bar's Bold");
     // Colour: its swatches open over the bar and stay; one paints the words.
-    await tap(page, bar.getByRole("button", { name: "Colour" }));
+    await tap(page, bar.getByRole("button", { name: "Color" }));
     const yellow = page.getByRole("button", { name: "Highlight: Yellow" });
     await yellow.waitFor();
     await Bun.sleep(500); // it closed within a tenth of a second

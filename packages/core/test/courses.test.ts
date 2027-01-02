@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from "../src/courses.ts";
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, courseCoverFile } from "../src/ingest/index.ts";
-import { createItem, findItem, listItems, setItemArchived, setItemStatus } from "../src/items.ts";
+import { createItem, findItem, listItems, setItemArchived, setItemStatus, updateItemMeta } from "../src/items.ts";
 import { archiveSkill, fileItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -372,4 +372,16 @@ for (const reordered of [false, true]) test(`a failed existing lesson preserves 
   expect(retry.restored).toEqual([second!.meta.id]);
   expect(retry.filings).toMatchObject([{ id: second!.meta.id, filed: ["learning"] }]);
   expect(findItem(lib, second!.meta.id).meta.course?.part).toBe(reordered ? 3 : 2);
+});
+
+test("Get missing lessons leaves the skills of the lessons here as he set them", async () => {
+  const lib = await tempLibrary();
+  serve(new Set());
+  const { course } = await addCourse(lib, plan, { skills: ["ai"] });
+  const [one, two] = courseLessons(lib, course.id);
+  await updateItemMeta(lib, one!.meta.id, (m) => ({ ...m, skills: ["ai", "teaching"] }));
+  await updateItemMeta(lib, two!.meta.id, (m) => ({ ...m, skills: [] }));
+  const before = courseLessons(lib, course.id).map((l) => l.meta.skills);
+  await addCourse(lib, plan, { update: true });
+  expect(courseLessons(lib, course.id).map((l) => l.meta.skills)).toEqual(before);
 });

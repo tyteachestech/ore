@@ -129,6 +129,18 @@ export const lineBreakSpace = (before: string, after: string): string => (CJK_EN
  *  open math, a doubled `~` strikethrough or a code fence. */
 export const escapeMarkdown = (s: string) => s.replace(/([\\`*_[\]<>])/g, "\\$1").replace(/([$~])(?=\1)/g, "\\$1");
 
+/** A Markdown text cut at its empty lines, a block of code whole however many it holds. */
+export function paragraphs(md: string): string[] {
+  const parts: string[] = [], cuts = md.trim().split(/(\n{2,})/);
+  let fence = "";
+  for (let i = 0; i < cuts.length; i += 2) {
+    if (fence) parts[parts.length - 1] += cuts[i - 1]! + cuts[i]!;
+    else parts.push(cuts[i]!);
+    for (const [, mark] of cuts[i]!.matchAll(/^\s*(?:>\s?)*(`{3,}|~{3,})/gm)) fence = !fence ? mark! : mark!.startsWith(fence) ? "" : fence;
+  }
+  return parts;
+}
+
 /** Changes a Markdown text, its code left as written: fenced or indented, in a list or not, and inline. */
 export function outsideCode(md: string, change: (text: string) => string): string {
   const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");

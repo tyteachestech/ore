@@ -114,10 +114,9 @@ export function copyLine(state: EditorState, table: number, kind: "row" | "col",
     if (kind === "row") {
       rows.push(r);
       if (i !== at) return;
-      const like = node.child(Math.max(1, i));
       const cells: PMNode[] = [];
       r.forEach((c) => void cells.push(cell.create(c.attrs, c.content)));
-      return void rows.push(like.copy(Fragment.from(cells)));
+      return void rows.push(i ? r.copy(Fragment.from(cells)) : state.schema.nodes.table_row!.create(null, cells));
     }
     const cells: PMNode[] = [];
     r.forEach((c, __, j) => void (j === at ? cells.push(c, c) : cells.push(c)));

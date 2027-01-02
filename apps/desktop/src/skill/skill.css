@@ -331,8 +331,8 @@ button:hover > .desk-pic .thumb { filter: none; }
 .phone .desk-goes { min-height: 44px; font-size: 15px; }
 .phone .desk-write .desk-goes { flex: 1 0 100%; display: block; text-align: left; }
 .phone .desk-log .said, .phone .desk-piece .qa-piece { font-size: 17px; line-height: 24px; }
-.phone .desk-piece .qa-piece { position: relative; }
-.phone .desk-piece .qa-piece::after { content: ""; position: absolute; inset: -11px 0; min-width: 44px; }
+.phone .desk-one .qa-piece { position: relative; }
+.phone .desk-one .qa-piece::after { content: ""; position: absolute; inset: -11px 0; min-width: 44px; }
 .phone .desk-piece .qa-piece-edit { min-height: 44px; padding-block: 10px; }
 .phone .desk-one .settings-btn { min-height: 44px; font-size: 15px; padding-inline: 16px; }
 .phone .desk-log p, .phone .desk-earned :is(button, p) { font-size: 15px; line-height: 21px; }

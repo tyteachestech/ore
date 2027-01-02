@@ -375,6 +375,9 @@ export async function findFeed(url: string): Promise<Found> {
       namedError ??= (e as Error).message;
     }
   }
+  // A blog gone quiet is still the one he asked for: the site's own /feed may be another publication. One left behind for
+  // years is not (Quanta's, James Clear's).
+  if (best && best.posts > 0 && best.newest && Date.now() - Date.parse(best.newest) < 2 * 365 * 86400_000 && !/^comments (?:on|for)\b/i.test(best.title)) return best;
   // The link a page shows its readers ("RSS" in its foot), then the usual places, asked a few at a time: the first that answers.
   const domain = host(got.url).split(".").slice(-2).join(".");
   const shown = [...got.text.matchAll(/<a\b[^>]*\bhref=["']?([^"'\s>]+)/gi)].map((m) => m[1]!.replace(/&amp;/g, "&")).filter((h) => URL.canParse(h, got.url)).map((h) => new URL(h, got.url).href)

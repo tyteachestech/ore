@@ -2928,7 +2928,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const at = same[Math.max(0, before)] ?? same[0], link = linkAt(title);
     return [
       ...(at ? [{ id: "copy", label: "Copy section", run: () => {
-        const text = doc.body.slice(at.start, heads.find((h) => h.start > at.start && h.level <= at.level)?.start).replace(/\[\^[^\]\n]+\](?!:)/g, "").trim();
+        const text = doc.body.slice(at.start, heads.find((h) => h.start > at.start && h.level <= at.level)?.start)
+          // A footnote's mark, and no regular expression in code: one the text has a note for.
+          .replace(/\[\^([^\]\n]+)\](?!:)/g, (mark, id: string) => (doc.body.includes(`[^${id}]:`) ? "" : mark)).trim();
         copyPlain(`${text}\n\n— ${citeSources([{ title: doc.title, url: link }]).text}`, "Section copied");
       } }] : []),
       ...(link && link !== doc.url ? [{ id: "link", label: "Copy link to this section", run: () => copyPlain(link, "Link copied") }] : []),

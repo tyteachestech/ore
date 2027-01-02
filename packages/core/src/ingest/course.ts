@@ -233,10 +233,10 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   const failed: CourseAdded["failed"] = [];
   const blocked = new Set<Item>();
   for (const { item, part } of positions) {
-    if (item.meta.course!.part === part && !item.meta.archived_at && skills.every((k) => item.meta.skills.includes(k))) continue;
+    if (item.meta.course!.part === part && !item.meta.archived_at && (opts.update || skills.every((k) => item.meta.skills.includes(k)))) continue;
     if (opts.update && item.meta.archived_at) continue;
     try {
-      const change = await fileItemSkills(lib, item.meta.id, { filed: skills, restore: true, coursePart: part });
+      const change = await fileItemSkills(lib, item.meta.id, opts.update ? { filed: [], coursePart: part } : { filed: skills, restore: true, coursePart: part });
       const { filed, preserved, topicSkills, move } = change;
       if (filed.length || move) filings.push({ id: item.meta.id, filed, preserved, topicSkills, move });
       if (change.restored) restored.push(item.meta.id);

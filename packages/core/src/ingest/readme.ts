@@ -1,6 +1,6 @@
 // A README (GitHub's, or the card of a Hugging Face model or dataset) as reading: without the marks of its build and the
 // blanks of its template, and with the HTML written inside its lines as Markdown, since the reader shows no raw HTML.
-import { outsideCode } from "./check.ts";
+import { outsideCode, paragraphs } from "./check.ts";
 
 /** Pictures that say how a project's build, version or chat stands today: none of it is the text's. */
 const BADGE = /shields\.io|badge\.fury\.io|badgen\.net|dcbadge|codecov\.io|coveralls\.io|travis-ci|circleci\.com|ci\.appveyor|app\.netlify\.com\/api|readthedocs\.(?:org|io)\/projects\/[^)"'\s]*badge|\/badges?[/.]|badge\.svg|[?&/]badge\b|bestpractices|api\.star-history|opencollective\.com\/[^)"'\s]*\.svg|deepwiki\.com\/badge|trendshift\.io/i;
@@ -23,7 +23,7 @@ const withoutBadges = (md: string): string =>
 
 /** A heading over nothing but "[More Information Needed]", the template of a card its writer never filled. */
 const withoutBlanks = (md: string): string => {
-  const blocks = md.split(/\n{2,}/);
+  const blocks = paragraphs(md);
   const blank = (b: string) => /^(?:<!--[\s\S]*?-->\s*)?(?:[-*] \*\*[^*\n]+\*\*:?\s*)?\[More Information Needed\](?:\([^)]*\))?$/i.test(b.trim());
   const level = (b: string) => /^(#{1,6}) /.exec(b)?.[1]!.length ?? 7;
   const kept = [...blocks];
@@ -34,7 +34,7 @@ const withoutBlanks = (md: string): string => {
     if (blank(b) || (emptied && own > 1 && own < 7 && !b.includes("\n") && (!next || level(next) <= own))) kept.splice(i, 1), emptied = true;
     else emptied = false;
   }
-  return kept.join("\n\n");
+  return kept.join("\n\n") + (md.endsWith("\n") ? "\n" : "");
 };
 
 /** Lines that only make room on a page (`&nbsp;`, `<br>`, `<center>`), and a tool's or a lawyer's comments: nothing to read. */

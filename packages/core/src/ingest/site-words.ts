@@ -1,7 +1,7 @@
 // What a page's site says around an article, and what it says of the article nowhere else: whose site it is, the day in
 // its address, the record it asks to be cited by. Everything here works from the address, the page's own labels and the
 // Markdown, so it runs after the extractor and needs none of its rules.
-import { authorList, byline, cleanAuthor, outsideCode } from "./check.ts";
+import { authorList, byline, cleanAuthor, outsideCode, paragraphs } from "./check.ts";
 import { pageNodes } from "./json-ld.ts";
 import { marginNotes } from "./speakers.ts";
 
@@ -366,7 +366,9 @@ function printedNotes(blocks: string[]): string[] {
 
 const LINE = /^\[((?:\\.|!\[[^\]]*\]\([^)]*\)|[^\]\\])*)\]\((\S+?)(?:\s+"[^"]*")?\)$/;
 /** Where a link asks a reader to sign up, buy or try. */
-const SHOP = /\/(?:sign-?up|create-account|register|free-trial|trial|pricing|shop|store|checkout|book-a-demo|demo)(?:[/?#]|$)/i;
+/** Links that only sell: every address is a shop's or a sign-up's, and the words ask for it. An article's own "Live demo" is not one. */
+const sells = (b: string) => [...b.matchAll(/\]\((\S+?)(?:\s+"[^"]*")?\)(?!\])/g)].every((m) => SHOP.test(m[1]!)) && (b.includes("![") || /\b(?:sign|free|start|try|buy|shop|get|create|plans?|pricing|register|join|book|order|account|subscribe|visit|trial|explore|see|view|membership)\b/i.test(b.replace(/\]\([^)]*\)/g, "]")));
+const SHOP = /\/(?:sign-?up|create-account|register|free-trial|trial|pricing|shop|store|checkout|book-a-demo)(?:[/?#]|$)/i;
 /** A line that asks for an address or an account, and says nothing of the subject. */
 const PITCH = /\bone-click unsubscribe\b|\b(?:sign up|get started|try it)(?: for)? free(?: today| now)?\.?[*_]*$|^[*_]*join (?:over |more than |the )?[\d,.]+[kKmM]?\+? (?:\w+ ){0,2}(?:writers|readers|subscribers|creators|marketers|people|others|learners|developers|designers|founders)\b|\bdelivered (?:straight )?to your inbox\b|^[*_]*get a weekly roundup\b/i;
 
@@ -447,7 +449,7 @@ function opening(blocks: string[], title?: string, host?: string): string[] {
     // "85% of Fortune 100 companies choose Asana", and their marks.
     else if (/^(?:#|\*\*)/.test(out[i]!) && /^\s*[-*+] !\[/.test(out[i + 1]!) && out[i + 1]!.split("\n").length > 2 && out[i + 1]!.split("\n").filter((l) => l.trim()).every((l) => /^\s*[-*+] !\[[^\]]{2,30}\]\([^)]*\)\s*$/.test(l)) && /\b(?:compan(?:y|ies)|teams|customers|brands|trust(?:ed)?)\b/i.test(t)) out.splice(i--, 2);
     // "Access the essential membership", over a button to sign up.
-    else if (LINE.test(out[i]!.trim()) && SHOP.test(LINE.exec(out[i]!.trim())![2]!)) { const named = i && /^#/.test(out[i - 1]!) ? 1 : 0; out.splice(i - named, 1 + named); i -= 1 + named; }
+    else if (LINE.test(out[i]!.trim()) && sells(out[i]!.trim())) { const named = i && /^#/.test(out[i - 1]!) ? 1 : 0; out.splice(i - named, 1 + named); i -= 1 + named; }
     // The same story told elsewhere, over the text and again under it.
     else if (i < 2 && /^\[← read the (?:story|article)\]/i.test(out[i]!.trim())) out.splice(i--, 1);
   }
@@ -505,7 +507,7 @@ function ending(blocks: string[], url: string): string[] {
     else if (/^\[(?:Previous|←)[^\]]*\]\([^)]*\)\s*\[Next[^\]]*\]\([^)]*\)$/.test(b) || /^\[Next(?=[\p{Lu}])[^\]]*\]\([^)]*\)$/u.test(b)) out.pop();
     else if (words(t) < 45 && PITCH.test(t.replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1"))) { out.pop(); if (/^#/.test(out.at(-1)!) && out.length > 4) out.pop(); }
     // One button, or a row of them, to sign up or buy; the heading over it goes too.
-    else if (b.includes("](") && !b.replace(/!?\[(?:\\.|!\[[^\]]*\]\([^)]*\)|[^\]\\])*\]\([^)]*\)/g, "").trim() && [...b.matchAll(/\]\((\S+?)(?:\s+"[^"]*")?\)(?!\])/g)].every((m) => SHOP.test(m[1]!))) { out.pop(); if (/^#/.test(out.at(-1)!) && out.length > 4) out.pop(); }
+    else if (b.includes("](") && !b.replace(/!?\[(?:\\.|!\[[^\]]*\]\([^)]*\)|[^\]\\])*\]\([^)]*\)/g, "").trim() && sells(b)) { out.pop(); if (/^#/.test(out.at(-1)!) && out.length > 4) out.pop(); }
     // A cover or a banner that leads off the site, with no word of its own.
     else if (cover && other(cover) && !/\.(?:png|jpe?g|gif|webp|svg)\b/i.test(cover)) out.pop();
     // The same text in other languages of a program, each a mark (Refactoring Guru).
@@ -534,17 +536,12 @@ function ending(blocks: string[], url: string): string[] {
 export function siteWords(md: string, url: string, published?: string, author?: string, title?: string): string {
   const host = URL.parse(url)?.host;
   // A post written with two line breaks between its paragraphs (HEY World) is one paragraph no longer.
-  md = md.replace(/(?<=\S)(?:[ \u00a0]*\n){2,}(?=\S)/g, "\n\n");
+  // Code keeps its empty lines.
+  md = md.replace(/^([ \t>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[ \t>]*\2[`~]*[ \t]*$)|(?<=\S)(?:[ \u00a0]*\n){2,}(?=\S)/gm, (all, code?: string) => (code ? all : "\n\n"));
   // A page set in from both sides, all of it one quotation: the text, and its lines with nothing on them end a paragraph.
   const set = md.trim().split(/\n{2,}/), quoted = set.filter((b) => b.startsWith(">"));
   if (quoted.length === 1 && words(quoted.join(" ")) > 600 && words(quoted.join(" ")) > words(md) * 0.9) md = set.map((b) => (b.startsWith(">") ? b.replace(/^> ?/gm, "").replace(/(?<=\S)(?:[ \u00a0]*\n){2,}(?=\S)/g, "\n\n") : b)).join("\n\n");
-  const parts: string[] = [];
-  let fence = "";
-  for (const part of md.trim().split(/\n{2,}/)) {
-    if (fence) parts[parts.length - 1] += `\n\n${part}`;
-    else parts.push(part);
-    for (const [, mark] of part.matchAll(/^\s*(?:>\s?)*(`{3,}|~{3,})/gm)) fence = !fence ? mark! : mark!.startsWith(fence) ? "" : fence;
-  }
+  const parts = paragraphs(md);
   const code = (b: string) => /^\s*(?:>\s?)*(?:`{3,}|~{3,})/m.test(b);
   let blocks = parts.map((b) => code(b) ? b : /^(?:\\?[*•]\s*){3,}$/.test(b.trim()) ? "---"
     // What a link says to a screen reader: "“4 layouts for the price of 1”(opens in new tab)".

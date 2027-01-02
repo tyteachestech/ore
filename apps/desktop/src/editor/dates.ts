@@ -34,7 +34,7 @@ export function dateRows(q: string, now = new Date()): DateRow[] {
   };
   const whole: [string, () => Date][] = [["next week", () => plus(today, 7)], ["last week", () => plus(today, -7)], ["next month", () => MONTH(1)], ["last month", () => MONTH(-1)]];
   const spans = s.length > 2 ? whole.filter(([n]) => n.startsWith(s)) : [];
-  if (spans.length) return spans.map(([n, d]) => row(d(), n[0]!.toUpperCase() + n.slice(1)));
+  const spanRows = spans.map(([n, d]) => row(d(), n[0]!.toUpperCase() + n.slice(1)));
 
   let m: RegExpMatchArray | null;
   const one = (d: Date | null) => (d ? [row(d)] : []);
@@ -49,11 +49,13 @@ export function dateRows(q: string, now = new Date()): DateRow[] {
     if (day >= 0) {
       // The coming one, never today. "next": that day of next week (on a Thursday, next Friday is a
       // week tomorrow). "last": the one before today.
-      if (m[1] === "last ") return one(plus(today, -(((today.getDay() - day + 7) % 7) || 7)));
+      // "next mon" is Monday before it is the month.
+      if (m[1] === "last ") return [...one(plus(today, -(((today.getDay() - day + 7) % 7) || 7))), ...spanRows];
       const ahead = ((day - today.getDay() + 7) % 7) || 7;
-      return one(plus(today, m[1] === "next " && today.getDay() + ahead <= 6 ? ahead + 7 : ahead));
+      return [...one(plus(today, m[1] === "next " && today.getDay() + ahead <= 6 ? ahead + 7 : ahead)), ...spanRows];
     }
   }
+  if (spanRows.length) return spanRows;
   // "nov 12", "12 november", with a year or without (this year).
   if ((m = s.match(/^([a-z]+) (\d{1,2})(?: (\d{4}))?$/)) || (m = s.match(/^(\d{1,2}) ([a-z]+)(?: (\d{4}))?$/))) {
     const [a, b] = /^\d/.test(m[1]!) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];

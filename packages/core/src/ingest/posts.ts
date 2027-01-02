@@ -111,13 +111,18 @@ async function mastodon(origin: string, id: string): Promise<Thread | undefined>
   const mine = (t: Toot) => t.account.id === first.account.id;
   const around = (of: string) => ask<{ ancestors: Toot[]; descendants: Toot[] }>(`${api}${of}/context`);
   let near = await around(id);
-  const row = [first], before = [...(near?.ancestors ?? [])];
-  while (before.length && mine(before.at(-1)!)) row.unshift(before.pop()!);
-  // A long thread is answered a part at a time.
+  const row = [first];
+  // A long thread is answered a part at a time, 40 posts back and 60 on.
+  for (let back = near, rounds = 0; back && rounds < 20; rounds++) {
+    const had = row.length, before = [...back.ancestors];
+    while (before.length && mine(before.at(-1)!)) row.unshift(before.pop()!);
+    if (row.length === had || before.length || !row[0]!.in_reply_to_id) break;
+    back = await around(row[0]!.id);
+  }
   for (let rounds = 0; near && rounds < 20; rounds++) {
     const had = row.length;
     for (let next: Toot | undefined; (next = near.descendants.find((t) => mine(t) && t.in_reply_to_id === row.at(-1)!.id)); ) row.push(next);
-    if (row.length === had || row.length - had < 10) break;
+    if (row.length === had || near.descendants.length < 40) break;
     near = await around(row.at(-1)!.id);
   }
   const author = (first.account.display_name ?? "").replace(/:\w+:/g, "").trim() || first.account.username;

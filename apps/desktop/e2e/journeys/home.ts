@@ -259,7 +259,8 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   if (await goal.getByRole("img", { name: /minutes today$/ }).count()) throw new Error("The ring repeats the goal as a second accessible item");
   // iOS also repeated the heading label on both pieces of visible text.
   const accessible = await heading.ariaSnapshot();
-  if (accessible !== '- heading "9 of 10 minutes today" [level=1]') throw new Error(`Expected one spoken goal, got ${accessible}`);
+  // The minutes open the day's goal, a button of its own in the heading.
+  if (!/^- heading "9 of 10 minutes today" \[level=1\]:\n\s+- button "Change minutes a day"(?::[^\n]*)?$/.test(accessible)) throw new Error(`Expected one spoken goal, got ${accessible}`);
 });
 
 journey("Home: a source whose doc.md can't be read gets one quiet line that shows it in Finder; gone, the line goes (files-10)", async (page) => {

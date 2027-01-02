@@ -2439,8 +2439,8 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
     removeSoftHyphens(document as unknown as Document);
     html = document.toString();
   }
-  const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
-  const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
+  const d = await readHtml(heldLines(html.replaceAll(ZWJ, HELD_ZWJ)), url, min);
+  const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ).replaceAll(HELD_LINE, "");
   // A title its page wrote with codes twice over ("C&#x2B;&#x2B;"), and a gist named by its file, whose own heading says more.
   let title = back(d.title)!.replace(/&#(?:x([\da-f]{2,5})|(\d{2,6}));/gi, (_, h?: string, n?: string) => String.fromCodePoint(h ? parseInt(h, 16) : Number(n)));
   const first = /^https:\/\/gist\.github\.com\//.test(url) && /^\S+\.(?:md|markdown|txt)$/i.test(title) ? /^(?:#{1,3} \S+\.\w+\n+)?#{1,3} (.+)\n/.exec(back(d.markdown)!)?.[1] : undefined;
@@ -2476,7 +2476,16 @@ function whole(html: string): string {
 }
 const ZWJ = "\u200d";
 const HELD_ZWJ = "\ufdd0";
-
+/** Two empty lines or more in a row inside code (between Python's functions) came out as one: the reader of the page closes
+ *  them up, so each is held by a sign of its own until the text is done. */
+const HELD_LINE = "\uE0B7";
+const heldLines = (html: string) => {
+  const pres = html.match(/<pre\b[\s\S]*?<\/pre>/gi) ?? [];
+  // A page that is all one block or a few (an RFC) is text.
+  if (!pres.length || pres.join("").length > html.length * 0.6) return html;
+  return html.replace(/<pre\b[\s\S]*?<\/pre>/gi, (pre) =>
+    pre.replace(/(?<=[^\s>]|<\/\w+>)(?:[ \t]*\n){3,}(?!\s*(?:<\/\w+>\s*)*$)/g, (run) => `\n${`${HELD_LINE}\n`.repeat(run.split("\n").length - 2)}`));
+};
 /** A Claude Academy lesson's video card: its line of title and length and its Summary/Transcript
  *  switch belong to the player, which the reader draws itself; the video's summary is the lesson's text. */
 function videoCards(doc: Document) {
@@ -3194,7 +3203,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const record = ownRecord(markdown, title);
       const facts = proposalFacts(markdown, url);
       if (facts) markdown = facts.rest;
-      const author = ownerAt(url) ?? said.author ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site) ?? graphAuthors(html));
+      const author = said.author ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? ownerAt(url) ?? over?.name ?? creators(html, named.site) ?? graphAuthors(html));
       // The extractor takes one of several authors: the page's own record names them all.
       const all = record?.author && (!author || (/ et al\.$| and /.test(record.author) && !/,| and | et al\./.test(author))) ? record.author : author;
       // A site's name is its owner's where the page says who that is ("Zen Habits", "By Leo Babauta" over the text).

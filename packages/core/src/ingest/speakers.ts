@@ -1,4 +1,5 @@
 // Notes set in a page's margin, and a conversation written out with each speaker's name on a line of its own.
+import { paragraphs } from "./check.ts";
 
 const WORD = "\\p{Lu}[\\p{L}’'.-]*";
 const NAME = new RegExp(`^(?:(?:Dr|Prof|Mr|Mrs|Ms)\\. )?${WORD}(?: (?:de|van|von|der|la|${WORD})){0,4}$`, "u");
@@ -30,7 +31,7 @@ export function marginNotes(document: Document): void {
 /** Who is speaking, alone over what they say ("Andrew Huberman:", then a paragraph; or their name as a link to this turn): the
  *  name opens their words instead, and is not said again while they go on. */
 export function speakers(md: string): string {
-  const blocks = md.split(/\n{2,}/);
+  const blocks = paragraphs(md);
   const who = blocks.map((b) => {
     const m = /^(?:\*\*)?(?:([^:[\]*\n]{2,40}):|\[([^\]\n]{2,40})\]\(#[^)\s]+\):?)(?:\*\*)?$/.exec(b.trim());
     const name = (m?.[1] ?? m?.[2])?.trim();

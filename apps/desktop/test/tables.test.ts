@@ -134,6 +134,7 @@ describe("a table's duplicate, sort and align", () => {
     expect(cells(row.md)).toEqual(["Technique,Effort", "Spacing,Medium", "Spacing,Medium", "Testing,High"]);
     expect(row.got).toBe("Spacing");
     expect(cells((await run(T, go((s, t) => tables.copyLine(s, t, "row", 0)))).md)).toEqual(["Technique,Effort", "Technique,Effort", "Spacing,Medium", "Testing,High"]);
+    expect(cells((await run("| A | B |\n| --- | --- |\n", go((s, t) => tables.copyLine(s, t, "row", 0)))).md)).toEqual(["A,B", "A,B", ","]);
     expect(cells((await run(T, go((s, t) => tables.copyLine(s, t, "col", 0)))).md)).toEqual(["Technique,Technique,Effort", "Spacing,Spacing,Medium", "Testing,Testing,High"]);
   });
   test("rows sort by a column, numbers by size, empty rows last both ways, the header on top", async () => {

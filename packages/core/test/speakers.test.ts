@@ -90,3 +90,23 @@ test("a post on Linear's blog names all who wrote it", async () => {
   const html = `<html><head><title>How we redesigned it</title></head><body><article><h1>How we redesigned it</h1><span class="x_authors"><a>Ann Learner</a> and 1 others</span>${[1, 2, 3, 4, 5, 6].map((n) => `<p>${said(n)}</p>`).join("")}</article><script>self.x("\\"authors\\":[{\\"name\\":\\"Ann Learner\\"},{\\"name\\":\\"Bo Tester\\"}],\\"next\\":{\\"name\\":\\"Cy Other\\"}")</script></body></html>`;
   expect((await htmlToDoc(html, "https://linear.app/blog/redesign")).author).toBe("Ann Learner, Bo Tester");
 });
+
+test("code keeps the empty lines inside it, and the text around it loses its own", async () => {
+  const code = "def one():\n    return 1\n\n\ndef two():\n    return 2";
+  const d = await htmlToDoc(page(`${[1, 2, 3, 4, 5, 6].map((n) => `<p>${said(n)}</p>`).join("")}<pre><code>${code}</code></pre><p>${said(7)}</p>`), "https://notes.example.org/code");
+  expect(d.markdown).toContain(code);
+  expect(d.markdown.replace(code, "")).not.toMatch(/\n{3}/);
+});
+
+test("a guest's post on a one-person site is the guest's, and one with no name the owner's", async () => {
+  const text = [1, 2, 3, 4, 5, 6].map((n) => `<p>${said(n)}</p>`).join("");
+  expect((await htmlToDoc(page(`<div class="byline">By <a rel="author" href="/author/ada">Ada Reyes</a></div>${text}`), "https://andrewchen.com/guest")).author).toBe("Ada Reyes");
+  expect((await htmlToDoc(page(text), "https://andrewchen.com/own")).author).toBe("Andrew Chen");
+});
+
+test("an article's own link to its demo stays at the end, and a shop's button goes", async () => {
+  const text = [1, 2, 3, 4, 5, 6].map((n) => `<p>${said(n)}</p>`).join("");
+  const end = async (more: string) => (await htmlToDoc(page(text + more), "https://notes.example.org/kiln")).markdown;
+  expect(await end('<h2>Try it</h2><p><a href="https://kiln.example/demo">Live demo</a></p>')).toEndWith("## Try it\n\n[Live demo](https://kiln.example/demo)\n");
+  expect(await end('<h2>Ready?</h2><p><a href="https://kiln.example/sign-up">Start free</a></p>')).not.toContain("Start free");
+});
