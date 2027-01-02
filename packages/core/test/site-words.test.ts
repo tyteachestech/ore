@@ -536,3 +536,38 @@ describe("blogs, recipes, health and art pages, found on 200 more live pages", (
     expect(out(`**Want to start a startup?** Get funded by [Y Combinator](http://ycombinator.com/apply.html).\n\n${ps}`, "https://paulgraham.com/ds.html")).toBe(`${ps}\n`);
   });
 });
+
+describe("books, docs and reference pages, found on 150 more live pages", () => {
+  const ps = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${P} ${n}`).join("\n\n");
+  const out = (md: string, url = "https://quarry.example/a") => siteWords(md, url, undefined, undefined, "Ropes");
+  const titled = async (tab: string, h1: string, { url = "https://quarry.example/a", head = "", first = "" } = {}) => (await htmlToDoc(`<html><head><title>${tab}</title>${head}</head><body><main><article><h1>${h1}</h1>${first}${prose}</article></main></body></html>`, url)).title;
+  test("links to the page before and after, tags, and a site's small words go from both ends", () => {
+    for (const end of [
+      "[![Previous chapter](a.png)](https://quarry.example/0) [![Next chapter](b.png)](https://quarry.example/2)", "[« Previous](https://quarry.example/0) | [Next »](https://quarry.example/2)",
+      "Next post ↑\n\n[Knots in August](https://quarry.example/knots)\n\nPrevious post ↓\n\n[Cords](https://quarry.example/cords)",
+      "*Continue*: [1.2 Knots](https://quarry.example/12)", "[Ropes](https://quarry.example/tag/ropes/) [Knots](https://quarry.example/tag/knots/)", "Last edit November 10, 2014", "Shares", "No products in the cart.",
+    ]) expect(out(`${ps}\n\n${end}`)).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n${P} 1\n\n${P} 2`, "https://learn.adafruit.com/ropes")).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n${P} 1\n\n${P} 2`)).toEndWith(`${P} 1\n\n${P} 2\n`);
+    for (const top of [
+      "[Copy Markdown](https://quarry.example/a.md)", "For the complete documentation index, see [/llms.txt](https://quarry.example/llms.txt).", "[Español](https://quarry.example/es)", "0:00 / 0:00", "In this article", "Expert reviewed",
+      "The Quarry website uses essential cookies to make our website work. You may disable these in your browser.", "- [Home](https://quarry.example/)\n- [Blog](https://quarry.example/blog/)\n- Ropes",
+    ]) expect(out(`${top}\n\n${ps}`)).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\nSee [the next chapter on cords](https://quarry.example/2).`)).toEndWith("on cords](https://quarry.example/2).\n");
+  });
+  test("a page called only Introduction or Overview says whose it is", async () => {
+    expect(await titled("Introduction | Apache Rope", "Introduction")).toBe("Introduction · Apache Rope");
+    expect(await titled("Overview", "Overview", { head: '<meta property="og:site_name" content="Ropes">' })).toBe("Overview · Ropes");
+    expect(await titled("Introduction to ropes | Quarry", "Introduction to ropes")).toBe("Introduction to ropes");
+  });
+  test("a title comes from the page's own heading, not the site's words or a bare number", async () => {
+    expect(await titled("Tie vs. Bind | RopeDictionary.com", "Tie vs. Bind", { head: '<meta property="og:title" content="Knot Articles and Lessons">' })).toBe("Tie vs. Bind");
+    expect(await titled("Chapter1", "Chapter1", { first: "<h2>1 ROPE BASICS</h2>" })).toBe("1 Rope Basics");
+    expect(await titled("knots - Documentation for Rope 4.2", "knots")).not.toContain("Documentation");
+  });
+  test("a note loses the number that only leads back up, and one person is named once", () => {
+    expect(out(`${ps} It holds.[^1]\n\n[^1]: [<sup>24</sup>](#up) Ada said so.`)).toEndWith("[^1]: Ada said so.\n");
+    expect(cleanAuthor("Richard Stim, Rich Stim")).toBe("Richard Stim");
+    expect(cleanAuthor("Ada Reyes, Tomas Reyes")).toBe("Ada Reyes, Tomas Reyes");
+  });
+});

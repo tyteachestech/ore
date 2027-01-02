@@ -56,6 +56,11 @@ const OWNERS: Record<string, string> = {
   "gameprogrammingpatterns.com": "Robert Nystrom",
   "probabilitycourse.com": "Hossein Pishro-Nik",
   "krebsonsecurity.com": "Brian Krebs",
+  "antirez.com": "Salvatore Sanfilippo", "matklad.github.io": "Alex Kladov", "kwokchain.com": "Kevin Kwok", "learnopengl.com": "Joey de Vries",
+  "automatetheboringstuff.com": "Al Sweigart", "composingprograms.com": "John DeNero", "prog21.dadgum.com": "James Hague", "microservices.io": "Chris Richardson",
+  "htdp.org": "Matthias Felleisen, Robert Bruce Findler, Matthew Flatt, Shriram Krishnamurthi", "natureofcode.com": "Daniel Shiffman", "thebookofshaders.com": "Patricio Gonzalez Vivo, Jen Lowe",
+  "swiftbysundell.com": "John Sundell", "jepsen.io": "Kyle Kingsbury", "chemguide.co.uk": "Jim Clark", "guidetojapanese.org": "Tae Kim", "sarabander.github.io": "Harold Abelson, Gerald Jay Sussman",
+  "greenteapress.com": "Allen B. Downey", "scratchapixel.com": "Jean-Colas Prunier", "oauth.net": "Aaron Parecki",
   "tonsky.me": "Nikita Prokopov",
   "blog.regehr.org": "John Regehr",
   "blog.acolyer.org": "Adrian Colyer",
@@ -151,6 +156,9 @@ export function creditLine(md: string, url: string): string | undefined {
     const who = /^[*_]{0,3}(?:(?:lesson|words|written|story|text|article|post)|this (?:article|post) was (?:contributed|written)) by:?\s+(.{4,60}?)[*_]{0,3}\s*$/i.exec(line.replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1").trim())?.[1];
     if (who && NAME.test(who) && !FIRM.test(who)) return who;
   }
+  // "© 2023 by Joseph M. Moxley", on the first lines.
+  const held = /^(?:- )?\[?©\]?(?:\([^)]*\))? ?(?:\d{4}(?:[–-]\d{4})? )?(?:by )\[([^\]]{4,60})\]\(/m.exec(md.slice(0, 600))?.[1];
+  if (held && NAME.test(held) && !FIRM.test(held)) return held;
   // Their name under the text, leading to their posts, and a line on them ("Laura is a freelance writer…").
   const ends = md.trim().split(/\n{2,}/), own = /^\[([^\]]{4,60})\]\([^)]*\/authors?\/[^)]*\)$/.exec(ends.at(-2)?.trim() ?? "")?.[1];
   if (own && NAME.test(own) && !FIRM.test(own) && ends.at(-1)!.trim().startsWith(own.split(" ")[0]!)) return own;
@@ -348,15 +356,42 @@ const SAID: [host: string, said: RegExp][] = [
   ["todoist.com", /^todoist makes the world/i],
   ["probabilitycourse.com", /^the print version of the book is available|^practical uncertainty:|^\[!\[book cover|^\[next\]\(/i],
   ["inclusive-components.design", /^get the book!?$|^the \[inclusive components book\]|^!\[book cover/i],
+  ["evanmiller.org", /^translations:|wizardmac\.com|^statistics the mac way|^\[back to evan/i],
+  ["education.nationalgeographic.org", /^(?:grades|subjects|[\dK]+(?: - \d+)?\+?|loading\.\.\.|print|learning materials|instructional links|(?:[\w ]+, ){1,8}[\w ]+)$|^!\[ngs resource|^- \[(?:lesson|website|video|article) /i],
+  ["sciencebasedmedicine.org", /^shares$/i],
+  ["learnpython.org", /datacamp/i],
+  ["greenteapress.com", /^\[buy this book/i],
+  ["pathsensitive.com", /^\[mirdin advanced/i],
+  ["tarabrach.com", /^meditations talks blogs|^resources to support your|^\[view\]|^check out tara|^!\[meditation with tara/i],
+  ["barbellmedicine.com", /^\[barbell medicine rounds|^\[\**click here to get|^not ready to buy|^no products in/i],
+  ["microservices.io", /^want to learn more about this pattern|^take a look at my \[self-paced|^the regular price is|virtual-bootcamp/i],
+  ["precisionnutrition.com", /^if you[’']re a coach, or you want|^you can help people build|^if you[’']d like to learn more, consider|^save up to \$|^click here to view the information/i],
+  ["allencheng.com", /^special deal:|^what our readers say|^> this is the best summary|^\[learn more about our summaries/i],
+  ["learn.adafruit.com", /^(?:beginner|intermediate|advanced|project guide|skill guide|product guide)$|^page last edited/i],
+  ["swiftbysundell.com", /^this article has been archived|geniusscansdk|^swift by sundell is brought/i],
+  ["corporatefinanceinstitute.com", /^(?:recent searches|suggestions)$|^\[excel courses\]/i],
+  ["newadvent.org", /^\|  \| \[home\]|^\[a\]\([^)]*a\.htm\)|^\[contact us\]/i],
+  ["fourminutebooks.com", /^rate this book|^this book has an average rating|^last updated on/i],
+  ["fluentin3months.com", /^(?:in this article|go to the videos)$/i],
+  ["wiki.c2.com", /^last edit |^category[A-Z]\w+(?:,? category\w+)*$/i], ["c2.com", /^last edit |^category[A-Z]\w+(?:,? category\w+)*$/i],
+  ["antirez.com", /^\[?antirez\]?\S* \d+ days ago/i],
+  ["njlifehacks.com", /^i[’']ve been battling procrastination|^if you want to know how i[’']ve done it|^33 proven tactics|^\[\**33 proven/i],
+  ["smartpassiveincome.com", /^!\[(?:rocket|people)[^\]]*icon|^never feel alone|^build a business that lasts|^\[join the superfans/i],
   ["tonsky.me", /^translations:/i],
   ["nullprogram.com", /^nullprogram\.com\/blog\//],
   ["staffeng.com", /^\[!\[\]\([^)]*\)\]\(https:\/\/staffeng\.com\/book|^previous chapter:|^book$|^if you[’']ve enjoyed reading the stories/i],
   ["theconversation.com", /^don[’']t have time to read about|^!\[imagine weekly climate newsletter/i],
 ];
 
+/** Links that only go to the page before or after this one, as words or as arrows drawn. */
+const around = (b: string) => {
+  const names = [...b.matchAll(/\[(?:!\[([^\]]*)\]\([^)]*\)|((?:\\.|[^\]\\])*))\]\([^)]*\)/g)].map((m) => (m[1] ?? m[2] ?? "").trim());
+  return !!names.length && names.length < 6 && names.every((n) => /^(?:[←→«»‹›<>]\s*)?(?:prev(?:ious)?|next|up|top|home|contents|index|back)(?: (?:chapter|page|post|section|lesson|part))?(?:\s*[←→«»‹›<>])?$/i.test(n)) && !b.replace(/\[(?:!\[[^\]]*\]\([^)]*\)|(?:\\.|[^\]\\])*)\]\([^)]*\)/g, "").replace(/[\s|·•/,()[\]-]/g, "");
+};
+
 /** What a page sets over its text: the way back up the site a word at a time, firms that use its maker's product, a word to
  *  other programs, and the title once more under them. */
-function opening(blocks: string[], title?: string): string[] {
+function opening(blocks: string[], title?: string, host?: string): string[] {
   const out = [...blocks], first = (i: number) => bare(out[i] ?? "").trim();
   // A link taken apart, its brackets each a paragraph.
   for (let i = 0; i < out.length - 2; i++) if (out[i]!.trim() === "[" && /^\]\(\S+\)$/.test(out[i + 2]!.trim()) && !/[[\]]/.test(out[i + 1]!)) out.splice(i, 3, `[${out[i + 1]!.trim()}${out[i + 2]!.trim()}`);
@@ -388,6 +423,13 @@ function opening(blocks: string[], title?: string): string[] {
     // The same story told elsewhere, over the text and again under it.
     else if (i < 2 && /^\[← read the (?:story|article)\]/i.test(out[i]!.trim())) out.splice(i--, 1);
   }
+  for (let i = 0; i < Math.min(5, out.length - 4); i++) if (around(out[i]!) || /^(?:expert reviewed|in this article|⇡|0:00 \/ 0:00|contents \d+ sections|\[(?:copy (?:as )?markdown|github|(?:ver )?(?:en )?español)\]\([^)]*\)|for the complete documentation index, see .{0,300}|.{0,160}\bcookies to (?:make|improve|ensure|give|provide)\b.{0,700}|by:|article contents|expand menu|\d\d\.\d\d\.\d\d|[*_]*sign up for (?:the|our) (?:daily|weekly|free) .{2,80}newsletter.{0,80})$/is.test(first(i).replace(/^[*_]+/, "")) || /^\[(?:copy (?:as )?markdown|github|(?:ver )?(?:en )?español)\]\(.*\)$/i.test(out[i]!.trim())) out.splice(i--, 1);
+    // "Contributors:", "Jump to:" and links to the parts of this page.
+    else if (/^(?:contributors?|jump to|on this page|skip to):/i.test(first(i)) && (words(first(i)) < 3 || words(out[i]!.replace(/\[(?:\\.|[^\]\\])*\]\([^)]*\)/g, "")) < 8)) out.splice(i--, 1);
+    // The way to this page as a list: "Home", "Blog", "Productivity", its title.
+    else if (i < 2 && /^\s*[-*+] \[home\]\([^)]*\)/i.test(out[i]!) && out[i]!.split("\n").length < 7) out.splice(i--, 1);
+  // The site's name as the first heading, over the page's own (JEPSEN).
+  if (/^#{1,2} [^\n]{3,40}$/.test(out[0] ?? "") && /^#{1,2} /.test(out[1] ?? "") && host && first(0).toLowerCase() === host.replace(/^www\./, "").split(".")[0]) out.shift();
   // The title once more, whole, without its second half or behind its number ("1.4.3 Bayes' Rule").
   const plain = (s: string) => s.replace(/^\d+(?:\.\d+)+\s+/, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const head = /^#{1,2} [^\n]{3,160}$/.test(out[0] ?? "") ? plain(bare(out[0]!)) : "";
@@ -419,6 +461,15 @@ function ending(blocks: string[], url: string): string[] {
     more = true;
     if (!b || /^[\s\u200b-\u200f\u2060\ufeff]+$/.test(out.at(-1)!) || b === "---") out.pop();
     else if (code(b)) break;
+    else if (around(b)) out.pop();
+    // "Next post ↑", the post, "Previous post ↓", the post.
+    else if (link && /^(?:next|previous|newer|older) (?:post|article|chapter|page)\s*[↑↓→←]?:?$/i.test(bare(before))) out.splice(-2);
+    else if (/^[*_]*(?:continue|next chapter|previous chapter|next lesson|next section)[*_]*\s*[:→]\s*[*_]*\[[^\]]+\]\([^)]*\)[*_]*$/i.test(b)) out.pop();
+    // What it is filed under.
+    else if (b.includes("](") && [...b.matchAll(/\]\(([^)\s]+)/g)].every((m) => /\/(?:tags?|category|categories|topics?)\//i.test(m[1]!)) && !b.replace(/#?\[(?:\\.|[^\]\\])*\]\([^)]*\)/g, "").replace(/\b(?:tags?|filed under|topics?|categories)\b|[\s|·•,:#*-]/gi, "")) out.pop();
+    else if (/^(?:shares?|no products in the cart\.?|rate this .{3,12}!?|last edit(?:ed)?(?: on)? .{6,30}|page last edited .{6,30}|unless stated otherwise, the documentation on this site\b.{0,500}|test your knowledge\s*\[?take a quiz.{0,120}|ready to (?:get started|take .{5,80})\?.{0,160}\baccount\b.{0,120}|(?:if you have (?:any )?)?questions, corrections,? (?:or|and) comments\b.{0,200})$/is.test(t) || /^!\[quizzes/i.test(b)) out.pop();
+    // The start of the page again (a guide whose one part is shown twice, learn.adafruit.com).
+    else if (/\/\/learn\.adafruit\.com\//.test(url) && words(b) > 18 && out.filter((x) => x === out.at(-1)).length === 2 && out.indexOf(out.at(-1)!) < 6 && words(before) > 18 && out.indexOf(out.at(-2)!) === out.indexOf(out.at(-1)!) - 1) out.splice(-2);
     // Numbers a page's script works by (Math is Fun's questions), the editors' initials.
     else if (/^\d+(?:,\d+){4,}$/.test(b) || /^(?:!\[[^\]]*Editorial[^\]]*\]\([^)]*\)\s*)?\([a-z]{2,4}(?:, [a-z]{2,4}){1,5}\)$/i.test(b)) out.pop();
     else if (/^(?:next you should read|yes ?no|was this (?:article|page) helpful\?|tweet)$/i.test(t) || /^\[(?:tweet|← read the (?:story|article)|back to [^\]]{3,30})\]\([^)]*\)$/i.test(b)) out.pop();
@@ -507,6 +558,8 @@ export function siteWords(md: string, url: string, published?: string, author?: 
   // A step's number on a line of its own, above its words: a list, as the page shows it.
   const steps = blocks.flatMap((b, i) => (/^\d{1,2}$/.test(b.trim()) && blocks[i + 1] && !/^(?:[#>|\d]|[-*+] |`{3})/.test(blocks[i + 1]!) ? [i] : []));
   if (steps.length > 1 && steps.every((at, n) => Number(blocks[at]) === n + 1)) for (const at of steps.reverse()) blocks.splice(at, 2, `${blocks[at]!.trim()}. ${blocks[at + 1]}`);
+  // A note that opens with its number as the link back up to it.
+  blocks = blocks.map((b) => b.replace(/^(\[\^[^\]]+\]: )\[(?:<sup>)?\d{1,3}(?:<\/sup>)?\]\(#[^)]*\)\s*(?=\S)/, "$1"));
   // A note that opens with its own number again ("[^2]: 2").
   blocks = blocks.flatMap((b, i) => {
     const n = /^\[\^(\d+)\]: \1$/.exec(b.trim())?.[1];
@@ -556,9 +609,9 @@ export function siteWords(md: string, url: string, published?: string, author?: 
       || (i < 3 && linksOnly(b) && labels(b).length > 2 && /\)\s*[:›»>/]\s*\[/.test(b) && !b.trim().includes("\n"))
       || (linksOnly(b) && !b.includes("![") && !/^\s*[-*+] /.test(b) && [...b.matchAll(/\]\((\S+?)[)\s]/g)].every((m) => /\/(?:category|categories|tag|tags)\//.test(m[1]!)))))
     || (host === "www.sqlite.org" && /^Small\. Fast\. Reliable\./.test(b)))));
-  const around = SAID.find(([h]) => h === host?.replace(/^www\./, ""))?.[1];
-  if (around && blocks.length > 5) blocks = blocks.filter((b, i) => (i > 4 && i < blocks.length - 8) || !around.test(bare(b).replace(/^[*_]+/, "")));
-  blocks = opening(blocks, title);
+  const adverts = SAID.find(([h]) => h === host?.replace(/^www\./, ""))?.[1];
+  if (adverts && blocks.length > 5) blocks = blocks.filter((b, i) => (i > 12 && i < blocks.length - 8) || !adverts.test(bare(b).replace(/^[*_]+/, "")));
+  blocks = opening(blocks, title, host);
   // The page's parts, each a paragraph that is one link down the page.
   const jump = (b?: string) => !!b && /^\[(?:\\.|[^\]\\])*\]\(#[^)\s]+\)$/.test(b.trim());
   for (let i = 0; i < Math.min(8, blocks.length - 6); i++) if (jump(blocks[i])) {
@@ -943,6 +996,23 @@ export function ownTitle(document: Document, url: string, title: string, md: str
     const to = URL.parse(a.getAttribute("href")!, url);
     return to?.host === at.host && to.pathname === "/" && flat(a.textContent) === title;
   });
+  // A site's words in the tag for sharing ("Spanish Grammar Articles and Lessons"), over a page whose tab and heading agree.
+  const tab = flat(document.querySelector("title")?.textContent), top = flat(Array.from(document.querySelectorAll("h1")).find((h) => flat(h.textContent).length > 3)?.textContent);
+  const wordsIn = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+  const shared = flat(document.querySelector('meta[property="og:title"]')?.getAttribute("content"));
+  if (top && shared.includes(title) && top.length < 120 && tab.startsWith(top) && !tab.includes(title) && [...wordsIn(title)].every((w) => !wordsIn(top).has(w))) return top;
+  // "Chapter1", with its own heading under it: "1 PYTHON BASICS", "1.1 Getting Started".
+  const numbered = /^#{1,3} (\d{1,2}(?:\.\d{1,2}){0,2}\.? +\p{L}.{2,90})$/mu.exec(md.slice(0, 2000))?.[1];
+  if (numbered && / ?: ?\d+(?:\.\d+)+$/.test(title) && numbered.startsWith(title.split(/: ?/).at(-1)!)) return numbered;
+  if (numbered && /^(?:chapter|section|lesson|unit|part) ?\d{1,3}$/i.test(title)) return /\p{Ll}/u.test(numbered) ? numbered : numbered.replace(/\p{Lu}+/gu, (w) => w[0]! + w.slice(1).toLowerCase());
+  // "control_expressions - Documentation for Ruby 4.2", "Confessions - Christian Classics Ethereal Library".
+  const from = /^(.{2,160}?) (?:[-–—|]) (?:Documentation for .{2,40}|Christian Classics Ethereal Library)$/.exec(title)?.[1];
+  if (from) return from;
+  // "Introduction", "Overview": whose, or a library holds five of them.
+  if (/^(?:intro|introduction|overview|getting started|quick ?start|preface|basics|installation|tutorial)$/i.test(title)) {
+    const site = flat(document.querySelector('meta[property="og:site_name"]')?.getAttribute("content")) || (tab.startsWith(title) ? /^.{3,20}? ?[|–—·:-] ?(.{2,40})$/.exec(tab)?.[1] : undefined);
+    if (site && /\p{L}/u.test(site) && !/[|]/.test(site) && letters(site) !== letters(title)) return `${title} · ${site}`;
+  }
   // "Quickstart — Sentence Transformers documentation", "Keras documentation: Layers": the manual's name.
   const manual = /^(.{2,90}?) [—–-] .{2,60} documentation$/.exec(title)?.[1] ?? /^\S+ documentation: (.{2,120})$/.exec(title)?.[1];
   if (manual) return manual;

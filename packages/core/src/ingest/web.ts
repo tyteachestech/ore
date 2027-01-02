@@ -8,6 +8,8 @@ import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount } from "./check.ts";
 import { addressDate, graphAuthors, keeper, ownerAt, stopsAtJoin, ownRecord, creditLine, dataAuthors, datedByline, ownFacts, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
+import { markdeep } from "./markdeep.ts";
+import { pageShapes } from "./page-shapes.ts";
 import { withIngredients } from "./recipe.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
@@ -2822,6 +2824,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const title = parseHTML(html).document.querySelector("title")?.textContent?.trim();
     return { title: title || url, markdown: unlinkFileNames(notion) };
   }
+  const drawnText = markdeep(html, url);
+  if (drawnText) return { ...drawnText, title: drawnText.title || parseHTML(html).document.querySelector("title")?.textContent?.trim() || url };
   const deck = speakerDeck(html, url);
   const pre = prePage(html, url);
   if (pre) return pre;
@@ -2843,6 +2847,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   const lecturer = lecture && [...document.querySelectorAll(".video-page .description p")].map((p) => p.textContent!.match(/^\s*(?:Instructor|Speaker|Lecturer):\s*(\S.*?)\s*$/)?.[1]).find(Boolean);
   const teachers = cleanAuthor(lecturer) ?? (ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim()))]) : undefined);
   if (course) for (const x of course.querySelectorAll("#collapsed-description, section:has(.course-info-section-label), #desktop-course-drawer, button, .download-course-link-button, hr")) x.remove();
+  pageShapes(document as unknown as Document);
   templatePost(document as unknown as Document);
   headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.

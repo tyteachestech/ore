@@ -9156,3 +9156,61 @@ test("a manual keeps the code in its tabs, and its cards are a list", async () =
   expect(d.markdown).toMatch(/\*\*Question\*\*[\s\S]*bed\.report\(days=1\)[\s\S]*\*\*Answer\*\*[\s\S]*"litres": 42/);
   expect(d.markdown.trim()).toEndWith("- **Add a rain gauge**: Skip the watering after a wet night\n- **Water two beds**: Share one tap between beans and peas");
 });
+
+test("a Markdeep book has its headings, code, pictures and links, not one run of words", async () => {
+  const d = await htmlToDoc(web("markdeep.html"), "https://quarry.example/books/Beans.html");
+  expect(d).toMatchObject({ title: "Growing Beans in One Weekend", author: "Ada Reyes, Tomas Bell", published: "2024-04-25" });
+  expect([...d.markdown.matchAll(/^#+ .+$/gm)].map((m) => m[0])).toEqual(["## Overview", "### Sow the first row", "## Harvest"]);
+  expect(d.markdown).toContain('```c++\n#include "bed.h"\nint main() {\n    plant(Bed("beans"));\n}\n```\n\n*[main.cc] The first row*');
+  expect(d.markdown).toContain("![Rows of beans](https://quarry.example/images/rows.jpg)");
+  expect(d.markdown).toContain("[the garden notes](https://quarry.example/notes.html)");
+  expect(d.markdown).toContain("$w$");
+  expect(d.markdown).toMatch(/\$\$\s*w = 2 b \+ 1\s*\$\$/);
+  expect(d.markdown).not.toMatch(/~~~|<div|Copyright|class=/);
+  expect(d.markdown.trim()).toEndWith("says which bed did best.");
+});
+
+test("a page laid out in a table has its paragraphs, headings and pictures, and a table of its own stays one", async () => {
+  const d = await htmlToDoc(web("layout-table.html"), "https://quarry.example/climb.html");
+  expect(d.markdown).toStartWith("The keeper counts the beans");
+  expect([...d.markdown.matchAll(/^#+ .+$/gm)].map((m) => m[0])).toEqual(["## A simple view of climbing", "## What the twine does"]);
+  expect(d.markdown).toContain("\n\n![](https://quarry.example/twine.gif)\n\n");
+  expect(d.markdown).toContain("\n\n**Note:** The keeper");
+  expect(d.markdown).toMatch(/\| Bed \| Beans \|\n\| --- \| --- \|\n\| North \| 42 \|/);
+  expect(d.markdown.match(/^\|/gm)).toHaveLength(3);
+});
+
+test("an essay a site sets in a block of code is paragraphs, and the program in it is code", async () => {
+  const d = await htmlToDoc(web("essay-in-pre.html"), "https://quarry.example/news/140");
+  expect(d.markdown).toStartWith("The keeper counts the beans");
+  expect(d.markdown).toContain("\n\n## Time for examples\n\n");
+  expect(d.markdown).toContain('```python\nbeds = ["north", "south"]\nfor bed in beds:\n    print(bed)\n```');
+  expect(d.markdown.match(/^```/gm)).toHaveLength(2);
+  const code = await htmlToDoc(`<html><head><title>T</title></head><body><article><h1>T</h1>${"<p>The keeper counts the beans at dusk and writes the number on a slate by the door.</p>".repeat(6)}<pre>${"const beds = plant(north, south, east, west);\n".repeat(60)}</pre></article></body></html>`, "https://quarry.example/c");
+  expect(code.markdown).toContain("```\nconst beds");
+});
+
+test("a program in a code tag of its own keeps its lines, and a heading keeps its words beside a # link", async () => {
+  const p = "<p>The keeper counts the beans at dusk and writes the number on a slate by the door.</p>".repeat(6);
+  const d = await htmlToDoc(`<html><head><title>T</title></head><body><article><h1>T</h1>${p}<div><h2 id="a">Spheres</h2><a class="heading-link" href="#a">#</a></div><b>Round</b><br><code><span>float</span> round( vec3 p )\n{\n  return length(p);\n}</code><p>Use <code>a\nb</code> here.</p>${p}</article></body></html>`, "https://quarry.example/c");
+  expect(d.markdown).toContain("```\nfloat round( vec3 p )\n{\n  return length(p);\n}\n```");
+  expect(d.markdown).toContain("## Spheres");
+  expect(d.markdown).not.toContain("[#]");
+});
+
+test("plain lines that say CHAPTER I are the outline of a long text", async () => {
+  const p = "<p>The keeper counts the beans at dusk and writes the number on a slate by the door.</p>".repeat(3);
+  const d = await htmlToDoc(`<html><head><title>T</title></head><body><article><h1>T</h1><p>BOOK ONE</p>${["I", "II", "III"].map((n) => `<p class="chapter">CHAPTER ${n}</p>${p}`).join("")}</article></body></html>`, "https://quarry.example/c");
+  expect([...d.markdown.matchAll(/^#+ .+$/gm)].map((m) => m[0])).toEqual(["## BOOK ONE", "### CHAPTER I", "### CHAPTER II", "### CHAPTER III"]);
+});
+
+test("a picture whose address holds brackets is saved for offline too", async () => {
+  const asked: string[] = [], real = globalThis.fetch;
+  globalThis.fetch = (async (u: string) => (asked.push(String(u)), new Response(new Uint8Array(400), { headers: { "content-type": "image/avif" } }))) as unknown as typeof fetch;
+  try {
+    const { body, assets } = await saveImages("![Cover](https://cdn.quarry.example/Cover%20\\(2\\)%20\\(1\\).avif)");
+    expect(asked).toEqual(["https://cdn.quarry.example/Cover%20(2)%20(1).avif"]);
+    expect(assets).toHaveLength(1);
+    expect(body).toBe(`![Cover](assets/${assets[0]!.name})`);
+  } finally { globalThis.fetch = real; }
+});

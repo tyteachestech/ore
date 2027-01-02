@@ -310,3 +310,17 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 306. Titles lose a site's name said with "on", "at", "·" or a second dash.
 307. An author's name loses the "Last updated on" stuck to it.
 308. Adverts that Paul Graham's, Wait But Why's, Todoist's and Inclusive Components' pages set in every article go.
+309. Books written in Markdeep, such as Ray Tracing in One Weekend, import with headings, code, pictures and authors instead of as one run of words.
+310. Essays a site sets in a block of code (antirez's blog) read as paragraphs, with the programs in them as real code.
+311. Programs in a bare code tag (Inigo Quilez's graphics articles) keep their lines instead of running together.
+312. Pages laid out in a table (Chemguide, Green Tea Press) keep their paragraphs, pictures and headings apart.
+313. Old books with plain "CHAPTER I" lines (the Christian Classics library) get an outline you can jump through.
+314. Pictures whose web address holds brackets, as on many Webflow sites, are saved for reading offline.
+315. Flutter's guides and other pages with a "#" beside each heading keep those headings.
+316. A page called only "Introduction" or "Overview" says whose it is: "Introduction · Apache Kafka".
+317. A page's own heading wins over a title the site gives all its pages (SpanishDict's "Ser vs. Estar").
+318. Book chapters titled "Chapter1" or "…: 1.1" get their real chapter name.
+319. Footnotes no longer open with a stray number that links back up (SICP).
+320. Nineteen more one-person sites name their author, and one person under two names is listed once.
+321. Rows of Previous, Next, Shares, tags and "last edited" are left out at both ends of an article.
+322. Cookie banners, newsletter asks, language links and copy buttons no longer open an article.

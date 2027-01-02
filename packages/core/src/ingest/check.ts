@@ -223,7 +223,8 @@ export function cleanAuthor(a: string | undefined): string | undefined {
     // An account beside the name ("Paul Hudson @twostraws"), and Blogger's link to the writer's page.
     .replace(/(?<=\p{L}{2}) @\w{2,30}$/u, "").replace(/, View my complete profile$/, "").split(/\s*,\s*/);
   // The same names twice, from two tags of one page; a title won, not a name.
-  const once = [...new Set(parts)];
+  // "Richard Stim, Rich Stim": one person, by their long name.
+  const once = [...new Set(parts)].filter((p, _, all) => !all.some((o) => o !== p && o.split(" ").at(-1) === p.split(" ").at(-1) && o.split(" ").length === 2 && p.split(" ").length === 2 && p.split(" ")[0]!.length > 2 && o.length > p.length && o.startsWith(p.split(" ")[0]!)));
   if (once.length < parts.length || parts.join(", ") !== s) return once.join(", ");
   if (parts.length > 1 && parts.every((p) => p.replace(/\W/g, "").length <= 3)) return undefined;
   return s;
