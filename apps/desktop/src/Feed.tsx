@@ -546,7 +546,11 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
       <div className="list-bar source-bar feed-bar">
         {(!!feeds.length || view === "later" || data?.posts.some((p) => p.later)) && (
           <>
-            <HeadTabs label="Posts shown" tabs={FEED_TABS} value={view} onChange={(v) => (setView(v), !typedLast() && listRef.current && focusQuietly(listRef.current))} />
+            <HeadTabs label="Posts shown" tabs={FEED_TABS} value={view} onChange={(v) => {
+              setView(v);
+              // Once the press has put focus on the tab: ↓ goes to the posts.
+              if (!typedLast()) setTimeout(() => listRef.current && focusQuietly(listRef.current));
+            }} />
             {checking && !!shown.length && <Working label="Checking…" />}
             <FeedViewMenu view={view} show={show} setShow={setShow} check={checking ? undefined : () => void check()} />
           </>

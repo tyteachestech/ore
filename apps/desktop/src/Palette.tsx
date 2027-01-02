@@ -25,7 +25,7 @@ import { entries } from "./paste";
 import { feedProof, type FoundFeed } from "./feed-actions";
 
 /** `typed`: a row found only once he types (F136), so one of a set, like an ambience channel, never crowds the list ⌘K opens on. */
-/** `sub`: a row that opens a list of its own (a source's Skills, Importance), shown until he types: then its choices are rows. */
+/** `sub`: a row that opens a list of its own (a source's Skills, Importance); once he types, its choices are rows too. */
 export type Action = { id: string; label: string; hint?: string; keywords?: string[]; typed?: boolean; sub?: MenuAction[]; run: () => void };
 
 type Props = {
@@ -545,8 +545,8 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
   const searching = !page && query.length >= 2 && matches === null;
-  /** One of a set waits until he types, and the row that stands for the set goes then. */
-  const shownNow = (a: Action) => (query ? !a.sub : !a.typed);
+  /** One of a set (a skill to file under, an importance) waits until he types. */
+  const shownNow = (a: Action) => !!query || !a.typed;
   /** A row that opens a list, with what is picked in it. */
   const subRow = (a: Action, on: Extract<Page, { kind: "source" }>): Pick<Row, "extra" | "stay" | "run"> => ({
     extra: <><span className="sub">{a.sub!.filter((b) => b.checked).map((b) => b.label).join(", ")}</span><CaretRight size={12} aria-hidden="true" /></>,

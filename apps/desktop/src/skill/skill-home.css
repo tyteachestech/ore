@@ -28,6 +28,8 @@
 .sh-plan .plan-line > span { font-size: 14px; color: var(--muted); }
 .sh-plan .plan-line .field { background: var(--field); }
 .phone .sh-plan .plan-line .field { min-height: 44px; padding: 10px 12px; font-size: 17px; }
+/* From the edge, under the gem: its hint fits on one line. */
+.phone .sh-plan .plan-line { margin-left: -60px; }
 /* Reading: covers. */
 .sh-read { grid-column: 1 / -1; }
 .sh-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }

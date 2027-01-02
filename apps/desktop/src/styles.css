@@ -3391,6 +3391,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* The Explain answer on the iPhone: the page under the question, with no box. It grows with his words. */
 .review-page { flex: 1 0 auto; display: flex; flex-direction: column; margin-top: 16px; padding-bottom: 18px; cursor: text; }
 .phone .review-page .quiz-answer { min-height: 90px; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 20px; }
+/* No box to light: the caret is where he is. */
+.phone .review-page .quiz-answer:focus { outline: none; border: 0; box-shadow: none; background: none; }
 .phone .review-memory { padding-top: 12px; } /* its line's 44 pt tap ends below Open in source's */
 .phone .review-card > #review-sure, .phone .review-card > .review-after { margin-top: auto; }
 /* The ratings bar on the iPhone (F887): it ends at the clear space over the home indicator, which the page then
