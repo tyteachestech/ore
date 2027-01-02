@@ -300,6 +300,12 @@ test("a source in a skill ends with something to try, saved as a planned try; a 
     expect(wrote.filter((a) => a[0] === "try")).toEqual([]);
     expect(document.activeElement).toBe(will!);
     await write(will!, "Ask one question first");
+    await write(will!, "");
+    await click("Keep reading");
+    expect(wrote.filter((a) => a[0] === "try")).toEqual([]);
+    for (let i = 0; i < 40 && !localStorage.getItem("ore.finish-drafts"); i++) await act(() => Bun.sleep(50)); // drafts are stored a moment later
+    expect(localStorage.getItem("ore.finish-drafts") ?? "").toContain("I call someone new");
+    await write(will!, "Ask one question first");
     await click("Keep reading");
     expect(wrote.filter((a) => ["try", "notes"].includes(a[0]!))).toEqual([["try", "--skill=sales", "--plan=Ask one question first", "--when=I call someone new"]]);
   }, undefined, undefined, skills);

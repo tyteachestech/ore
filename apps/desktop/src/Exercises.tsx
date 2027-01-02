@@ -1,5 +1,5 @@
 import { ExerciseText } from "./ExerciseText";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { change } from "./change";
 import { escTaken, Hint } from "./Hint";
 import { is } from "./keys";
@@ -19,7 +19,7 @@ const textOf = (c: Card): Text => ({ question: c.question, answer: c.answer, poi
 /** The exercises of one source or skill, to reword or retire outside a review (Tyler, 2026-12-01: a few clicks
  *  away, never in his face): opened from that source's or skill's menu, never shown on its page. A row opens
  *  Review's own editor; its right-click retires it. Every step is on the history. */
-export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: string } | { skill: string }; sourceOf?: (item: string) => string | undefined; notify: Notify; onClose: () => void }) {
+export function Exercises({ of, sourceOf, notify: toast, onClose }: { of: { item: string } | { skill: string }; sourceOf?: (item: string) => string | undefined; notify: Notify; onClose: () => void }) {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -27,6 +27,12 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [again, setAgain] = useState(0);
+  /** Why a change failed: on the iPhone the sheet stands over the toast that says it. */
+  const [failed, setFailed] = useState("");
+  const notify = useCallback<Notify>((...said) => {
+    if (PHONE) setFailed(said[1] === "error" ? said[0] : "");
+    return toast(...said);
+  }, [toast]);
   const panel = useRef<HTMLDivElement>(null);
   const panelRef = useMore(panel);
   useFocusWhileMounted(panel);
@@ -124,6 +130,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
               </button>
             </Hint>
           </header>
+          {failed && <p className="exercises-none err">{failed}</p>}
           {error ? (
             <div className="exercises-none" role="alert">
               <span>Couldn’t read the exercises: {error}</span>

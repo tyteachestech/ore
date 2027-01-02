@@ -2632,7 +2632,7 @@ export function App() {
           leave={reviewing && !reviewing.paused ? leaveForPalette : undefined}
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}
-          openSource={(items ?? []).find((i) => i.id === openId)}
+          openSource={openId ? [...(items ?? []), ...archived].find((i) => i.id === openId) ?? { id: openId } : undefined}
           items={items ?? []}
           loading={!sourcesReady && !listError}
           sourceError={listError}

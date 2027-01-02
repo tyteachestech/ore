@@ -382,6 +382,14 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const saveUse = () => trySkill ? ore("try", opt("skill", trySkill), opt("plan", use.trim()), ...(when.trim() ? [opt("when", when.trim())] : [])) : ore("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections")).then(onNotes);
   const used = notes?.match(/(?:^|\n)## Use and connections\n([\s\S]*?)(?=\n## |$)/)?.[1]!.trim();
 
+  /** A moment with nothing to do in it is no try yet: Done asks for the rest, and leaving keeps it for the next Finish. */
+  const half = !!trySkill && !!when.trim() && !use.trim();
+  const askRest = () => panel.current?.querySelector<HTMLElement>("#quiz-use")?.focus();
+  const letGo = () => {
+    dropDraft(doc.id);
+    if (half) keptDrafts.set(doc.id, { step: 0, recall: marked ? "" : recall, answers: qs.map((q) => q.after ?? ""), conf: qs.map((q) => q.confidence), use: "", when, leave: marked ? "" : leave, asked: askedIn(qs) });
+  };
+
   // Keep Undo behind the optional line and the closing moment.
   const finish = (then?: () => void) => whileOut(finishNow(then));
   async function finishNow(then?: () => void) {
@@ -396,7 +404,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       return;
     }
     if (!away.current) onMarked?.(true);
-    dropDraft(doc.id);
+    letGo();
     // Drafting starts at once, so a window closed during the moment still drafts the cards.
     complete.current?.(false);
     // Done on "Done with this source?": a second of "Source finished" before going back (D106).
@@ -419,7 +427,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       setBusy(false);
       return;
     }
-    dropDraft(doc.id);
+    letGo();
     if (held && !partway) leftForMac(doc.id);
     onCancel({
       prequestions: qs,
@@ -513,8 +521,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
 
   const primary = () => {
     if (busy) return;
-    // A moment with nothing to do in it is no try yet.
-    if (step > n && trySkill && when.trim() && !use.trim()) return panel.current?.querySelector<HTMLElement>("#quiz-use")?.focus();
+    if (step > n && half) return askRest();
     if (step === 0) void submitRecall();
     else if (qi >= 0 && !isChecked) void check();
     else if (qi >= 0) next();
@@ -819,7 +826,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
             )}
             {nextLesson && !(held && !marked) && (
               <Hint text={`Draft this lesson’s exercises and open “${nextLesson.title}”`} side="top">
-                <button className="quiz-ghost" onClick={() => void finish(nextLesson.open)} disabled={busy}>
+                <button className="quiz-ghost" onClick={() => (half ? askRest() : void finish(nextLesson.open))} disabled={busy}>
                   Next lesson
                 </button>
               </Hint>

@@ -54,7 +54,7 @@ type Props = {
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];
   /** The source that is open, for its own lists among ⌘K's rows. */
-  openSource?: Pick<Item, "id" | "title">;
+  openSource?: { id: string; title?: string };
   /** A skill made from the palette (New skill, New collection). */
   /** `here`: Search was still up when it was made, so its page opens. Cancelled meanwhile, he is somewhere else by now. */
   onCreated: (s: Skill, here: boolean) => void;
@@ -558,7 +558,8 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     // A source's own actions (Raycast's action panel, Dice UI's command-stack): what its ⋯ menu offers,
     // narrowed by what he types.
     const all = sourceActions?.(page.id) ?? [];
-    const list = page.list && all.find((a) => a.id === page.list)?.sub;
+    // The open source's lists are its own menu's, so one no list holds (archived, a post not saved yet) has them too.
+    const list = page.list && (page.direct ? actions : all).find((a) => a.id === page.list)?.sub;
     groups = [group("", list
       ? list.map((b) => ({ value: b.label, label: <>{b.icon}<Name>{b.label}</Name></>, extra: b.checked && <Check size={12} aria-label="Picked" />, run: page.list === "importance" && b.checked ? () => {} : b.run }))
       : all.filter(shownNow).map((a) => ({ value: a.label, label: a.label, keywords: a.keywords, ...(a.sub ? subRow(a, page) : { extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run }) })))];
@@ -619,7 +620,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     ];
     const commandRow = (a: Action): Row => ({
       value: a.label, label: query ? a.label : a.label.replace(/^Go to /, ""), keywords: a.keywords, extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run,
-      ...(a.sub && openSource ? subRow(a, { kind: "source", id: openSource.id, title: openSource.title, direct: true }) : {}),
+      ...(a.sub && openSource ? subRow(a, { kind: "source", id: openSource.id, title: openSource.title ?? "", direct: true }) : {}),
     });
     groups = [
       // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
@@ -747,7 +748,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     };
   }, []);
 
-  const placeholder = !page ? "Search sources or run a command…" : page.kind === "source" ? (page.list === "skills" ? `File “${page.title}” under…` : page.list ? `How important is “${page.title}”?` : `Do what with “${page.title}”?`) : page.kind === "collection" ? "Name the collection…" : page.collection ? `Name the first skill in ${page.collection}…` : "Name the skill…";
+  const placeholder = !page ? "Search sources or run a command…" : page.kind === "source" ? (page.list === "skills" ? page.title ? `File “${page.title}” under…` : "File under…" : page.list ? page.title ? `How important is “${page.title}”?` : "How important is it?" : `Do what with “${page.title}”?`) : page.kind === "collection" ? "Name the collection…" : page.collection ? `Name the first skill in ${page.collection}…` : "Name the skill…";
 
   return (
     <Trap>

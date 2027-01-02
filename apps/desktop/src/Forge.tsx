@@ -196,10 +196,10 @@ const planSaved = new Set<(saved: SavedTry) => void>();
  *  that failed (and said so). */
 const planWrites = new Map<string, Map<string, Promise<Try | null>>>();
 /** The plan lines on the page, by draft key: each saves what it shows, or does nothing when that is saved. */
-const planFields = new Map<string, () => void>();
+const planFields = new Map<string, (() => void)[]>();
 /** The try once every plan line on its page is saved, so a use is kept under the plan he sees. Null when one failed. */
 export const planSettled = async (t: Try): Promise<Try | null> => {
-  for (const [key, save] of planFields) if (key.startsWith(`${t.id} `)) save();
+  for (const [key, saves] of planFields) if (key.startsWith(`${t.id} `)) saves.at(-1)?.();
   const saved = await Promise.all(planWrites.get(t.id)?.values() ?? []);
   return saved.reduce<Try | null>((last, s) => (last && s ? (s.rev >= last.rev ? s : last) : null), t);
 };
@@ -664,8 +664,9 @@ export function PlanField({ label, hint, value, draftKey, onSave, onEmpty }: { /
   useLayoutEffect(() => void (saveNow.current = save));
   useEffect(() => {
     const go = () => saveNow.current();
-    planFields.set(draftKey, go);
-    return () => { if (planFields.get(draftKey) === go) planFields.delete(draftKey); };
+    // Two can stand for one line (a session's end over the skill page): the last one on is the one in front.
+    planFields.set(draftKey, [...(planFields.get(draftKey) ?? []), go]);
+    return () => void planFields.set(draftKey, planFields.get(draftKey)!.filter((g) => g !== go));
   }, [draftKey]);
   return (
     <label className="plan-line">
