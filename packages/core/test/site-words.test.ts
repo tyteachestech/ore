@@ -388,3 +388,74 @@ describe("poems, plays and dictionaries, found on a fifth hundred live pages", (
     expect((await doc(`<span class="posthaven-formatted-date" data-unix-time="1548363667"></span>${prose}`, "https://quarry.example/how")).published).toBe("2019-01-24");
   });
 });
+
+describe("manuals, encyclopedias and essays, found on 180 more live pages", () => {
+  const ps = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${P} ${n}`).join("\n\n");
+  const out = (md: string, url = "https://quarry.example/a", author?: string) => siteWords(md, url, undefined, author);
+  const doc = (body: string, url = "https://quarry.example/a", title = "Ropes", more: Parameters<typeof page>[1] = {}) => htmlToDoc(page(title, { ...more, body }), url);
+  const tabs = (names: string[], codes: string[]) => `<div class="code-group"><div data-component-part="code-group-tab-bar"><div role="tablist">${names.map((n) => `<button role="tab">${n}</button>`).join("")}</div></div><div class="flex overflow-hidden">${codes.map((c, i) => `<div role="tabpanel" class="data-hidden:hidden"><div data-component-part="code-block-root"><div data-component-part="code-group-tab-content"><pre language="python"><code language="python"><span class="line">${c}</span></code></pre></div></div></div>`).join("")}</div></div>`;
+  test("a manual's code comes in, once where its tabs say one thing in several languages", async () => {
+    const { markdown } = await doc(`${prose}${tabs(["Google", "OpenAI"], ["tie(google)", "tie(openai)"])}${prose}${tabs(["Request", "Response"], ["ask()", "answer()"])}${prose}`);
+    expect(markdown).toContain("```python\ntie(google)\n```");
+    expect(markdown).not.toContain("openai");
+    expect(markdown).toMatch(/Request(?:\*\*)?\s+```python\nask\(\)[\s\S]*Response(?:\*\*)?\s+```python\nanswer\(\)/);
+  });
+  test("a manual's cards are a list, not headings with no links", async () => {
+    const card = (name: string, text: string) => `<div class="card"><div class="w-full"><h2 data-component-part="card-title">${name}</h2><div data-component-part="card-content"><span>${text}</span></div></div></div>`;
+    const { markdown } = await doc(`${prose}<div class="columns">${card("Build a knot", "Start here")}${card("Test a knot", "Pull it")}</div>${prose}`);
+    expect(markdown).toContain("- **Build a knot**: Start here\n- **Test a knot**: Pull it");
+    expect(markdown).not.toContain("# Build a knot");
+  });
+  test("a demo's sliders leave no words behind", async () => {
+    const { markdown } = await doc(`${prose}<div><div><span>width:</span><input type="range"><span>40</span></div></div>${prose}`);
+    expect(markdown).not.toContain("width:");
+  });
+  test("who wrote it: one linked name, a box under “Written by”, a month in the field, and a maker of a small site", async () => {
+    expect((await doc(`<p>by <a rel="author" href="/sascha">Sascha</a></p>${prose}`)).author).toBe("Sascha");
+    expect((await doc(`${prose}<div><p>Written by</p><p>Ada Reyes</p></div>`)).author).toBe("Ada Reyes");
+    expect(cleanAuthor("Ada Reyes, January 2019")).toBe("Ada Reyes");
+    expect((await doc(prose, "https://karpathy.ai/zero-to-hero.html")).author).toBe("Andrej Karpathy");
+  });
+  test("a book on Wikisource is its author's, and a gist isn't dated by its owner's last visit", async () => {
+    const book = await doc(`<span id="ws-author">Ada Reyes</span><span id="ws-year">1787</span>${prose}`, "https://en.wikisource.org/wiki/Ropes");
+    expect([book.author, book.published?.slice(0, 4)]).toEqual(["Ada Reyes", "1787"]);
+    expect((await doc(`<div>Last active <relative-time datetime="2026-12-30T10:00:00Z">Dec 30, 2026</relative-time></div>${prose}`, "https://gist.github.com/ada/1")).published).toBeUndefined();
+  });
+  test("a research lab's post is its contributors', and an interview has the day it was recorded", async () => {
+    expect((await doc(`<h3>Contributors</h3><p><a href="/a">Ada Reyes</a>, <a href="/b">Tomas Lind</a></p>${prose}`, "https://www.microsoft.com/en-us/research/blog/ropes/")).author).toMatch(/^Ada Reyes (?:&|and) Tomas Lind$/);
+    expect((await doc(`<p>Recorded August 7th, 2024</p>${prose}`, "https://conversationswithtyler.com/episodes/ropes/")).published).toBe("2024-08-07");
+  });
+  test("what a site puts after the text goes", () => {
+    for (const end of ["Share this article", "## Join 45,000 musicians & learners!\n\nBecome a better tier of knots,", "## About the Reviewer\n\nAda Reyes checks ropes.", "![Ada](https://x.example/authors/ada.png)\n\nAda ties ropes.", "How did you like this week’s letter?\n\n[Loved](https://a.example) | [Great](https://b.example) | [Meh](https://c.example)"])
+      expect(out(`${ps}\n\n${end}`)).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n- A rope\n- A knot\n[Update on GitHub](https://github.com/x/y)`)).toBe(`${ps}\n\n- A rope\n- A knot\n`);
+  });
+  test("a site's whole menu under the text goes", () => {
+    const menu = ["Products", "Pricing"].map((h) => `- ${h}\n${Array.from({ length: 40 }, (_, i) => `- [${h} ${i}](https://quarry.example/${h}/${i})`).join("\n")}`).join("\n\n");
+    const long = Array.from({ length: 20 }, (_, i) => `${P} Part ${i + 1}.`).join("\n\n");
+    expect(out(`${long}\n\n${menu}`)).toBe(`${long}\n`);
+  });
+  test("a course's lectures set as headings are a list", () => {
+    expect(out(`${ps}\n\n${[1, 2, 3, 4, 5, 6].map((n) => `### Lecture ${n}`).join("\n\n")}\n\n${P}`)).toContain("- Lecture 1\n- Lecture 2");
+  });
+  test("a paper's authors and their mail stay under its title, not over its abstract", () => {
+    expect(out(`Ada Reyes ¹ {ada}@quarry.example\n\n## Abstract\n\n${ps}`, "https://arxiv.org/html/2402.03300v3")).toStartWith("## Abstract");
+  });
+  test("pictures: a drawn first letter, one run into the text, a file's path for a name", () => {
+    expect(out(`![W](w.png)HEN Ada tied the rope, ${P}\n\n${ps}`)).toStartWith("WHEN Ada");
+    expect(out(`![A rope](r.png)She tied ${P}\n\n${ps}`)).toStartWith("![A rope](r.png)\n\nShe tied");
+    expect(out(`${P}\n\n![../_images/quickstart-2.png](a.png)\n\n${ps}`)).toContain("\n![](a.png)\n");
+  });
+  test("raised marks and links read as marks and links, and a mark for HTML in a link's hover words is a mark", () => {
+    expect(rawRaised('a claim<sup><a href="https://q.example/1">Squire 2003</a>, <a href="https://q.example/2">Reyes 2004</a></sup>')).toBe("a claim ([Squire 2003](https://q.example/1), [Reyes 2004](https://q.example/2))");
+    expect(out(`Ada<sup>∗†</sup> ties. ${ps}`)).toStartWith("Ada∗† ties.");
+    expect(out(`[Knots](https://q.example "Ropes &amp; knots") hold. ${ps}`)).toContain('"Ropes & knots"');
+  });
+  test("a formula between dollars with spaces is a formula on Google's courses", async () => {
+    expect((await doc(`<devsite-mathjax config="TeX-AMS"></devsite-mathjax><p>The weight $ w_1 $ and the line:</p><p>$ y = b + w_1x_1 $</p>${prose}`)).markdown).toContain("$w_1$");
+  });
+  test("a card that is a link with the same link in it is one link", async () => {
+    const { markdown } = await doc(`${prose}<p><a href="/knots"><b>Knots</b> and <a href="/knots">more</a></a></p>${prose}`);
+    expect(markdown).not.toMatch(/\[\[|\]\]/);
+  });
+});

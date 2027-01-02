@@ -197,7 +197,8 @@ export function authorList(creators: string[], { field = false } = {}): string |
 export function cleanAuthor(a: string | undefined): string | undefined {
   // WordPress names the link to their other posts too: "Ana Ruiz, View all posts by Ana Ruiz".
   const others = /[\s,(|·–—-]*\b(?:(?:view|see|read|show) (?:all|more) (?:posts|articles|stories) by|(?:(?:learn|read|see|find out|know) )?more about) /i;
-  const said = a?.replace(/\s+/g, " ").trim();
+  // And the month it was written, held in one field with the name ("Michael Nielsen, January 2019").
+  const said = a?.replace(/\s+/g, " ").trim().replace(/, (?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? (?:\d{1,2}, )?\d{4}$/, "");
   // The link's own name counts only where no other is given.
   // An account's number, and the full stop after a book's author ("Marcus Aurelius.").
   if (said && /^\d{5,}$/.test(said)) return undefined;

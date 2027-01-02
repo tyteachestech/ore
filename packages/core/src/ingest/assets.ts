@@ -60,7 +60,7 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
     const written = /^data:([^;]+);base64,(.+)$/.exec(url);
     if (written || url.startsWith("file:")) {
       const data = written ? new Uint8Array(Buffer.from(written[2]!, "base64")) : localImage(url, opts.within);
-      const ext = written ? EXT[written[1]!] : FILE_EXT[extname(url).slice(1).toLowerCase()];
+      const ext = written ? EXT[written[1]!.toLowerCase()] : FILE_EXT[extname(url).slice(1).toLowerCase()];
       if (!data || !ext || data.length < MIN_IMAGE || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) return;
       total += data.length;
       return void saved.set(url, { name: assetName(data, ext), data });

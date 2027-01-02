@@ -68,6 +68,8 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
   // The title is a Markdown cell's `# heading`, never a `# comment` in a Python cell.
   let title: string | undefined;
   let bold: string | undefined;
+  /** The first line of the notebook, set a level or two down ("### MicroGrad demo"). */
+  let down: string | undefined;
   const assets = new Map<string, Asset>();
   for (const c of nb.cells ?? []) {
     const src = joined(c.source).trim();
@@ -96,6 +98,7 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
       // `# Title`, or `Title` underlined with `===`; else a first cell that is one bold line
       // ("**Chapter 4 – Training Models**", before a "# Setup").
       title ??= src.match(/^#\s+(.+)$|^(\S.*)\n=+\s*$/m)?.slice(1).find(Boolean)?.trim();
+      down ??= c === nb.cells?.[0] ? src.match(/^#{2,3}[ \t]+(.+)/)?.[1]?.trim() : undefined;
       bold ??= parts.length === 1 ? src.match(/^\*\*([^*\n]+)\*\*$/)?.[1]?.trim() : undefined;
     }
     if (c.cell_type !== "code" || !src) continue;
@@ -138,5 +141,5 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
     const n = typeof a === "string" ? a : a && typeof a === "object" && typeof (a as { name?: unknown }).name === "string" ? (a as { name: string }).name : "";
     return n.trim() ? [n.trim()] : [];
   });
-  return { title: bold ?? title, ...(names.length && { author: names.join(", ") }), body: parts.join("\n\n") + "\n", assets: [...assets.values()] };
+  return { title: bold ?? title ?? down, ...(names.length && { author: names.join(", ") }), body: parts.join("\n\n") + "\n", assets: [...assets.values()] };
 }

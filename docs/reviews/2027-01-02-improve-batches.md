@@ -239,3 +239,41 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 235. Ambience has its own volume, so it can sit under a podcast or a lecture.
 236. Podcasts, lectures and videos: press H, or the pen button, and the sentence just said is highlighted while it plays on. On the iPhone too.
 237. Reading aloud has the same pen and key.
+238. Manuals made with Mintlify (LangChain, the Model Context Protocol, many AI tools) keep their code: LangChain's Agents page had 1 of its 19 samples
+239. The same manuals' cards come in as a short list, not as headings with no text that flooded the outline
+240. A work on Wikisource names its author and year, not the day someone last edited it
+241. A GitHub gist no longer takes its owner's last visit for its date
+242. A Microsoft Research post is by the people who did the work, not whoever put it online
+243. Conversations with Tyler has its host and the day each talk was recorded
+244. An article whose writer is in a box under "Written by" has its author
+245. A linked byline of one name ("by Sascha") is the author
+246. An author field that also holds the month ("Michael Nielsen, January 2019") gives just the name
+247. Karpathy's, fast.ai's, Julian Shapiro's and Nat Friedman's pages name their writer
+248. A page that is a whole small site is titled by its subject ("Fogg Behavior Model"), not by its maker
+249. CS231n's chapters are titled by the chapter, not all "CS231n Deep Learning for Computer Vision"
+250. A notebook whose first line is a smaller heading has that as its title, not its file name
+251. Interactive demos leave no slider labels and button words in the text (Josh Comeau's posts)
+252. VisuAlgo's pages come in without the player's controls and the terms of use
+253. Perseus's Greek and Latin texts come in without the site's side boxes
+254. Scitable, BetterExplained and National Geographic Education pages end at the end of the lesson
+255. Vue's guide no longer tells you to use a switch that isn't there
+256. A photo's credit no longer shows as a block of code
+257. A course's list of lectures, set as large type on its page, is a list and not 30 headings
+258. A site's whole menu under the text goes (Google Cloud's had 300 links)
+259. "How did you like this week's letter? Loved, Great, Meh" and its survey links go
+260. The writer's photo and a line on them after the last word go (the source already names them)
+261. LWN's box for subscribers over every article goes
+262. Lines of arrows and clocks that were a lesson's buttons go
+263. "Share this article", "Join 45,000 musicians" and "About the Reviewer" no longer end an article
+264. Hugging Face chapters come in without the Ask a Question and Open In Colab badges and the Update on GitHub link
+265. A paper from arXiv opens on its abstract, not on a page of names, firms and email addresses
+266. Standard Ebooks books open on the book, not on a page about the edition
+267. A chapter that opens on a drawn first letter starts "WHEN", not with a picture and "HEN"
+268. A picture run into the first word of a paragraph stands on its own line
+269. Pictures no longer have a file's path or a serial number as their caption
+270. A card that is a link with the same link inside no longer shows stray brackets
+271. Raised links with words in them (gwern.net) are links you can open, not raw HTML
+272. Raised stars and daggers read as marks, not as "<sup>∗</sup>"
+273. Formulas written "$ w_1 $" on Google's machine learning course are formulas
+274. A picture inlined as PNG in capitals is saved with the page instead of lost
+275. A heading printed again with its words run together is not shown twice under the title

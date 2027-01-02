@@ -46,6 +46,11 @@ const OWNERS: Record<string, string> = {
   "learnyousomeerlang.com": "Fred Hebert",
   "pmarchive.com": "Marc Andreessen",
   "ai-2027.com": "Daniel Kokotajlo et al.",
+  "conversationswithtyler.com": "Tyler Cowen",
+  "karpathy.ai": "Andrej Karpathy",
+  "course.fast.ai": "Jeremy Howard",
+  "julian.com": "Julian Shapiro",
+  "nat.org": "Nat Friedman",
 };
 /** The same for one part of a site others share. */
 const PARTS: [host: string, path: string, who: string][] = [
@@ -94,6 +99,9 @@ export function siteOwner(document: Document, url: string, text: string): string
     const at = URL.parse(a.getAttribute("href")!, url);
     return at?.hostname === URL.parse(url)?.hostname && at?.pathname === "/";
   }).map((a) => a.textContent ?? "");
+  // A byline of one name, linked to the writer's own page ("by Sascha"): the extractor wants two.
+  const lone = new Set(Array.from(document.querySelectorAll('article a[rel~="author"], header a[rel~="author"]')).map((a) => flat(a.textContent)).filter((t) => /^\p{Lu}\p{Ll}{2,20}$/u.test(t) && !FIRM.test(t)));
+  if (lone.size === 1) return [...lone][0];
   const joined = letters(host), labels = host.split(".").slice(0, -1).map(letters);
   const first = (text.match(/(?<![\p{L}*“"])I(?:[’'](?:ve|m|d|ll))?(?= \p{Ll})/gu) ?? []).length >= 5;
   for (const s of [site, tail, ...home.slice(0, 4), title]) {
@@ -169,6 +177,19 @@ export function ownFacts(document: Document, url: string): { author?: string; pu
   if (at?.hostname === "gist.github.com") {
     return { author: at.pathname.split("/").filter(Boolean).length > 1 ? at.pathname.split("/")[1] : undefined };
   }
+  // A work on Wikisource: its author and year, which the page holds for programs. The last edit is no day of the book's.
+  if (at?.hostname.endsWith("wikisource.org")) {
+    const held = (id: string) => flat(document.getElementById(id)?.textContent), year = /\b1[0-9]\d\d\b|\b20\d\d\b/.exec(held("ws-year"))?.[0];
+    const who = held("ws-author") || flat(Array.from(document.querySelectorAll('a[href*="/wiki/Author:"], a[title^="Author:"]'))[0]?.getAttribute("title")?.replace(/^Author:/, ""));
+    if (who) return { author: cleanAuthor(who.replace(/ \([^)]*\)$/, "")), published: year };
+  }
+  // A research lab's post: who did the work heads the text, and its data names whoever put it online.
+  const made = Array.from(document.querySelectorAll("h2, h3, h4")).find((e) => /^Contributors:?$/i.test(flat(e.textContent)))?.nextElementSibling;
+  const makers = made ? Array.from(made.querySelectorAll("a")).map((a) => flat(a.textContent)).filter((n) => NAME.test(n) && !FIRM.test(n)) : [];
+  if (makers.length > 1 && at?.hostname.endsWith("microsoft.com")) return { author: cleanAuthor(byline(makers)) };
+  // An interview's page says when it was recorded, where its data has the day of some older template.
+  const taped = at?.hostname === "conversationswithtyler.com" ? /\bRecorded ([A-Z][a-z]+ \d{1,2})(?:st|nd|rd|th)?, (\d{4})/.exec(document.body?.textContent ?? "") : null;
+  if (taped) return { published: new Date(`${taped[1]}, ${taped[2]} UTC`).toISOString().slice(0, 10) };
   if (at?.hostname.endsWith("federalreserve.gov")) {
     const who = flat(document.querySelector("p.speaker")?.textContent).replace(/^(?:(?:Vice )?Chair(?:man|woman)?(?: for Supervision)?|Governor|President|Former Chair(?:man)?) /, "");
     const day = Date.parse(`${flat(document.querySelector(".article__time")?.textContent)} UTC`);
@@ -195,6 +216,9 @@ export function ownFacts(document: Document, url: string): { author?: string; pu
   if (NAME.test(first) && !FIRM.test(first)) return { author: first };
   const book = /\bAuthor:\s*([^\n]{3,80})/.exec(document.querySelector("#pg-header, .pg-boilerplate")?.textContent ?? "")?.[1];
   if (book) return { author: cleanAuthor(book) };
+  // "Written by", and the name under it in a box of its own.
+  const wrote = Array.from(document.querySelectorAll("p, span, div, dt")).find((e) => !e.children.length && /^Written by:?$/i.test(flat(e.textContent)))?.nextElementSibling;
+  if (wrote && NAME.test(flat(wrote.textContent)) && !FIRM.test(flat(wrote.textContent))) return { author: flat(wrote.textContent) };
   const named = [...new Set(Array.from(document.querySelectorAll('meta[name="author"]')).map((m) => flat(m.getAttribute("content"))))].filter((n) => NAME.test(n));
   return { author: named.length > 1 ? cleanAuthor(byline(named)) : undefined };
 }
@@ -257,10 +281,14 @@ export function ownRecord(md: string, title: string): { author?: string; year?: 
 export const rawRaised = (b: string): string => !b.includes("<sup>") ? b : b.includes("`") ? b.split(/(`+[^`]*`+)/).map((t, i) => (i % 2 ? t : t && rawRaised(t))).join("") : b
   .replace(/<sup>(?:\[|&#91;)<\/sup>\[\**<sup>([\d, ]+)<\/sup>\**\]\(([^)\s]+)\)<sup>(?:\]|&#93;)<\/sup>/g, "[\\[$1\\]]($2)")
   .replace(/<sup>(?:<(?:em|i)>)?[∘◦](?:<\/(?:em|i)>)?<\/sup>/g, "°")
-  .replace(/<sup>((?:[\s,;–-]|\d{1,3}|\[|\]|<a\s[^>]*>[^<]{1,12}<\/a>)+)<\/sup>/g, (all, inner: string) => !inner.includes("<a ") ? all : inner
+  .replace(/<sup>((?:[\s,;–-]|\d{1,3}|\[|\]|<a\s[^>]*>[^<\s]{1,12}<\/a>)+)<\/sup>/g, (all, inner: string) => !inner.includes("<a ") ? all : inner
     .replace(/<a\s[^>]*?href=(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([^<]*)<\/a>/g, (_, a?: string, c?: string, d?: string, t = "") => `\u0001${t.replace(/[[\]]/g, "")}\u0002${(a ?? c ?? d ?? "").replace(/&#38;|&amp;/g, "&").replace(/[()\s]/g, (x) => encodeURIComponent(x).replace("(", "%28").replace(")", "%29"))}\u0003`)
     .replace(/[\s,;[\]]+/g, "").replace(/(?<=^|\u0003)(\d{1,3})(?=$|\u0001)/g, "\\[$1\\]")
-    .replace(/\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003/g, "[\\[$1\\]]($2)"));
+    .replace(/\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003/g, "[\\[$1\\]]($2)"))
+  // Raised links with words among them ("16, 17, [Squire 2003 Fundamental Neuroscience]"): the links, on the line.
+  .replace(/<sup>((?:(?!<\/?sup>)[^\n])*<a\s(?:(?!<\/?sup>)[^\n])*)<\/sup>/g, (_, inner: string) => ` (${inner
+    .replace(/<a\s[^>]*?href="([^"]*)"[^>]*>([^<]*)<\/a>/g, (_all, to: string, t: string) => `[${t}](${to.replace(/&amp;/g, "&").replace(/\(/g, "%28").replace(/\)/g, "%29")})`)
+    .replace(/<\/?(?:em|i)>/g, "*").replace(/&#91;/g, "\\[").replace(/&#93;/g, "\\]").replace(/,(?=\S)/g, ", ")})`);
 
 /** A post that stops at a request to join, with nothing after it: the start, sent as if it were the whole. */
 export function stopsAtJoin(md: string): boolean {
@@ -317,8 +345,36 @@ export function siteWords(md: string, url: string, published?: string, author?: 
       // A note's way back, in words.
       .replace(/\s*\[(?:Return|Back) to (?:text|article|content)\]\(#[^)]*\)/gi, ""));
 
-  // Dots and nothing else, where a page draws its icons.
-  blocks = blocks.filter((b) => !/^[.·\s\u200b-\u200d\ufeff]{1,5}$/.test(b) && !/^(?:written|reviewed|edited|posted|published) by:?$/i.test(bare(b)));
+  // A card that is a link with a link in it, opened and closed across paragraphs: one link each, and none with no words.
+  blocks = blocks.map((b) => (code(b) ? b : b.replace(/\[(\[(?:\\.|[^\]\\])+\]\((\S+?)\))\]\(\2\)/g, "$1").replace(/^(\[!\[[^\]]*\]\([^)]*\)\]\((\S+?)\))\]\(\2\)$/, "$1"))).filter((b) => !/^\[?\[\]\([^)]*\)$/.test(b.trim()));
+  blocks = blocks.map((b) => (code(b) ? b : b
+    // A chapter's first letter, drawn ("![W](…)HEN Jane"): the letter.
+    .replace(/^!\[(\p{Lu})\]\([^)]*\)(?=\p{Lu}|[’'])/u, "$1")
+    // A picture set beside the text it opens, run into its first word.
+    .replace(/^(!\[(?:\\.|[^\]\\])*\]\([^)]*\))(?=\p{L}{2}[^\n]{80})/u, "$1\n\n")
+    // A mark written for HTML in a link's hover words.
+    .replace(/(\]\(\S+ "[^"\n]*?)&amp;(?=[^"\n]*"\))/g, "$1&")
+    // A picture's name that is its file's number.
+    .replace(/!\[[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\]/gi, "![]")));
+  // A picture named by its file ("../_images/quickstart-2.png").
+  blocks = blocks.map((b) => (code(b) ? b : b.replace(/!\[(?:\.{0,2}\/)?[^\]\s]*\/[^\]\s]+\.(?:png|jpe?g|svg|gif|webp)\]/gi, "![]")));
+  // A course page's buttons, each a badge ("Ask a Question", "Open In Colab").
+  if (/^(?:\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)\s*)+$/.test(blocks[0]?.trim() ?? "") && /\]\(https:\/\/(?:colab\.research\.google|studiolab\.sagemaker|discuss\.huggingface|mybinder)\./.test(blocks[0]!)) blocks.shift();
+  // A paper's authors, their firms and their mail over its abstract: the source names them under its title.
+  const abstract = /^(?:www\.)?(?:arxiv|ar5iv)\.org$|^ar5iv\./.test(host ?? "") ? blocks.findIndex((b) => /^#+ Abstract$/i.test(b.trim())) : -1;
+  if (abstract > 0 && abstract < 7 && words(blocks.slice(0, abstract).join(" ")) < 400) blocks.splice(0, abstract);
+  // The link to a page's own file, on the last line of its last list.
+  if (blocks.length > 3 && !code(blocks.at(-1)!)) blocks[blocks.length - 1] = blocks.at(-1)!.replace(/\n\[(?:Update|Edit|View|Improve)[^\]\n]{0,40}GitHub\]\([^)\n]*\)$/i, "");
+  // Who checked the page for errors (Harvard Health), set under the text as its writer would be.
+  const checked = blocks.findIndex((b, i) => i > blocks.length - 7 && i > 3 && /^#{2,6} About the Reviewers?$/i.test(b.trim()));
+  if (checked > 0 && words(blocks.slice(checked).join(" ")) < 200) blocks.splice(checked);
+  // "Join 45,000 musicians", with a line on what they get.
+  const joinUs = blocks.findIndex((b, i) => i > blocks.length - 6 && i > 3 && /^#{1,6} Join (?:over )?[\d,]+\+? \p{L}/iu.test(b.trim()));
+  if (joinUs > 0 && words(blocks.slice(joinUs).join(" ")) < 60) blocks.splice(joinUs);
+  // A magazine's word to its subscribers, over every article (LWN).
+  if (host === "lwn.net") while (/^> .*\bLWN subscribers\b/.test(blocks[0] ?? "")) blocks.shift();
+  // Dots and nothing else, where a page draws its icons; a lesson's arrows and clock.
+  blocks = blocks.filter((b) => !/^(?:[←→↑↓«»‹›◀▶🕑]|\\[<>]|[\s\ufe0f])+$/u.test(b) && !/^[.·\s\u200b-\u200d\ufeff]{1,5}$/.test(b) && !/^(?:written|reviewed|edited|posted|published) by:?$/i.test(bare(b)));
   // A step's number on a line of its own, above its words: a list, as the page shows it.
   const steps = blocks.flatMap((b, i) => (/^\d{1,2}$/.test(b.trim()) && blocks[i + 1] && !/^(?:[#>|\d]|[-*+] |`{3})/.test(blocks[i + 1]!) ? [i] : []));
   if (steps.length > 1 && steps.every((at, n) => Number(blocks[at]) === n + 1)) for (const at of steps.reverse()) blocks.splice(at, 2, `${blocks[at]!.trim()}. ${blocks[at + 1]}`);
@@ -439,11 +495,11 @@ export function siteWords(md: string, url: string, published?: string, author?: 
     const a = /^\[((?:\\.|[^\]\\])*)\]\((\S+?)(?:\s+"[^"]*")?\)\.?(?:\s+\[view as markdown\]\([^)]*\))?$/i.exec(bare(b));
     return !!a && (TIPS.test(URL.parse(a[2]!, url)?.hostname ?? "") || /^(?:edit|improve|fix|view|fork|suggest|update)\b.{0,40}\b(?:page|post|github|tangled|gitlab|source|edits?)$/i.test(a[1]!));
   };
-  while (blocks.length > 3 && own(blocks[0]!)) blocks.shift();
+  while (blocks.length > 3 && (own(blocks[0]!) || /^share this (?:article|post|page|story)[.:!]?$/i.test(bare(blocks[0]!)))) blocks.shift();
   // A count of likes, and what asks for one.
   const ask = (b: string) => /^\d{1,5}$/.test(b.trim()) || /^(?:enjoyed (?:reading )?this|your likes, comments)\b.{0,80}$/i.test(bare(b));
   for (let i = 0; i < Math.min(4, blocks.length - 3); i++) if (/^\d{1,5}$/.test(blocks[i]!.trim()) || /^last (?:updated|modified)(?: on)?:? [\p{L}\d., ]{6,24}$/iu.test(bare(blocks[i]!))) blocks.splice(i--, 1);
-  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|.{0,400}\b(?:use|apply) (?:promo )?code .{3,20} for (?:\$\d+|\d+%) off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|this content has been made available for informational purposes only|updated on \w{3,9} \d{1,2}, \d{4}$|disclaimer:?|as a service to our readers, harvard health|google sites$|this entry was posted in\b|(?:\d{2,5}, ){5,}\d{2,5}$|url: https?:\/\/\S+$|we recommend these next steps:?$|©|copyright ©|(?:\[#[^\]]{2,40}\]\([^)]*\)\s*){2,}$|\*?forum\*?$|our \[?forums?\]?.{0,60} (?:is|are) full of helpful|\[connect these docs\]|share this (?:article|post|page)[.:!]?$|report abuse$|(?:\d+\. )?\[show more notes\]|\[?download the article \([\d.]+ [km]b\)|if you enjoyed this piece and want to hear more|this (?:page|post|article) (?:may )?contains? affiliate links|\[?\S+ is user supported\. we (?:may )?earn a commission|no content on this site, regardless of date|you are not logged in$|comments are loaded from github discussions|listing image: |go back$|originally published [a-z]+ \d{1,2}, \d{4}\.?$|\[become a member\]\(\S*$|or \[sign in\]\(#\)|!\[[^\]]*\blogo\]\([^)]*\)$|you may reproduce it for non-commercial use|if you enjoy using our handouts|!\[unknown user\]|!\[google logo\]|adding \S+ as an? .{0,40}will allow you to customize your google search|\*?this page was last (?:updated|modified) on [^\n]{6,40}$|table of contents: \[)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
+  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|.{0,400}\b(?:use|apply) (?:promo )?code .{3,20} for (?:\$\d+|\d+%) off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|this content has been made available for informational purposes only|updated on \w{3,9} \d{1,2}, \d{4}$|disclaimer:?|as a service to our readers, harvard health|google sites$|this entry was posted in\b|master the thinking tools of history|share this article$|more simply psychology answers$|instant answers built on|join [\d,]+ .{3,60}[!.]$|(?:!\[creative commons[^\n]*|\[!\[creative commons[^\n]*)?\s*(?:this work is |unless .{3,60}, (?:this work|content) is )?licensed under (?:a |the )?\[?(?:cc|creative commons)|\*\*learn something new every week|photo credit: [^\n]{3,60}$|\[build skills that keep you relevant\]|public domain(?:public domain)?falsefalse$|(?:\d{2,5}, ){5,}\d{2,5}$|url: https?:\/\/\S+$|we recommend these next steps:?$|©|copyright ©|(?:\[#[^\]]{2,40}\]\([^)]*\)\s*){2,}$|\*?forum\*?$|our \[?forums?\]?.{0,60} (?:is|are) full of helpful|\[connect these docs\]|share this (?:article|post|page)[.:!]?$|report abuse$|(?:\d+\. )?\[show more notes\]|\[?download the article \([\d.]+ [km]b\)|if you enjoyed this piece and want to hear more|this (?:page|post|article) (?:may )?contains? affiliate links|\[?\S+ is user supported\. we (?:may )?earn a commission|no content on this site, regardless of date|you are not logged in$|comments are loaded from github discussions|listing image: |go back$|originally published [a-z]+ \d{1,2}, \d{4}\.?$|\[become a member\]\(\S*$|or \[sign in\]\(#\)|!\[[^\]]*\blogo\]\([^)]*\)$|you may reproduce it for non-commercial use|if you enjoy using our handouts|!\[unknown user\]|!\[google logo\]|adding \S+ as an? .{0,40}will allow you to customize your google search|\*?this page was last (?:updated|modified) on [^\n]{6,40}$|table of contents: \[)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
   const last = (b: string) => closing(b) || /^#{1,6} (?:browse all .{3,60}|related examples|feedback|still have questions\?|share this.{0,20})$/i.test(b.trim()) || /^\[browse [^\]]{3,30}\]\([^)]*\)$/i.test(b.trim()) || /^related examples$/i.test(bare(b));
   while (blocks.length > 3 && last(blocks.at(-1)!)) {
     blocks.pop();
@@ -479,8 +535,38 @@ export function siteWords(md: string, url: string, published?: string, author?: 
     if (code(b) || beside.has(b) || /^\s*(?:[-*+>|]|\d+[.)]|#|!\[|\[\^)/.test(b) || (seen.get(b) ?? 0) < 3 || words(b) < 10) return true;
     return !shown.has(b) && !!shown.add(b);
   });
+  // A list whose every line its page made a heading (a course's lectures, set large on Google Sites): a list.
+  for (let i = 0; i < blocks.length; i++) {
+    const level = /^#{2,6} (?=\S)/.exec(blocks[i]!)?.[0];
+    let n = i;
+    while (level && blocks[n]?.startsWith(level) && !blocks[n]!.includes("\n")) n++;
+    if (n - i > 5) blocks.splice(i, n - i, blocks.slice(i, n).map((b) => `- ${b.slice(level!.length).trim()}`).join("\n"));
+  }
+  // The site's whole menu under the text (Google Cloud's): sixty links or more, and hardly a word that isn't one.
+  const unlinked = (b: string) => words(b.replace(/\[(?:\\.|[^\]\\])*\]\([^)]*\)/g, ""));
+  let wall = 0;
+  for (let i = blocks.length - 1, links = 0, loose = 0; i > 8 && !code(blocks[i]!) && unlinked(blocks[i]!) < 60; i--) {
+    links += labels(blocks[i]!).length;
+    loose += unlinked(blocks[i]!);
+    if (links > 60 && loose < links && /^\s*[-*+] /.test(blocks[i]!)) wall = i;
+  }
+  if (wall && words(blocks.slice(0, wall).join(" ")) > 500) {
+    blocks.splice(wall);
+    while (blocks.length > 5 && linksOnly(blocks.at(-1)!)) blocks.pop();
+  }
+  // "How did you like this week's letter? Loved | Great | Good | Meh | Bad", each a link to a survey.
+  for (let i = blocks.length - 1; i > Math.max(3, blocks.length - 25); i--)
+    if (linksOnly(blocks[i]!) && labels(blocks[i]!).length > 2 && labels(blocks[i]!).every((l) => /^(?:loved?(?: it)?|great|good|ok(?:ay)?|fine|meh|so-so|bad|poor|terrible|hated?(?: it)?|awful|excellent|amazing)[.!]?$/i.test(l))) {
+      blocks.splice(i, 1);
+      while (i > 3 && /\?[*_]*$/.test(blocks[i - 1]!.trim()) && words(blocks[i - 1]!) < 40 && /\b(?:like|feel|think|rate)\b/i.test(blocks[i - 1]!)) blocks.splice(--i, 1);
+    }
+  // The writer's own picture and a line on them, after the last word.
+  const face = blocks.findIndex((b, i) => i > blocks.length - 8 && /^!\[[^\]]*\]\([^)]*\/(?:authors?|avatars?)\/[^)]*\)$/.test(b.trim()));
+  if (face > 3 && words(blocks.slice(face).join(" ")) < 60) blocks.splice(face);
   // A heading the text ends on, its part left behind.
   while (blocks.length > 5 && /^#{1,6} [^\n]{1,80}$/.test(blocks.at(-1)!.trim())) blocks.pop();
+  // A star or a dagger is raised already.
+  blocks = blocks.map((b) => (code(b) ? b : b.replace(/<sup>(?:<(?:em|i)>)?([∗*†‡§¶✝✱]{1,4})(?:<\/(?:em|i)>)?<\/sup>/gu, (_, m: string) => m.replace(/[*∗✱]/g, "∗"))));
   return blocks.join("\n\n") + "\n";
 }
 
@@ -492,7 +578,27 @@ const TEXT: [host: RegExp, path: RegExp, box: string][] = [
 
 /** Parts of a page its site sets inside the article, by the names the site gives them: PostgreSQL's news and version bars and
  *  its correction form, Smashing Magazine's newsletter box, a Docsy manual's commit line. */
-const FURNITURE = ".agent-docs-hint, .printinfo, .fdt-ftln-number, .fdt-line-number, .poem-actions, [data-byline-author-info], .ns-buttons, .sphx-glr-thumbnails, .w3-sidebar, .nextprev, #book-promo, .banner-content.prom, .sphx-glr-download-link-note, .sphx-glr-footer, .sphx-glr-signature, .sphx-glr-timing, .pillar-post-header-cta, .blog-topics-container, .pg-shout-box, #docComments, .c-garfield__nl, .td-page-meta__lastmod, .td-page-meta";
+const FURNITURE = '#referringBooks, .egs-posts, [id^="credits-accordion"], .agent-docs-hint, .printinfo, .fdt-ftln-number, .fdt-line-number, .poem-actions, [data-byline-author-info], .ns-buttons, .sphx-glr-thumbnails, .w3-sidebar, .nextprev, #book-promo, .banner-content.prom, .sphx-glr-download-link-note, .sphx-glr-footer, .sphx-glr-signature, .sphx-glr-timing, .pillar-post-header-cta, .blog-topics-container, .pg-shout-box, #docComments, .c-garfield__nl, .td-page-meta__lastmod, .td-page-meta';
+/** The same for one site, where the name is too plain to trust anywhere else: VisuAlgo's player and its terms, Perseus's map of the
+ *  book and its side boxes, AI 2027's live chart, Vue's switch between two ways to write it. */
+const THERE: [host: string, box: string][] = [
+  ["visualgo.net", "#mode-menu, #media-controls, #status, #status-hide, #codetrace, #codetrace-hide, #status-for-embed, #left-bar, #right-bar, #progress-bar, .overlays, #mobile-playback-overlay, #actions, #action-hide, .electure-dropdown, #dropdown-temp-holder"],
+  ["perseus.tufts.edu", "#navbar_wrapper, #left_col, #right_col, .text_container + .citation, #header_side"],
+  ["ai-2027.com", '[class*="[grid-area:capability]"], [class*="[grid-area:header]"]'],
+  ["fs.blog", ".wp-block-image:has(figcaption a[href*='/tgmm'])"],
+];
+/** A demo to play with: a slider and what it says beside it ("width:", "Hello", "to", "the", "world") are words of no sentence
+ *  once nothing moves. It goes up to the largest box with no prose, heading, code, picture or table in it. */
+function controls(document: Document, host: string) {
+  const held = host.endsWith("joshwcomeau.com") ? 'input, button, [role="slider"]' : 'input[type="range"], [role="slider"]';
+  const prose = (e: Element) => !!e.querySelector("h1, h2, h3, h4, pre, table, img, figure figcaption, video, math") || Array.from(e.querySelectorAll("p, li")).concat(e).some((p) => !p.querySelector("p, li, div") && (p.textContent ?? "").trim().split(/\s+/).length > 12);
+  for (const e of Array.from(document.querySelectorAll(held))) {
+    if (!e.isConnected || !e.closest("article, main") || e.closest("p, pre, h1, h2, h3, li")) continue;
+    let box: Element = e;
+    while (box.parentElement && !/^(?:ARTICLE|MAIN|BODY|SECTION)$/.test(box.parentElement.tagName) && !prose(box.parentElement)) box = box.parentElement;
+    if (!prose(box)) box.remove();
+  }
+}
 const EAST = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Cyrillic}\p{sc=Thai}\p{sc=Arabic}]/gu;
 function hijacked(document: Document) {
   for (const article of document.querySelectorAll("article")) {
@@ -578,6 +684,58 @@ export function siteFurniture(document: Document, url: string): void {
   // "Heads up! This page uses features your browser doesn't support": the browser is not his.
   for (const e of document.querySelectorAll("p, div")) if (!e.querySelector("p, div, h1, h2") && (e.textContent ?? "").length < 300 && /\byour browser (?:doesn[’']t|does not|is not|isn[’']t) support/i.test(e.textContent ?? "") && /\b(?:modern|try|update|upgrade|best experience)\b/i.test(e.textContent ?? "")) e.remove();
   for (const e of document.querySelectorAll(FURNITURE)) e.remove();
+  const here = at?.hostname.replace(/^(?:www|vuejs)\./, "") ?? "";
+  for (const [host, box] of THERE) if (here === host) for (const e of document.querySelectorAll(box)) e.remove();
+  if (/(?:^|\.)vuejs\.org$/.test(at?.hostname ?? "")) for (const e of document.querySelectorAll(".custom-block")) if (/^\s*API Preference/.test(e.textContent ?? "")) e.remove();
+  // A link inside a link (a card with a button in it) came out with one bracket too many.
+  for (const a of document.querySelectorAll("a[href] a[href]")) if (a.parentElement!.closest("a")!.getAttribute("href") === a.getAttribute("href")) a.replaceWith(...Array.from(a.childNodes));
+  // A manual's code (Mintlify: LangChain, the Model Context Protocol), which its scroll boxes hid from the reader. Tabs that say
+  // one thing in several languages or for several vendors give the first; any others (files, a request and its answer) give them all.
+  const SAME = /^(?:python|(?:type|java)script|[tj]s|curl|node(?:\.?js)?|npm|npx|yarn|pnpm|bun|deno|uv|pip|poetry|conda|go|java|kotlin|ruby|php|rust|swift|c#|c\+\+|\.net|mac ?os(?:\/linux)?|linux|windows|google|gemini|openai|anthropic|claude|openrouter|fireworks|azure|aws|aws bedrock|bedrock|ollama|hugging ?face|baseten|mistral|groq|cohere|other)\b/i;
+  const samples = (box: Element) => Array.from(box.querySelectorAll("pre")).map((pre) => {
+    const plain = document.createElement("pre"), said = document.createElement("code");
+    const language = pre.getAttribute("language") ?? pre.querySelector("code")?.getAttribute("language");
+    if (language) said.className = `language-${language}`;
+    said.textContent = pre.textContent;
+    plain.append(said);
+    return plain;
+  });
+  for (const group of document.querySelectorAll(".code-group")) {
+    const all = group.querySelector('[data-component-part="code-group-tab-bar"]') ? samples(group) : [];
+    const names = Array.from(group.querySelectorAll('[role="tab"]'), (t) => t.textContent!.trim());
+    if (!all.length) continue;
+    if (names.length !== all.length || names.every((n) => SAME.test(n))) group.replaceWith(all[0]!);
+    else group.replaceWith(...all.flatMap((pre, i) => { const p = document.createElement("p"), b = document.createElement("strong"); b.textContent = names[i]!; p.append(b); return [p, pre]; }));
+  }
+  for (const root of document.querySelectorAll('.code-block:has([data-component-part="code-block-root"])')) root.replaceWith(...samples(root));
+  if (document.querySelector('[data-component-part="code-block-root"], .code-group, [data-component-part="card-title"]')) for (const tabs of document.querySelectorAll('[role="tablist"]')) tabs.remove();
+  // Cards that open by script (Mintlify's manuals): a heading each, with no link, they flooded the outline. A list.
+  for (const title of document.querySelectorAll('[data-component-part="card-title"]')) {
+    const card = title.closest(".card"), group = card?.parentElement;
+    if (!card || !group || !card.isConnected) continue;
+    const list = document.createElement("ul");
+    group.before(list);
+    for (const one of Array.from(group.children)) {
+      const name = one.querySelector('[data-component-part="card-title"]'), text = one.querySelector('[data-component-part="card-content"]')?.textContent?.trim();
+      if (!name) continue;
+      if (Array.from(list.children).some((i) => i.textContent!.startsWith(name.textContent!.trim()))) { one.remove(); continue; }
+      const item = document.createElement("li"), bold = document.createElement("strong");
+      const to = one.getAttribute("href") ?? one.querySelector("a[href]")?.getAttribute("href");
+      bold.textContent = name.textContent!.trim();
+      if (to) { const a = document.createElement("a"); a.setAttribute("href", to); a.append(bold); item.append(a); } else item.append(bold);
+      if (text) item.append(`: ${text}`);
+      list.append(item);
+      one.remove();
+    }
+    if (!group.children.length) group.remove();
+  }
+  // What a volunteer's edition says of itself, a page of it before the book (Standard Ebooks); the source's own page has it.
+  if (at?.hostname === "standardebooks.org") for (const e of document.querySelectorAll("#imprint, #colophon, #uncopyright, #halftitlepage")) e.remove();
+  // A photo's credit in the tags of a program.
+  for (const pre of document.querySelectorAll("pre")) if (/^\s*(?:Photo|Image) credits?: [^\n]{3,60}\s*$/i.test(pre.textContent ?? "")) pre.remove();
+  // When a gist was last active, which its page shows where the day it was made would be.
+  if (at?.hostname === "gist.github.com") for (const e of document.querySelectorAll("relative-time")) if (!/\bcreated\b/i.test(e.parentElement?.textContent ?? "")) e.remove();
+  controls(document, at?.hostname ?? "");
   // A note's whole text, markup and all, held in its link for a pop-up (80,000 Hours): it spilled into the sentence.
   for (const a of document.querySelectorAll("a[title]")) if (/<\/?[a-z]/i.test(a.getAttribute("title")!) || a.getAttribute("title")!.length > 300) a.removeAttribute("title");
   // A note's mark raised by the page's style alone ("at the time.5"): a mark to every reader of the page, and a loose number to the extractor.
@@ -623,7 +781,12 @@ export function siteFurniture(document: Document, url: string): void {
  *  or search words (Google's SRE books): the heading its text opens with. */
 export function ownTitle(document: Document, url: string, title: string, md: string): string | undefined {
   const at = URL.parse(url);
-  if (!at || at.pathname === "/") return undefined;
+  // A page with a site to itself: its own name, not its maker's ("Fogg Behavior Model - BJ Fogg").
+  if (at?.pathname === "/") {
+    const site = document.querySelector('meta[property="og:site_name"]')?.getAttribute("content")?.trim() ?? "";
+    return site.length > 3 && (document.querySelector("title")?.textContent ?? "").trim() === `${site} - ${title}` ? site : undefined;
+  }
+  if (!at) return undefined;
   const flat = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
   // No title but an address: what its script or its first heading calls it, or the address's own words.
   if (/^(?:https?:\/\/|www\.)\S+$/.test(title)) {
@@ -660,6 +823,13 @@ export function ownTitle(document: Document, url: string, title: string, md: str
   // "Git - Rebasing": the book, then the chapter.
   if (at.host === "git-scm.com" && title.startsWith("Git - ")) return title.slice(6);
   if (!sites && !/^sre\.google$/.test(at.host)) return undefined;
+  // The heading over the chapter's text, where the tab has the course's name on every page (CS231n).
+  const post = flat(document.querySelector("article header h1, .post-header h1, .page-title")?.textContent);
+  if (sites && post.length > 3 && post.length < 120 && post !== title) return post;
+  if (sites && document.querySelector(".post-header h1") && !flat(document.querySelector(".post-header h1")!.textContent)) {
+    const named = at.pathname.split("/").filter(Boolean).at(-1)!.replace(/\.\w+$/, "").replace(/[-_]+/g, " ");
+    return named[0]!.toUpperCase() + named.slice(1);
+  }
   const head = md.split(/\n{2,}/).slice(0, 3).find((b) => /^#{1,2} \S/.test(b));
   const own = head && !head.includes("\n") && head.length < 120 ? head.replace(/^#+ /, "") : undefined;
   // The address says which heading is the page's: "/convolutional-networks/".

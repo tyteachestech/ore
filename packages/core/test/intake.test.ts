@@ -3960,6 +3960,12 @@ describe("import coverage: files", () => {
     expect(item.body).toContain("## Broadcasting");
   });
 
+  test("notebook: titled by its first line when that is a smaller heading", () => {
+    const json = (source: string) => JSON.stringify({ cells: [{ cell_type: "markdown", source }, { cell_type: "markdown", source: "## Setup" }] });
+    expect(notebookToDoc(json("### MicroGrad demo"), "file:///Users/ada/demo.ipynb").title).toBe("MicroGrad demo");
+    expect(notebookToDoc(json("Some words."), "file:///Users/ada/demo.ipynb").title).toBeUndefined();
+  });
+
   test("notebook: a link to the next notebook goes where it goes on the web; one in a file on this Mac stays as written", () => {
     const json = JSON.stringify({ cells: [{ cell_type: "markdown", source: "See [Missing values](03.04-Missing.ipynb), [below](#below) and ![a plot](plot.png).\n\n`[code](a.md)`" }] });
     expect(notebookToDoc(json, "https://raw.githubusercontent.com/ada/book/main/nb/02.04-Sums.ipynb").body).toContain("See [Missing values](https://github.com/ada/book/blob/main/nb/03.04-Missing.ipynb), [below](#below) and ![a plot](https://raw.githubusercontent.com/ada/book/main/nb/plot.png).\n\n`[code](a.md)`");
@@ -4840,6 +4846,7 @@ describe("import coverage: what the reader shows", () => {
   test("a picture written into the page as image/jpg, which is no type's name, is saved like any other", async () => {
     // The Census Bureau's monthly releases: the chart stayed as 187,000 characters of text over an empty gap.
     const { body, assets } = await saveImages(`![Permits](data:image/jpg;base64,${Buffer.alloc(300, 7).toString("base64")})`);
+    expect((await saveImages(`![Map](data:image/PNG;base64,${Buffer.alloc(300, 7).toString("base64")})`)).assets.length).toBe(1);
     expect(assets.map((a) => a.data.length)).toEqual([300]);
     expect(body).toBe(`![Permits](assets/${assets[0]!.name})`);
   });
@@ -9136,4 +9143,16 @@ describe("PDFs the fifth month met", () => {
     expect(await read(chart([60, 45]))).toContain("[missing figure: it is in the original. Its words: Study one");
     expect(await read(chart([190, 180]))).toContain("[The figure’s words: Study one");
   });
+});
+
+test("a manual keeps the code in its tabs, and its cards are a list", async () => {
+  const d = await htmlToDoc(web("manual-tabs.html"), "https://docs.beangarden.example/timer");
+  expect(d.title).toBe("Water a bed by timer");
+  expect(d.markdown).toStartWith("A timer waters a bean bed");
+  expect([...d.markdown.matchAll(/^## (.+)$/gm)].map((m) => m[1])).toEqual(["Install the garden library", "Write the first rule", "Where to go next"]);
+  expect(d.markdown).toContain("```python\npip install beangarden\n```");
+  expect(d.markdown).not.toContain("uv add");
+  expect(d.markdown).toContain('bed = Bed("beans")\nbed.water(at="06:00", minutes=10)');
+  expect(d.markdown).toMatch(/\*\*Question\*\*[\s\S]*bed\.report\(days=1\)[\s\S]*\*\*Answer\*\*[\s\S]*"litres": 42/);
+  expect(d.markdown.trim()).toEndWith("- **Add a rain gauge**: Skip the watering after a wet night\n- **Water two beds**: Share one tap between beans and peas");
 });

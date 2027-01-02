@@ -1771,7 +1771,7 @@ function texMarks(doc: Document, html: string) {
   // MathJax reads it so from version 3 on, or when told to; KaTeX and MathJax 2 leave the mark on the page.
   const escapes = /processEscapes\s*:\s*true/.test(html) || (/mathjax@[34]|mathjax\/[34]\./i.test(html) && !/processEscapes\s*:\s*false/.test(html));
   // Where a price is written `\$5`, every pair of dollars is a formula, a space inside it or not ("$x $is").
-  const pairs = escapes && /inlineMath\b[^;]{0,60}?\[\s*['"]\$['"]\s*,\s*['"]\$['"]/.test(html);
+  const pairs = /<devsite-mathjax/.test(html) || escapes && /inlineMath\b[^;]{0,60}?\[\s*['"]\$['"]\s*,\s*['"]\$['"]/.test(html);
   // Which equations MathJax numbers: every one shown on its own, or an `equation`, `align` or `gather`. LibreTexts opens each number with its page's ("6.2.1").
   const tags = /\b(?:tags|autoNumber)["']?\s*:\s*["'](all|ams)["']/i.exec(html)?.[1]?.toLowerCase();
   const front = /\bfront \+ n\b/.test(html) ? (/^\s*([\d.]+):/.exec(doc.title)?.[1]?.replace(/\b0+(?=\d)/g, "").concat(".") ?? "") : "";
@@ -1869,7 +1869,7 @@ const noteBoxes = (md: string) =>
     quote ? `${quote}**${name.trim() || kind[0]!.toUpperCase() + kind.slice(1)}**\n${quote.trimEnd()}` : all);
 /** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box) or a plain line of its own: the source already says it. */
 const titleOnce = (md: string, title: string) => {
-  const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+  const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
   // A plain line only where it says the title to the letter: "x - y" under "x + y" is the text's.
   const line = (t: string) => t.replace(/\\(?=[^\p{L}\p{N}\s])/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
   return md.replace(/^((?:>[^\n]*\n|\n)*)(#{1,6} |(?=[^\n|[\]`<*$]+\n\n)(?![-+] ))([^\n]+)\n+/, (all, over: string, mark: string, head: string) => (words(head) && (mark ? words(head) === words(title) : line(head) === line(title)) ? over : all));
