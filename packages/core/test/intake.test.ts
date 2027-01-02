@@ -5632,7 +5632,7 @@ FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:     
     expect(body).not.toMatch(/cover art|\bback\b|full\.jpg/);
   });
 
-  test("a bot check's own page (\"Making sure you're not a bot!\") is refused, not saved as the article", () => {
+  test("a bot check's own page (Making sure you're not a bot!) is refused, not saved as the article", () => {
     expect(BOT.test("Making sure you're not a bot!")).toBe(true);
   });
 

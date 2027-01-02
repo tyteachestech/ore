@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, dropFeedPost, emptyRecent, openFeedPost, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, dropFeedPost, emptyRecent, openFeedPost, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, unreadPosts, renameFeed, fileFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import { createStore } from "../src/store";
 import { touches } from "../../../packages/cli/src/answers";
@@ -643,4 +643,33 @@ test("a Feed read out when a highlight beside it kept the post is asked again: t
   expect(fetches).toHaveLength(2);
   fetches[1]!("kept");
   expect(await reading).toBe("kept");
+});
+
+test("Mark all read takes one feed's posts or the older ones, and leaves those read already and those on Later", () => {
+  const posts = [post("new", { feed: "a" }), post("read", { feed: "a", read: true }), post("kept", { feed: "a", later: true }), post("old", { feed: "b" }), post("older", { feed: "a" })];
+  const urls = (o?: Parameters<typeof unreadPosts>[1]) => unreadPosts(posts, o).map((p) => p.url);
+  expect(urls()).toEqual(["new", "old", "older"]);
+  expect(urls({ feed: "a" })).toEqual(["new", "older"]);
+  expect(urls({ than: posts[0]! })).toEqual(["old", "older"]);
+});
+
+test("a renamed feed has its new name on its posts too, and Undo gives both the old one", async () => {
+  const f = feedScreen({ feeds: [info("f1")], posts: [post("p", { feed: "f1" })], kept: 0 });
+  const was = f.data().feeds[0]!.title, names = () => [f.data().feeds[0]!.title, f.data().posts[0]!.feed_title];
+  await renameFeed(f.data().feeds[0]!, "  My   feed ", f.io);
+  expect(names()).toEqual(["My feed", "My feed"]);
+  f.h.undo(); await tick();
+  expect(names()).toEqual([was, was]);
+  expect(f.calls).toEqual([["feed", "set", "f1", "--name=My feed"], ["feed", "set", "f1", `--name=${was}`]]);
+  await renameFeed(f.data().feeds[0]!, "   ", f.io);
+  expect(f.calls).toHaveLength(2);
+});
+
+test("a feed's skills change at once, and Undo writes the old ones, none as none", async () => {
+  const f = feedScreen({ feeds: [{ ...info("f1"), skills: [] }], posts: [], kept: 0 });
+  await fileFeed(f.data().feeds[0]!, ["ai", "writing"], f.io);
+  expect(f.data().feeds[0]!.skills).toEqual(["ai", "writing"]);
+  f.h.undo(); await tick();
+  expect(f.data().feeds[0]!.skills).toEqual([]);
+  expect(f.calls).toEqual([["feed", "set", "f1", "--skill=ai", "--skill=writing"], ["feed", "set", "f1", "--skill="]]);
 });

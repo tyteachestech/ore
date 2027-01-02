@@ -4,7 +4,7 @@
 export function asked(query: string): { text: string; phrases: string[]; not: string[] } {
   const phrases: string[] = [], not: string[] = [];
   const text = query
-    .replace(/(^|\s)-(?:["“”]([^"“”]+)["“”]|([\p{L}\p{N}][^\s"“”]*))(?=\s|$)/gu, (_, gap: string, phrase?: string, word?: string) => (not.push((phrase ?? word)!.trim()), gap))
+    .replace(/(^|\s)-(?:["“”]([^"“”]+)["“”]|([\p{L}\p{N}][^\s"“”>]*))(?=\s|$)/gu, (_, gap: string, phrase?: string, word?: string) => (not.push((phrase ?? word)!.trim()), gap))
     .replace(/(^|\s)["“”]([^"“”]+)["“”](?=\s|$)/gu, (_, gap: string, phrase: string) => (phrases.push(phrase.trim()), `${gap}${phrase}`));
   return /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text) ? { text: text.trim(), phrases, not } : { text: query, phrases: [], not: [] };
 }

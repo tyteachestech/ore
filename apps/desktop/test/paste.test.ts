@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addArgs, copiedEntry, copiedWhat, dropPoint, entries, fileKind, imageExt, isFeedList, manyAdded, noteImage, pastedHtml, withHtml } from "../src/paste";
+import { addArgs, copiedEntry, copiedWhat, dropPoint, entries, fileKind, imageExt, isFeedList, manyAdded, noteImage, pastedHtml, sameLink, withHtml } from "../src/paste";
 
 test("a list's toast counts only what went in", () => {
   expect(manyAdded(3, 0)).toBe("Added 3 sources");
@@ -139,4 +139,11 @@ test("a pasted path to a file Ore can't read (a ZIP) goes in as that file, so it
   expect(entries("/ what he typed about v2.0")[0]!.kind).toBe("text");
   expect(entries("/tmp/a folder with no ending")[0]!.kind).toBe("text");
   for (const t of ["/usr/local/bin is where I keep node.js", "/api/v2/users.json", "/diagram then draw the flow in v2.beta"]) expect(entries(t)[0]!.kind).toBe("text");
+});
+
+test("a link already here is known however it is written, and another page on the site is not it", () => {
+  for (const other of ["http://www.x.org/a/", "https://x.org/a#part", "https://x.org/a?utm_source=mail"]) expect([other, sameLink("https://x.org/a", other)]).toEqual([other, true]);
+  expect(sameLink("https://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe(true);
+  expect(sameLink("https://x.org/a", "https://x.org/b")).toBe(false);
+  expect(sameLink("https://x.org/a?id=1", "https://x.org/a?id=2")).toBe(false);
 });

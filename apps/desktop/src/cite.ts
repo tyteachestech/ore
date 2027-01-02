@@ -72,7 +72,6 @@ export const copyLinks = (srcs: Source[], notify: Notify) => {
   return navigator.clipboard.writeText(urls.join("\n")).then(() => notify(urls.length > 1 ? `Copied ${urls.length} links` : "Link copied"), (e) => notify(errorText(e), "error"));
 };
 
-/** Puts both forms on the clipboard; plain text only where rich copy isn't offered. */
 /** A table for a note, a document or a sheet: Markdown as text, and its cells as a table where that is taken. A
  *  covered cell stays covered: what he is testing himself on isn't shown by its copy. */
 export function tableOut(table: HTMLTableElement): Cited {
@@ -94,6 +93,7 @@ function cellWords(cell: Element): string {
   return (c.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
+/** Puts both forms on the clipboard; plain text only where rich copy isn't offered. */
 export async function copyCited(c: Cited): Promise<void> {
   if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
     try {
