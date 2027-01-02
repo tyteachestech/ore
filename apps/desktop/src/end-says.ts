@@ -68,7 +68,7 @@ export function endVoice(first: Said | null, o: { session: SessionEnd; closed: b
 export const PUNS = {
   plain: ["Gneiss work.", "You rock.", "Ore-some.", "Can you dig it? You can.", "Don’t take that for granite."],
   closed: ["Goal met. You rock.", "Goal met. Quarry on tomorrow.", "Goal met. Mine blown."],
-  short: ["Seam’s empty. Today counts.", "Vein’s run dry. Today counts."],
+  short: ["Seam’s empty. Good place to stop.", "Vein’s run dry. Good place to stop."],
   missed: ["Schist happens. Every miss comes back sooner.", "Rocky one. Every miss comes back sooner."],
 } as const;
 /** What he says of a long gap and of memories pulled back, one of a few ways each, so the same true thing on two days

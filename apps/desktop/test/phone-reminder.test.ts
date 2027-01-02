@@ -27,6 +27,6 @@ test("weekdays only leaves the weekend out; off means none at all", () => {
 
 test("it says his plan, and today's minutes from the slice, later days the goal", () => {
   const t = { plan: "my morning coffee", slice_ms: 7 * 60_000, goal_minutes: 10 };
-  expect(reminderText(t, true)).toEqual({ title: "After my morning coffee, I review.", body: "About 7 min of your most urgent exercises." });
-  expect(reminderText({ ...t, plan: "" }, false)).toEqual({ title: "Time for today’s review", body: "About 10 min of your most urgent exercises." });
+  expect(reminderText(t, true)).toEqual({ title: "After my morning coffee, I review.", body: "About 7 min, the most useful ones first." });
+  expect(reminderText({ ...t, plan: "" }, false)).toEqual({ title: "A short review, if you like", body: "About 10 min, the most useful ones first." });
 });

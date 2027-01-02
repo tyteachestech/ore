@@ -1,5 +1,5 @@
 import {
-  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, recapAt, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, renameChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
+  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, recapAt, fullPoint, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, renameChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
 } from "@ore/core";
 import { retryResult, startCatchUp } from "./background.ts";
 import type { Command } from "./types.ts";
@@ -310,6 +310,14 @@ export const aiCommands: Record<string, Command> = {
       if (to === undefined) throw new Error("--to N is needed: the body offset he stopped at");
       const r = await recapAt(lib, need(ref, "<item>"), to);
       return { data: r, text: `${r.recap}\n(${r.ai.vendor} ${r.ai.model} ${r.ai.prompt_version})` };
+    },
+  },
+
+  "full-point": {
+    usage: "<annotation>                  AI widens a highlight made by ear (`highlight --heard`) to the whole point, back and forward; one he moved since, or that was widened before, stays as it is",
+    async run([ref]) {
+      const a = await fullPoint(openLibrary(), need(ref, "<annotation>"));
+      return { data: a, text: `${a.exact}${a.widened ? `\n(${a.widened.vendor} ${a.widened.model} ${a.widened.prompt_version})` : ""}` };
     },
   },
 

@@ -469,6 +469,9 @@ journey("phone: the end screen's count of misses is a 44 pt tap that lists each 
   const row = full.locator(".end-missed li");
   await row.waitFor();
   if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
+  // Its source's title is the link, and a long one is cut inside the row, never pushing it off the screen.
+  const link = (await row.locator(".end-missed-from").boundingBox())!, list = (await full.locator(".end-missed").boundingBox())!;
+  if (link.x + link.width > list.x + list.width) throw new Error("the source's title runs off the screen");
   const back = full.locator(".review-foot button:visible").filter({ hasText: /^Back$/ });
   if (((await back.boundingBox())!).height < 44) throw new Error("Back is under 44 pt");
   await tap(page, back);

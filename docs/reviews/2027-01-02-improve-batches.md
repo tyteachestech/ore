@@ -206,7 +206,7 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 202. Tutor: select words in a reply and press Ask to ask about them.
 203. Tutor: a click on a picture you attached opens it large.
 204. Tutor: ⌥⌘N starts a new chat from the tutor.
-205. Home: "Not today" on today's reading, question and plan, and on the rows under Jump back in. It goes for the day, with Undo, and comes back tomorrow.
+205. Home: "Not today" on today's reading, question and plan, and on the rows under Jump back in. It goes for the day, with Undo, and comes back tomorrow. (Taken out the same day: Tyler, "Nothing should feel required “today”".)
 206. Home: right-click (hold on the iPhone) today's question or plan to open it, open its source, copy the question, or put it off.
 207. Home: the minutes line ("4 of 10 min") opens a menu to change your minutes a day, with Undo. It was only in Settings.
 208. Review: right-click the exercise for everything you can do with it (Later, open its source, copy, edit, retire). On the Mac there was no menu at all.

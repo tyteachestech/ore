@@ -1024,3 +1024,43 @@ test("a highlight resized across a heading is filed by where it now starts, and 
   (await t.last("annotate a --exact=two --start 44")).ok();
   await redo;
 });
+
+test("a highlight made by ear takes the whole point when it comes back, quietly; an edge he moved or a removal meanwhile stands", async () => {
+  const wide = { ...ann("a", { rev: 2, exact: "one two three", start: 0, end: 13, heard: true }), widened: { vendor: "claude", model: "m", prompt_version: "full-point@1" } } as Annotation;
+  const heard = ann("a", { exact: "two", start: 4, end: 7, heard: true });
+  const t = open([heard]);
+  const grown = t.hl.fullPoint("a");
+  (await t.last("full-point a")).ok(wide);
+  expect((await grown)?.exact).toBe("one two three");
+  expect(t.hl.find("a")).toMatchObject({ exact: "one two three", start: 0, end: 13 });
+  expect(t.said()).toEqual([]);
+
+  const m = open([heard]);
+  const late = m.hl.fullPoint("a");
+  const ask = await m.last("full-point a");
+  const drag = m.hl.resize("a", { start: 4, exact: "two" }, { start: 4, exact: "two three" }, () => {});
+  await tick();
+  ask.ok(wide);
+  expect(await late).toBeUndefined();
+  expect(m.hl.find("a")!.exact).toBe("two three");
+  m.sent.at(-1)!.ok(ann("a"));
+  await drag;
+
+  const f = open([heard]);
+  const failed = f.hl.fullPoint("a");
+  (await f.last("full-point a")).fail("claude returned invalid full-point output twice: too long");
+  expect(await failed).toBeUndefined();
+  // No AI at all: said to the caller, so it doesn't try the rest.
+  const none = f.hl.fullPoint("a");
+  (await f.last("full-point a")).fail("not signed in");
+  await expect(none).rejects.toThrow("not signed in");
+  expect(f.hl.find("a")!.exact).toBe("two");
+  // He has hold of its edge as the answer lands: it waits, and let go where it was, the highlight grows.
+  let hold = true;
+  const held = f.hl.fullPoint("a", () => hold);
+  (await f.last("full-point a")).ok(wide);
+  await tick();
+  expect(f.hl.find("a")!.exact).toBe("two");
+  hold = false;
+  expect((await held)?.exact).toBe("one two three");
+});

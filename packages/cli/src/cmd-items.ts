@@ -414,8 +414,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   highlight: {
-    usage: '<item> --exact "<text>" --intent keep|card|question|apply [--note n] [--start N] [--looked-up] | <item> --at N --note "<line>" [--intent card|question]   --at: a card (or question) from a line he typed with nothing selected, anchored at the sentence around offset N',
-    options: { exact: { type: "string" }, intent: { type: "string" }, note: { type: "string" }, start: { type: "string" }, at: { type: "string" }, "looked-up": { type: "boolean" } },
+    usage: '<item> --exact "<text>" --intent keep|card|question|apply [--note n] [--start N] [--looked-up] [--heard] | <item> --at N --note "<line>" [--intent card|question]   --at: a card (or question) from a line he typed with nothing selected, anchored at the sentence around offset N; --heard: marked by ear, so `full-point` may widen it',
+    options: { exact: { type: "string" }, intent: { type: "string" }, note: { type: "string" }, start: { type: "string" }, at: { type: "string" }, "looked-up": { type: "boolean" }, heard: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       const { item, a, had } = await withLock(paths.lock(lib), () => {
@@ -430,6 +430,7 @@ export const itemCommands: Record<string, Command> = {
             note: str(f.note),
             start: int(f.start, "start"),
             looked_up: f["looked-up"] === true,
+            heard: f.heard === true,
           }, lib);
         return { item, a, had: before.find((x) => x.id === a.id) };
       });

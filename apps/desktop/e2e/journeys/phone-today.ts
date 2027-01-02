@@ -24,6 +24,10 @@ journey("phone: Today's Start review is there while its question is read, and ne
   await page.addInitScript(() => {
     const w = window as unknown as { __SEEN: [number, number][]; __DUE: () => void };
     Object.assign(window, { __SEEN: [], __ORE_SLOW: { due: new Promise<void>((ok) => (w.__DUE = ok)) }, __ORE_FAIL: localStorage.failDue ? { due: "The library is busy." } : {} });
+    // Put in place as the page starts: set from outside, the page before it could still keep its own question's room
+    // over it on its way out (CI on #1031).
+    const room = localStorage.getItem("testRoom");
+    if (room !== null) (localStorage.removeItem("testRoom"), localStorage.setItem("ore.today-room", room));
     const look = () => {
       const go = document.querySelector<HTMLElement>(".home-go");
       if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) w.__SEEN.push([performance.now(), go.getBoundingClientRect().top]);
@@ -35,7 +39,7 @@ journey("phone: Today's Start review is there while its question is read, and ne
   // A first launch, with no question's room to go by; the next one, its question on one line; one after a question of
   // many lines; and one whose question can't be read.
   for (const [room, places, fails] of [["", 1], [null, 1], ["240", 2], ["240", 2, true]] as const) {
-    if (room !== null) await page.evaluate((r) => localStorage.setItem("ore.today-room", r), room);
+    if (room !== null) await page.evaluate((r) => localStorage.setItem("testRoom", r), room);
     if (fails) await page.evaluate(() => localStorage.setItem("failDue", "1"));
     await page.reload();
     await page.locator(".home-title.waits").waitFor({ state: "attached" });

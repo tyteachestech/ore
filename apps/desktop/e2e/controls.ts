@@ -224,6 +224,8 @@ export function sweep(phone: boolean) {
     }
     return null;
   };
+  // In a layer closed or set aside, or in a control switched off: WCAG asks no contrast of it.
+  const off = (el: Element) => !!el.closest("[inert], :is([role=dialog], [role=menu], [role=listbox], [role=tooltip])[data-state=closed], :disabled, [aria-disabled='true']");
   // Words he reads against what they are drawn on. One finding for each kind of text on a screen, not for each row.
   const contrast = () => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -235,7 +237,7 @@ export function sweep(phone: boolean) {
       if (!el.closest(".app, .phone-app, [role='dialog'], [role='menu'], [role='listbox'], .popover, .popup, .toast")) continue;
       // His own colours (a note's text), a source's own (its code, its tables), and what no one reads as words.
       if (el.closest(".ProseMirror, pre, code, .katex, math, svg, .doc td.covered, [data-contrast='own']")) continue;
-      if (!el.getClientRects().length || el.closest("[inert], :is([role=dialog], [role=menu], [role=listbox], [role=tooltip])[data-state=closed]") || el.closest(":disabled, [aria-disabled='true']")) continue;
+      if (!el.getClientRects().length || off(el)) continue;
       const s = getComputedStyle(el);
       if (s.visibility === "hidden" || opacity(el) < 0.05 || moving(el)) continue;
       const range = document.createRange();
@@ -251,7 +253,7 @@ export function sweep(phone: boolean) {
       // as `stillCut` waits.
       if (low && !dim.has(el)) dim.set(el, later(400).then(() => {
         dim.delete(el);
-        const again = el.isConnected && el.getClientRects().length && opacity(el) >= 0.05 ? faint(el) : null; // a fade out has gone
+        const again = el.isConnected && el.getClientRects().length && !off(el) && opacity(el) >= 0.05 ? faint(el) : null; // faded out, or switched off since (an answer being saved)
         if (again) add("low contrast", el, again.why);
       }));
     }

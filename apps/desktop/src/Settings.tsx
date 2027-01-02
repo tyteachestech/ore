@@ -55,7 +55,7 @@ type Section = (typeof SECTIONS)[number]["id"];
 export { goalOptions } from "./Ring";
 const NEW = [0, 5, 10, 20];
 /** One line for the Mac and the iPhone. */
-export const REMINDER_TEXT = "One notification at this time, only while today’s goal is still open.";
+export const REMINDER_TEXT = "One notification at this time, only when the day’s goal isn’t met yet.";
 /** The choices for New exercises a day: the list, plus the library's own value when `ore goal` or a hand edit set one off it, so one is always shown picked. */
 export const newOptions = (now: number) => [...new Set([...NEW, now])].sort((a, b) => a - b);
 const VENDORS: { id: Vendor; label: string }[] = [

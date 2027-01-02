@@ -13,6 +13,7 @@ import chat from "./prompts/chat.md" with { type: "text" };
 import variant from "./prompts/variant.md" with { type: "text" };
 import variantCheck from "./prompts/variant-check.md" with { type: "text" };
 import leaveOut from "./prompts/leave-out.md" with { type: "text" };
+import fullPoint from "./prompts/full-point.md" with { type: "text" };
 import askLibrary from "./prompts/ask-library.md" with { type: "text" };
 import tutor from "./prompts/tutor.md" with { type: "text" };
 import judge from "./prompts/judge.md" with { type: "text" };
@@ -22,9 +23,9 @@ import tryLine from "./prompts/try-line.md" with { type: "text" };
 import teachLine from "./prompts/teach-line.md" with { type: "text" };
 import partRecall from "./prompts/part-recall.md" with { type: "text" };
 
-export type PromptName = "enrich" | "enrich-check" | "grade" | "research" | "explain" | "recap" | "recall-feedback" | "key-points" | "check" | "chat" | "variant" | "variant-check" | "leave-out" | "ask-library" | "tutor" | "judge" | "compare" | "try-line" | "dig" | "teach-line" | "part-recall";
+export type PromptName = "enrich" | "enrich-check" | "grade" | "research" | "explain" | "recap" | "recall-feedback" | "key-points" | "check" | "chat" | "variant" | "variant-check" | "leave-out" | "ask-library" | "tutor" | "judge" | "compare" | "try-line" | "dig" | "teach-line" | "part-recall" | "full-point";
 
-const TEXT: Record<PromptName, string> = { enrich, "enrich-check": enrichCheck, grade, research, explain, recap, "recall-feedback": recallFeedback, "key-points": keyPoints, check, chat, variant, "variant-check": variantCheck, "leave-out": leaveOut, "ask-library": askLibrary, tutor, judge, compare, "try-line": tryLine, dig, "teach-line": teachLine, "part-recall": partRecall };
+const TEXT: Record<PromptName, string> = { enrich, "enrich-check": enrichCheck, grade, research, explain, recap, "recall-feedback": recallFeedback, "key-points": keyPoints, check, chat, variant, "variant-check": variantCheck, "leave-out": leaveOut, "ask-library": askLibrary, tutor, judge, compare, "try-line": tryLine, dig, "teach-line": teachLine, "part-recall": partRecall, "full-point": fullPoint };
 
 const OVERRIDE: Partial<Record<PromptName, string>> = {};
 /** Evals only (`eval:tutor --against`): run `name` with this text, an older version to compare against; no text restores it. */

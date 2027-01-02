@@ -1,3 +1,4 @@
+import { onlyThisOne } from "../../../packages/core/src/ai/only-this-one";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type Mark } from "../../../packages/core/src/marks";
 import { Stale } from "./history";
 import { opt, whileOut, type Annotation, type Intent } from "./ore";
@@ -554,6 +555,26 @@ export function highlights(io: {
         await annotate(id, "--looked-up");
       } catch {
         // Not saved: the highlight is still his, only the plan won't know he looked it up.
+      }
+    },
+    /** A highlight made by ear takes the whole point, back and forward, once the AI has read round it. Quiet: one it
+     *  can't read round stays as he made it. Gives back the highlight when its place here changed. `held`: while he has
+     *  hold of its edge it waits, and an edge he moved stands. Rejects when the AI can't answer at all, so the ones after it aren't tried. */
+    async fullPoint(id: string, held = () => false): Promise<Annotation | undefined> {
+      const moved = () => edits.get(idOf(id))?.span, was = moved();
+      try {
+        const rid = await realId(id);
+        const a = await io.run<Annotation>("full-point", rid);
+        while (held()) await new Promise((r) => setTimeout(r, 100));
+        const mine = find(rid);
+        // He let go of an edge, or took it away, while the AI read: his stands.
+        if (!a.widened || !mine || moved() !== was) return;
+        landedAt.set(rid, ++landings);
+        set((l) => l.map((x) => (x.id === rid ? { ...x, exact: a.exact, prefix: a.prefix, suffix: a.suffix, start: a.start, end: a.end, rev: Math.max(x.rev, a.rev), heard: a.heard, widened: a.widened, anchor: undefined } : x)));
+        return a.exact !== mine.exact || a.start !== mine.start ? a : undefined;
+      } catch (e) {
+        // Tried again when he next opens the source, and before exercises are written from it.
+        if (!onlyThisOne(e)) throw e;
       }
     },
     /** Taken as a read of the library is asked for, and handed to `read` with its answer. */

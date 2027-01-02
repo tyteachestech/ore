@@ -68,6 +68,10 @@ export const AnnotationSchema = z.object({
   point: z.boolean().optional(),
   // He opened Explain on it (D318): a term he didn't know. Enrich weighs it as one, never as a stray word.
   looked_up: z.boolean().optional(),
+  // Marked by ear, with H while it played: only the last sentence or two until the AI widens it to the whole point
+  // (ai/full-point.ts), which `widened` records. Gone once he moves an edge: then the passage is his.
+  heard: z.boolean().optional(),
+  widened: z.lazy(() => AiStamp).optional(),
 });
 export type Annotation = z.infer<typeof AnnotationSchema>;
 export const validRevision = (row: Annotation) => AnnotationSchema.safeParse(row).success;
@@ -137,6 +141,7 @@ export interface HighlightInput {
   note?: string;
   start?: number;
   looked_up?: boolean;
+  heard?: boolean;
   /** A try he typed with no passage behind it (D322): the new highlight is a `point`, with its cue. */
   point?: boolean;
   when?: string;
@@ -159,6 +164,7 @@ export function addHighlight(item: Item, input: HighlightInput, lib?: Library): 
   if (existing) {
     // Reselecting with a plan or question adds to this one passage, even if it grew at the same time.
     const patch: AnnotationPatch = same ? {} : quoteSelector(item.body, Math.min(over!.start, span.start), Math.max(over!.end, span.end));
+    if (!same && !input.heard) Object.assign(patch, his(existing));
     if (input.intent !== "keep" && !hasMark(existing, input.intent)) patch.marks = [...marksOf(existing), input.intent];
     if (input.looked_up && !existing.looked_up) patch.looked_up = true;
     if (input.note?.trim()) patch.note = input.note.trim();
@@ -184,6 +190,7 @@ export function addHighlight(item: Item, input: HighlightInput, lib?: Library): 
     note: input.note?.trim() || undefined,
     status: "open",
     ...(input.looked_up && { looked_up: true }),
+    ...(input.heard && { heard: true }),
     ...(input.point && { point: true }),
     ...(input.when?.trim() && { when: input.when.trim() }),
   };
@@ -284,9 +291,10 @@ export function isQuestionOnly(item: Item, latest?: Annotation[]): boolean {
   return all.length > 0 && all.every((a) => onlyQuestion(a) || (a.point && marksOf(a).length === 1 && hasMark(a, "apply") && !markText(a, "keep")));
 }
 
-export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line" | "used_under">>;
+export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "heard" | "widened" | "done_at" | "line" | "used_under">>;
 
-// Edits never rewrite history: they append the same id with rev + 1.
+// Edits never rewrite history: they append the same id with rev + 1. The AI widening one keeps his time: it is no new
+// work of his, so a source he is reading stays rested (`pendingHighlights`).
 export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch, field?: MarkField): Annotation {
   // A list acts on one live mark, never on the whole passage it saw earlier.
   // Only a typed entry with no other mark or note has nothing left to keep.
@@ -319,10 +327,13 @@ export function reviseAnnotation(item: Item, current: Annotation, patch: Annotat
     }
     updated = withMarks({ ...a, ...rest }, selected);
   }
-  const next = AnnotationSchema.parse({ ...updated, rev: current.rev + 1, ts: nowIso() });
+  const next = AnnotationSchema.parse({ ...updated, rev: current.rev + 1, ts: patch.widened ? current.ts : nowIso() });
   append(item, next);
   return next;
 }
+
+/** A passage whose edges he chose himself is never widened after. */
+const his = (a: Annotation): AnnotationPatch => (a.heard && !a.widened ? { heard: undefined } : {});
 
 /** A highlight's passage moved (its edges dragged): `exact` located nearest `start`, as a new highlight is. */
 export function highlightMove(item: Item, current: Annotation, exact: string, start?: number): AnnotationPatch | undefined {
@@ -330,7 +341,7 @@ export function highlightMove(item: Item, current: Annotation, exact: string, st
   const span = locate(item.body, exact, start);
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${exact.slice(0, 60)}"`);
   if (span.start === current.start && span.end === current.end) return;
-  return quoteSelector(item.body, span.start, span.end);
+  return { ...quoteSelector(item.body, span.start, span.end), ...his(current) };
 }
 
 export interface AnchoredAnnotation extends Annotation {

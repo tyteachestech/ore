@@ -58,6 +58,7 @@ export * from "./ai/prompts.ts";
 export * from "./ai/research.ts";
 export * from "./ai/explain.ts";
 export * from "./ai/recap.ts";
+export * from "./ai/full-point.ts";
 export * from "./mentions.ts";
 export * from "./ai/recall.ts";
 export * from "./ai/check.ts";
