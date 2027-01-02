@@ -1,5 +1,5 @@
 import { bufferingState } from "./video-stall";
-import { Pause, Play } from "./icons";
+import { Highlighter, Pause, Play } from "./icons";
 import { resizeDrag } from "./drag";
 import * as Popover from "@radix-ui/react-popover";
 import * as Slider from "@radix-ui/react-slider";
@@ -559,7 +559,7 @@ type Tick = { t: number; mark?: { intent: Intent; text: string } };
 /** The pinned video and its control row (D48). Copies Eleven Reader's player: a full-width scrubber,
  *  then −15, play and +30 as plain text and a dot triangle in the middle (D209), time on the left and speed on
  *  the right. YouTube's own controls are off. Every control shows its shortcut on hover (Hint). */
-export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, book = false, owed = false, ticks = [], sections = [], menu }: { /** What a right-click on the controls offers for the moment playing. */ menu?: (t: number) => MenuAction[]; player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; book?: boolean; owed?: boolean; ticks?: Tick[]; sections?: Section[] }) {
+export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, book = false, owed = false, ticks = [], sections = [], menu, onHighlight }: { /** Highlights what was just said, without stopping it. */ onHighlight?: () => void; /** What a right-click on the controls offers for the moment playing. */ menu?: (t: number) => MenuAction[]; player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; book?: boolean; owed?: boolean; ticks?: Tick[]; sections?: Section[] }) {
   const [scrub, setScrub] = useState<number | null>(null);
   /** Where the pointer is over the bar, as a share of it; null when it is elsewhere. */
   const [over, setOver] = useState<{ at: number; width: number; below: boolean } | null>(null);
@@ -722,7 +722,16 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
               </button>
             </Hint>
           ) : (
-            <Speed rate={player.rate} onRate={player.setRate} />
+            <>
+              {onHighlight && player.started && (
+                <Hint text="Highlight what was just said" keys="highlight" side="top">
+                  <button className="ctl" aria-label="Highlight what was just said" onClick={onHighlight}>
+                    <Highlighter size={15} aria-hidden="true" />
+                  </button>
+                </Hint>
+              )}
+              <Speed rate={player.rate} onRate={player.setRate} />
+            </>
           )}
         </div>
       </div>

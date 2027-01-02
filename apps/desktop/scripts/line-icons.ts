@@ -38,6 +38,7 @@ const LINE: Record<string, string> = {
   DotsSix: "dots_line",
   DotsThree: "more_1_line",
   Eraser: "eraser_line",
+  Highlighter: "mark_pen_line",
   Expand: "fullscreen_line",
   Eye: "eye_2_line",
   Signpost: "directions_2_line",

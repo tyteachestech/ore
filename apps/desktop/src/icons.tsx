@@ -113,6 +113,7 @@ export const DotsSix = line("DotsSix");
 export const DotsThree = line("DotsThree");
 
 export const Eraser = line("Eraser");
+export const Highlighter = line("Highlighter");
 
 export const Expand = line("Expand");
 

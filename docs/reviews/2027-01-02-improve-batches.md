@@ -237,3 +237,5 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 233. Video and audio: click the time to see how long is left at your speed, instead of the whole length. It is remembered. On the iPhone too.
 234. Video and audio: right-click the controls to copy a link that opens at the moment playing, or play from the start.
 235. Ambience has its own volume, so it can sit under a podcast or a lecture.
+236. Podcasts, lectures and videos: press H, or the pen button, and the sentence just said is highlighted while it plays on. On the iPhone too.
+237. Reading aloud has the same pen and key.

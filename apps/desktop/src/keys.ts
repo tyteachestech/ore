@@ -59,7 +59,7 @@ const DEFAULTS = [
   { id: "prev-section", label: "Previous section", group: "Reader", combo: "Alt+ArrowUp" },
   { id: "next-mark", label: "Next highlight", group: "Reader", combo: "Alt+Shift+ArrowDown" },
   { id: "prev-mark", label: "Previous highlight", group: "Reader", combo: "Alt+Shift+ArrowUp" },
-  { id: "highlight", label: "Highlight the focused text (↑ ↓ move the focus)", group: "Reader", combo: "KeyH" },
+  { id: "highlight", label: "Highlight the focused text (↑ ↓ move the focus), or what was just said", group: "Reader", combo: "KeyH" },
   { id: "bigger", label: "Bigger text", group: "Reader", combo: "Meta+Equal", global: true },
   { id: "smaller", label: "Smaller text", group: "Reader", combo: "Meta+Minus", global: true },
   { id: "archive", label: "Archive source", group: "Sources", combo: "Shift+Meta+KeyA" },

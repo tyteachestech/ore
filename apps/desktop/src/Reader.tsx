@@ -3,7 +3,7 @@ import { land } from "./carry";
 import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { AskIcon, Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
+import { AskIcon, Copy, Eraser, Highlighter, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -74,11 +74,11 @@ import { chunks, passagesIn, pageChunks, pageOf, quoteIn, footnotes, noteRuns, r
 import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, sectionStep, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
-import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from "./listen";
+import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble, wholeSentences } from "./listen";
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
-import { count, errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
+import { brief, count, errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
 import { GAP, marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
@@ -2648,6 +2648,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
+  /** While something plays or is read aloud: the sentence just said becomes a highlight, and it plays on. Nobody is
+   *  quick enough for the word itself, so it goes back a few seconds and out to whole sentences. */
+  function highlightSaid(intent: Intent = "keep") {
+    const index = idx.current;
+    const el = docEl.current;
+    if (!index || !el) return;
+    let said: Range | null = sentence.current;
+    if (words) {
+      const now = player.time();
+      const at = wordAtTime(words, now);
+      if (at < 0) return p.notify("Nothing has been said yet.");
+      const back = (s: number) => skeletonRange(index, words.pos[Math.max(0, wordAtTime(words, now - s))]!, words.end[at]!);
+      said = wholeSentences(sentences(el), back(3)) ?? back(12);
+    }
+    if (!said) return;
+    const inside = holderOf(said);
+    if (inside) return p.notify("That is highlighted already.");
+    createHighlight(said.cloneRange(), intent, undefined, false);
+    p.notify(`Highlighted “${brief(said.toString().replace(/\s+/g, " ").trim())}”`);
+  }
   function highlightFocus(intent: Intent) {
     if (!focus) return;
     const [first, last] = focusSpan(focus);
@@ -3280,6 +3300,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString() && !focusSeen()) {
         e.preventDefault();
         cardHere();
+        return;
+      }
+      if (!popup && !inField && !inNote && !inSide && is(e, "highlight") && !focusSeen() && !window.getSelection()?.toString() && (listen || (words && player.started))) {
+        e.preventDefault();
+        highlightSaid();
         return;
       }
       if (focus && !popup && !inField && !inNote && !inSide) {
@@ -4575,7 +4600,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             <VideoPlayer
               player={driven}
               ticks={ticks}
-              sections={talkParts} menu={momentMenu}
+              sections={talkParts} menu={momentMenu} onHighlight={words ? () => highlightSaid() : undefined}
               title={doc.title}
               onFinish={() => p.setFinishing(true)}
               // Open on YouTube goes to the video, not the page that plays it (a course's lesson; Codex UX sweep 10).
@@ -4637,6 +4662,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 <button className={`ctl${listen.playing ? " lamp" : ""}`} aria-label={listen.playing ? "Pause" : "Play"} onClick={togglePause}>
                   {listen.playing && <LampRing level={() => 0.35 + 0.65 * glow("listen")} />}
                   {listen.playing ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />}
+                </button>
+              </Hint>
+              <Hint text="Highlight what was just said" keys="highlight">
+                <button className="ctl" aria-label="Highlight what was just said" onClick={() => highlightSaid()}>
+                  <Highlighter size={15} aria-hidden="true" />
                 </button>
               </Hint>
               <Speed rate={listen.rate} onRate={setListenRate} />
@@ -4813,7 +4843,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 book={!!audio?.book}
                 owed={!!doc.owed?.length}
                 ticks={ticks}
-                sections={talkParts} menu={momentMenu}
+                sections={talkParts} menu={momentMenu} onHighlight={words ? () => highlightSaid() : undefined}
                 title={doc.title}
                 onFinish={() => p.setFinishing(true)}
                 onOpen={() => void openOriginal(doc).catch((e) => p.notify(errorText(e), "error"))}
