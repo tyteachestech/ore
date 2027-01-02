@@ -2477,6 +2477,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 /* D166: a figure card's figure, its box covered until the answer shows. */
 .review-figure { display: flex; justify-content: center; margin: 14px 0 4px; }
 .review-figure-frame { position: relative; display: inline-block; max-width: 100%; }
+.review-figure-frame[data-opens] { cursor: zoom-in; }
 .review-figure-frame img { display: block; max-width: 100%; max-height: 46vh; border-radius: 6px; }
 .review-figure-box { position: absolute; border-radius: 2px; background: var(--bg-raised); box-shadow: inset 0 0 0 1.5px var(--text), 0 0 0 1.5px var(--bg); }
 .review-figure-box.shown { background: transparent; }
@@ -2493,6 +2494,10 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .end-missed li { display: grid; gap: 6px; padding: 14px 16px 16px; border-radius: 12px; background: color-mix(in srgb, var(--c-orange) 13%, transparent); overflow-wrap: anywhere; }
 .end-missed-q { color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.35; }
 .end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
+.end-missed-from { justify-self: start; display: inline-flex; align-items: center; gap: 4px; height: 24px; margin: 0 0 -6px -8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+.end-missed-from:is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--text); }
+.end-missed-from:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.phone .end-missed-from { height: 44px; margin-bottom: -14px; font-size: 15px; }
 .phone .end-missed-q, .phone .end-missed-a { font-size: 16px; }
 .return-recall { margin: 12px 0; color: var(--muted); font-size: 14px; }
 .then-now { width: min(520px, 100%); margin: 18px auto 0; text-align: left; }
@@ -4436,6 +4441,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Edit exercises… (Exercises.tsx): one source's or skill's exercises in a sheet, a row a question over its answer. */
 .panel.exercises { padding: 8px; }
 .panel.exercises:focus-visible { outline: none; }
+.exercises-find { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; height: 28px; margin: 0 0 4px; padding: 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, var(--bg-raised)); color: var(--muted); }
+.exercises-find input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 13px; }
+.exercises-find:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.phone .exercises-find { height: 44px; margin-bottom: 8px; }
+.phone .exercises-find input { font-size: 17px; }
 .exercises-list { list-style: none; margin: 0; padding: 0; }
 .exercises-list .review-edit { padding: 8px; }
 .exercises-list .field.quiz-answer { min-height: 0; }

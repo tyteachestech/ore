@@ -73,6 +73,7 @@ const DEFAULTS = [
   { id: "in-head", label: "Answered in my head", group: "Review", combo: "Alt+Enter", global: true },
   { id: "edit-card", label: "Edit exercise", group: "Review", combo: "KeyE" },
   { id: "retire-card", label: "Retire exercise", group: "Review", combo: "Shift+Meta+Backspace", global: true },
+  { id: "exercise-source", label: "Open the exercise’s source", group: "Review", combo: "KeyO" },
   { id: "ask", label: "Ask about this exercise", group: "Review", combo: "Slash" },
   { id: "bad-version", label: "Bad version: show the original exercise", group: "Review", combo: "KeyB" },
   { id: "practise", label: "Practise anyway", group: "Review", combo: "Enter" },

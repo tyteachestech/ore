@@ -51,6 +51,7 @@ const BY_ID: Record<string, Icon> = {
   link: LinkSimple,
   reveal: Folder,
   copy: Copy,
+  "copy-all": Copy,
   "copy-highlight": Copy,
   "copy-marks": Quotes,
   "copy-note": NotePencil,

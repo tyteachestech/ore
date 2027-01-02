@@ -1908,7 +1908,7 @@ function LibraryApp() {
       )}
       {!linkedSkill && review}
       {reader}
-      {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
+      {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onOpenSource={open} onClose={() => setExercisesOf(null)} />}
       {asking && asking !== "loading" && (
         <ReviewPick today={asking} skills={pickerSkills(asking, skills, !skillsKnown)}
           onClose={() => setAsking(null)}

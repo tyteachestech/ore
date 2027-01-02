@@ -14,7 +14,10 @@ import { sfx } from "./sfx";
 import { still } from "./still";
 import { addsNothing } from "./adds-nothing";
 import { Hint } from "./Hint";
-import { askFirst, MoreButton } from "./Menu";
+import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { citeExercise, citeQuote, copyCited } from "./cite";
+import { FigureZoom, type Zoomed } from "./FigureZoom";
+import { FigureView } from "./phone/FigureView";
 import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./keys";
 import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
@@ -47,7 +50,7 @@ const GUARD_MS = 500;
 const TWO_MINUTES_MS = 120_000;
 type Phase = "answer" | "checked" | "edit";
 /** The passage a card came from, shown after the answer (see `passage` in Review). */
-type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string; code?: boolean }[] };
+type Passage = { item: string; title: string; url?: string; quotes: { text: string; at: string; time?: string; code?: boolean }[] };
 const Quote = ({ q }: { q: Passage["quotes"][number] }) => <blockquote>{q.code ? <code>{q.text}</code> : <Formulas text={q.text} />}</blockquote>;
 /** An exercise as he had it on screen when he put it off: ⌘Z brings it back so (D192). */
 type Shown = {
@@ -421,13 +424,13 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
   const loadPassage = (c: CardFull) => {
     setQuoteAt(0);
     const at = checks.turn;
-    ore<{ title: string; body: string; annotations: Annotation[] }>("show", c.item).then(
+    ore<{ title: string; url?: string; body: string; annotations: Annotation[] }>("show", c.item).then(
       (s) => {
         if (at !== checks.turn) return;
         const read = passagesIn(s.body, true);
         if (c.evidence?.length)
-          return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: read(e.exact, e.start).replace(/\[\d+(:\d\d)+(\.\d+)?\]\s*/g, ""), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
-        setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations, read, codeIn(s.body)) });
+          return setPassage({ item: c.item, title: s.title, url: s.url, quotes: c.evidence.map((e) => ({ text: read(e.exact, e.start).replace(/\[\d+(:\d\d)+(\.\d+)?\]\s*/g, ""), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
+        setPassage({ item: c.item, title: s.title, url: s.url, quotes: cardQuotes(c, s.annotations, read, codeIn(s.body)) });
       },
       (e) => {
         if (at !== checks.turn) return;
@@ -699,6 +702,31 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
     if (await s.retire(card, entry?.state === "draft")) checkedKept.delete(card.id);
   };
 
+  /** A figure exercise's picture, open large once its answer is out: a labelled diagram is often too small to read here. */
+  const [zoom, setZoom] = useState<Zoomed | null>(null);
+  const openPassage = () => passage && onOpenSource(passage.item, passage.quotes[quoteAt]?.at, card!.id);
+  const copied = (c: Parameters<typeof copyCited>[0]) => void copyCited(c).then(() => notify("Copied as Markdown"), (e) => notify(errorText(e), "error"));
+  const copyExercise = () => card && copied(citeExercise(card.kind === "prompt" ? card : { question: card.question, answer: card.answer }));
+  /** What can be done with the exercise on screen: the phone's ⋯, and the Mac's right-click. Nothing that would show
+   *  the answer is offered before it is out. */
+  const actions = (): MenuAction[] => {
+    if (!card || !entry) return [];
+    const out = phase !== "answer";
+    return [
+      { id: "later", label: "Later", hint: label(keymap.later), run: () => void later() },
+      ...(out && passage ? [{ id: "source", label: "Open in source", hint: label(keymap["exercise-source"]), run: openPassage }] : []),
+      ...(out ? [
+        { id: "copy", label: "Copy as Markdown", hint: label(keymap.copy), run: () => void copyExercise() },
+        { id: "edit", label: "Edit exercise", hint: label(keymap["edit-card"]), run: edit },
+      ] : []),
+      ...(out && card.variant ? [{ id: "bad-version", label: "Bad version: show the original", hint: label(keymap["bad-version"]), run: () => void badVersion() }] : []),
+      entry.state === "draft"
+        ? PHONE ? askFirst({ id: "retire", label: "Delete exercise", danger: true, divider: true, run: () => void retire() }, "Delete this exercise")
+          : { id: "retire", label: "Delete exercise", hint: label(keymap["retire-card"]), danger: true, divider: true, run: () => void retire() }
+        : { id: "retire", label: "Retire exercise", hint: label(keymap["retire-card"]), danger: true, divider: true, run: () => void retire() },
+    ];
+  };
+
   /** B, Bad version (D66): drops the remix without logging a review and shows the original. */
   const badVersion = async () => {
     if (!card?.variant) return;
@@ -818,7 +846,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
     // and takes its keys: Esc closes it only, a number picks a channel instead of rating (F93).
     // Whatever has focus: in the frame before the sheet takes it, the key's target is the page (F61).
     const here = root.current;
-    if ([...document.querySelectorAll('[aria-modal="true"], [data-own-keys]')].some((m) => !here?.contains(m) && !m.contains(here))) return;
+    if ([...document.querySelectorAll('[aria-modal="true"], [data-own-keys], [role="menu"]')].some((m) => !here?.contains(m) && !m.contains(here))) return;
     if ((is(e, "undo") || is(e, "redo")) && s.busy && !((e.target as HTMLElement).isContentEditable || ownsUndo(e.target))) {
       // The step it should take back isn't on the history yet (or is being taken back): it waits, and a ⇧⌘Z after it
       // waits behind it, so the two land in the order he pressed them.
@@ -921,6 +949,13 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
     } else if (is(e, "edit-card")) {
       e.preventDefault();
       edit();
+    } else if (is(e, "exercise-source") && passage) {
+      e.preventDefault();
+      openPassage();
+    } else if (is(e, "copy") && getSelection()?.isCollapsed !== false) {
+      // Words he selected are the Mac's own copy; with none, the exercise on screen is what ⌘C means (Finder, Linear).
+      e.preventDefault();
+      copyExercise();
     } else if (is(e, "ask") && !PHONE) {
       e.preventDefault();
       setAsking(true);
@@ -1053,14 +1088,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
           <MoreButton
             className="quiz-close"
             label="Exercise actions"
-            actions={() => [
-              { id: "later", label: "Later", run: () => void later() },
-              ...(phase !== "answer" ? [{ id: "edit", label: "Edit exercise", run: edit }] : []),
-              ...(phase !== "answer" && card.variant ? [{ id: "bad-version", label: "Bad version: show the original", run: () => void badVersion() }] : []),
-              entry.state === "draft"
-                ? askFirst({ id: "retire", label: "Delete exercise", danger: true, divider: true, run: () => void retire() }, "Delete this exercise")
-                : { id: "retire", label: "Retire exercise", danger: true, divider: true, run: () => void retire() },
-            ]}
+            actions={actions}
           />
         )}
         <Hint text={<>Leave review <kbd>Esc</kbd></>}>
@@ -1113,10 +1141,11 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
             </MoleSays>
           </div>
         )}
-        {end && <EndScreen end={end} notify={notify} skills={skills} quick={quick} onDone={() => onClose()} onAgain={() => onClose(end.again)} onDig={onDig} />}
+        {end && <EndScreen end={end} notify={notify} skills={skills} quick={quick} onDone={() => onClose()} onAgain={() => onClose(end.again)} onDig={onDig} onOpenSource={quick ? undefined : onOpenSource} />}
 
         {!end && card && entry && (
-          <div className="review-card" data-kind={card.kind} data-id={card.id} key={`${card.id}-${done}-${left}`}>
+          <WithMenu key={`${card.id}-${done}-${left}`} actions={() => (phase === "edit" ? [] : actions())}>
+          <div className="review-card" data-kind={card.kind} data-id={card.id}>
             <div className="review-meta">
               {entry.skills.map((s) => (
                 <SkillChip key={s} skill={skillOf(s)} />
@@ -1144,7 +1173,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
                 <button className="link" onClick={() => s.passBy(card.id) && setElsewhere(null)}>Move on</button>
               </p>
             )}
-            {card.figure && card.figure_file && phase !== "edit" && <Occluded file={card.figure_file} box={card.figure.box} shown={phase === "checked"} />}
+            {card.figure && card.figure_file && phase !== "edit" && <Occluded file={card.figure_file} box={card.figure.box} shown={phase === "checked"} onOpen={(img) => setZoom({ img, from: img.getBoundingClientRect() })} />}
 
             {phase === "answer" && card.kind === "prompt" && (
               <>
@@ -1276,6 +1305,10 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
                 )}
                 {sureMiss && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
                 {passage && (
+                  <WithMenu actions={() => [
+                    ...(passage.quotes[quoteAt] ? [{ id: "copy", label: "Copy passage with its source", run: () => copied(citeQuote(passage.quotes[quoteAt]!.text, { title: passage.title, url: passage.url })) }] : []),
+                    { id: "source", label: "Open in source", hint: label(keymap["exercise-source"]), run: openPassage },
+                  ]}>
                   <figure className="review-passage" data-bare={passageRepeats || !passage.quotes.length || undefined}>
                     {passageRepeats ? null : passage.quotes.length > 1 ? (
                       <div className="review-quotes">
@@ -1299,14 +1332,17 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
                         {passage.quotes[quoteAt]?.time && <span className="review-time">{passage.quotes[quoteAt].time} · </span>}
                         {passage.title}
                       </span>
+                      <Hint text="Open in source" keys="exercise-source" side="top">
                       <button
                         // The session stays open: leaving the source picks it up again on this card.
-                        onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at, card.id)}
+                        onClick={openPassage}
                       >
                         Open in source <ArrowSquareOut size={12} aria-hidden="true" />
                       </button>
+                      </Hint>
                     </figcaption>
                   </figure>
+                  </WithMenu>
                 )}
                 {passageGone && (
                   <figure className="review-passage">
@@ -1367,6 +1403,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
               </>
             )}
           </div>
+          </WithMenu>
         )}
       </div>
       {/* The mole, in his corner once the answer is out (never before: the chat would show it). A click or / opens
@@ -1376,6 +1413,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
       ))}
       {!end && card && entry && answerBar && controls && <div className="review-bar answer-bar"><div className="answer-row">{controls}</div></div>}
       {!end && card && entry && (rateRow ? <div className="review-bar">{rateRow}</div> : (!answerBar || phase === "edit") && <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} tried={tried} />)}
+      {zoom && (PHONE ? <FigureView {...zoom} onClose={() => setZoom(null)} /> : <FigureZoom fig={zoom} item="" notify={notify} onClose={() => setZoom(null)} />)}
     </div>
     </Trap>
   );

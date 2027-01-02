@@ -46,6 +46,17 @@ export const citeAnswer = (question: string, pieces: string[]): Cited => ({
   html: `<p><b>${esc(question)}</b></p>${pieces.map((p) => `<p>${esc(p)}</p>`).join("")}`,
 });
 
+/** An exercise for a note or a message: its question, its answer, and the key points an answer is marked against. */
+export const citeExercise = (x: { question: string; answer: string; rubric?: string[] }): Cited => {
+  const points = x.rubric ?? [], a = citeAnswer(x.question, [x.answer]);
+  return points.length ? { text: `${a.text}\n\n${points.map((p) => `- ${p}`).join("\n")}`, html: `${a.html}<ul>${points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` } : a;
+};
+/** Several, one after another. */
+export const citeExercises = (xs: Parameters<typeof citeExercise>[0][]): Cited => {
+  const all = xs.map(citeExercise);
+  return { text: all.map((c) => c.text).join("\n\n---\n\n"), html: all.map((c) => c.html).join("<hr>") };
+};
+
 /** His note as Markdown for another app: a link into Ore goes nowhere there, so it is its words. */
 export const noteOut = (md: string) => md.replace(/\[((?:\\.|[^\]\\])*)\]\(ore:[^)]*\)/g, "$1").trim();
 

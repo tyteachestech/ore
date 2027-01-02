@@ -209,3 +209,16 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 205. Home: "Not today" on today's reading, question and plan, and on the rows under Jump back in. It goes for the day, with Undo, and comes back tomorrow.
 206. Home: right-click (hold on the iPhone) today's question or plan to open it, open its source, copy the question, or put it off.
 207. Home: the minutes line ("4 of 10 min") opens a menu to change your minutes a day, with Undo. It was only in Settings.
+208. Review: right-click the exercise for everything you can do with it (Later, open its source, copy, edit, retire). On the Mac there was no menu at all.
+209. Review: ⌘C with nothing selected copies the exercise and its answer as Markdown, once the answer is out.
+210. Review: O opens the exercise's source at its passage.
+211. iPhone review: the ⋯ menu can copy the exercise and open its source.
+212. Review: once the answer is out, a click on the exercise's figure opens it large, to zoom and pan. Labels on a diagram were too small to read.
+213. Review: right-click the passage an exercise came from to copy it with its source.
+214. End of a session: each exercise you missed has Open in source, at the passage it came from. Going back returns to the ending.
+215. End of a session: copy one missed exercise or all of them, from the right-click menu or with ⌘C.
+216. Edit exercises: find an exercise by its words or its source when a list is long (⌘F).
+217. Edit exercises: ↑ ↓ walk the list and ⌫ retires the one you are on, with Undo.
+218. Edit exercises: copy one exercise, or the whole list, as Markdown.
+219. Edit exercises: an exercise in a skill's list can open its source at the passage.
+220. Edit exercises on the iPhone: a change that failed is now read aloud by VoiceOver.
