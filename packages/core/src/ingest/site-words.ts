@@ -44,6 +44,7 @@ const OWNERS: Record<string, string> = {
   "situational-awareness.ai": "Leopold Aschenbrenner",
   "lethain.com": "Will Larson",
   "learnyousomeerlang.com": "Fred Hebert",
+  "pmarchive.com": "Marc Andreessen",
   "ai-2027.com": "Daniel Kokotajlo et al.",
 };
 /** The same for one part of a site others share. */
@@ -51,6 +52,8 @@ const PARTS: [host: string, path: string, who: string][] = [
   ["git-scm.com", "/book/", "Scott Chacon and Ben Straub"],
   ["web.stanford.edu", "/~jurafsky/slp3", "Dan Jurafsky and James H. Martin"],
   ["explained.ai", "/matrix-calculus", "Terence Parr and Jeremy Howard"],
+  ["folger.edu", "/explore/shakespeares-works/", "William Shakespeare"],
+  ["hyperphysics.phy-astr.gsu.edu", "/hbase/", "Carl R. Nave"],
   ["nlp.seas.harvard.edu", "/annotated-transformer", "Alexander Rush et al."],
 ];
 /** The writer of a site kept by one person, by its address. */
@@ -171,6 +174,11 @@ export function ownFacts(document: Document, url: string): { author?: string; pu
     const day = Date.parse(`${flat(document.querySelector(".article__time")?.textContent)} UTC`);
     return { author: NAME.test(who) ? who : undefined, published: Number.isNaN(day) ? undefined : new Date(day).toISOString().slice(0, 10) };
   }
+  // A poem's poet (the Academy of American Poets), a play's (the Folger), and the essays kept at pmarchive.com.
+  if (at?.hostname === "poets.org") { const poet = flat(document.querySelector("[data-byline-author-name]")?.textContent); if (poet) return { author: poet }; }
+  // A day the page's script writes out (Posthaven's blogs).
+  const unix = Number(document.querySelector(".posthaven-formatted-date[data-unix-time]")?.getAttribute("data-unix-time"));
+  if (unix > 0) return { published: new Date(unix * 1000).toISOString().slice(0, 10) };
   // "Poetics by Aristotle", a book in MIT's classics.
   const old = at?.hostname === "classics.mit.edu" ? /\| .+ by (.{3,40})$/.exec(flat(document.querySelector("title")?.textContent))?.[1] : undefined;
   if (old) return { author: old };
@@ -336,8 +344,14 @@ export function siteWords(md: string, url: string, published?: string, author?: 
   // The day a page was changed, and the next page's card under it.
   const changed = blocks.findIndex((b, i) => i > blocks.length - 6 && /^last updated on$/i.test(bare(b)));
   if (changed > 3 && words(blocks.slice(changed).join(" ")) < 60) blocks.splice(changed);
+  if (blocks.length > 1 && /^updated on \d\d\/\d\d\/\d{4}$/i.test(blocks[0]!.trim())) blocks.shift();
   // The Interaction Design Foundation's words over every definition.
   blocks = blocks.map((b, i) => (i < 4 && b.includes("**Be a conversation starter**") ? b.split("\n").filter((l) => !/^(?:Your constantly-updated definition of|\*\*Be a conversation starter\*\*)/.test(l)).join("\n") : b)).filter((b) => b.trim());
+  // A heading with no words.
+  blocks = blocks.filter((b) => !/^#{1,6}\s*$/.test(b.trim()));
+  // A panel's closing cross, and the menu in it.
+  const cross = blocks.findIndex((b, i) => i > 4 && i > blocks.length - 5 && /^[×✕✖]$/.test(b.trim()));
+  if (cross > 0 && words(blocks.slice(cross).join(" ")) < 40) blocks.splice(cross);
   // A program that starts with empty lines.
   blocks = blocks.map((b) => b.replace(/^(`{3,}[^`\n]*\n)(?:[ \t]*\n)+(?=.*[^`\s])/, "$1"));
   // Around the text: "Skip to content", the trail and the turning of pages, the subjects a post is filed under.
@@ -352,7 +366,7 @@ export function siteWords(md: string, url: string, published?: string, author?: 
   while (blocks.length > 5 && door(blocks.at(-1)!)) blocks.pop();
   const edge = (b: string, i: number) => i < 8 || i > blocks.length - 4;
   blocks = blocks.filter((b, i) => !(blocks.length > 5 && edge(b, i) && (
-    turns(b) || (i < 8 && (dead(b) || (i < 3 && door(b)) || (i < 2 && chapters(b) && blocks.slice(0, 2).flatMap(labels).length > 3) || (host === "www.wikihow.com" && /^(?:article|video)$/i.test(line1(b))) || (i === 0 && /\bibm\.com$/.test(host ?? "") && words(b) < 30 && /\bRead (?:the )?(?:findings|report|more)$/i.test(line1(b))) || /^skip to .{3,30}$/i.test(line1(b)) || /^selected reading$/i.test(bare(b)) || /^!\[(?:site )?logo\]\([^)]*\)$/i.test(b.trim()) || /^- Reviewed by \[[^\n]*$/.test(b) || (i < 2 && /^\[(?:new|sale|sponsored|ad)\b.*\]\([^)]*\)$/i.test(b.trim()))
+    turns(b) || (i < 8 && (dead(b) || (i < 3 && door(b)) || (i < 2 && chapters(b) && blocks.slice(0, 2).flatMap(labels).length > 3) || (host === "www.wikihow.com" && /^(?:article|video)$/i.test(line1(b))) || (i === 0 && /\bibm\.com$/.test(host ?? "") && words(b) < 30 && /\bRead (?:the )?(?:findings|report|more)$/i.test(line1(b))) || /^skip to .{3,30}$/i.test(line1(b)) || /^(?:selected reading|this page has been archived and is no longer updated|cite|published: .{6,24} ?last updated: .{6,24})$/i.test(line1(b)) || (i === 0 && /^\[!\[[^\]]*\]\([^)]*\)\]\(https?:\/\/[^/)\s]+\/?\)$/.test(b.trim()) && URL.parse(/\]\(([^)]*)\)$/.exec(b.trim())![1]!)?.host === host) || /^!\[(?:site )?logo\]\([^)]*\)$/i.test(b.trim()) || /^- Reviewed by \[[^\n]*$/.test(b) || (i < 2 && /^\[(?:new|sale|sponsored|ad)\b.*\]\([^)]*\)$/i.test(b.trim()))
       || (i < 2 && /^(?:\[(?:\\.|[^\]\\])*\]\([^)]*\)\s*[:›»>/]\s*){3}/.test(b.trim()) && words(b) < 40 && !b.trim().includes("\n"))
       || (i < 3 && linksOnly(b) && labels(b).length > 2 && /\)\s*[:›»>/]\s*\[/.test(b) && !b.trim().includes("\n"))
       || (linksOnly(b) && !b.includes("![") && !/^\s*[-*+] /.test(b) && [...b.matchAll(/\]\((\S+?)[)\s]/g)].every((m) => /\/(?:category|categories|tag|tags)\//.test(m[1]!)))))
@@ -429,7 +443,7 @@ export function siteWords(md: string, url: string, published?: string, author?: 
   // A count of likes, and what asks for one.
   const ask = (b: string) => /^\d{1,5}$/.test(b.trim()) || /^(?:enjoyed (?:reading )?this|your likes, comments)\b.{0,80}$/i.test(bare(b));
   for (let i = 0; i < Math.min(4, blocks.length - 3); i++) if (/^\d{1,5}$/.test(blocks[i]!.trim()) || /^last (?:updated|modified)(?: on)?:? [\p{L}\d., ]{6,24}$/iu.test(bare(blocks[i]!))) blocks.splice(i--, 1);
-  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|.{0,400}\b(?:use|apply) (?:promo )?code .{3,20} for (?:\$\d+|\d+%) off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|this content has been made available for informational purposes only|updated on \w{3,9} \d{1,2}, \d{4}$|disclaimer:?|as a service to our readers, harvard health|google sites$|this entry was posted in\b|(?:\d{2,5}, ){5,}\d{2,5}$|url: https?:\/\/\S+$|we recommend these next steps:?$|©|copyright ©|(?:\[#[^\]]{2,40}\]\([^)]*\)\s*){2,}$|\*?forum\*?$|our \[?forums?\]?.{0,60} (?:is|are) full of helpful|\[connect these docs\]|share this (?:article|post|page)[.:!]?$|report abuse$|(?:\d+\. )?\[show more notes\]|\[?download the article \([\d.]+ [km]b\)|if you enjoyed this piece and want to hear more|this (?:page|post|article) (?:may )?contains? affiliate links|\[?\S+ is user supported\. we (?:may )?earn a commission|no content on this site, regardless of date|you are not logged in$|comments are loaded from github discussions|listing image: |you may reproduce it for non-commercial use|if you enjoy using our handouts|!\[unknown user\]|!\[google logo\]|adding \S+ as an? .{0,40}will allow you to customize your google search|\*?this page was last (?:updated|modified) on [^\n]{6,40}$|table of contents: \[)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
+  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|.{0,400}\b(?:use|apply) (?:promo )?code .{3,20} for (?:\$\d+|\d+%) off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|this content has been made available for informational purposes only|updated on \w{3,9} \d{1,2}, \d{4}$|disclaimer:?|as a service to our readers, harvard health|google sites$|this entry was posted in\b|(?:\d{2,5}, ){5,}\d{2,5}$|url: https?:\/\/\S+$|we recommend these next steps:?$|©|copyright ©|(?:\[#[^\]]{2,40}\]\([^)]*\)\s*){2,}$|\*?forum\*?$|our \[?forums?\]?.{0,60} (?:is|are) full of helpful|\[connect these docs\]|share this (?:article|post|page)[.:!]?$|report abuse$|(?:\d+\. )?\[show more notes\]|\[?download the article \([\d.]+ [km]b\)|if you enjoyed this piece and want to hear more|this (?:page|post|article) (?:may )?contains? affiliate links|\[?\S+ is user supported\. we (?:may )?earn a commission|no content on this site, regardless of date|you are not logged in$|comments are loaded from github discussions|listing image: |go back$|originally published [a-z]+ \d{1,2}, \d{4}\.?$|\[become a member\]\(\S*$|or \[sign in\]\(#\)|!\[[^\]]*\blogo\]\([^)]*\)$|you may reproduce it for non-commercial use|if you enjoy using our handouts|!\[unknown user\]|!\[google logo\]|adding \S+ as an? .{0,40}will allow you to customize your google search|\*?this page was last (?:updated|modified) on [^\n]{6,40}$|table of contents: \[)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
   const last = (b: string) => closing(b) || /^#{1,6} (?:browse all .{3,60}|related examples|feedback|still have questions\?|share this.{0,20})$/i.test(b.trim()) || /^\[browse [^\]]{3,30}\]\([^)]*\)$/i.test(b.trim()) || /^related examples$/i.test(bare(b));
   while (blocks.length > 3 && last(blocks.at(-1)!)) {
     blocks.pop();
@@ -465,6 +479,8 @@ export function siteWords(md: string, url: string, published?: string, author?: 
     if (code(b) || beside.has(b) || /^\s*(?:[-*+>|]|\d+[.)]|#|!\[|\[\^)/.test(b) || (seen.get(b) ?? 0) < 3 || words(b) < 10) return true;
     return !shown.has(b) && !!shown.add(b);
   });
+  // A heading the text ends on, its part left behind.
+  while (blocks.length > 5 && /^#{1,6} [^\n]{1,80}$/.test(blocks.at(-1)!.trim())) blocks.pop();
   return blocks.join("\n\n") + "\n";
 }
 
@@ -476,7 +492,7 @@ const TEXT: [host: RegExp, path: RegExp, box: string][] = [
 
 /** Parts of a page its site sets inside the article, by the names the site gives them: PostgreSQL's news and version bars and
  *  its correction form, Smashing Magazine's newsletter box, a Docsy manual's commit line. */
-const FURNITURE = ".agent-docs-hint, .printinfo, .ns-buttons, .sphx-glr-thumbnails, .w3-sidebar, .nextprev, #book-promo, .banner-content.prom, .sphx-glr-download-link-note, .sphx-glr-footer, .sphx-glr-signature, .sphx-glr-timing, .pillar-post-header-cta, .blog-topics-container, .pg-shout-box, #docComments, .c-garfield__nl, .td-page-meta__lastmod, .td-page-meta";
+const FURNITURE = ".agent-docs-hint, .printinfo, .fdt-ftln-number, .fdt-line-number, .poem-actions, [data-byline-author-info], .ns-buttons, .sphx-glr-thumbnails, .w3-sidebar, .nextprev, #book-promo, .banner-content.prom, .sphx-glr-download-link-note, .sphx-glr-footer, .sphx-glr-signature, .sphx-glr-timing, .pillar-post-header-cta, .blog-topics-container, .pg-shout-box, #docComments, .c-garfield__nl, .td-page-meta__lastmod, .td-page-meta";
 const EAST = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Cyrillic}\p{sc=Thai}\p{sc=Arabic}]/gu;
 function hijacked(document: Document) {
   for (const article of document.querySelectorAll("article")) {
@@ -532,6 +548,9 @@ export function siteFurniture(document: Document, url: string): void {
   for (const img of document.querySelectorAll('img')) for (const k of ["src", "data-src"]) if (/\{width\}|%7Bwidth%7D/.test(img.getAttribute(k) ?? "")) img.setAttribute(k, img.getAttribute(k)!.replace(/\{width\}|%7Bwidth%7D/g, "1080"));
   // Figma's menu of its other guides, in the middle of each.
   for (const h of document.querySelectorAll("section > h2")) if (/^\s*Explore more from\s*$/.test(h.textContent ?? "")) h.parentElement!.remove();
+  // The Folger's plays: every space held, and a speaker's name like any word of the verse.
+  for (const e of document.querySelectorAll(".fdt-speaker-container")) { const b = document.createElement("strong"); b.textContent = (e.textContent ?? "").trim(); e.replaceWith(b, " "); }
+  if (document.querySelector(".fdt-alignment-spacing")) { const walk = document.createTreeWalker(document.body, 4); for (let n = walk.nextNode(); n; n = walk.nextNode()) n.nodeValue = n.nodeValue!.replaceAll("\u00a0", " "); }
   // A theme's notes: each a box of its own, its number in bold, and no list (Latent Space).
   const noted = Array.from(document.querySelectorAll(".footnote")).filter((n) => /^footnote-\d+$/.test(n.firstElementChild?.id ?? "") && /^\d+\.?$/.test((n.firstElementChild!.textContent ?? "").trim()));
   if (noted.length && noted.every((n) => document.querySelector(`a[href="#${n.firstElementChild!.id}"]`))) {
@@ -634,9 +653,9 @@ export function ownTitle(document: Document, url: string, title: string, md: str
   // The heading the address spells out, where the tab has only the blog's name.
   const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const last = at.pathname.split("/").filter(Boolean).at(-1)!.replace(/\.\w+$/, "").toLowerCase();
-  if (/\bblog\b/i.test(title) && last.split("-").length > 2 && !slug(title).includes(last)) {
-    const named = Array.from(document.querySelectorAll("h1, h2")).map((h) => flat(h.textContent)).find((h) => slug(h) === last);
-    if (named) return named;
+  if (/\b(?:blog|dictionary|encyclopa?edia|glossary)\b/i.test(title) && last.split("-").length > (/\bblog\b/i.test(title) ? 2 : 0) && !slug(title).includes(last)) {
+    const named = Array.from(document.querySelectorAll("h1, h2, h3, h4")).map((h) => flat(h.textContent)).find((h) => slug(h) === last);
+    if (named) return named[0]!.toUpperCase() + named.slice(1);
   }
   // "Git - Rebasing": the book, then the chapter.
   if (at.host === "git-scm.com" && title.startsWith("Git - ")) return title.slice(6);

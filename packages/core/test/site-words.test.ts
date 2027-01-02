@@ -288,7 +288,7 @@ describe("manuals, magazines and essays, found on a third hundred live pages", (
     const title = async (t: string, url: string) => (await htmlToDoc(page("x", {}).replace("<title>x<", `<title>${t}<`).replace("<h1>x</h1>", ""), url)).title;
     expect(await title("Quickstart — Ropes and Knots documentation", "https://ropes.example/docs/quickstart.html")).toBe("Quickstart");
     expect(await title("Ada Reyes — Machines of Rope", "https://adareyes.com/machines-of-rope")).toBe("Machines of Rope");
-    const { markdown } = await htmlToDoc(page("Essay", { body: ["I", "II", "III"].map((n) => `<p><b>${n}.</b></p>${prose}`).join("") }), "https://quarry.example/essay");
+    const { markdown } = await htmlToDoc(page("Essay", { body: ["I", "II", "III"].map((n) => `<p><b>${n}.</b></p>${prose.replaceAll("Part", `${n}, part`)}`).join("") }), "https://quarry.example/essay");
     expect(markdown.match(/^## .*/gm)).toEqual(["## I.", "## II.", "## III."]);
   });
   test("“Posted by” and a job, “By” on its own line, an encyclopedia's writer, a date at the end", async () => {
@@ -355,5 +355,36 @@ describe("recipes, classics, manuals and courses, found on a fourth hundred live
     const { markdown } = await doc(`<p>Be open-\u00ad minded about ropes.</p>${prose}<p><img src="https://quarry.example/rope_{width}x.png" alt="Rope"></p>${prose}`);
     expect(markdown).toContain("open-minded");
     expect(markdown).toContain("rope_1080x.png");
+  });
+});
+
+describe("poems, plays and dictionaries, found on a fifth hundred live pages", () => {
+  const ps = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${P} ${n}`).join("\n\n");
+  const out = (md: string, url = "https://quarry.example/a") => siteWords(md, url);
+  const doc = (body: string, url: string, title = "Ropes") => htmlToDoc(page(title, { body }).replace(`<h1>${title}</h1>`, ""), url);
+  test("a poem is its poet's, without the site's buttons", async () => {
+    const d = await doc(`<ul class="poem-actions"><li><a href="/print"><img alt="View print mode" src="p.svg"></a></li></ul><div data-byline-author><a data-byline-author-name href="/poet/ada">Ada Reyes</a><div data-byline-author-info>1874 –</div></div>${prose}`, "https://poets.org/poem/ropes");
+    expect([d.author, d.markdown.includes("print mode"), d.markdown.includes("1874")]).toEqual(["Ada Reyes", false, false]);
+  });
+  test("a play's lines have no numbers in them, and a speaker's name is set apart", async () => {
+    const line = (who: string, n: number, words: string) => `<span class="fdt-speaker-container">${who}</span> <span class="fdt-ftln-number">${n}</span> <span class="fdt-line-number">5</span><span class="fdt-alignment-spacing">&nbsp;</span>${words.replaceAll(" ", "&nbsp;")}<br>`;
+    const { markdown, author } = await doc(`<h2>Act 1</h2><div>${line("ADA", 1703, "He does confess he feels himself distracted,")}${line("BO", 1704, "But from what cause he will by no means speak.")}</div>${prose}`, "https://www.folger.edu/explore/shakespeares-works/ropes/read/1/1/");
+    expect(markdown).toContain("**ADA** He does confess he feels himself distracted,");
+    expect(markdown).not.toMatch(/170\d/);
+    expect(author).toBe("William Shakespeare");
+  });
+  test("a word in a dictionary is titled by the word, and a title's marks are marks", async () => {
+    const d = await doc(`<h4>spacing effect</h4><p>Updated on 04/19/2018</p>${prose}`, "https://dictionary.quarry.example/spacing-effect", "Quarry Dictionary of Ropes");
+    expect(d.title).toBe("Spacing effect");
+    expect(d.markdown).not.toContain("Updated on");
+    expect((await doc(prose, "https://quarry.example/a", "Rope: Bayes&amp;rsquo; Theorem")).title).toBe("Rope: Bayes’ Theorem");
+  });
+  test("headings with no words, a heading over nothing, and a panel's menu go", () => {
+    expect(out(`#\n\n${ps}\n\n## Article sources`)).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n×\n\nCHAPTER\n\n- Ropes\n- Knots`)).toBe(`${ps}\n`);
+  });
+  test("“Staff” is no one, “Posted on” is no day, and a day a script writes is read", async () => {
+    expect([cleanAuthor("Staff"), cleanDate("Posted on June 25, 2007")]).toEqual([undefined, "June 25, 2007"]);
+    expect((await doc(`<span class="posthaven-formatted-date" data-unix-time="1548363667"></span>${prose}`, "https://quarry.example/how")).published).toBe("2019-01-24");
   });
 });

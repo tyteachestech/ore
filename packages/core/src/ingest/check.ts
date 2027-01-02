@@ -207,6 +207,8 @@ export function cleanAuthor(a: string | undefined): string | undefined {
   if (/^(?:Permissions|Accessibility|Privacy|Terms|Contact|Careers)(?=\p{Lu}|$)/u.test(s)) return undefined;
   // What a document is, not who wrote it (the W3C's pages).
   if (/^W3C (?:Recommendation|Working Draft|Candidate)/.test(s)) return undefined;
+  // No one's name ("Staff", LibreTexts).
+  if (/^(?:Staff|Admin|Administrator|Editor|Guest|Anonymous User|webmaster)$/i.test(s)) return undefined;
   // A button, not a person ("Buy the Books").
   if (/^(?:Buy|Shop|Subscribe|Sign (?:up|in)|Log ?in|Download|Follow|Share|Donate|Read (?:more|the)) ?(?:the|our|your|us|to|now|this|all|$)/.test(s)) return undefined;
   // A byline's day beside its name: "Andrew Gerrand 5 January 2011".
@@ -250,7 +252,7 @@ export function cleanTitle(t: string | undefined, { numbers = false } = {}): str
 /** A date as a page gives one, or undefined unless it is one real date ("1 month ago", "Elapsed00:00" and lists are dropped). */
 export function cleanDate(d: string | undefined): string | undefined {
   // The extractor joins a page's two records of one time ("2020-09-21T23:44:01-04:00, 2020-09-22T03:44:01Z").
-  const s = d?.trim().replace(/^(\d{4}-\d\d-\d\dT[^,\s]+), \d{4}-\d\d-\d\dT[^,\s]+$/, "$1");
+  const s = d?.trim().replace(/^(?:posted|published|updated)(?: on)?:? /i, "").replace(/^(\d{4}-\d\d-\d\dT[^,\s]+), \d{4}-\d\d-\d\dT[^,\s]+$/, "$1");
   if (!s || s.length > 40 || (s.replace(/(:\d\d(?:\.\d+)?) ?[+-]\d{4}$/, "$1").match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
   // A month alone ("October 2024") is that month, not its first day.
   const month = /^([A-Z][a-z]{2,8})\.? ((?:19|20)\d\d)$/.exec(s);

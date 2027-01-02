@@ -3093,14 +3093,17 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const found = ebook?.[1] || siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named);
     let title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
+    const tab = title;
     title = ownTitle(document as unknown as Document, url, title, full.replace(/^(?:\*\*)?table of contents:?(?:\*\*)?\n+/i, "")) ?? title;
+    // A mark written out twice over ("Bayes&amp;rsquo; Theorem").
+    if (/&(?:#\d+|[a-z]{2,8});/i.test(title)) title = parseHTML(`<html><body>${title.replace(/</g, "&lt;")}</body></html>`).document.body.textContent!.trim() || title;
     // A title the site prints in quotation marks, all of it.
     title = title.replace(/^(?:"([^"]{4,})"|“([^“”]{4,})”)$/, "$1$2");
     // A manual's page that says both its days over its title ("Last update: … Created: July 30, 2014").
     const both = /^Last update: [^\n]{6,30}?\s+Created: ([A-Z][a-z]+ \d{1,2}, \d{4})[^\n]*\n+/.exec(full);
     const over = nameOverTitle(both ? full.slice(both[0].length) : full, title);
     // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.
-    const text = titleOnce((over?.rest ?? (both ? full.slice(both[0].length) : full)).replace(/^(?:#+ )?(?:table of )?contents:?\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
+    const text = titleOnce((over?.rest ?? (both ? full.slice(both[0].length) : tab !== title && full.startsWith(`## ${tab}\n`) ? full.slice(tab.length + 3).trimStart() : full)).replace(/^(?:#+ )?(?:table of )?contents:?\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {

@@ -137,3 +137,14 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 133. Import: Purdue OWL's printing notice left out of every page
 134. Import: Figma's, IBM's and the Interaction Design Foundation's promotions left out
 135. Import: licence, comment and sign-in lines under the end left out (UNC, Weaviate, Ars Technica)
+136. Import: a poem is its poet's, without the page's print and embed buttons (Poets.org)
+137. Import: a play's lines lose their line numbers, and who speaks stands out in bold (Folger Shakespeare)
+138. Import: a dictionary's page is titled by its word (APA Dictionary)
+139. Import: signs written as code in a title are signs ("Bayes&rsquo; Theorem", BYJU'S)
+140. Import: headings with no words, and a last heading with nothing under it, left out (James Clear, Coursera)
+141. Import: a panel's closing cross and the menu in it left out (Seeing Theory)
+142. Import: HyperPhysics, Marc Andreessen's essays, and Will Larson's and Fred Hebert's sites name their writer
+143. Import: "Staff" is no longer given as an author (LibreTexts)
+144. Import: a day only the page's script writes is read (Sam Altman's blog), and "Posted on June 25, 2007" is a date
+145. Import: a site's logo above the text, "Cite", archive notices and published lines left out (NASA Space Place, Scitable, HISTORY)
+146. Import: members' offers and "Originally published" lines under the end left out (Huberman Lab, Melting Asphalt)
