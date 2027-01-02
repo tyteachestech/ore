@@ -74,3 +74,19 @@ test("a probability given that something didn't happen keeps its index", async (
   expect(markdown).not.toContain("<sub>");
   expect(markdown).toContain("\\textasciitilde H");
 });
+
+test("a page with nothing in it says the site only answers a browser", async () => {
+  expect(htmlToDoc(" ", "https://founders.example.org/documents/1")).rejects.toThrow("founders.example.org answered with an empty page");
+});
+
+test("texts kept for study come in without what their site says of itself", async () => {
+  const many = Array.from({ length: 14 }, (_, n) => `<p>${said(n)}</p>`).join("");
+  const classics = await htmlToDoc(page(`<blockquote><b>Commentary:</b> Quite a few comments have been posted.<br><br><b>Download:</b> A text-only version is available.</blockquote>${many}`, "The Meditations"), "https://classics.mit.edu/Antoninus/meditations.2.two.html");
+  expect(classics.markdown).toContain("Point 1 ");
+  expect(classics.markdown).not.toMatch(/comments have been posted|text-only version/);
+});
+
+test("a post on Linear's blog names all who wrote it", async () => {
+  const html = `<html><head><title>How we redesigned it</title></head><body><article><h1>How we redesigned it</h1><span class="x_authors"><a>Ann Learner</a> and 1 others</span>${[1, 2, 3, 4, 5, 6].map((n) => `<p>${said(n)}</p>`).join("")}</article><script>self.x("\\"authors\\":[{\\"name\\":\\"Ann Learner\\"},{\\"name\\":\\"Bo Tester\\"}],\\"next\\":{\\"name\\":\\"Cy Other\\"}")</script></body></html>`;
+  expect((await htmlToDoc(html, "https://linear.app/blog/redesign")).author).toBe("Ann Learner, Bo Tester");
+});

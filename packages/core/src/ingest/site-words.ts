@@ -202,6 +202,13 @@ export function proposalFacts(md: string, url: string): { author?: string; publi
 export function ownFacts(document: Document, url: string): { author?: string; published?: string } {
   const at = URL.parse(url), flat = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
   if (at?.hostname.endsWith("deeplearning.ai") && /^Analytics /.test(document.querySelector('meta[name="author"], meta[property="article:author"]')?.getAttribute("content") ?? "")) return { author: "DeepLearning.AI" };
+  // Linear shows one of a post's writers, "and 3 others": its own data names them all.
+  if (at?.hostname === "linear.app") {
+    const more = /\band (\d+) others\b/.exec(flat(document.querySelector('[class*="_authors"]')?.textContent))?.[1];
+    const held = Array.from(document.querySelectorAll("script:not([src])")).map((s) => s.textContent ?? "").find((s) => s.includes('\\"authors\\":[')) ?? "";
+    const names = [...new Set([...held.slice(held.indexOf('\\"authors\\":[')).matchAll(/\\"name\\":\\"([^"\\]{3,40})\\"/g)].map((m) => m[1]!))];
+    if (more && names.length > +more) return { author: names.slice(0, +more + 1).join(", ") };
+  }
   if (at?.hostname === "gist.github.com") {
     return { author: at.pathname.split("/").filter(Boolean).length > 1 ? at.pathname.split("/")[1] : undefined };
   }
@@ -366,6 +373,10 @@ const PITCH = /\bone-click unsubscribe\b|\b(?:sign up|get started|try it)(?: for
 /** What one site says around every page, a paragraph each: an advert for its maker's firm, its book or its toys, and where its
  *  other languages are. */
 const SAID: [host: string, said: RegExp][] = [
+  // Texts people keep for study, each under what its site says of itself.
+  ["classics.mit.edu", /^(?:> )?\**(?:Commentary|Download):\*\*|^\|  \| \[Table of Contents\]/i],
+  ["americanrhetoric.com", /^\[(?:Off-Site Audio|Listen|Top 100 American|Online Speech Bank|click for)|^\\?\[AUTHENTICITY CERTIFIED|^(?:Image #\d|See also:)|^\**Page Updated|^U\.S\. Copyright Status/i],
+  ["linear.app", /^and \d+ others·?$|^copy link$/i],
   ["paulgraham.com", /^want to start a startup\?/i],
   ["waitbutwhy.com", /^pdf:\** we made a fancy pdf of this post|^.{0,40}you might as well cuddle with them|^\[!\[plushies ad|^\[!\[\]\([^)]*\)\]\(https:\/\/www\.pinterest\.com/is],
   ["todoist.com", /^todoist makes the world/i],
@@ -387,7 +398,7 @@ const SAID: [host: string, said: RegExp][] = [
   ["learn.adafruit.com", /^(?:beginner|intermediate|advanced|project guide|skill guide|product guide)$|^page last edited/i],
   ["swiftbysundell.com", /^this article has been archived|geniusscansdk|^swift by sundell is brought/i],
   ["corporatefinanceinstitute.com", /^(?:recent searches|suggestions)$|^\[excel courses\]/i],
-  ["newadvent.org", /^\|  \| \[home\]|^\[a\]\([^)]*a\.htm\)|^\[contact us\]/i],
+  ["newadvent.org", /^\*?\[\*\*please help support the mission|^\|  \| \[home\]|^\[a\]\([^)]*a\.htm\)|^\[contact us\]/i],
   ["fourminutebooks.com", /^rate this book|^this book has an average rating|^last updated on/i],
   ["fluentin3months.com", /^(?:in this article|go to the videos)$/i],
   ["wiki.c2.com", /^last edit |^category[A-Z]\w+(?:,? category\w+)*$/i], ["c2.com", /^last edit |^category[A-Z]\w+(?:,? category\w+)*$/i],
@@ -809,6 +820,8 @@ const THERE: [host: string, box: string][] = [
   ["ai-2027.com", '[class*="[grid-area:capability]"], [class*="[grid-area:header]"]'],
   ["longform.asmartbear.com", ".print-end-of-content, .sr-only, .newsletter-signup, .site-promos, p.centered:has(a[href*='skills.asmartbear'])"],
   ["deeplearning.ai", 'a[href*="/resources/#ebooks"]'],
+  ["avalon.law.yale.edu", "img[alt='Logo']"],
+  ["brendangregg.com", ".nav, .recent, .navmobile"],
   ["every.to", "[data-nosnippet]:has(#paywall-sell-block), .ea-block, .ea-block-footer"],
   ["commoncog.com", ".grid-cols-2:has(.post-nav)"],
   ["hubermanlab.com", '.w-dyn-empty, [slot="unavailable"]'],

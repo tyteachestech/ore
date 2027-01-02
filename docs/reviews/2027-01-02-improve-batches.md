@@ -397,3 +397,8 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 393. On the iPhone, Aa shows the text size between its two letters, and a tap on it puts the size back to the default, as the Mac's Settings can.
 394. On the iPhone, the Sections sheet of a long book has a field to find a section by its words.
 395. On the iPhone, the time in the player is as easy to tap as the buttons beside it.
+396. Apple's developer documentation and Human Interface Guidelines import whole, with headings, tables, pictures and code. They used to be refused as empty.
+397. Classic texts from MIT's archive, Yale's Avalon Project, American Rhetoric and New Advent open on the text itself, without download notes, logos and pleas for support.
+398. Posts on Linear's blog name everyone who wrote them, and end at the last paragraph.
+399. Brendan Gregg's pages come in without the site's side menu and blog list.
+400. A link that answers with an empty page says so, and says to add it from the browser. It used to talk about an HTML file you never had.

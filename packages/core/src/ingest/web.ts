@@ -2871,6 +2871,7 @@ export function proseOf(doc: Document): { length: number; main: Element } | unde
 export const plainLength = (md: string) => md.replace(/\]\([^)]*\)/g, "]").replace(/\s+/g, " ").length;
 
 async function readHtml(html: string, url: string, min: number): Promise<WebDoc> {
+  if (!html.trim() && /^https?:/.test(url)) throw new Error(`${URL.parse(url)?.host} answered with an empty page: some sites only answer a web browser. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
   if (!html.trim()) throw new Error("This HTML file is empty. Open the page in your browser and save a fresh copy, or paste its text here.");
   // A chat shared from Claude, as the browser drew it.
   const chat = chatMarkdown(html);

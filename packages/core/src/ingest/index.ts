@@ -542,7 +542,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
       return { type: "markdown", ...file, author: file.author ?? card.owner, url, source: { ext: "md", data: text } };
     }
   }
-  const thread = await (await import("./posts.ts")).threadOf(url);
+  const thread = (await (await import("./posts.ts")).threadOf(url)) ?? (await (await import("./apple.ts")).applePage(url));
   if (thread) {
     const d = await (await import("./web.ts")).htmlToDoc(thread.html, url);
     return { type: "article", title: thread.title, author: thread.author, published: thread.published, url, body: d.markdown, source: { ext: "html", data: thread.html } };

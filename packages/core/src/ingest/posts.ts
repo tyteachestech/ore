@@ -5,12 +5,12 @@
 interface Post { html: string; text: string; at: string }
 export interface Thread { title: string; author: string; published?: string; html: string }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const link = (href: string, words: string) => (/^https?:\/\//.test(href) ? `<a href="${esc(href)}">${esc(words)}</a>` : esc(words));
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const link = (href: string, words: string) => (/^https?:\/\//.test(href) ? `<a href="${esc(href)}">${esc(words)}</a>` : esc(words));
 const paragraphs = (html: string) => html.split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p>${p.trim().replace(/\n/g, "<br>")}</p>`).join("");
 const picture = (src: string, alt: string) => (/^https:\/\//.test(src) ? `<figure><img src="${esc(src)}" alt="${esc(alt)}"></figure>` : "");
 
-async function ask<T>(url: string): Promise<T | undefined> {
+export async function ask<T>(url: string): Promise<T | undefined> {
   const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
   return res?.ok && /json/.test(res.headers.get("content-type") ?? "") ? ((await res.json().catch(() => undefined)) as T | undefined) : undefined;
 }
