@@ -31,7 +31,8 @@ type MyNotes = {
   retry: () => void;
   /** Bumps when text comes from outside the editor (load, recall, append), so it reloads. */
   version: number;
-  edit: (text: string) => void;
+  /** `from`: the version of the editor reporting. */
+  edit: (text: string, from?: number) => void;
   /** Writes a pending edit now; false when the save failed (already reported). Every other write
    *  to notes.md waits for it. */
   flush: () => Promise<boolean>;
@@ -84,6 +85,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   const [text, setText] = useState<string | null>(null);
   const [dir, setDir] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const newest = useRef(0);
   const [error, setError] = useState<string | null>(null);
   /** Bumped by Try again: reruns the load below. */
   const [tries, setTries] = useState(0);
@@ -126,7 +128,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     opened.current.set(owner.current, t);
     wrote.current.delete(owner.current);
     setText(t);
-    setVersion((v) => v + 1);
+    setVersion(++newest.current);
   }, []);
 
   const saveAgain = useRef<() => unknown>(() => {});
@@ -205,7 +207,10 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   }, [key, flush, checkpoint]);
 
   const edit = useCallback(
-    (t: string) => {
+    (t: string, from?: number) => {
+      // Text from outside is in, and the editor it replaces reports once more before it is taken down (Milkdown waits
+      // 200 ms after his last key): saved, that took the other writer's words back out of the file.
+      if (from !== undefined && from !== newest.current) return;
       draft.current = t;
       setText(t);
       clearTimeout(timer.current);
@@ -404,7 +409,7 @@ export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label
       ref={editorRef}
       text={notes.text}
       dir={notes.dir}
-      onChange={notes.edit}
+      onChange={(t) => notes.edit(t, notes.version)}
       onBlur={() => void notes.flush()}
       pull={notes.pull}
       targets={targets}

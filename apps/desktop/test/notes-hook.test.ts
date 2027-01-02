@@ -404,6 +404,32 @@ test("words typed while a save that merges an outside edit is in flight are kept
   await act(async () => root.unmount());
 });
 
+test("an editor about to be replaced by the file's new text no longer reports: its late word took the other writer's out of the file", async () => {
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => {
+    notes = useSourceNote("late", quiet);
+    return null;
+  };
+  disk.late = "His line.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  const { edit, version } = notes; // as the editor on screen holds them
+  await act(async () => edit("His line. Typed.", version));
+  outside = "\n\nHis recall.";
+  await act(async () => {
+    await notes.flush(); // the recall is merged in, and the editor has yet to be drawn again
+    edit("His line. Typed.", version); // what it showed, 200 ms after his last key
+  });
+  expect(notes.text).toBe("His line. Typed.\n\nHis recall.");
+  await act(async () => void (await notes.flush()));
+  expect(disk.late).toBe("His line. Typed.\n\nHis recall.");
+  await act(async () => notes.edit("His line. Typed.\n\nHis recall. More.", notes.version)); // the new editor's words count
+  await act(async () => void (await notes.flush()));
+  expect(disk.late).toBe("His line. Typed.\n\nHis recall. More.");
+  await act(async () => root.unmount());
+});
+
 test("words whose save failed are kept in the page's storage, for when the app is opened again (F1013)", async () => {
   const { flushKept, kept } = await import("../src/util");
   let notes!: Notes;
