@@ -17,7 +17,7 @@ test("Home explains a slow first question after today arrives, then clears the s
   jest.useFakeTimers();
   try {
     await act(async () => root.render(<HintProvider>
-      <Home items={[]} skills={[{ id: "writing", name: "Writing" } as Skill]} reload={0}
+      <Home notify={(() => {}) as never} items={[]} skills={[{ id: "writing", name: "Writing" } as Skill]} reload={0}
         onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
     </HintProvider>));
     expect(status()).toBeNull();

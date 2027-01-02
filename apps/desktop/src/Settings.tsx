@@ -1,3 +1,4 @@
+import { goalOptions } from "./Ring";
 import { emptiedNames, UNREADABLE_HISTORY, type Answer } from "../../../packages/core/src/sync/client";
 import { useLate, Working } from "./Working";
 import { signedInToSync, syncAnswered, syncEmptied, syncProblem, SYNC_UPDATED } from "./sync-said";
@@ -50,9 +51,8 @@ const SECTIONS = [
 type Section = (typeof SECTIONS)[number]["id"];
 
 /** Up to an hour: the daily session runs from 10 minutes to 1 hour (docs/design/daily-session.md). */
-const GOALS = [5, 10, 15, 20, 30, 45, 60];
 /** The choices for Minutes a day: the list, plus the library's own goal when `ore goal` or a hand edit set one off it, so one is always shown picked. */
-export const goalOptions = (now: number) => [...new Set([...GOALS, now])].sort((a, b) => a - b);
+export { goalOptions } from "./Ring";
 const NEW = [0, 5, 10, 20];
 /** One line for the Mac and the iPhone. */
 export const REMINDER_TEXT = "One notification at this time, only while today’s goal is still open.";

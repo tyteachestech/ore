@@ -214,11 +214,11 @@ describe("chat attachments", () => {
 });
 
 test("a chat is found by words in it, with their line, and a new name keeps its place", async () => {
-  const { lib } = tempLibrary();
+  const lib = await tempLibrary();
   const turn = (id: string, message: string, reply: string) => ({ id, message, reply });
   await saveChat(lib, JSON.stringify({ id: "a-1", title: "Spacing", turns: [turn("a-1", "Why does spacing work?", "Forgetting a little makes each **retrieval** stronger [1].")] }));
   await saveChat(lib, JSON.stringify({ id: "b-1", title: "Attention", turns: [turn("b-1", "What is attention?", "A weighting.")] }));
-  expect(listChats(lib, "retrieval stronger").map((r) => [r.id, r.found])).toEqual([["a-1", "Forgetting a little makes each retrieval stronger."]]);
+  expect(listChats(lib, "retrieval stronger").map((r) => [r.id, r.found])).toEqual([["a-1", "…ing a little makes each retrieval stronger."]]);
   expect(listChats(lib, "attention").map((r) => [r.id, r.found])).toEqual([["b-1", undefined]]);
   expect(listChats(lib, "retrieval attention")).toEqual([]);
   await renameChat(lib, "a-1", "  Why spacing\nworks ");

@@ -47,7 +47,10 @@
 [data-beside] .home-choose > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .home-acts .home-quiet:hover { color: var(--text); background: var(--bg-hover); }
 .home-time { margin: 0; padding-top: 12px; font: 500 13px/20px var(--font); letter-spacing: 0; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.home-time > span { display: flex; gap: 0.28em; }
+.home-time > span, .home-goal { display: flex; gap: 0.28em; }
+/* The minutes are a control (how many a day): they look like the line they were until the pointer is on them. */
+.home-goal { margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; }
+.home-goal:is(:hover, [aria-expanded="true"]) { background: var(--bg-hover); color: var(--text); }
 .home-source .row-rename { justify-self: stretch; height: 40px; padding: 0 10px; margin-left: -10px; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font-size: 17px; color: var(--text); }
 /* Its ⋯ takes the place of how long is left while the pointer is on it (Linear). */
 .home-source > .more { position: absolute; right: 0; top: 9px; width: 26px; height: 26px; border-radius: 6px; display: none; place-items: center; color: var(--muted); }
@@ -80,6 +83,8 @@
 .phone .home-said:not([style]) > .home-title.waits { min-height: calc(62px * var(--type, 1)); }
 .phone .home-sub { font-size: calc(15px * var(--type, 1)); line-height: 1.35; }
 .phone .home-sub { display: flex; flex-wrap: wrap; column-gap: 14px; }
+.phone .home-goal { position: relative; display: inline-flex; margin: 0; padding: 0; }
+.phone .home-goal::after { content: ""; position: absolute; inset: -12px -10px; }
 .phone .home-time { padding: 0; font-size: inherit; line-height: inherit; white-space: normal; }
 .phone .home-title > span { -webkit-line-clamp: 4; }
 .phone .home-sub > span:first-child { -webkit-line-clamp: 2; }

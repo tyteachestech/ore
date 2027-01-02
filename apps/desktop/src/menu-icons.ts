@@ -19,6 +19,8 @@ const BY_ID: Record<string, Icon> = {
   "retire-card": Archive,
   edit: PencilSimple,
   "to-note": NotePencil,
+  "not-today": Clock,
+  source: BookOpenText,
   again: ArrowClockwise,
   // Review's ⋯, and a try's.
   later: Clock,

@@ -20,7 +20,7 @@ test("a new library shows no ticked review step while his questions and plans ar
   rememberToday({ ...caughtUp(), exercises: 0 } as Today);
   Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "today" ? { ...caughtUp(), exercises: 0 } : new Promise(() => {})) } });
   const item = { id: "first", title: "Story spine", status: "inbox", type: "article", words: 300, skills: [] } as unknown as Item;
-  await act(async () => root.render(<TooltipProvider><Home items={[item]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
+  await act(async () => root.render(<TooltipProvider><Home notify={(() => {}) as never} items={[item]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
   expect(slot.querySelector("[data-step='review']")).toBeNull();
 }));
 
@@ -34,7 +34,7 @@ test("this morning's path outlives a launch where the sources land last, and que
     return today;
   } } });
   const render = (items: Item[], ready: boolean) => act(async () => root.render(<TooltipProvider>
-    <Home items={items} itemsReady={ready} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
+    <Home notify={(() => {}) as never} items={items} itemsReady={ready} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
   </TooltipProvider>));
   await render([item], true);
   expect(slot.querySelector(".home-read .home-title")?.textContent).toBe(item.title);
@@ -55,7 +55,7 @@ test("Home returns focus to a clicked source and falls back after skills load", 
   function Screen({ skillsLoading }: { skillsLoading: boolean }) {
     const [open, setOpen] = useState(false);
     return open ? <button onClick={() => { comingBackHome(); setOpen(false); }}>Back</button> : (
-      <Home items={[item]} skills={[]} skillsLoading={skillsLoading} reload={0}
+      <Home notify={(() => {}) as never} items={[item]} skills={[]} skillsLoading={skillsLoading} reload={0}
         onReview={() => {}} onOpenSource={() => setOpen(true)} onOpenSkill={() => {}} />
     );
   }
@@ -85,7 +85,7 @@ test("The path ends on the newest plan he is trying, and leads to it; nothing op
     args[0] === "tries" ? tries : args[0] === "questions" ? [] : today } });
   let opened: unknown[] = [];
   const render = (key: string) => act(async () => root.render(<TooltipProvider>
-    <Home key={key} items={[item]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
+    <Home notify={(() => {}) as never} key={key} items={[item]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
       onOpenSkill={(...args) => { opened = args; }} />
   </TooltipProvider>));
   await render("a");
@@ -120,7 +120,7 @@ test("Today asks the question the session opens with, and starting hands Review 
     args[0] === "due" ? { today, queue: [{ id: "x1", skills: ["writing"] }], first: { id: "x1", question: "Why start with the mistake?" } } : args[0] === "today" ? today : [] } });
   let started: unknown[] = [];
   await act(async () => root.render(<TooltipProvider>
-    <Home items={[]} skills={[skill("writing", "Writing")]} reload={0} onReview={(...args) => { started = args; }} onOpenSource={() => {}} onOpenSkill={() => {}} />
+    <Home notify={(() => {}) as never} items={[]} skills={[skill("writing", "Writing")]} reload={0} onReview={(...args) => { started = args; }} onOpenSource={() => {}} onOpenSkill={() => {}} />
   </TooltipProvider>));
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
   expect(slot.querySelector(".home-ask")!.textContent).toBe("Why start with the mistake?");
@@ -140,7 +140,7 @@ test("Today says what happens next when nothing can be reviewed", () => withRoot
     today = { ...base, ...state };
     rememberToday(today);
     await act(async () => root.render(<TooltipProvider>
-      <Home key={expected} items={[]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
+      <Home notify={(() => {}) as never} key={expected} items={[]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
     </TooltipProvider>));
     expect(slot.textContent).toContain(expected);
   }
@@ -156,7 +156,7 @@ test("the path starts at the reading until he has an exercise", () => withRoot(a
   Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "today" ? today : []) } });
   const steps = async (key: string) => {
     rememberToday(today);
-    await act(async () => root.render(<TooltipProvider><Home key={key} items={[item]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
+    await act(async () => root.render(<TooltipProvider><Home notify={(() => {}) as never} key={key} items={[item]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
     return [...slot.querySelectorAll<HTMLElement>("[data-step]")].map((s) => s.dataset.step);
   };
   expect(await steps("a")).toEqual(["read"]);
@@ -187,7 +187,7 @@ test("a step closes on a Home that stayed open under the page where he did it", 
     if (args[0] === "answer") return (q = { ...q, answers: [{ ts: now, text: "So" }] as never });
     return args[0] === "tries" ? [plan] : args[0] === "questions" ? [q] : today;
   } } });
-  await act(async () => root.render(<TooltipProvider><Home items={[item]} skills={[skill("writing", "Writing")]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
+  await act(async () => root.render(<TooltipProvider><Home notify={(() => {}) as never} items={[item]} skills={[skill("writing", "Writing")]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
   const done = () => [...slot.querySelectorAll<HTMLElement>(".home-thing")].map((s) => `${s.dataset.step} ${"done" in s.dataset}`);
   expect(done()).toEqual(["ask false", "plan false"]);
   await act(async () => void (await ore("tried", "p", "--again")));

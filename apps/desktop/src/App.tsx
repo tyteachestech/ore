@@ -2554,6 +2554,7 @@ export function App() {
           </SkillPage>
         ) : onHome ? (
           <Home
+            notify={notify}
             onAdd={() => setAdding(true)}
             items={items ?? []}
             empty={sourcesReady && !listError && items?.length === 0}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { useOpening, useOpenThings } from "./HomeNow";
-import { asking, AT_END, leftAt, lengthOf, loadPath, savePath, todaysPath } from "./home-path";
+import { asking, AT_END, leftAt, lengthOf, loadPath, notToday, savePath, todaysPath } from "./home-path";
 import { TryLine, whenSaid } from "./Forge";
 import { KeyPointOff, Pin, Target } from "./icons";
 import { PathStep, StepBody, stepProps, StepSub } from "./PathStep";
@@ -14,16 +14,17 @@ import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { SkillIcon } from "./IconPicker";
 import { SkillSaid } from "./Skills";
-import { lastRead, lessonsOf, nextLesson, ore, PHONE, rereadLocal, type Item, type Skill, type Today } from "./ore";
+import { lastRead, lessonsOf, nextLesson, opt, ore, PHONE, rereadLocal, type Item, type Skill, type Today } from "./ore";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { minutes, minutesText } from "./Ring";
+import { goalOptions, minutes, minutesText } from "./Ring";
+import { change, valueChange } from "./change";
 import { asksWhat, knowsDue, lastToday, pickerSkills, pickLeft, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly } from "./Skills";
 import { KindMark, Thumb } from "./Thumb";
 import { siteOf } from "./details";
 import { Roll } from "./Roll";
-import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
+import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges, type Notify } from "./util";
 import { focusQuietly } from "./focus-near";
 import { SkillDrops, useSkillDrag } from "./SkillDrops";
 import { drawNow, letGo } from "./drag";
@@ -129,7 +130,8 @@ export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: 
   );
 }
 
-export function Home({ onAdd, items, empty, skills, skillsLoading = false, itemsReady = true, itemsFailed = false, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, sourceMenu, onRename, onCopy, onRetry, onDragSkill, onDropOnSkill }: {
+export function Home({ onAdd, items, empty, skills, skillsLoading = false, itemsReady = true, itemsFailed = false, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, sourceMenu, onRename, onCopy, onRetry, onDragSkill, onDropOnSkill, notify }: {
+  notify: Notify;
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
@@ -313,11 +315,34 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     reading: recent.filter((i) => !archivedOnly(i.skills, skills)),
   });
   const read = path.read?.item;
-  const jump = today || error ? jumpBack(items, recent, skills, read?.id, PHONE ? 4 : 6) : [];
+  const jump = today || error ? jumpBack(items.filter((i) => i.pinned_at || !kept.not?.includes(i.id)), recent.filter((i) => !kept.not?.includes(i.id)), skills, read?.id, PHONE ? 4 : 6) : [];
   const chose = JSON.stringify(keep);
   // Only a whole choice is kept: one made before his sources or questions were read would lose this morning's.
   useEffect(() => { if (ready) savePath(JSON.parse(chose)); }, [chose, ready]);
-  const actionsFor = (i: Item) => (sourceMenu ? withRename(sourceMenu(i), i) : []);
+  const [, setSkips] = useState(0);
+  /** Off today's path and out of Jump back in until tomorrow; the path takes the next one. */
+  const skip = (id: string): MenuAction => ({
+    id: "not-today", label: "Not today", divider: true,
+    run: () => {
+      const was = loadPath(day);
+      const put = (to: typeof was) => async () => (savePath(to), setSkips((n) => n + 1));
+      const without = notToday(was, id);
+      void put(without)();
+      notify("Set aside until tomorrow", "quiet", put(was), put(without));
+    },
+  });
+  const copyWords = (text: string) => void navigator.clipboard.writeText(text).then(() => notify("Copied"), (e) => notify(errorText(e), "error"));
+  const actionsFor = (i: Item) => {
+    if (!sourceMenu) return [];
+    const acts = withRename(sourceMenu(i), i);
+    const at = acts.findIndex((a) => a.danger);
+    return i.pinned_at && i.id !== read?.id ? acts : acts.toSpliced(at < 0 ? acts.length : at, 0, skip(i.id));
+  };
+  const setGoal = (minutes: number) => today && void change(notify, valueChange({
+    message: `${minutes} minutes a day`, kind: "quiet", key: "settings", field: "goal goal_minutes", before: today.goal_minutes, after: minutes,
+    show: (m) => setToday((t) => t && { ...t, goal_minutes: m, goal_ms: t.goal_ms ? m * 60_000 : t.goal_ms }),
+    write: (m) => store.writing(["today"], ore("goal", opt("minutes", String(m)))),
+  }));
 
   // The source lists' keys on a source here (D232, D234): Rename, Pin, Archive, Open original, Reveal and Copy path act on
   // it while it has focus, as its menu does.
@@ -430,7 +455,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const doneWord = (done?: boolean) => done && <span className="sr-only">Done: </span>;
   const minutesDone = today && (
     <h1 className="home-time" aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
-      <span aria-hidden="true"><Roll id="goal" value={elapsed} /> of {today.goal_minutes} min</span>
+      <MoreButton className="home-goal" label="Change minutes a day" hint="Minutes a day" icon={<><Roll id="goal" value={elapsed} /> of {today.goal_minutes} min</>}
+        actions={goalOptions(today.goal_minutes).map((m) => ({ id: `goal ${m}`, label: `${m} min`, checked: m === today.goal_minutes, run: () => m !== today.goal_minutes && setGoal(m) }))} />
     </h1>
   );
   const at = read ? readTo(read.id) : 0;
@@ -532,19 +558,32 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
         ), stepProps(state("read")))}
 
         {path.ask && (today || error) && (
+          <WithMenu hold actions={[
+            { id: "open", label: "Open question", run: goAsk },
+            { id: "source", label: "Open its source", run: () => onOpenSource(path.ask!.q.item) },
+            { id: "copy", label: "Copy question", run: () => copyWords(questionText(path.ask!.q)) },
+            ...(path.ask.done ? [] : [skip(path.ask.q.id)]),
+          ]}>
           <PathStep className="home-thing" data-id={path.ask.q.id} step={state("ask")} mark={<QuestionMark q={path.ask.q} size={20} />} onClick={pressed(goAsk)}>
               <button className="home-title home-open" onClick={goAsk}><span>{doneWord(path.ask.done)}{questionText(path.ask.q)}</span></button>
               {!path.ask.done && <StepSub what={path.ask.fed ? "The reading above may answer it" : soFar(path.ask.q) || <SkillSaid skill={path.ask.skill} />} />}
               {on === "ask" && <div className="home-acts"><button className="pill-btn home-go" onClick={goAsk}>Answer</button></div>}
           </PathStep>
+          </WithMenu>
         )}
 
         {path.plan && (today || error) && (
+          <WithMenu hold actions={[
+            { id: "open", label: "Open plan", run: goPlan },
+            { id: "source", label: "Open its source", run: () => onOpenSource(path.plan!.t.item) },
+            ...(path.plan.done ? [] : [skip(path.plan.t.id)]),
+          ]}>
           <PathStep className="home-thing" data-id={path.plan.t.id} step={state("plan")} mark={<TryMark t={path.plan.t} size={20} />} data-color={path.plan.skill.color} onClick={pressed(goPlan)}>
               <button className="home-title home-open" onClick={goPlan}><span>{doneWord(path.plan.done)}<TryLine t={path.plan.t} /></span></button>
               {!path.plan.done && <StepSub what={whenSaid(path.plan.t.when) || <SkillSaid skill={path.plan.skill} />} />}
               {on === "plan" && <div className="home-acts"><button className="pill-btn home-go" onClick={goPlan}>Open plan</button></div>}
           </PathStep>
+          </WithMenu>
         )}
       </section>
       )}
