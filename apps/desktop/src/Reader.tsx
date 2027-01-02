@@ -2917,7 +2917,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     });
   };
   /** A web page's address at a passage of it; the source's own where it has no page to scroll (a PDF, a video). */
-  const linkAt = (words: string) => (doc && doc.type === "article" && !doc.video && !doc.transcript ? passageUrl(doc.url, words) : doc?.url);
+  const linkAt = (words: string) => (doc && !["pdf", "epub", "youtube"].includes(doc.type) && !doc.video && !doc.transcript ? passageUrl(doc.url, words) : doc?.url);
   const copyPlain = (text: string, said: string) => void navigator.clipboard.writeText(text).then(() => p.notify(said), (e) => p.notify(`Couldn’t copy it: ${errorText(e)}`, "error"));
   /** A heading's menu, in the text and in the outline: its section runs to the next heading as high. */
   const sectionActions = (title: string, head?: HTMLElement): MenuAction[] => {
