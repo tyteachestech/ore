@@ -2746,22 +2746,37 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const rangeNow = useRef(rangeOfAnn);
   rangeNow.current = rangeOfAnn;
 
-  // Highlights made by ear, here or on the iPhone, where no AI runs: each grows to the whole point once, while he listens on.
-  const widening = useRef(new Set<string>());
+  // Highlights made by ear, here or on the iPhone, where no AI runs: each grows to the whole point once, one after
+  // another, while he listens on. Once the AI can't answer, the rest wait for the next time he opens the source.
+  const widening = useRef({ asked: new Set<string>(), next: [] as string[], busy: false });
+  const draggingNow = useRef<string | null>(null);
+  draggingNow.current = dragging ? pickedId : null;
+  async function widenNext() {
+    const w = widening.current;
+    if (w.busy) return;
+    w.busy = true;
+    for (let id = w.next.shift(); id; id = w.next.shift()) {
+      const of = id;
+      try {
+        const at = await hl.fullPoint(of, () => sameId(draggingNow.current, of));
+        if (!at) continue;
+        const r = rangeNow.current(at);
+        if (r) ranges.current.set(of, r);
+        else ranges.current.delete(of); // not drawn yet: found from its words
+        setRepaint((n) => n + 1);
+      } catch {
+        w.next.length = 0;
+      }
+    }
+    w.busy = false;
+  }
   useEffect(() => {
     if (PHONE || !ready) return;
-    for (const a of anns) {
-      if (!a.heard || a.widened || a.id.startsWith("pending-") || widening.current.has(a.id)) continue;
-      widening.current.add(a.id);
-      void hl.fullPoint(a.id).then((at) => {
-        const r = at && rangeNow.current(at);
-        if (!at) return;
-        if (r) ranges.current.set(a.id, r);
-        else ranges.current.delete(a.id); // not drawn yet: found from its words
-        setRepaint((n) => n + 1);
-      });
-    }
+    const w = widening.current;
+    for (const a of anns) if (a.heard && !a.widened && !a.id.startsWith("pending-") && !w.asked.has(a.id)) w.asked.add(a.id), w.next.push(a.id);
+    if (w.next.length) void widenNext();
   }, [anns, ready]);
+  useEffect(() => () => void (widening.current.next.length = 0), []);
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {

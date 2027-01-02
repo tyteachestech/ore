@@ -1048,7 +1048,15 @@ test("a highlight made by ear takes the whole point when it comes back, quietly;
 
   const f = open([heard]);
   const failed = f.hl.fullPoint("a");
-  (await f.last("full-point a")).fail("no AI");
+  (await f.last("full-point a")).fail("claude returned invalid full-point output twice: too long");
   expect(await failed).toBeUndefined();
+  // No AI at all: said to the caller, so it doesn't try the rest.
+  const none = f.hl.fullPoint("a");
+  (await f.last("full-point a")).fail("not signed in");
+  await expect(none).rejects.toThrow("not signed in");
+  // He has hold of its edge as the answer lands: what he sees stays.
+  const held = f.hl.fullPoint("a", () => true);
+  (await f.last("full-point a")).ok(wide);
+  expect(await held).toBeUndefined();
   expect(f.hl.find("a")!.exact).toBe("two");
 });

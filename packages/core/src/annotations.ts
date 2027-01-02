@@ -293,7 +293,8 @@ export function isQuestionOnly(item: Item, latest?: Annotation[]): boolean {
 
 export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "heard" | "widened" | "done_at" | "line" | "used_under">>;
 
-// Edits never rewrite history: they append the same id with rev + 1.
+// Edits never rewrite history: they append the same id with rev + 1. The AI widening one keeps his time: it is no new
+// work of his, so a source he is reading stays rested (`pendingHighlights`).
 export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch, field?: MarkField): Annotation {
   // A list acts on one live mark, never on the whole passage it saw earlier.
   // Only a typed entry with no other mark or note has nothing left to keep.
@@ -326,7 +327,7 @@ export function reviseAnnotation(item: Item, current: Annotation, patch: Annotat
     }
     updated = withMarks({ ...a, ...rest }, selected);
   }
-  const next = AnnotationSchema.parse({ ...updated, rev: current.rev + 1, ts: nowIso() });
+  const next = AnnotationSchema.parse({ ...updated, rev: current.rev + 1, ts: patch.widened ? current.ts : nowIso() });
   append(item, next);
   return next;
 }

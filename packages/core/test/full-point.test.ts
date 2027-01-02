@@ -3,8 +3,9 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { saidAround, fullPoint, wantsFullPoint } from "../src/ai/full-point.ts";
-import { addHighlight, findAnnotation, highlightMove, reviseAnnotation } from "../src/annotations.ts";
-import { createItem } from "../src/items.ts";
+import { addHighlight, findAnnotation, highlightMove, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
+import { pendingHighlights } from "../src/ai/enrich.ts";
+import { createItem, findItem, setItemStatus } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // A highlight made by ear (H while it plays) holds the last sentence; a fake `claude` answers with the sentence
@@ -105,4 +106,31 @@ test("edges he chose himself are never widened, nor a highlight he selected by h
   const two = await heard();
   expect(addHighlight(two.item, { exact: "stays. So close the book", intent: "keep" }, two.lib).heard).toBeUndefined();
   expect(asked()).toHaveLength(0);
+});
+
+test("headings with no blank line round them and code before the mark bound it as they should", () => {
+  const near = (body: string, exact: string) => { const at = body.indexOf(exact); return saidAround(body, at, at + exact.length).map((s) => body.slice(s.start, s.end)); };
+  expect(near("# Practice\nEasy is the problem. What you recall stays.\n## Sleep\nSleep matters too.", "What you recall stays.")).toEqual(["Easy is the problem.", "What you recall stays."]);
+  const code = "```js\n" + "let a = 1;\n\n".repeat(300) + "```\n\n";
+  expect(near(`${code}Talk one. Talk two. Talk three.`, "Talk two.")).toEqual(["Talk one.", "Talk two.", "Talk three."]);
+  expect(near("```\nlet a = 1;\n```", "let a = 1;")).toEqual([]);
+});
+
+test("H twice in a row: the two never grow over each other", async () => {
+  const { lib, a } = await heard();
+  answers({ from: 3, to: 7 });
+  const grows = fullPoint(lib, a.id);
+  const next = addHighlight(findItem(lib, a.item), { exact: "So close the book and say it back.", intent: "keep", heard: true }, lib);
+  expect((await grows).exact).toEndWith(SAID);
+  expect(findAnnotation(lib, next.id).annotation.exact).toBe("So close the book and say it back.");
+});
+
+test("growing one is no new work of his: a source he is reading still counts as rested, so its exercises come", async () => {
+  const { lib, item, a } = await heard();
+  await setItemStatus(lib, item.meta.id, "reading");
+  answers({ from: 5, to: 6 });
+  await fullPoint(lib, a.id);
+  const later = new Date(Date.parse(a.ts) + 6 * 3_600_000), now = findItem(lib, item.meta.id);
+  expect(readAnnotations(now)[0]).toMatchObject({ rev: 2, ts: a.ts });
+  expect(pendingHighlights(now, [], later).map((x) => x.id)).toEqual([a.id]);
 });

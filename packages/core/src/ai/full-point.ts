@@ -19,19 +19,39 @@ const LEAD = /^\s*(?:\[\d+(?::\d+){1,2}\]\s*|>\s*|[-*+]\s+|\d+[.)]\s+)*/;
 
 export interface Said { start: number; end: number; marked: boolean }
 
+/** The body's blocks, each by its place: a paragraph, a list, a heading on its line with or without blank lines round it, a
+ *  fence from end to end. `wall`: no talk in it, and no point reaches over it. */
+function* blocks(body: string): Generator<{ at: number; text: string; wall: boolean }> {
+  let from = -1, fence = "", at = 0;
+  const take = (to: number, wall = false) => {
+    const text = body.slice(from, to), b = { at: from, text, wall: wall || /^\s*(\||!\[|<|\$\$|\[\^)/.test(text) };
+    from = -1;
+    return b;
+  };
+  for (const line of body.split("\n")) {
+    const end = at + line.length, mark = /^\s*(```|~~~)/.exec(line)?.[1];
+    if (fence) {
+      if (mark === fence) { fence = ""; yield take(end, true); }
+    } else if (mark || /^#{1,6}\s/.test(line) || !line.trim()) {
+      if (from >= 0) yield take(at);
+      if (mark) { fence = mark; from = at; }
+      else if (line.trim()) { from = at; yield take(end, true); }
+    } else if (from < 0) from = at;
+    at = end + 1;
+  }
+  if (from >= 0) yield take(body.length, !!fence);
+}
+
 /** The sentences round the passage `start`–`end` of `body`, in order, each by its place. None reaches over a heading
  *  (a chapter is where a point ends), code, a table, or another highlight of his (`taken`). */
 export function saidAround(body: string, start: number, end: number, taken: { start: number; end: number }[] = []): Said[] {
   const all: (Said & { wall: boolean })[] = [];
   const seg = new Intl.Segmenter(undefined, { granularity: "sentence" });
-  const lo = Math.max(0, body.lastIndexOf("\n\n", Math.max(0, start - LOOK_BACK))), hi = body.indexOf("\n\n", end + LOOK_ON);
-  let fence = false;
-  for (const m of body.slice(lo, hi < 0 ? undefined : hi).matchAll(/\S[\s\S]*?(?=\n\s*\n|$(?![\s\S]))/g)) {
-    const fences = m[0].match(/^(```|~~~)/gm)?.length ?? 0;
-    const wall = fence || fences > 0 || /^(#{1,6}\s|\||!\[|<|\$\$|\[\^)/.test(m[0]);
-    if (fences % 2) fence = !fence;
-    const at = lo + m.index;
-    for (const s of seg.segment(m[0])) {
+  const lo = start - LOOK_BACK, hi = end + LOOK_ON;
+  for (const { at, text, wall } of blocks(body)) {
+    if (at + text.length < lo) continue;
+    if (at > hi) break;
+    for (const s of seg.segment(text)) {
       const pieces = s.segment.length > LONG ? [...s.segment.matchAll(/(?:\S+\s*){1,20}/g)].map((p) => ({ i: p.index, t: p[0] })) : [{ i: 0, t: s.segment }];
       for (const { i, t } of pieces) {
         const from = at + s.index + i + LEAD.exec(t)![0].length, to = at + s.index + i + t.trimEnd().length;
@@ -59,8 +79,8 @@ export async function fullPoint(lib: Library, ref: string): Promise<Annotation> 
   const { item, annotation: a } = findAnnotation(lib, ref);
   const at = wantsFullPoint(a) ? anchor(item.body, a) : null;
   if (!at) return a;
-  const others = readAnnotations(item).filter((x) => x.id !== a.id && !x.point).flatMap((x) => anchor(item.body, x) ?? []);
-  const said = saidAround(item.body, at.start, at.end, others);
+  const around = () => saidAround(item.body, at.start, at.end, readAnnotations(item).filter((x) => x.id !== a.id && !x.point).flatMap((x) => anchor(item.body, x) ?? []));
+  const said = around();
   if (!said.some((s) => s.marked)) return a;
   const words = (["keep", "question", "apply"] as const).map((f) => markText(a, f)).filter(Boolean).join("\n");
   const marked = said.flatMap((s, i) => (s.marked ? [i + 1] : []));
@@ -79,6 +99,9 @@ export async function fullPoint(lib: Library, ref: string): Promise<Annotation> 
     const b = now.annotation;
     // Removed, moved or already widened while the AI read, or the text itself was changed: what stands, stands.
     if (!wantsFullPoint(b) || b.start !== a.start || b.exact !== a.exact || now.item.body !== item.body) return b;
-    return reviseAnnotation(now.item, b, { ...quoteSelector(item.body, said[data.from - 1]!.start, said[data.to - 1]!.end), widened: ai });
+    // Another he made or that grew meanwhile (H twice in a row) keeps its words: this one stops before it.
+    const free = around(), first = said[data.from - 1]!.start, last = said[data.to - 1]!.end;
+    const mine = free.filter((x) => x.start >= first && x.end <= last);
+    return reviseAnnotation(now.item, b, { ...(mine.length ? quoteSelector(item.body, mine[0]!.start, mine.at(-1)!.end) : {}), widened: ai });
   });
 }

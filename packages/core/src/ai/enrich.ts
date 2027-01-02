@@ -19,6 +19,7 @@ import { cardPriority, loadSkills, matchSkill } from "../skills.ts";
 import { passagesIn } from "../text-map.ts";
 import { ensureTopic, listTopics } from "../topics.ts";
 import { fullPoint, wantsFullPoint } from "./full-point.ts";
+import { onlyThisOne } from "./only-this-one.ts";
 import { addUsage, runAgent, type Usage } from "./adapter.ts";
 import { anchorEvidence, finishScope, mayLeaveOut, prequestionEvidence } from "./check.ts";
 
@@ -282,7 +283,7 @@ async function secondLook(lib: Library, item: Item, written: Draft[], pending: A
 async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichResult> {
   // One he made by ear, on the iPhone say, where no AI runs: the whole point first, so an exercise is drafted from it.
   for (const a of readAnnotations(findItem(lib, ref)).filter(wantsFullPoint)) {
-    try { await fullPoint(lib, a.id); } catch { break; } // it stays as he made it, and the next run tries again
+    try { await fullPoint(lib, a.id); } catch (e) { if (!onlyThisOne(e)) break; } // it stays as he made it, and the next run tries again
   }
   const item = findItem(lib, ref);
   const allCards = listCards(lib);

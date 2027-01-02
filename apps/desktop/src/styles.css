@@ -2498,6 +2498,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .end-missed { align-self: center; width: 100%; max-width: 640px; margin-top: 40px; text-align: left; }
 .phone .end-missed { margin-top: 8px; }
 .end-missed .quiz-kicker { margin: 0 0 10px; }
+.end-missed ul, .end-missed li { grid-template-columns: minmax(0, 1fr); }
 .end-missed ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .end-missed li { display: grid; gap: 6px; padding: 14px 16px 16px; border-radius: 12px; background: color-mix(in srgb, var(--c-orange) 13%, transparent); overflow-wrap: anywhere; }
 .end-missed-q { color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.35; }
