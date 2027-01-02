@@ -114,6 +114,19 @@ test("headings with no blank line round them and code before the mark bound it a
   const code = "```js\n" + "let a = 1;\n\n".repeat(300) + "```\n\n";
   expect(near(`${code}Talk one. Talk two. Talk three.`, "Talk two.")).toEqual(["Talk one.", "Talk two.", "Talk three."]);
   expect(near("```\nlet a = 1;\n```", "let a = 1;")).toEqual([]);
+  // Code on one line, a fence nothing closes, and one fence inside a longer one.
+  expect(near("```npm i```\n\nTalk one. Talk two.", "Talk two.")).toContain("Talk one.");
+  expect(near("```js\n\nTalk one. Talk two.", "Talk two.")).toContain("Talk one.");
+  expect(near("````md\n```js\nlet a = 1;\n```\n````\n\nTalk one. Talk two.", "Talk two.")).toEqual(["Talk one.", "Talk two."]);
+});
+
+test("captions with no full stops: two highlights in one run of words each keep to their own", () => {
+  const run = Array.from({ length: 200 }, (_, i) => `word${i}`).join(" "), at = (n: number) => run.indexOf(`word${n}`), end = (n: number) => at(n) + `word${n}`.length;
+  const a = { start: at(120), end: end(129) }, b = { start: at(130), end: end(136) };
+  const ofA = saidAround(run, a.start, a.end, [b]), ofB = saidAround(run, b.start, b.end, [a]);
+  expect(ofA.at(-1)!.end).toBe(a.end);
+  expect(ofB[0]!.start).toBe(b.start);
+  expect([ofA.length > 1, ofB.length > 1]).toEqual([true, true]);
 });
 
 test("H twice in a row: the two never grow over each other", async () => {

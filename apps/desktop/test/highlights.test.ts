@@ -1054,9 +1054,13 @@ test("a highlight made by ear takes the whole point when it comes back, quietly;
   const none = f.hl.fullPoint("a");
   (await f.last("full-point a")).fail("not signed in");
   await expect(none).rejects.toThrow("not signed in");
-  // He has hold of its edge as the answer lands: what he sees stays.
-  const held = f.hl.fullPoint("a", () => true);
-  (await f.last("full-point a")).ok(wide);
-  expect(await held).toBeUndefined();
   expect(f.hl.find("a")!.exact).toBe("two");
+  // He has hold of its edge as the answer lands: it waits, and let go where it was, the highlight grows.
+  let hold = true;
+  const held = f.hl.fullPoint("a", () => hold);
+  (await f.last("full-point a")).ok(wide);
+  await tick();
+  expect(f.hl.find("a")!.exact).toBe("two");
+  hold = false;
+  expect((await held)?.exact).toBe("one two three");
 });

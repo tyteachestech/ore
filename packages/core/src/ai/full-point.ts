@@ -19,6 +19,9 @@ const LEAD = /^\s*(?:\[\d+(?::\d+){1,2}\]\s*|>\s*|[-*+]\s+|\d+[.)]\s+)*/;
 
 export interface Said { start: number; end: number; marked: boolean }
 
+/** What ends a code fence: a line of its own mark alone, as long or longer. One that nothing ends is no fence. */
+const closes = (mark: string) => new RegExp(`^\\s*${mark[0]}{${mark.length},}\\s*$`, "m");
+
 /** The body's blocks, each by its place: a paragraph, a list, a heading on its line with or without blank lines round it, a
  *  fence from end to end. `wall`: no talk in it, and no point reaches over it. */
 function* blocks(body: string): Generator<{ at: number; text: string; wall: boolean }> {
@@ -29,12 +32,12 @@ function* blocks(body: string): Generator<{ at: number; text: string; wall: bool
     return b;
   };
   for (const line of body.split("\n")) {
-    const end = at + line.length, mark = /^\s*(```|~~~)/.exec(line)?.[1];
+    const end = at + line.length, mark = /^\s*(`{3,}(?!.*`)|~{3,})/.exec(line)?.[1];
     if (fence) {
-      if (mark === fence) { fence = ""; yield take(end, true); }
-    } else if (mark || /^#{1,6}\s/.test(line) || !line.trim()) {
+      if (closes(fence).test(line)) { fence = ""; yield take(end, true); }
+    } else if ((mark && closes(mark).test(body.slice(end))) || /^#{1,6}\s/.test(line) || !line.trim()) {
       if (from >= 0) yield take(at);
-      if (mark) { fence = mark; from = at; }
+      if (mark && line.trim()) { fence = mark; from = at; }
       else if (line.trim()) { from = at; yield take(end, true); }
     } else if (from < 0) from = at;
     at = end + 1;
@@ -47,6 +50,8 @@ function* blocks(body: string): Generator<{ at: number; text: string; wall: bool
 export function saidAround(body: string, start: number, end: number, taken: { start: number; end: number }[] = []): Said[] {
   const all: (Said & { wall: boolean })[] = [];
   const seg = new Intl.Segmenter(undefined, { granularity: "sentence" });
+  // The nearest highlight on each side: never past it, nor into a piece it shares with the mark.
+  const from0 = Math.max(0, ...taken.filter((x) => x.end <= start).map((x) => x.end)), to0 = Math.min(body.length, ...taken.filter((x) => x.start >= end).map((x) => x.start));
   const lo = start - LOOK_BACK, hi = end + LOOK_ON;
   for (const { at, text, wall } of blocks(body)) {
     if (at + text.length < lo) continue;
@@ -56,7 +61,11 @@ export function saidAround(body: string, start: number, end: number, taken: { st
       for (const { i, t } of pieces) {
         const from = at + s.index + i + LEAD.exec(t)![0].length, to = at + s.index + i + t.trimEnd().length;
         if (!/[\p{L}\p{N}]/u.test(t)) continue;
-        all.push({ start: from, end: to, marked: !wall && from < end && to > start, wall: wall || taken.some((x) => x.start < to && x.end > from) });
+        const marked = !wall && from < end && to > start;
+        if (marked && (from < from0 || to > to0)) {
+          const a = Math.max(from, from0), part = body.slice(a, Math.min(to, to0));
+          all.push({ start: a + part.length - part.trimStart().length, end: a + part.trimEnd().length, marked, wall });
+        } else all.push({ start: from, end: to, marked, wall: wall || from < from0 || to > to0 || taken.some((x) => x.start < to && x.end > from) });
       }
     }
   }
