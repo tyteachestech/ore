@@ -1,3 +1,4 @@
+import { sourceFor } from "./reader-object";
 import { clampSide } from "./split";
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
@@ -2466,6 +2467,8 @@ export function App() {
             onCloseSide={() => morph(() => setSideOpen(false))}
             onToggleSide={() => morph(toggleSide)}
             jumpTo={jumpTo}
+            linkedSource={(href) => sourceFor(items ?? [], href)}
+            onAddLink={(url) => void addSources([{ kind: "link", url }], [])}
             onLearnAdd={(urls, to, question, now, from) => void learnAdd(urls, to, question, now, from)}
             back={
               reviewing?.paused === openId

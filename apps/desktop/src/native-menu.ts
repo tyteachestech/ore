@@ -13,7 +13,7 @@ export function nativeMenu(target: EventTarget | null, selection: Selection | nu
   // A value cell of a source's table with no words selected: cover its column, make an exercise of it (D200).
   // On the iPhone a press on words is how he selects them to highlight, so a cell there keeps iOS's own press; its
   // exercise is offered once he has covered it (real-use round 16: the held menu came up empty).
-  if (!el.closest(".phone") && el.closest(".doc table[data-cells] td:not(:first-child)")?.textContent?.trim() && !el.closest("a[href]") && (!selection || selection.isCollapsed)) return false;
+  if (!el.closest(".phone") && el.closest(".doc table[data-cells] :is(th, td:not(:first-child))")?.textContent?.trim() && !el.closest("a[href]") && (!selection || selection.isCollapsed)) return false;
   // A cell of a note's table with no words selected: its row's and column's actions (Notion). Selected words keep the Mac's.
   if (el.closest(".note-editor .note-table :is(td, th)") && (!selection || selection.isCollapsed)) return false;
   // An equation or a link in a note, with no words selected: what it is for (open, edit, copy), which the Mac's menu lacks.

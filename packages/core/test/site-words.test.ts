@@ -165,7 +165,7 @@ describe("what a page's site puts round it, found on 240 live pages", () => {
     expect(dataAuthors("&quot;blogAuthor&quot;:&quot;Phil Wittig,Rita Kozlov&quot;", "https://blog.cloudflare.com/a/")).toBe("Phil Wittig and Rita Kozlov");
     expect(dataAuthors('"authors":[{"name":"K. Anders Ericsson"}]', "https://a.example/")).toBeUndefined();
   });
-  test("a byline's day, \"By\", a button and a footer are no name", () => {
+  test("a byline's day, the word By, a button and a footer are no name", () => {
     expect(cleanAuthor("Andrew Gerrand 5 January 2011")).toBe("Andrew Gerrand");
     expect(cleanAuthor("By Jason Kurtz")).toBe("Jason Kurtz");
     expect(cleanAuthor("Buy the Books")).toBeUndefined();

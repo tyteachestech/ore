@@ -3,11 +3,13 @@ import { createPortal } from "react-dom";
 import { spoken } from "./math-md";
 import { ore, opt, PHONE, type CardFull } from "./ore";
 import { still } from "./still";
+import { copyPicture } from "./reader-object";
 import { errorText, type Notify } from "./util";
 
 /** A figure open to fill the window (D143): its image in the text, and where it sat. */
 /** `max`: the most it grows by (a cover is saved small, so it opens at its own size, not blown up soft). */
-export type Zoomed = { img: HTMLImageElement; from: DOMRect; max?: number };
+/** `stepped`: reached with ← → from another figure, so it is there at once. */
+export type Zoomed = { img: HTMLImageElement; from: DOMRect; max?: number; stepped?: boolean };
 
 /** A link that only holds a picture and leads to that picture's own file (a forum's or a blog's larger copy): it says
  *  "see this bigger", which the large view does, so the picture opens there and not in the browser (D423).
@@ -55,14 +57,36 @@ const plainSrc = (s: string) => {
   }
 };
 
+const WHOLE = { k: 1, x: 0, y: 0 };
+type View = typeof WHOLE;
+/** The picture drawn `k` times its open size, its middle moved by x and y; never dragged off the window. */
+export function zoomTo(v: View, k: number, at: { x: number; y: number }, size: { w: number; h: number }, win: { w: number; h: number }): View {
+  const to = Math.min(8, Math.max(1, k));
+  return held({ k: to, x: at.x - ((at.x - v.x) * to) / v.k, y: at.y - ((at.y - v.y) * to) / v.k }, size, win);
+}
+/** No further than its own edges: a side smaller than the window stays in the middle. */
+export function held(v: View, size: { w: number; h: number }, win: { w: number; h: number }): View {
+  const keep = (at: number, side: number, room: number) => {
+    const spare = Math.max(0, (side * v.k - room) / 2 + (side * v.k > room ? 24 : 0));
+    return Math.min(spare, Math.max(-spare, at)) + 0;
+  };
+  return { k: v.k, x: keep(v.x, size.w, win.w), y: keep(v.y, size.h, win.h) };
+}
+
 /** A figure, slide or chart drawn at the column's width opens to fill the window, so labels too small to
  *  read there can be read (Medium, Readwise Reader). It grows from where it sits; a click or a scroll puts it
  *  back the same way, Esc at once (keys don't animate). While it is open no key reaches the page behind.
  *  D166: a drag over part of it draws a box, and the box with what's under it becomes a Fact card that hides
  *  that part in review (image occlusion, after Mischief's redaction, MIT); the figure's cards show as boxes. */
-export function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: string; notify: Notify; onClose: () => void }) {
+export function FigureZoom({ fig, item, notify, onStep, onClose }: { fig: Zoomed; item: string; notify: Notify; /** ← →: the figure before or after this one in the text. */ onStep?: (by: 1 | -1) => void; onClose: () => void }) {
   const reduced = still();
-  const [open, setOpen] = useState(reduced);
+  const [open, setOpen] = useState(reduced || !!fig.stepped);
+  // Closer in: a pinch or ⌘ and the wheel zoom where the pointer is, and a scroll then moves the picture (Preview).
+  const [view, setView] = useState(WHOLE);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const stepRef = useRef(onStep);
+  stepRef.current = onStep;
   const leaving = useRef(false);
   const close = useRef(onClose);
   close.current = onClose;
@@ -80,6 +104,7 @@ export function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: 
     if (leaving.current) return;
     leaving.current = true;
     setDraft(null);
+    setView(WHOLE);
     if (reduced || !open) close.current(); // not grown yet: nothing to animate back
     else setOpen(false);
   };
@@ -122,6 +147,9 @@ export function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: 
       setBusy(false);
     }
   };
+  const sizeRef = useRef({ w: 0, h: 0 });
+  const zoomedAt = useRef(0);
+  const zoomBy = useRef<(by: number, e?: WheelEvent) => void>(() => {});
   const saveRef = useRef(save);
   saveRef.current = save;
   useLayoutEffect(() => {
@@ -142,9 +170,20 @@ export function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: 
         return;
       }
       e.preventDefault();
+      const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
       if (e.key === "Escape") draftRef.current ? (setDraft(null), setLabel("")) : close.current();
+      else if (plain && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !draftRef.current) stepRef.current?.(e.key === "ArrowRight" ? 1 : -1);
+      else if (!e.ctrlKey && !e.altKey && ["=", "+", "-", "0"].includes(e.key)) zoomBy.current(e.key === "0" ? 0 : e.key === "-" ? 1 / 1.5 : 1.5);
+      else if (e.metaKey && !e.altKey && !e.shiftKey && e.code === "KeyC") copyPicture(fig.img).then(() => notify("Picture copied"), (err) => notify(`Couldn’t copy it: ${errorText(err)}`, "error"));
     };
-    const onWheel = (e: WheelEvent) => (e.preventDefault(), backRef.current());
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const v = viewRef.current;
+      if (e.ctrlKey || e.metaKey) zoomBy.current(Math.exp(-e.deltaY / (e.ctrlKey && !e.metaKey ? 100 : 400)), e);
+      else if (v.k > 1) setView(held({ k: v.k, x: v.x - e.deltaX, y: v.y - e.deltaY }, sizeRef.current, { w: innerWidth, h: innerHeight }));
+      // The tail of the pinch that put it back whole is no scroll away.
+      else if (performance.now() - zoomedAt.current > 400) backRef.current();
+    };
     const onResize = () => close.current();
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("wheel", onWheel, { passive: false });
@@ -154,14 +193,22 @@ export function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: 
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
     };
-  }, []);
+  }, [fig]);
   // Drawn at its open size, so a picture larger than the column comes in sharp, and shrunk back onto its place.
   const { from } = fig;
   const scale = Math.min((innerWidth - 48) / from.width, (innerHeight - 48) / from.height, fig.max ?? Infinity);
-  const w = from.width * scale;
-  const h = from.height * scale;
-  const left = (innerWidth - w) / 2;
-  const top = (innerHeight - h) / 2;
+  const size = { w: from.width * scale, h: from.height * scale };
+  sizeRef.current = size;
+  zoomBy.current = (by, e) => {
+    if (leaving.current || !open) return;
+    zoomedAt.current = performance.now();
+    const at = e ? { x: e.clientX - innerWidth / 2, y: e.clientY - innerHeight / 2 } : { x: 0, y: 0 };
+    setView((v) => (by ? zoomTo(v, v.k * by, at, size, { w: innerWidth, h: innerHeight }) : WHOLE));
+  };
+  const w = size.w * view.k;
+  const h = size.h * view.k;
+  const left = (innerWidth - w) / 2 + view.x;
+  const top = (innerHeight - h) / 2 + view.y;
   const stop = (e: ReactMouseEvent) => e.stopPropagation();
   const at = (e: { clientX: number; clientY: number }) => ({ x: Math.min(1, Math.max(0, (e.clientX - left) / w)), y: Math.min(1, Math.max(0, (e.clientY - top) / h)) });
   const place = (b: Box) => ({ left: left + b[0] * w, top: top + b[1] * h, width: b[2] * w, height: b[3] * h });

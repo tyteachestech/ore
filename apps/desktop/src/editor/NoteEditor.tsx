@@ -55,7 +55,8 @@ import { lineShown, menuPlace, type Side } from "../popup-place";
 
 /** What a link can point at (D39): a source, or a skill (its note, D41). */
 export type LinkTarget = Target & { title: string };
-export type SourceQuote = { target: LinkTarget; words: string };
+/** A passage, or a picture (its address beside the note, which is the source's own folder). */
+export type SourceQuote = { target: LinkTarget } & ({ words: string } | { picture: { src: string; alt: string } });
 
 export type NoteEditorHandle = {
   focus: () => void;
@@ -250,7 +251,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   // A quotation is one edit of the live document. That keeps typing still on its way to
   // disk, and a single ⌘Z removes just these lines, even straight after typing.
   const wantQuotes = useRef<SourceQuote[]>([]);
-  const quoteNow = ({ target, words }: SourceQuote) =>
+  const quoteNow = (q: SourceQuote) =>
     editor.current?.action((ctx) => {
       const v = ctx.get(editorViewCtx);
       const { doc, schema } = v.state;
@@ -258,10 +259,10 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       const end = doc.content.size;
       const last = doc.lastChild;
       const at = last?.type === p && last.content.size === 0 ? end - last.nodeSize : end;
-      const link = linkSchema.type(ctx).create({ href: linkUrl(target) });
+      const link = linkSchema.type(ctx).create({ href: linkUrl(q.target) });
       const tr = closeHistory(v.state.tr).replaceWith(at, end, [
-        p.create(null, schema.text(target.title + " ↗", [link])),
-        p.create(null, schema.text(`“${words}”`)),
+        p.create(null, schema.text(q.target.title + " ↗", [link])),
+        p.create(null, "picture" in q ? schema.nodes.image!.create(q.picture) : schema.text(`“${q.words}”`)),
         p.create(),
       ]);
       v.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView());

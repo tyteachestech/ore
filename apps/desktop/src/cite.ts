@@ -62,6 +62,27 @@ export const copyLinks = (srcs: Source[], notify: Notify) => {
 };
 
 /** Puts both forms on the clipboard; plain text only where rich copy isn't offered. */
+/** A table for a note, a document or a sheet: Markdown as text, and its cells as a table where that is taken. A
+ *  covered cell stays covered: what he is testing himself on isn't shown by its copy. */
+export function tableOut(table: HTMLTableElement): Cited {
+  const rows = Array.from(table.rows, (r) => Array.from(r.cells, (c) => (c.classList.contains("covered") ? "" : cellWords(c))));
+  const wide = Math.max(0, ...rows.map((r) => r.length));
+  const line = (r: string[]) => `| ${Array.from({ length: wide }, (_, i) => (r[i] ?? "").replace(/\|/g, "\\|")).join(" | ")} |`;
+  const [head = [], ...rest] = rows;
+  const html = (r: string[], tag: string) => `<tr>${r.map((c) => `<${tag}>${esc(c)}</${tag}>`).join("")}</tr>`;
+  return {
+    text: [line(head), `|${" --- |".repeat(wide)}`, ...rest.map(line)].join("\n"),
+    html: `<table><thead>${html(head, "th")}</thead><tbody>${rest.map((r) => html(r, "td")).join("")}</tbody></table>`,
+  };
+}
+/** A cell's words, with an equation once, as its TeX. */
+function cellWords(cell: Element): string {
+  const c = cell.cloneNode(true) as Element;
+  for (const k of c.querySelectorAll(".katex")) k.replaceWith(`$${k.querySelector("annotation")?.textContent ?? ""}$`);
+  for (const b of c.querySelectorAll("button, [data-noindex]")) b.remove();
+  return (c.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
 export async function copyCited(c: Cited): Promise<void> {
   if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
     try {

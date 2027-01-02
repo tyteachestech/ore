@@ -1,3 +1,4 @@
+import { sourceFor } from "../reader-object";
 import { addedAgain, importHistory } from "../import-actions";
 import { sourceLists, useSourceSearch, WantsLine } from "../source-rows";
 import { store } from "../store";
@@ -912,6 +913,8 @@ function LibraryApp() {
     }
   }, [refresh, notify, fill, reportAdded]);
   bringInRef.current = bringIn;
+  /** A link from Search or from a source's own text: it waits in the inbox as a shared one does, and is brought in now. */
+  const addLink = useCallback((url: string) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")), [refresh, bringIn, notify]);
   jumping.current = () => refresh().then(bringIn);
   useEffect(() => void (jump(), refresh().then(bringIn), planReminders()), [jump, refresh, bringIn]);
   // The Mac's changes arrive through Ore Sync: read them in when the app comes back, and every 30 s while it shows.
@@ -1428,6 +1431,8 @@ function LibraryApp() {
             onOpenLesson={(id) => open(id)}
             onReview={paused ? undefined : (item) => startReview({ pick: null, source: item.id })}
             onExercises={(item) => setExercisesOf({ item: item.id })}
+            linkedSource={(href) => sourceFor(items ?? [], href)}
+            onAddLink={addLink}
             jumpTo={jumpTo}
             blocked={false}
             targets={targets}
@@ -1934,7 +1939,7 @@ function LibraryApp() {
           onFeed={(url) => (setFeedAt({ url }), go("feed"))}
           onLink={{
             follow: (url) => setFollowing(url),
-            add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),
+            add: addLink,
           }}
           onCollection={(collection, rename) => {
             flushSync(() => {

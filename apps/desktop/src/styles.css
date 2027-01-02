@@ -4413,6 +4413,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-feed-error span { flex: 1 0 100%; min-width: 0; }
 .phone-feed-error .phone-back { flex: none; padding-inline: 0 12px; min-height: 44px; font-size: 15px; white-space: nowrap; }
 .phone-feed-error .phone-back:disabled { opacity: 0.45; }
+/* A hold on a link in a source is Ore's own menu (Add to Ore, Copy link), not iOS's preview over it. */
+.phone .doc a[href] { -webkit-touch-callout: none; }
 .phone-feed-more { min-height: 44px; color: var(--muted); font-size: 15px; }
 .phone-feed-none { margin: 0; min-height: 44px; display: flex; align-items: center; color: var(--faint); font-size: 15px; }
 /* By feed: a feed's name takes a long press for its menu. */

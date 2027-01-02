@@ -21,7 +21,7 @@ import { useSwipeDown } from "./phone/sheet";
 import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
 import type { MenuAction } from "./Menu";
-import { entries } from "./paste";
+import { entries, sameLink } from "./paste";
 import { feedProof, type FeedData, type FoundFeed } from "./feed-actions";
 
 /** `typed`: a row found only once he types (F136), so one of a set, like an ambience channel, never crowds the list ⌘K opens on. */
@@ -944,9 +944,6 @@ export const linkOf = (query: string): string | null => {
   return list.length === 1 && list[0]!.kind === "link" ? list[0]!.url : null;
 };
 const siteOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url);
-/** The same page written another way (http, www., a closing slash, a #place), as core's `linkKey` reads a link. */
-const pageKey = (url: string) => (URL.canParse(url) ? ((u) => `${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${u.search}`)(new URL(url)) : url);
-const sameLink = (a: string, b: string) => pageKey(a) === pageKey(b);
 /** A site's front page, a feed's own address or a YouTube channel is a thing to follow; a page deeper in is a thing to read. */
 export const followFirst = (url: string) => {
   if (!URL.canParse(url)) return false;

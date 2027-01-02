@@ -50,6 +50,7 @@ const BY_ID: Record<string, Icon> = {
   "copy-highlight": Copy,
   "copy-marks": Quotes,
   "copy-note": NotePencil,
+  "picture-note": NotePencil,
   path: Path,
   show: Eye,
   column: EyeSlash,

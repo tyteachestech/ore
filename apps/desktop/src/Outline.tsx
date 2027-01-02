@@ -88,6 +88,11 @@ export const readingAt = () => (measure?.(), at);
 let near = 0;
 export const readingNear = () => near;
 
+// The section keys (Reader.tsx) move by the outline's own headings.
+let step: ((by: 1 | -1) => boolean) | null = null;
+/** To the next section, or back to this one's start and then the one before. False where there is none to go to. */
+export const stepSection = (by: 1 | -1) => step?.(by) ?? false;
+
 /** `early`: a long text still being drawn (`ready` not yet): the page so far, its Markdown, and a count that
  *  goes up as more is drawn, so the outline is whole from the start. `was`: how far down he left it, 0 to 1, for the
  *  seconds before any of it is there to measure (month rehearsal: a half-read book said "0% read"). */
@@ -222,6 +227,19 @@ export function Position(place: Place) {
   const leave = () => (clearTimeout(intent.current), setHovered(false));
   // A pick puts it away: it lies over the text he jumped to, so his next press would land on it.
   const jump = (h: Heading) => (leave(), jumpTo(scroll, h, onJump));
+  useEffect(() => {
+    const go = (by: 1 | -1) => {
+      const el = scroll.current;
+      const here = headings[current];
+      // Well into a section, back is its own start first, as a player's back button.
+      const into = !!el && !!here && el.getBoundingClientRect().top - rectOf(here.el).top > 40;
+      const h = headings[by > 0 ? current + 1 : into ? current : current - 1];
+      if (h) jumpTo(scroll, h, onJump);
+      return !!h;
+    };
+    step = go;
+    return () => void (step === go && (step = null));
+  }, [headings, current]);
 
   // The Tab stop follows the arrows while he is in the outline; a jump or scroll hands it back to the heading he is in.
   const [stop, setStop] = useState<number | null>(null);

@@ -1,3 +1,4 @@
+import { linkKey } from "../../../packages/core/src/link-key";
 // What a paste or a typed entry in the add box becomes: links and file paths are fetched or read
 // by `ore add`; anything else is kept as text (`ore add --stdin`).
 
@@ -153,3 +154,7 @@ export const noteImage = (path: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(p
 
 /** The file extension for a pasted image's type (`image/jpeg` → `jpg`), as `ore notes --attach - --ext` takes it. */
 export const imageExt = (mime: string) => (mime.split("/")[1] ?? "").replace("jpeg", "jpg").replace(/\+xml$/, "");
+
+/** The same page written another way (http, www., a closing slash, a #place, a share's tags, a video's short link). */
+const pageKey = (url: string) => linkKey(url.replace(/#.*$/, "")).replace(/\/(?=$|\?)/, "");
+export const sameLink = (a: string, b: string) => pageKey(a) === pageKey(b);

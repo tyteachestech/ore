@@ -184,3 +184,16 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 180. Search: a feed you follow is found by name and opens the Feed at it (Mac and iPhone).
 181. Search: a saved tutor chat is found by its title and opens where you left it.
 182. Feed: By feed has Show all under a feed with more than five posts, which the view used to hide (Mac and iPhone).
+183. Reader: right-click a link to add that page to Ore, or open it here if you already have it; copy it or open it in the browser. On the iPhone, hold the link.
+184. Reader: right-click a picture to copy it or put it in the source note, with its credit.
+185. Reader: right-click an equation to copy it as TeX.
+186. Reader: right-click a table to copy it whole, into a note, a document or a sheet.
+187. Reader: a picture opened large zooms further with a pinch, ⌘ and the wheel, or + and −, and a scroll moves around it; boxes for exercises can be drawn closer in.
+188. Reader: ← and → go to the next picture while one is open large; on the iPhone, a swipe sideways.
+189. Reader: ⌘C copies the picture that is open large.
+190. Reader: ⌥↓ and ⌥↑ go to the next and previous section.
+191. Reader: ⌥⇧↓ and ⌥⇧↑ go from highlight to highlight, opening each.
+192. Reader: ⌘F right after selecting words looks for those words.
+193. Videos: right-click a time in a transcript to copy a link to that moment.
+194. Videos: a highlight copied with its source links to the moment it was said.
+195. Add and Search: a page already here is recognised through a share's tracking tags and YouTube's short links.

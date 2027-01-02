@@ -48,14 +48,15 @@ import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
-import { citeMarks, citeQuote, citeSources, copyCited, copyLinks, type Cited } from "./cite";
+import { citeMarks, citeQuote, citeSources, copyCited, copyLinks, tableOut, type Cited } from "./cite";
+import { momentUrl, objectAt, objectMenu, type TextObject } from "./reader-object";
 import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
 import { clickBelow, copyNote, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
-import { Position, ReadingSections } from "./Outline";
+import { Position, ReadingSections, stepSection } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
@@ -264,7 +265,10 @@ function DocTable({ children }: { children?: ReactNode }) {
   };
   const actions = (): MenuAction[] => {
     const cell = at.current;
-    if (!cell || !table.current?.contains(cell)) return [];
+    if (!table.current) return [];
+    // A heading: nothing to test there.
+    const whole: MenuAction = { id: "copy", label: "Copy table", run: () => void copyCited(tableOut(table.current!)).then(() => ctx?.notify("Table copied"), (e) => ctx?.notify(`Couldn’t copy it: ${errorText(e)}`, "error")) };
+    if (!cell || !table.current.contains(cell)) return [whole];
     const i = cell.cellIndex;
     // The row's first cell is the question's half: a row with none (a grouped table's continued rows) has no
     // exercise to offer, only the cover (real-use round 16: "missing --row").
@@ -273,11 +277,12 @@ function DocTable({ children }: { children?: ReactNode }) {
     const make: MenuAction[] = cover.length && named ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : [];
     // A cell he has not covered offers the same exercise, with no words selected (native-menu.ts): covering the
     // column first was a step nobody found (real-use round 12). Selected words keep the Mac's own menu (D83).
-    if (!cell.classList.contains("covered")) return [...cover, ...make];
+    if (!cell.classList.contains("covered")) return [...cover, ...make, { ...whole, divider: !!cover.length }];
     return [
       { id: "show", label: "Show", run: () => show(cell) },
       { id: "column", label: "Show this column", run: () => toggle(i) },
       ...make,
+      { ...whole, divider: true },
     ];
   };
   const cols = useMemo(() => ({ covered, toggle }), [covered, toggle]);
@@ -654,6 +659,9 @@ type Props = {
   jumpTo?: string;
   /** Learn this (D97): add the picked sources for his question; `now` opens the first, with a way back here. */
   onLearnAdd?: (urls: string[], skills: string[], question: string, now: boolean, from: { id: string; title: string }) => void;
+  /** A link in the text: the source he has for it, and adding the page it leads to. */
+  linkedSource?: (href: string) => { id: string } | undefined;
+  onAddLink?: (url: string) => void;
   /** Opened from Learn this's Read now: the pill back to the passage he left. */
   back?: { title: string; go: () => void };
   blocked: boolean;
@@ -2391,6 +2399,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     openPopup(id, range);
   }
 
+  /** The highlight after or before the open one, or the nearest past the middle of the page with none open. */
+  function stepMark(by: 1 | -1) {
+    const view = scrollRef.current?.getBoundingClientRect();
+    if (!view) return;
+    const all = annsRef.current.flatMap((a) => {
+      const r = rangeOf(a.id);
+      return r ? [{ id: a.id, r }] : [];
+    }).sort((a, b) => a.r.compareBoundaryPoints(Range.START_TO_START, b.r));
+    const at = all.findIndex((a) => sameId(a.id, popup?.id ?? null));
+    const middle = view.top + view.height / 2;
+    const next = at >= 0 ? all[at + by] : by > 0 ? all.find((a) => a.r.getBoundingClientRect().top > middle) : all.findLast((a) => a.r.getBoundingClientRect().bottom < middle);
+    if (!next) return p.notify(!all.length ? "No highlights in this source yet" : by > 0 ? "That’s the last highlight" : "That’s the first highlight");
+    if (popup) closePopup();
+    jumpToHighlight(next.id);
+  }
+
   /** A jump from Collected to the passage; on the phone, on the source's page once it has slid back in. */
   function onSource(run: () => void) {
     if (!PHONE) return run();
@@ -2831,7 +2855,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // a selection reaching past it keeps the Mac's menu, so plain text is copied, looked up, spoken as anywhere.
     const hit = PHONE ? null : hitTest(ranges.current, e.clientX, e.clientY);
     menuHl.current = hit && withinHighlight(hit) ? hit : null;
-    return !menuHl.current;
+    const at = getSelection()?.isCollapsed === false && !menuHl.current ? null : objectAt(e.target, docEl.current ?? drawing.current);
+    menuObject.current = PHONE && at?.kind !== "link" ? null : at;
+    return !menuHl.current && !menuObject.current;
   };
   const withinHighlight = (id: string) => {
     const sel = getSelection();
@@ -2840,14 +2866,33 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const r = rangeOf(id), s = sel.getRangeAt(0);
     return !!r && r.compareBoundaryPoints(Range.END_TO_START, s) < 0 && r.compareBoundaryPoints(Range.START_TO_END, s) > 0 && r.toString().includes(s.toString().trim());
   };
+  /** The link, picture or equation under a right-click with no words selected (a link's on a hold too): reader-object.ts. */
+  const menuObject = useRef<TextObject | null>(null);
+  const objectActions = (): MenuAction[] => {
+    const at = menuObject.current;
+    return !at ? [] : objectMenu(at, {
+      have: at.kind === "link" ? p.linkedSource?.(at.href) : undefined,
+      open: (id) => p.onOpenLesson(id),
+      add: p.onAddLink,
+      moment: (t) => (doc?.url && momentUrl(doc.url, t) !== doc.url ? momentUrl(doc.url, t) : undefined),
+      browse: (href) => void openUrl(href).catch((e) => p.notify(`Couldn’t open the link: ${errorText(e)}`, "error")),
+      copied: (done, said) => void done.then(() => p.notify(said), (e) => p.notify(`Couldn’t copy it: ${errorText(e)}`, "error")),
+      note: PHONE || closedBook || block || !doc || doc.preview ? undefined : (img) => {
+        setQuoting({ target: { kind: "item", id: p.id, title: doc.title }, picture: { src: img.dataset.src!, alt: img.alt } });
+        p.onShowSide("note", true);
+      },
+    });
+  };
   const textMenu = (): MenuAction[] => {
     const id = menuHl.current;
     const range = id ? rangeOf(id) : null;
-    if (!id || !range) return [];
+    const things = objectActions();
+    if (!id || !range) return things;
     const el = range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement;
     const heading = !!el?.closest("h1, h2, h3, h4, h5, h6");
     const cut = !!el && (!asTranscript || cardMode) && !el.closest(".video-card") && !annOf(id)?.point;
     return [
+      ...things,
       ...(pdf ? [{ id: "page", label: "Show on the page", run: () => showOnPage(range) }] : []),
       ...(spokenAt(id) !== null ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
@@ -3205,6 +3250,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         moveFocus(e.key === "ArrowDown" ? 1 : -1, e.shiftKey);
         return;
       }
+      if (!PHONE && doc && !inField && !inNote && !inSide && !ownsArrows && (is(e, "next-section") || is(e, "prev-section"))) {
+        e.preventDefault();
+        if (popup) closePopup();
+        stepSection(is(e, "next-section") ? 1 : -1);
+        return;
+      }
+      if (!PHONE && doc && !inField && !inNote && !inSide && !ownsArrows && (is(e, "next-mark") || is(e, "prev-mark"))) {
+        e.preventDefault();
+        stepMark(is(e, "next-mark") ? 1 : -1);
+        return;
+      }
       // 1 with nothing selected: Card here, a line of his own from this spot.
       if (!popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString() && !focusSeen()) {
         e.preventDefault();
@@ -3526,6 +3582,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     if (/^(?:https?|mailto):/i.test(href)) return void openUrl(href).catch((e) => p.notify(`Couldn’t open the link: ${errorText(e)}`, "error"));
     p.notify(`This links to “${dec(href)}”, a file beside the original that isn’t in Ore. ${PHONE ? "Add it from Add a link › Choose a file to read it here." : `Add it with ${label(keys.file)} to read it here.`}`, "error");
+  };
+  /** ← → with a figure open: the one before or after it in the text, which the page goes to as well. */
+  const stepFigure = async (img: HTMLImageElement, by: 1 | -1) => {
+    const all = Array.from(docEl.current?.querySelectorAll<HTMLImageElement>("img") ?? []);
+    for (let i = all.indexOf(img) + by; all[i]; i += by) {
+      const to = all[i]!;
+      layOut(to);
+      to.loading = "eager";
+      await to.decode().catch(() => {});
+      const fig = to.isConnected && !to.closest(".video-card") ? zoomable(to, docEl.current) : null;
+      // An icon or an emoji in the line is no figure.
+      if (!fig || fig.from.width < 80 || fig.from.height < 40) continue;
+      to.scrollIntoView({ block: "center" });
+      return setZoom({ img: to, from: to.getBoundingClientRect(), stepped: true });
+    }
   };
   const onClick = (e: MouseEvent) => {
     const fig = zoomable(e.target, docEl.current) ?? coverOf(e.target);
@@ -4083,8 +4154,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
 
   const openFind = () => {
+    // The words just selected are the ones to look for (an editor's ⌘F); typing replaces them.
+    const words = popup && sameId(fresh.current, popup.id) ? (rangeOf(popup.id)?.toString().replace(/\s+/g, " ").trim() ?? "") : "";
     if (popup) closePopup();
-    setFind((f) => ({ ...f, open: true, focus: f.focus + 1, note: false }));
+    setFind((f) => ({ ...f, open: true, focus: f.focus + 1, note: false, ...(words && words.length <= 60 ? { query: words, near: undefined } : {}) }));
   };
   const closeFind = () => {
     setFind((f) => ({ ...f, open: false }));
@@ -4104,7 +4177,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A highlight as a quote with its source (Readwise), and his note under it. */
   const copyHighlight = (id: string) => {
     const a = annOf(id);
-    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
+    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), { title: doc.title, url: momentUrl(doc.url, spokenAt(id)) }, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
   };
 
   /** Every highlight, key point and question of his in this source, in reading order under its headings. */
@@ -4629,7 +4702,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         {!PHONE && <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcedPassage}
         </div>}
-        <WithMenu actions={textMenu} native={menuNative}>
+        <WithMenu actions={textMenu} native={menuNative} hold>
         <div className={`page${asTranscript ? " video" : ""}${cardMode ? " vcard" : ""}${video && player.started ? " listening" : ""}`} ref={pageRef} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onClick={onClick} onMouseMove={onMouseMove} {...(PHONE ? { onTouchStart, onTouchMove, onTouchEnd } : {})} onMouseLeave={() => !matchMedia("(hover: none)").matches && setTip(null)}>
           <header className="doc-head">
             {/* A book's cover or a PDF's first page at the top (D77): the picture is the source. A page's
@@ -5167,7 +5240,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           highlightsSaved={hl.allSaved}
         />
       ) : null}
-      {zoom && (PHONE ? <FigureView img={zoom.img} from={zoom.from} onClose={() => setZoom(null)} /> : <FigureZoom fig={zoom} item={doc?.id ?? ""} notify={p.notify} onClose={() => setZoom(null)} />)}
+      {zoom && (PHONE ? <FigureView key={zoom.img.dataset.src ?? zoom.img.src} img={zoom.img} from={zoom.from} stepped={zoom.stepped} onStep={zoom.max === undefined ? (by) => void stepFigure(zoom.img, by) : undefined} onClose={() => setZoom(null)} /> : <FigureZoom key={zoom.img.dataset.src ?? zoom.img.src} fig={zoom} onStep={zoom.max === undefined ? (by) => void stepFigure(zoom.img, by) : undefined} item={doc?.id ?? ""} notify={p.notify} onClose={() => setZoom(null)} />)}
     </div>
   );
 }
