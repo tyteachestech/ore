@@ -252,7 +252,7 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
     else if (list.length || offer) setError("Following takes one link: a blog, a newsletter or a YouTube channel. Paste its link here.");
   };
 
-  const goes = isFeed || following ? "Follow" : opens ? "Open" : "Add";
+  const goes = opens || (isFeed && feed.following && !picked.length) ? "Open" : isFeed || following ? "Follow" : "Add";
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>

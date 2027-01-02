@@ -269,7 +269,7 @@ export function AddLink({ skill, follow, start, notify, onClose, have, onOpen, o
             <header>
               <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
               {busy ? <Working label="Adding…" /> : "Add a source"}
-              <button type="submit" disabled={!only.length}>{direct ? "Follow" : opens ? "Open" : "Add"}</button>
+              <button type="submit" disabled={!only.length}>{opens || (direct && feed?.following && !skill) ? "Open" : direct ? "Follow" : "Add"}</button>
             </header>
           )}
           <Grow

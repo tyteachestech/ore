@@ -1079,7 +1079,7 @@ function LibraryApp() {
    *  the Mac: its posts are in the list behind the toast, and the phone's toast has two short lines. */
   const followed = (r: Followed, link: string, skill?: string) => {
     setFeedTick((n) => n + 1);
-    if (r.already) return void notify(`Already following ${r.feed.title}`, "info");
+    if (r.already) return go("feed"), void notify(`Already following ${r.feed.title}`, "info");
     const again = () => setFeedTick((n) => n + 1);
     notify(r.found.posts ? `Following ${r.feed.title}` : `Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(again), () => ore("feed", "follow", link, ...(skill ? ["--skill", skill] : [])).then(again));
   };

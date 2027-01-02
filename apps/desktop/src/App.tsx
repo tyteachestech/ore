@@ -793,7 +793,7 @@ export function App() {
     try {
       const r = await ore<{ feed: { url: string; title: string }; already: boolean; found: FoundFeed }>("feed", "follow", url, ...to.map((k) => opt("skill", k)));
       setFeedTick((n) => n + 1);
-      if (r.already) notify(`Already following ${r.feed.title}`, "info", undefined, undefined, goFeed);
+      if (r.already) goFeed(), notify(`Already following ${r.feed.title}`);
       else notify(`Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(() => setFeedTick((n) => n + 1)), () => ore("feed", "follow", url, ...to.map((k) => opt("skill", k))).then(() => setFeedTick((n) => n + 1)), goFeed);
       return null;
     } catch (e) {
