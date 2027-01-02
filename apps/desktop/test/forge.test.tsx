@@ -76,7 +76,7 @@ async function editor(over: object = {}) {
   let toasts!: ReturnType<typeof useToast>;
   function Page() {
     const tries = useTries(skill.id, toasts.notify, id);
-    return tries.open && <TriesView skill={skill} tries={tries} sub={`try:${id}`} onSub={() => {}} onNotYet={() => {}} onPassage={() => {}} onReview={() => {}} />;
+    return tries.open && <TriesView notify={(() => {}) as never} skill={skill} tries={tries} sub={`try:${id}`} onSub={() => {}} onNotYet={() => {}} onPassage={() => {}} onReview={() => {}} />;
   }
   function Host({ turn }: { turn: number }) {
     toasts = useToast();
