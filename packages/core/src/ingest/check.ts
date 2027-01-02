@@ -196,10 +196,14 @@ export function cleanAuthor(a: string | undefined): string | undefined {
   const others = /[\s,(|·–—-]*\b(?:(?:view|see|read|show) (?:all|more) (?:posts|articles|stories) by|(?:(?:learn|read|see|find out|know) )?more about) /i;
   const said = a?.replace(/\s+/g, " ").trim();
   // The link's own name counts only where no other is given.
-  const s = fileAuthor(said?.replace(/^(?:written )?by:? (?=\p{Lu})/iu, "").replace(others.exec(said)?.index ? new RegExp(`${others.source}[^,]*`, "gi") : others, ""));
+  // An account's number, and the full stop after a book's author ("Marcus Aurelius.").
+  if (said && /^\d{5,}$/.test(said)) return undefined;
+  const s = fileAuthor(said?.replace(/^(?:written )?by:? (?=\p{Lu})/iu, "").replace(/(?<=^\p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+)* \p{Lu}\p{Ll}{4,})\.$/u, "").replace(others.exec(said)?.index ? new RegExp(`${others.source}[^,]*`, "gi") : others, ""));
   if (!s || s.length > 120 || !/^[\p{Lu}\p{Lo}\d@]/u.test(s)) return undefined;
   // A footer's links run together ("PermissionsAccessibilityDigital Accessibility", HBR).
   if (/^(?:Permissions|Accessibility|Privacy|Terms|Contact|Careers)(?=\p{Lu}|$)/u.test(s)) return undefined;
+  // What a document is, not who wrote it (the W3C's pages).
+  if (/^W3C (?:Recommendation|Working Draft|Candidate)/.test(s)) return undefined;
   // A button, not a person ("Buy the Books").
   if (/^(?:Buy|Shop|Subscribe|Sign (?:up|in)|Log ?in|Download|Follow|Share|Donate|Read (?:more|the)) ?(?:the|our|your|us|to|now|this|all|$)/.test(s)) return undefined;
   // A byline's day beside its name: "Andrew Gerrand 5 January 2011".

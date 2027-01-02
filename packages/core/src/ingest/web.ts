@@ -7,7 +7,7 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount } from "./check.ts";
-import { addressDate, ownerAt, ownRecord, creditLine, dataAuthors, datedByline, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
+import { addressDate, ownerAt, ownRecord, creditLine, dataAuthors, datedByline, ownFacts, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
@@ -2845,6 +2845,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell; LibreTexts' number for the page ("Page ID 4520").
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, #pageNumberHolder, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    const said = ownFacts(document as unknown as Document, url);
     siteFurniture(document as unknown as Document, url);
     // A link to a writer's page inside a sentence ("Special thanks to Jay Rughani, …"): the extractor took the names out as a byline.
     for (const a of document.querySelectorAll('p a[href*="/author/"]')) {
@@ -3095,10 +3096,10 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const record = ownRecord(markdown, title);
       const facts = proposalFacts(markdown, url);
       if (facts) markdown = facts.rest;
-      const author = ownerAt(url) ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site));
+      const author = ownerAt(url) ?? said.author ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site));
       // The extractor takes one of several authors: the page's own record names them all.
       const all = record?.author && (!author || (/ et al\.$| and /.test(record.author) && !/,| and | et al\./.test(author))) ? record.author : author;
-      const published = front.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year;
+      const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year;
       return { ...(video ? { lessonVideo: video } : {}), title, author: all ?? creditLine(markdown, url) ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown), published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published), ...(assets.length ? { assets } : {}) };
     }
   } catch (e) {

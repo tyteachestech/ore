@@ -66,3 +66,11 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 62. Import: a note no longer opens with its own number twice
 63. Import: invisible joiners left out, so copying and searching work
 64. Import: a picture's credit said once
+65. Import: notes that pop up (80,000 Hours) stay out of the sentence, and their marks lead to them
+66. Import: a page's own table of contents left out, since the outline says it
+67. Import: a paper's authors under its title in a PDF (Bitcoin, Raft)
+68. Import: a gist is by its owner
+69. Import: a Federal Reserve speech has its speaker and date
+70. Import: an RFC or any page that lists several authors names them all
+71. Import: a standard's version list and an RFC's running head left out
+72. Import: "Return to text" after every note left out

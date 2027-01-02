@@ -1123,6 +1123,11 @@ function byline(first: Line[], title: string): string[] {
   let at = first.findIndex((l) => inTitle(l) && bare(title).startsWith(bare(l.text)));
   if (at < 0) return [];
   while (inTitle(first[at])) at++;
+  // "(Extended Version)", under the title and no part of it.
+  if (/^\([^()]{3,40}\)$/.test(plain(first[at]?.text ?? "").trim())) at++;
+  // One writer alone over an address of theirs ("Satoshi Nakamoto", then "satoshin@gmx.com"): a place has none.
+  const alone = plain(first[at]?.text ?? "").trim();
+  if (NAME.test(alone) && /^\S+@\S+\.\w+$/.test(plain(first[at + 1]?.text ?? "").trim())) return [alone];
   let names: string[] = [];
   let text = "";
   // Two or more names alone on the line under the title ("Ada Bell and Tomas Reyes") need no marks.

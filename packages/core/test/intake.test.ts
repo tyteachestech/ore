@@ -3367,6 +3367,11 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/^<!-- page 1 -->\n\n## 24\.09x Guide to Boats\n\nAda Bell and Tomas Reyes\n/);
     expect(body).toContain("\n\n### Evaluating boats\n\n");
     expect(body).not.toMatch(/chapter|2019/);
+    // One writer over an address ("Satoshi Nakamoto"), and a pair under "(Extended Version)" (Raft): papers whose file names nobody.
+    const by = async (...under: Drawn[]) => (await pdfToDoc(drawn([[[16, "How a Boat Is Counted"], ...under, ...dusk(8, { down: 20 })]]))).author;
+    expect(await by([11, "Ada Bell", { down: 24 }], [10, "ada@boats.example", { down: 14 }])).toBe("Ada Bell");
+    expect(await by([11, "Ada Bell", { down: 24 }])).toBeUndefined();
+    expect(await by([14, "(Extended Version)", { down: 20 }], [11, "Ada Bell and Tomas Reyes", { down: 24 }])).toBe("Ada Bell, Tomas Reyes");
     const spoken = await pdfToDoc(drawn([[[11.2, "MITOCW | How To Count Boats by Ada Bell", { font: "Helvetica-Bold" }], ...dusk(4, { down: 21 })], dusk(4, { down: 21 })]));
     expect(spoken.title).toBe("How To Count Boats by Ada Bell");
   });

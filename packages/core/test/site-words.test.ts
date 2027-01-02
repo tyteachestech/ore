@@ -71,7 +71,7 @@ describe("the site's words around an article", () => {
   });
   test("“Contents” with no list under it goes, and one with its list stays", () => {
     expect(clean(["## Table of Contents", ...text])).toEqual(text);
-    expect(clean(["Contents", "- [One](#one)\n- [Two](#two)", ...text])[0]).toBe("Contents");
+    expect(clean(["Contents", "- [One](https://a.example/one)\n- [Two](https://a.example/two)", ...text])[0]).toBe("Contents");
   });
   test("its date as the first line goes when the source has it", () => {
     expect(clean(["July 2023", ...text], "2023-07")).toEqual(text);
@@ -182,5 +182,32 @@ describe("what a page's site puts round it, found on 240 live pages", () => {
     const d = await htmlToDoc(page, "https://cs231n.github.io/convolutional-networks/");
     expect(d.title).toBe("Convolutional Neural Networks");
     expect(d.markdown.startsWith("Paragraph 1")).toBe(true);
+  });
+});
+
+describe("papers, standards and books, found on live pages", () => {
+  const page = (body: string, head = "") => `<!doctype html><html><head><title>Gauges</title>${head}</head><body><article><h1>Gauges</h1>${body}${prose}</article></body></html>`;
+  test("a gist is its owner's, a speech its speaker's, an RFC all its authors'", async () => {
+    expect((await htmlToDoc(page("", '<meta name="author" content="262588213843476">'), "https://gist.github.com/karpathy/d4dee566")).author).toBe("karpathy");
+    const speech = await htmlToDoc(page('<p class="article__time">August 23, 2024</p><p class="speaker">Chair Jerome H. Powell</p>'), "https://www.federalreserve.gov/newsevents/speech/powell20240823a.htm");
+    expect([speech.author, speech.published]).toEqual(["Jerome H. Powell", "2024-08-23"]);
+    const rfc = await htmlToDoc(page('<table class="ears"><tr><td>RFC 9110</td></tr></table>', '<meta name="author" content="Roy T. Fielding"><meta name="author" content="Mark Nottingham">'), "https://www.rfc-editor.org/rfc/rfc9110.html");
+    expect(rfc.author).toBe("Roy T. Fielding and Mark Nottingham");
+    expect(rfc.markdown).not.toContain("RFC 9110");
+  });
+  test("a note's text held in its link stays out of the sentence", async () => {
+    const d = await htmlToDoc(page(`<p>Only 0.19 between fit and joy.<sup><a href="#fn-2" title="We come back to it (in Chapter 10).&lt;/p&gt; &lt;p&gt;Hoff &quot;Interest fit&quot;">2</a></sup> So it goes on.</p>`), "https://80000hours.org/career-guide/job-satisfaction/");
+    expect(d.markdown).not.toContain("Chapter 10");
+    expect(d.markdown).not.toContain("&lt;");
+    const notes = await htmlToDoc(page('<p>We liked it at the time.<a id="fn-ref-5" href="#fn-5">5</a> So it goes on.</p>').replace("</article>", '<h2>Notes</h2><ol><li id="fn-5">A meta-analysis of 58 studies. <a href="#fn-ref-5">↩</a></li></ol></article>'), "https://80000hours.org/a/");
+    expect(notes.markdown).toMatch(/at the time\.\[\^\d+\] So/);
+  });
+  test("a page's own list of its parts goes, a list of chapters elsewhere stays", () => {
+    const rest = "\n\nOne.\n\nTwo.\n\nThree.";
+    expect(siteWords(`Intro.\n\nTable of Contents\n\n- [1 What](#what)\n- [2 How](#how)${rest}`, "https://a.example/b")).toBe(`Intro.${rest}\n`);
+    expect(siteWords(`Intro.\n\n## Contents\n\n- [1 What](https://a.example/what)\n- [2 How](https://a.example/how)${rest}`, "https://a.example/b")).toContain("[1 What]");
+  });
+  test("a way back to the text, a licence over a paper and a zero-width line go", () => {
+    expect(siteWords("Provided proper attribution is provided, Google hereby grants permission to reproduce the tables.\n\nOne. [Return to text](#a)\n\nTwo.\n\nThree.\n\n\u200d", "https://a.example/b")).toBe("One.\n\nTwo.\n\nThree.\n");
   });
 });

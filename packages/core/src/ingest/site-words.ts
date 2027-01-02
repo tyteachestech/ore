@@ -121,6 +121,24 @@ export function proposalFacts(md: string, url: string): { author?: string; publi
   return { author: people.length ? cleanAuthor(byline(people)) : undefined, published: Number.isNaN(made) ? undefined : new Date(made).toISOString().slice(0, 10), rest: md.slice(end + 5).trim() };
 }
 
+/** What a page says of its writers and day in a place of its own: a gist (its owner, where the page's data had a number for
+ *  a name), a speech at the Federal Reserve, Project Gutenberg's header, every author an RFC lists. */
+export function ownFacts(document: Document, url: string): { author?: string; published?: string } {
+  const at = URL.parse(url), flat = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  if (at?.hostname === "gist.github.com") {
+    return { author: at.pathname.split("/").filter(Boolean).length > 1 ? at.pathname.split("/")[1] : undefined };
+  }
+  if (at?.hostname.endsWith("federalreserve.gov")) {
+    const who = flat(document.querySelector("p.speaker")?.textContent).replace(/^(?:(?:Vice )?Chair(?:man|woman)?(?: for Supervision)?|Governor|President|Former Chair(?:man)?) /, "");
+    const day = Date.parse(`${flat(document.querySelector(".article__time")?.textContent)} UTC`);
+    return { author: NAME.test(who) ? who : undefined, published: Number.isNaN(day) ? undefined : new Date(day).toISOString().slice(0, 10) };
+  }
+  const book = /\bAuthor:\s*([^\n]{3,80})/.exec(document.querySelector("#pg-header, .pg-boilerplate")?.textContent ?? "")?.[1];
+  if (book) return { author: cleanAuthor(book) };
+  const named = [...new Set(Array.from(document.querySelectorAll('meta[name="author"]')).map((m) => flat(m.getAttribute("content"))))].filter((n) => NAME.test(n));
+  return { author: named.length > 1 ? cleanAuthor(byline(named)) : undefined };
+}
+
 /** The writers a page names only in its script's data: Harvard Business Review, whose byline read as its footer's links, and
  *  Cloudflare's blog, whose posts came in with none. */
 export function dataAuthors(html: string, url: string): string | undefined {
@@ -179,10 +197,12 @@ export function siteWords(md: string, url: string, published?: string): string {
   let blocks = parts.map((b) => code(b) ? b : /^(?:\\?[*•]\s*){3,}$/.test(b.trim()) ? "---"
     // What a link says to a screen reader: "“4 layouts for the price of 1”(opens in new tab)".
     // A joiner no one sees, which ends up in what he copies or searches.
-    : b.replace(/\s*\(opens? in (?:a )?new (?:tab|window)\)/gi, "").replace(/\u2060/g, ""));
+    : b.replace(/\s*\(opens? in (?:a )?new (?:tab|window)\)/gi, "").replace(/\u2060/g, "")
+      // A note's way back, in words.
+      .replace(/\s*\[(?:Return|Back) to (?:text|article|content)\]\(#[^)]*\)/gi, ""));
 
   // Dots and nothing else, where a page draws its icons.
-  blocks = blocks.filter((b) => !/^[.·\s]{1,5}$/.test(b) && !/^(?:written|reviewed|edited|posted|published) by:?$/i.test(bare(b)));
+  blocks = blocks.filter((b) => !/^[.·\s\u200b-\u200d\ufeff]{1,5}$/.test(b) && !/^(?:written|reviewed|edited|posted|published) by:?$/i.test(bare(b)));
   // A step's number on a line of its own, above its words: a list, as the page shows it.
   const steps = blocks.flatMap((b, i) => (/^\d{1,2}$/.test(b.trim()) && blocks[i + 1] && !/^(?:[#>|\d]|[-*+] |`{3})/.test(blocks[i + 1]!) ? [i] : []));
   if (steps.length > 1 && steps.every((at, n) => Number(blocks[at]) === n + 1)) for (const at of steps.reverse()) blocks.splice(at, 2, `${blocks[at]!.trim()}. ${blocks[at + 1]}`);
@@ -196,10 +216,21 @@ export function siteWords(md: string, url: string, published?: string): string {
     if (/^(?:table of )?contents:?$|^on this page:?$/i.test(bare(blocks[i]!)) && !/^\s*(?:[-*+]|\d+[.)])\s/.test(blocks[i + 1]!) ) blocks.splice(i--, 1);
   // Pro Git's edition, and its chapter's name twice.
   if (host === "git-scm.com") while (/^\d(?:st|nd|rd|th) Edition$|^#+ \d+\.\d+ /.test(blocks[0] ?? "")) blocks.shift();
+  // A paper's licence for its figures, over its abstract.
+  if (/^Provided proper attribution is provided, .{20,200}$/.test(blocks[0] ?? "")) blocks.shift();
   // What a manual says to other programs, not to a reader.
   if (/^(?:this page is also available as markdown|for the complete documentation index, see)\b/i.test(bare(blocks[0] ?? "")) && blocks[0]!.length < 400) blocks.shift();
   // A picture's credit, said again for its larger copy.
   blocks = blocks.filter((b, i) => b !== blocks[i - 1] || !/^(?:credit|photo|image|illustration)s?(?: by)?\b.{0,120}$/i.test(bare(b)));
+  // The page's own list of its parts, each a link down the page: Ore shows the outline beside the text.
+  for (let i = 0; i < Math.min(8, blocks.length - 3); i++) {
+    if (!/^(?:table of )?contents:?$|^(?:on|in) this (?:page|article|post):?$/i.test(bare(blocks[i]!))) continue;
+    const items = blocks[i + 1]!.split("\n");
+    // One part may have no place to link to.
+    const linked = items.filter((l) => /^\s*(?:[-*+]|\d+[.)]) \[(?:\\.|[^\]\\])*\]\(#[^)\s]*\)$/.test(l)).length;
+    if (linked > 1 && linked >= items.length - 1 && items.every((l) => /^\s*(?:[-*+]|\d+[.)]) /.test(l))) blocks.splice(i, 2);
+    break;
+  }
   // The page's date as its first line ("July 2023"): the source says it under its title.
   const [line = "", ...under] = (blocks[0] ?? "").split("\n"), day = line.replace(/[\s\u00a0]+/g, " ").trim();
   const at = /^[A-Z][a-z]{2,8}\.? (?:\d{1,2}(?:st|nd|rd|th)?, )?(?:19|20)\d\d$/.test(day) ? Date.parse(`${day.replace(/(\d)(?:st|nd|rd|th),/, "$1,").replace(/^([A-Za-z]+)\.? (\d{4})$/, "$1 1, $2")} UTC`) : NaN;
@@ -217,7 +248,7 @@ export function siteWords(md: string, url: string, published?: string): string {
   // A count of likes, and what asks for one.
   const ask = (b: string) => /^\d{1,5}$/.test(b.trim()) || /^(?:enjoyed (?:reading )?this|your likes, comments)\b.{0,80}$/i.test(bare(b));
   for (let i = 0; i < Math.min(4, blocks.length - 3); i++) if (/^\d{1,5}$/.test(blocks[i]!.trim()) || /^last (?:updated|modified)(?: on)?:? [\p{L}\d., ]{6,24}$/iu.test(bare(blocks[i]!))) blocks.splice(i--, 1);
-  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|use code .{3,20} for \d+% off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|disclaimer:?|as a service to our readers, harvard health|no content on this site, regardless of date)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
+  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|use code .{3,20} for \d+% off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|this content has been made available for informational purposes only|updated on \w{3,9} \d{1,2}, \d{4}$|disclaimer:?|as a service to our readers, harvard health|no content on this site, regardless of date)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
   const last = (b: string) => closing(b) || /^#{1,6} (?:browse all .{3,60}|related examples|feedback|share this.{0,20})$/i.test(b.trim()) || /^\[browse [^\]]{3,30}\]\([^)]*\)$/i.test(b.trim()) || /^related examples$/i.test(bare(b));
   while (blocks.length > 3 && last(blocks.at(-1)!)) {
     blocks.pop();
@@ -275,6 +306,28 @@ export function siteFurniture(document: Document, url: string): void {
   // "Heads up! This page uses features your browser doesn't support": the browser is not his.
   for (const e of document.querySelectorAll("p, div")) if (!e.querySelector("p, div, h1, h2") && (e.textContent ?? "").length < 300 && /\byour browser (?:doesn[’']t|does not|is not|isn[’']t) support/i.test(e.textContent ?? "") && /\b(?:modern|try|update|upgrade|best experience)\b/i.test(e.textContent ?? "")) e.remove();
   for (const e of document.querySelectorAll(FURNITURE)) e.remove();
+  // A note's whole text, markup and all, held in its link for a pop-up (80,000 Hours): it spilled into the sentence.
+  for (const a of document.querySelectorAll("a[title]")) if (/<\/?[a-z]/i.test(a.getAttribute("title")!) || a.getAttribute("title")!.length > 300) a.removeAttribute("title");
+  // A note's mark raised by the page's style alone ("at the time.5"): a mark to every reader of the page, and a loose number to the extractor.
+  // Both ends are named the way the extractor looks for.
+  for (const a of document.querySelectorAll('a[href^="#fn-"]')) {
+    const n = (a.textContent ?? "").trim(), note = document.getElementById(a.getAttribute("href")!.slice(1)) ?? document.getElementById(`fn:${n}`);
+    if (!/^\d{1,3}$/.test(n) || a.closest("sup") || note?.tagName !== "LI") continue;
+    const sup = document.createElement("sup");
+    sup.id = `fnref:${n}`;
+    const back = a.id;
+    a.replaceWith(sup);
+    a.removeAttribute("id");
+    a.setAttribute("href", `#fn:${n}`);
+    a.textContent = n;
+    note.id = `fn:${n}`;
+    if (back) for (const b of note.querySelectorAll(`a[href="#${back}"]`)) b.setAttribute("href", `#fnref:${n}`);
+    sup.append(a);
+  }
+  // A standard's list of its own versions and editors, folded shut on the page; an RFC's running head.
+  for (const e of document.querySelectorAll(".head details, table.ears")) e.remove();
+  // A publisher's mark, drawn in the page's own address (Standard Ebooks' title page).
+  for (const e of document.querySelectorAll('img[src^="data:image/svg+xml"]')) if (!e.getAttribute("alt")?.trim() || /\b(?:logo|title ?page|titlepage)\b/i.test(`${e.getAttribute("alt")} ${e.closest("[id]")?.id}`)) e.remove();
   // LWN's own index of the article, under it.
   for (const e of document.querySelectorAll("table")) if (/^\s*Index entries for this article/.test(e.textContent ?? "")) e.remove();
   for (const e of document.querySelectorAll(".row > [class*=col]")) if (/^\s*(?:Supported Versions|Development Versions|Unsupported versions):/.test(e.textContent ?? "")) e.remove();
