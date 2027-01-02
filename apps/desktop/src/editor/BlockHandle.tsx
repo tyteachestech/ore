@@ -78,16 +78,22 @@ export function BlockHandle({ view, host, replacePicture }: { replacePicture: (p
     };
     // Held near the top or bottom of the pane, the note scrolls under the block, faster nearer the edge (Notion).
     const pane = scroller(v.dom);
-    let frame = 0;
-    const edge = () => {
-      frame = 0;
+    let frame = 0, then = 0, owed = 0;
+    const edge = (now: number) => {
+      // So many pixels a 60th of a second, whatever the screen's rate; what is under a pixel waits for the next frame.
+      const sixtieths = then ? Math.min(3, (now - then) * 0.06) : 1;
+      frame = then = 0;
       if (!dragging.current || !pane) return;
       const r = pane.getBoundingClientRect();
       const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, window.innerHeight);
       const by = last.y < top + EDGE ? -(top + EDGE - last.y) : last.y > bottom - EDGE ? last.y - (bottom - EDGE) : 0;
-      if (!by) return;
+      if (!by) return void (owed = 0);
+      then = now;
+      owed += Math.sign(by) * Math.min(24, Math.ceil(Math.abs(by) / 3)) * sixtieths;
+      const px = Math.trunc(owed);
+      owed -= px;
       const was = pane.scrollTop;
-      pane.scrollTop += Math.sign(by) * Math.min(24, Math.ceil(Math.abs(by) / 3));
+      pane.scrollTop += px;
       if (pane.scrollTop !== was) (measure(), show());
       frame = requestAnimationFrame(edge);
     };
