@@ -35,6 +35,16 @@ describe("All sources filters (D286)", () => {
     expect(summary({ field: "kind", values: ["epub"] }, kindLabel)).toBe("Book");
   });
 
+  test("last opened: one span at a time, each holding the ones before it, and one never opened counts from when it was added", () => {
+    const ago = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+    const at = (id: string, captured: number, opened?: number) => ({ ...item(id, "pdf", []), captured_at: ago(captured), ...(opened !== undefined && { opened_at: ago(opened) }) }) as unknown as Item;
+    const all = [at("today", 200, 0), at("weeks", 200, 20), at("added", 60), at("old", 400, 300)];
+    const since = (v: string) => all.filter((i) => passes(i, [{ field: "opened", values: [v] }])).map((i) => i.id);
+    expect(options(all, "opened", String).map((o) => `${o.label} ${o.n}`)).toEqual(["Past week 1", "Past month 2", "Past 3 months 3", "Older 1"]);
+    expect([since("31"), since("")]).toEqual([["today", "weeks"], ["old"]]);
+    expect(toggle(toggle([], "opened", "7"), "opened", "31")).toEqual([{ field: "opened", values: ["31"] }]);
+  });
+
   test("All sources shows the Filter word and the tags in its search, and the empty list says so", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app).toContain("<FilterButton items={tabAll}");

@@ -22,15 +22,15 @@ const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3
 /** `bare`'s way back: the line with its word again, as it is saved. */
 export const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${bare(s, word)}` : s);
 
+/** What brought him here to do: write up or plan a try, rehearse it, or turn an answer into one. */
+export type TryEntry = { id: string; to: "write" | "rehearse" } | { question: string; plan: string };
+
 /** What he can do to a try from its row; the rest is on its page. */
 export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item" | "id">) => void): MenuAction[] => [
   ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
   ...(x.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(x) }]),
   askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) }, "Remove this try", !!x.point),
 ];
-
-/** What brought him here to do: write up or plan a try, rehearse it, or turn an answer into one. */
-export type TryEntry = { id: string; to: "write" | "rehearse" } | { question: string; plan: string };
 
 export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview, enter, onEntered }: { /** The try a button on the overview opened to write in: its use, or its plan. */ enter?: TryEntry | null; onEntered?: () => void; /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const [adding, setAdding] = useState<boolean | { question: string; plan: string }>(() => (enter && "plan" in enter ? enter : false));

@@ -2,10 +2,10 @@ import { expect, jest, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
 import type { Reveal } from "../src/Finish";
-import type { Doc } from "../src/ore";
+import type { Doc, Skill } from "../src/ore";
 
 /** Finish on screen over a source with these questions; `ore` answers its commands. */
-async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at: HTMLElement; reveals: Reveal[]; button: (text: string) => HTMLButtonElement; click: (text: string) => Promise<void> }) => Promise<void>, reached?: number, notes?: string) {
+async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at: HTMLElement; reveals: Reveal[]; button: (text: string) => HTMLButtonElement; click: (text: string) => Promise<void> }) => Promise<void>, reached?: number, notes?: string, skills?: Skill[]) {
   const w = new Window();
   w.document.write("<!doctype html><html><body></body></html>");
   const globals = [
@@ -34,7 +34,7 @@ async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at:
   const click = (text: string) => act(async () => { button(text).click(); });
   try {
     await act(async () => root.render(<HintProvider><Finish
-      doc={doc} reached={reached} notes={notes} blocked={false} setReveal={(r) => reveals.push(r)}
+      doc={doc} reached={reached} notes={notes} skills={skills} blocked={false} setReveal={(r) => reveals.push(r)}
       onCancel={() => {}} onDone={() => {}} flushNotes={async () => true} onNotes={() => {}}
       notify={(message) => { throw new Error(message); }}
     /></HintProvider>));
@@ -277,6 +277,32 @@ test("the line he wrote on where he'd use a source, as in a finish on the iPhone
     expect(at.textContent).toContain("You wrote: Customer segments at work.");
     expect(at.textContent).not.toContain("More.");
   }, undefined, notes);
+});
+
+test("a source in a skill ends with something to try, saved as a planned try; a When alone asks for the rest", async () => {
+  const doc = { id: "finish-try", title: "Cold calls", body: "Ask first.", skills: ["sales"], prequestions: [] } as unknown as Doc;
+  const wrote: string[][] = [];
+  const skills = [{ id: "sales", name: "Sales" }] as Skill[];
+  await finish(doc, (args) => (args[0] === "show" ? { annotations: [] } : (wrote.push(args), {})), async ({ at, click }) => {
+    const write = (el: HTMLTextAreaElement, words: string) => act(async () => {
+      el.blur();
+      el.focus();
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, words);
+      el.dispatchEvent(new window.Event("input", { bubbles: true }));
+      el.dispatchEvent(new window.Event("keyup", { bubbles: true })); // React read no DOM as it loaded, so it hears a change by the keys
+    });
+    await click("Skip");
+    expect(at.textContent).toContain("What will you try?");
+    expect(at.textContent).not.toContain("Where would you use this");
+    const [when, will] = at.querySelectorAll<HTMLTextAreaElement>(".quiz-try textarea");
+    await write(when!, "I call someone new");
+    await click("Done");
+    expect(wrote.filter((a) => a[0] === "try")).toEqual([]);
+    expect(document.activeElement).toBe(will!);
+    await write(will!, "Ask one question first");
+    await click("Done");
+    expect(wrote.filter((a) => ["try", "notes"].includes(a[0]!))).toEqual([["try", "--skill=sales", "--plan=Ask one question first", "--when=I call someone new"]]);
+  }, undefined, undefined, skills);
 });
 
 test("Finish takes ⌘⌫ from its answer and leaves the tutor and other editors alone", async () => {

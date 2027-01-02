@@ -3,19 +3,19 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { act, useEffect } from "react";
 import { withRoot } from "./fixtures/root";
 import { newRun, PartRecall, RecallRecap, useHeld } from "../src/PartRecall";
-import type { Item, Skill } from "../src/ore";
+import type { Item, Skill, Try } from "../src/ore";
 import { wakeOpenScreens } from "../src/util";
 
 // F2300: the recap after Recall or Ten minutes offered "Review only <skill>'s exercises" with nothing due, and the
 // press opened "All caught up". It offers Review once the skill's own review is known to hold something.
 type Recap = { choices: () => string[]; focused: () => string; answer: (due: number) => Promise<void> };
-const recap = (check: (r: Recap) => Promise<void>, readNext?: Item) => withRoot(async (w, slot, root) => {
+const recap = (check: (r: Recap) => Promise<void>, readNext?: Item, rehearse?: { t: Try; go: () => void }) => withRoot(async (w, slot, root) => {
   let reply = (_: unknown) => {};
   Object.assign(w, { __TAURI_INTERNALS__: { invoke: (_: string, { args }: { args: string[] }) => {
     expect(args.slice(0, 2)).toEqual(["due", "--review"]);
     return new Promise((r) => (reply = r));
   } } });
-  await act(async () => root.render(<TooltipProvider><RecallRecap skill={{ id: "story", name: "Storytelling", goal: "Tell one" } as Skill} run={newRun()} readNext={readNext} onDig={readNext && (() => {})} onReview={() => {}} onOpenSource={() => {}} onClose={() => {}} /></TooltipProvider>));
+  await act(async () => root.render(<TooltipProvider><RecallRecap skill={{ id: "story", name: "Storytelling", goal: "Tell one" } as Skill} run={newRun()} rehearse={rehearse} readNext={readNext} onDig={readNext && (() => {})} onReview={() => {}} onOpenSource={() => {}} onClose={() => {}} /></TooltipProvider>));
   await check({
     choices: () => [...slot.querySelectorAll(".recap-choice .t")].map((b) => b.textContent ?? ""),
     focused: () => document.activeElement?.querySelector(".t")?.textContent ?? "",
@@ -81,3 +81,16 @@ test("Recall shows his note's lines as the note does, beside what he wrote and i
   await act(async () => root.render(<TooltipProvider><RecallRecap skill={skill} run={{ ...newRun(), missed: [lines[1]!] }} onReview={() => {}} onOpenSource={() => {}} onClose={() => {}} /></TooltipProvider>));
   expect(slot.querySelector(".recap-did")!.textContent).toContain("Left out: “- skew needs a larger n”");
 }));
+
+test("a planned try comes first in the recap, in place of Back, which the link at the top still is", async () => {
+  let went = 0;
+  await recap(async (r) => {
+    expect(r.choices()).toEqual(["Rehearse your try: Open on the change"]);
+    expect(document.querySelector(".recap-choice .p")?.textContent).toBe("When I start a talk");
+    await r.answer(2);
+    expect(r.choices()).toEqual(["Rehearse your try: Open on the change", REVIEW]);
+    await act(async () => document.querySelector<HTMLElement>(".recap-choice")!.click());
+    expect(went).toBe(1);
+    expect(document.querySelector(".skill-back")?.textContent).toBe("Note");
+  }, undefined, { t: { id: "t", status: "open", note: "Open on the change", when: "I start a talk" } as unknown as Try, go: () => went++ });
+});
