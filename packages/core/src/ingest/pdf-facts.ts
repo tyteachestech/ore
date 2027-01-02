@@ -40,10 +40,24 @@ export function authorsUnder(lines: string[], title: string, large: (line: numbe
     if (marked.length > 2 && marked.every(named)) list = marked;
   }
   if (list.length) return list;
+  // One name to a line, under a book's title and its subtitle ("Gareth James", "Daniela Witten", …).
+  for (const from of [0, 1, 2, 3]) {
+    const end = rest.findIndex((l, i) => i >= from && !named(bare(l)));
+    const stack = rest.slice(from, end < 0 ? rest.length : end).map(bare);
+    if (stack.length > 2 && stack.length < 9) return stack;
+  }
+  // Names side by side on a cover, the last under them ("Gareth James Daniela Witten Trevor Hastie", "Robert Tibshirani").
+  for (const [i, l] of rest.slice(0, 3).entries()) {
+    const words = bare(l).split(" "), last = bare(rest[i + 1] ?? ""), pairs = words.flatMap((w, j) => (j % 2 ? [] : [`${w} ${words[j + 1]}`]));
+    if (words.length > 5 && words.length % 2 === 0 && pairs.every(named) && named(last) && last.split(" ").length === 2) return [...pairs, last];
+  }
+  // A name spaced out letter by letter on a cover ("R y a n S i n g e r").
+  const spaced = rest.slice(0, 4).map(flat).find((l) => /^(?:\p{L} ){7,}\p{L}$/u.test(l))?.replace(/ /g, "").replace(/(?<=\p{Ll})(?=\p{Lu})/gu, " ");
+  if (spaced && named(spaced)) return [spaced];
   // Each name beside or over an address of its own: "Nitish Srivastava nitish@cs.toronto.edu".
   const beside = rest.flatMap((l, i) => {
     const m = /^(.{5,40}?)\s+\S*@\S*(?:\.\w+)?$/.exec(bare(l));
-    return m && named(bare(m[1]!)) ? [bare(m[1]!)] : named(bare(l)) && /^\S+@\S+\.\w+$/.test(bare(rest[i + 1] ?? "")) ? [bare(l)] : [];
+    return m && named(bare(m[1]!)) ? [bare(m[1]!)] : named(bare(l)) && (/^(?:.{2,40} )?\S+@\S+\.\w+$/.test(bare(rest[i + 1] ?? "")) || (PLACE.test(rest[i + 1] ?? "") && /^\S+@\S+\.\w+$/.test(bare(rest[i + 2] ?? "")))) ? [bare(l)] : [];
   });
   if (beside.length > 1) return [...new Set(beside)];
   // Two names on the line under a subtitle ("Henry L. Roediger, III, and Jeffrey D. Karpicke").
@@ -69,9 +83,38 @@ export function authorsUnder(lines: string[], title: string, large: (line: numbe
 export function owner(page: string): string | undefined {
   const who = /(?:Copyright(?: ?c?©)?|©) ?\d{4}(?:[–-]\d{4})?[.,]? (?:by )?(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){1,3})[.,]? All rights reserved/u.exec(page)?.[1]?.replace(/\.$/, "");
   if (who && named(who) && !PLACE.test(who)) return who;
+  // "Copyright © 2008–2010 John Lafferty, Han Liu, and Larry Wasserman Do Not Distribute".
+  const all = /Copyright \S{0,3} ?\d{4}(?:[–-]\d{4})? ([^.\d]{5,120}?) Do Not Distribute/i.exec(page)?.[1]?.split(/, and |, | and /);
+  if (all?.every(named)) return all.join(", ");
   // "Speech and Language Processing. Daniel Jurafsky & James H. Martin. Copyright © 2026."
   const both = /[.,] ([^.,]*(?: \p{Lu}\.)?[^.,]*)\.? (?:Copyright )?© ?\d{4}/u.exec(page)?.[1]?.split(/ & | and /);
   return both && both.length > 1 && both.every(named) ? both.join(", ") : undefined;
+}
+
+/** A book's writer, from its copyright page ("Copyright © 2015 Allen Downey.") where one of its first pages has the name on a line of its own. */
+export function bookOwner(pages: string[][]): string | undefined {
+  const who = /(?:Copyright(?: ?©)?|©) ?\d{4}(?:[–-]\d{4})? (?:by )?(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){1,2}?)\.(?: |$)/u.exec(pages.flat().map(flat).join(" "))?.[1];
+  return who && named(who) && !PLACE.test(who) && pages.some((p) => p.some((l) => bare(l) === who)) ? who : undefined;
+}
+
+/** A title that holds more than the title: who gave the talk ("Richard Hamming “You and Your Research”"), the writer's name under it
+ *  ("… Learning Algorithms David J.C. MacKay"), the cover sheet Science puts on a download, or the small capitals the ACM's magazine
+ *  prints, which come out as small letters with a stray capital. */
+export function unmixed(title: string | undefined, lines: string[]): { title: string; author?: string } | undefined {
+  if (!title) return undefined;
+  const talk = /^(\p{Lu}[^“"]{4,40}) [“"]([^”"]{4,})[”"]$/u.exec(title);
+  if (talk && named(talk[1]!)) return { title: talk[2]!, author: talk[1]! };
+  const sheet = /^(.{10,}?) ?, et al\. ?(\p{Lu}[^,]{4,40}?) ?,/u.exec(title);
+  if (sheet && named(sheet[2]!)) return { title: sheet[1]!, author: `${sheet[2]} et al.` };
+  const under = lines.map(bare).find((l) => named(l) && title.endsWith(` ${l}`));
+  const rest = under && title.slice(0, -under.length - 1);
+  if (rest && rest.split(" ").length > 3 && !/(?:\b(?:of|by|with|for|on|and|to|the|in|from|an?|about|sir|president|saint)|[:,–—-])$/i.test(rest)) return { title: rest, author: under };
+  const page = lines.map(flat).join(" ");
+  if (/^\p{Ll}/u.test(title) && /communications of the acm/i.test(page)) {
+    const by = /\bby (\p{L}{2,} (?:\p{L}\.? )?\p{L}{3,})\b/u.exec(page)?.[1]?.replace(/(?<=^|[ -])\p{Ll}/gu, (c) => c.toUpperCase());
+    return { title: title[0]!.toUpperCase() + title.slice(1).replace(/(?<=\s)\p{Lu}(?=\p{Ll})/gu, (c) => c.toLowerCase()), author: by };
+  }
+  return undefined;
 }
 
 /** NBER's cover sheet: every working paper's title, names and month, all in one size. */

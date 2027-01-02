@@ -6,7 +6,7 @@ import type { PDFPageProxy, TextItem } from "pdfjs-dist/types/src/display/api";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { pdfData } from "./pdf-data.ts";
-import { authorsUnder, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unplotted } from "./pdf-facts.ts";
+import { authorsUnder, bookOwner, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unmixed, unplotted } from "./pdf-facts.ts";
 import { authorList, cleanDate, cleanTitle, lineBreakSpace, MONO_FONT } from "./check.ts";
 import { recognizedPages } from "./ocr.ts";
 import type { Box, Cell, Region } from "./paddle.ts";
@@ -1940,13 +1940,15 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const opening = cover ? 1 : 0, large = titleFrom(first, body), own1 = large && FILE_NAMED.test(large) ? titleFrom(raw[opening] ?? [], body) : large;
   const printed = headTitle(own1, raw, said(first.filter((l) => l.size >= body * 1.15)));
   // The same letters as page 1 prints them: "24.09x Guide to Logic", where the file says "2409x guide to logic".
-  const title = tidied(given && printed && bare(given) === bare(printed) && /\p{Ll}/u.test(printed) ? printed : given ?? printed);
-  // Many a file names only its first author, or none.
+  const whole = tidied(given && printed && bare(given) === bare(printed) && /\p{Ll}/u.test(printed) ? printed : given ?? printed);
+  const mixed = given ? undefined : unmixed(whole, said1(raw[opening])), title = mixed?.title ?? whole;
+  // Many a file names only its first author, or none, or spells one it couldn't ("Nicol\uFFFD").
+  const field = /\uFFFD/.test(meta.author ?? "") ? undefined : meta.author;
   const found = sheet?.authors ?? byline(first, title ?? ""), heads = own1 === large ? first : raw[opening] ?? [], names = found.length ? found : authorsUnder(said1(heads), title ?? "", (i) => (heads[i]?.size ?? 0) > body * 1.15);
   // Set larger than the text, they are its byline and no heading (Frontiers).
   pages[opening] = (pages[opening] ?? "").replace(/^#+ (.+)$/gm, (head, t: string) => (names.length && names.every((n) => t.includes(n)) && bare(t).length < bare(names.join("")).length + 20 ? t : head));
   const markdown = (court ? opinionParts(pages) : pages).map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";
-  const author = !meta.author || (names.length > 1 && names[0] === meta.author) ? names.join(", ") || by || owner(said(first)) : meta.author;
+  const author = !field || (names.length > 1 && names[0] === field) ? mixed?.author || names.join(", ") || by || owner(said(first)) || bookOwner(raw.slice(0, 5).map(said1)) || meta.author : field;
   const published = /\b(?:Published|PUBLISHED)(?: [Oo]nline)?:? (\p{Lu}\p{L}+ \d{1,2}, \d{4}|\d{1,2} \p{Lu}\p{L}+ \d{4}|\d{4}-\d\d-\d\d)\b/u.exec(plain(pages[0] ?? "").replace(/[*_]+|\s+/g, " ").replace(/ +/g, " "))?.[1];
   return { title, author, published: cleanDate(published) ?? court?.date ?? sheet?.date ?? printedDate((raw[opening] ?? []).map((l) => l.text)), body: markdown, assets, structure };
 }

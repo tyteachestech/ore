@@ -375,3 +375,9 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 371. An old article's link that now opens the magazine's own list is refused with a next step, not saved as the article (Lapham's Quarterly).
 372. Frontiers papers: references read "Psychol. Methods 14, 301–322", not "analysis.Psychol. Methods 14301–322".
 373. A Smart Bear's essays end where the essay ends, and retrievalpractice.org's pages name their writer.
+374. PDF textbooks name their writers from the cover or the copyright page (An Introduction to Statistical Learning, Think Python, Shape Up).
+375. A PDF paper whose authors each stand over where they work names all of them, not only the first (the GPT paper).
+376. A PDF's title no longer holds the writer's or speaker's name (MacKay's Information Theory, Hamming's "You and Your Research"); the name is the author.
+377. A paper downloaded from Science is titled by its own title, not by the words of its cover sheet.
+378. An article from Communications of the ACM has its title and author in normal capitals, not "a few useful things to Know about machine Learning".
+379. An author's name a PDF spells with a broken letter ("Nicol�") is read from the page instead ("Nicolò").

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { authorsUnder, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unplotted } from "../src/ingest/pdf-facts.ts";
+import { authorsUnder, bookOwner, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unmixed, unplotted } from "../src/ingest/pdf-facts.ts";
 import { authorList } from "../src/ingest/check.ts";
 
 describe("what a PDF's first page says of it", () => {
@@ -58,5 +58,33 @@ describe("what a PDF's first page says of it", () => {
     expect(authorList(["W:CAR:MP:FP"], { field: true })).toBeUndefined();
     expect(owner("Copyright c©2017. Ada M. Reyes. All rights reserved.")).toBe("Ada M. Reyes");
     expect(owner("Boats and Harbours. Ada Reyes & Tomas H. Bell. Copyright © 2026. All rights reserved.")).toBe("Ada Reyes, Tomas H. Bell");
+  });
+});
+
+describe("books, talks and papers the live check found", () => {
+  const book = "An Introduction to Statistical Learning";
+  test("a textbook's four writers, one to a line or side by side on its cover", () => {
+    const four = ["Gareth James", "Daniela Witten", "Trevor Hastie", "Robert Tibshirani"];
+    expect(authorsUnder([book, "with Applications in R", ...four], book)).toEqual(four);
+    expect(authorsUnder([book, "with Applications in R", four.slice(0, 3).join(" "), four[3]!], book)).toEqual(four);
+  });
+  test("a name spaced out letter by letter, and names over where they work and an address", () => {
+    expect(authorsUnder(["Shape Up", "Ship Work that Matters", "R y a n S i n g e r"], "Shape Up")).toEqual(["Ryan Singer"]);
+    expect(authorsUnder(["Generative Training", "Alec Radford", "OpenAI alec@openai.com", "Ilya Sutskever", "OpenAI ilyasu@openai.com", "Abstract"], "Generative Training")).toEqual(["Alec Radford", "Ilya Sutskever"]);
+  });
+  test("a book's writer from its copyright page, only where the name stands on a page of its own", () => {
+    const pages = [["Think Python"], ["Think Python", "Allen Downey", "Green Tea Press"], ["Copyright © 2015 Allen Downey.", "Green Tea Press"]];
+    expect(bookOwner(pages)).toBe("Allen Downey");
+    expect(bookOwner([["Think Python"], pages[2]!])).toBeUndefined();
+    expect(owner("Copyright c 2008–2010 John Lafferty, Han Liu, and Larry Wasserman Do Not Distribute")).toBe("John Lafferty, Han Liu, Larry Wasserman");
+  });
+  test("a title that holds its speaker, its writer, a download's cover sheet or small capitals is the title alone", () => {
+    expect(unmixed("Richard Hamming “You and Your Research”", [])).toEqual({ title: "You and Your Research", author: "Richard Hamming" });
+    const mackay = "Information Theory, Inference, and Learning Algorithms";
+    expect(unmixed(`${mackay} David J.C. MacKay`, [mackay, "David J.C. MacKay"])).toEqual({ title: mackay, author: "David J.C. MacKay" });
+    expect(unmixed("The Long and Useful Life of Benjamin Franklin", ["The Long and Useful Life of", "Benjamin Franklin"])).toBeUndefined();
+    expect(unmixed("Retrieval Practice Produces More Learning , et al.Jeffrey D. Karpicke , 772 (2011)", [])).toEqual({ title: "Retrieval Practice Produces More Learning", author: "Jeffrey D. Karpicke et al." });
+    expect(unmixed("a few useful things to Know about machine Learning", ["communications of the acm", "by Pedro domingos"])).toEqual({ title: "A few useful things to know about machine learning", author: "Pedro Domingos" });
+    expect(unmixed("iPhone repair for Everyone", ["A guide"])).toBeUndefined();
   });
 });
