@@ -173,7 +173,7 @@ export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig, 
     missedList.current?.focus({ preventScroll: true });
     const on = (e: KeyboardEvent) => {
       if (missedList.current?.closest("[hidden]")) return; // he is reading the source behind it
-      if (e.key === "Escape" && !escTaken(e)) setMissedOpen(false);
+      if (e.key === "Escape" && !escTaken(e)) (e.preventDefault(), setMissedOpen(false));
       // No words selected: ⌘C is the list he is looking at.
       if (is(e, "copy") && getSelection()?.isCollapsed !== false) (e.preventDefault(), copyRef.current(missed));
     };

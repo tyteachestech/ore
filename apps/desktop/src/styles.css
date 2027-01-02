@@ -4221,7 +4221,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Sections opens low, so his place in the text still shows above it, and pulls up when the outline is long (D316). */
 .phone .sections-sheet .pick-list { max-height: 38dvh; }
 /* As tall with one section found as with all of them, so the field stays under his thumb as he types. */
-.phone .sections-sheet.long .pick-list { height: 38dvh; }
+.phone .sections-sheet.long .pick-list { min-height: 38dvh; }
+.phone .sections-sheet.long[data-tall] .pick-list { height: 100dvh; }
 .sections-sheet .exercises-none { margin-inline: 12px; }
 .phone .sheet::before { content: ""; display: block; width: 36px; height: 5px; margin: -12px auto 14px; background: var(--border); }
 /* Action sheet (D155, phone): the ⋯ menu as one sheet of 44pt rows; a submenu swaps in behind a back

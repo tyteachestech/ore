@@ -860,6 +860,8 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
       return;
     }
     if (e.key === "Escape") {
+      // The end screen's list of misses is open: Esc is its Back (EndScreen has the key).
+      if (end && root.current?.querySelector(".end-missed")) return;
       e.preventDefault();
       if (phase === "edit") {
         if (!busy) cancelEdit();
@@ -868,8 +870,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
         setAsking(false);
         root.current?.focus({ preventScroll: true });
       }
-      // The end screen's list of misses is open: Esc is its Back (EndScreen has the key).
-      else if (end) { if (!root.current?.querySelector(".end-missed")) onClose(); }
+      else if (end) onClose();
       else void s.finish(!quick);
       return;
     }

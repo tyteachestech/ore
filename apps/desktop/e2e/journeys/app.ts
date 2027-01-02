@@ -363,7 +363,8 @@ journey("⌘K: words that start with a dash are searched for, never read as flag
     await page.waitForTimeout(300);
     await settled(page);
     if (await palette.getByText(/Couldn’t search/).count()) throw new Error(`“${q}” failed: ${await palette.getByText(/Couldn’t search/).innerText()}`);
-    if (q !== "--") await palette.getByText("In the text").waitFor();
+    // One dash leaves the word out (-word), so only the first must find the passage.
+    if (q.startsWith("--i")) await palette.getByText("In the text").waitFor();
     await input.fill("");
     await page.keyboard.press("Escape");
     await until("⌘K closes", async () => (await input.count()) === 0);

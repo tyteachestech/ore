@@ -4396,6 +4396,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const readingFor = !!doc && !doc.preview && !(doc.chat && !PHONE) && doc.status !== "done" && !!doc.prequestions?.length && (doc.status === "reading" || anns.length > 0);
   // Nothing to finish while its text is still owed (an episode coming in, D227).
   const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
+  // One row on the phone, whose sheet they would push Archive out of.
+  const copies: MenuAction[] = !doc ? [] : [
+    ...(doc.url ? [{ id: "link", label: "Copy link", hint: label(keys.link), run: () => copyLink(doc) }] : []),
+    { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), paletteOnly: !PHONE, run: () => void copy(citeSources([doc]), "Copied as Markdown") },
+    ...(anns.length ? [{ id: "copy-marks", label: "Copy highlights", run: copyMarks }] : []),
+    ...(notes.text?.trim() ? [{ id: "copy-note", label: "Copy source note", run: () => void notes.flush().then(() => copyNote({ item: doc.id }, p.notify)) }] : []),
+  ];
   const actions: MenuAction[] = !doc
     ? []
     : [
@@ -4416,10 +4423,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         ]),
         ...group([
         ...(doc.url || doc.source_file ? [{ id: "original", label: "Open original", hint: label(keys.original), run: () => void openOriginal(doc).catch((e) => p.notify(errorText(e), "error")) }] : []),
-        ...(doc.url ? [{ id: "link", label: "Copy link", hint: label(keys.link), run: () => copyLink(doc) }] : []),
-        { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), paletteOnly: !PHONE, run: () => void copy(citeSources([doc]), "Copied as Markdown") },
-        ...(anns.length ? [{ id: "copy-marks", label: "Copy highlights", run: copyMarks }] : []),
-        ...(notes.text?.trim() ? [{ id: "copy-note", label: "Copy source note", run: () => void notes.flush().then(() => copyNote({ item: doc.id }, p.notify)) }] : []),
+        ...(PHONE && copies.length > 1 ? [{ id: "copy", label: "Copy", run: () => {}, sub: copies }] : copies),
         { id: "path", label: "Copy path", hint: label(keys.path), run: () => copyPath(doc) },
         { id: "reveal", label: "Reveal in Finder", hint: label(keys.reveal), run: () => void revealInFinder(doc).catch((e) => p.notify(errorText(e), "error")) },
         ]),
