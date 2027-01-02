@@ -5,15 +5,15 @@
 // the Mac's Add box (paste.ts `entries`): added here at once, its exercises written by the Mac's catch-up.
 import { Working } from "../Working";
 import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { feedAddress, FEED_REFUSAL } from "../../../../packages/core/src/feed-link";
 import { useFeedOf } from "../Add";
 import { Grow } from "../Grow";
 import { Camera, CaretRight, FileText, Image, X } from "../icons";
 import { Trap } from "../Trap";
-import { ore, oreWith, queuePicked, type AddedSource, type Waiting } from "../ore";
+import { ore, oreWith, queuePicked, type AddedSource, type Item, type Waiting } from "../ore";
 import { addArgs, entries, FILE_TYPES, pastedHtml, withHtml, type Pasted } from "../paste";
-import { peekLine, usePeek } from "../link-peek";
+import { alreadyHere, peekLine, usePeek } from "../link-peek";
 import { errorText, kept, type Notify, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
@@ -69,13 +69,16 @@ export type Followed = { feed: { url: string; title: string }; already: boolean;
 /** `start`: a link picked in Search (D390): the sheet opens on it and follows it at once, so the wait
  *  and a refusal show here, where he can fix the link. */
 /** If Add was closed, a long list of failures can be read when he reopens it with Try again. */
-export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFollowed, fileError, onRetryFiles }: {
+export function AddLink({ skill, follow, start, notify, onClose, have, onOpen, onAdded, onFollowed, fileError, onRetryFiles }: {
   notify: Notify;
   skill?: string;
   follow?: boolean;
   start?: string;
   onClose: () => void;
   onAdded: (text: AddedSource | undefined, open: boolean) => void | Promise<void>;
+  /** Every source, so a link already here opens instead of going in again, as on the Mac. */
+  have?: Item[];
+  onOpen?: (id: string) => void;
   onFollowed?: (r: Followed, link: string, skill?: string) => void;
   fileError?: string;
   onRetryFiles?: (message: string) => void;
@@ -142,17 +145,24 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   const only = !follow && !busy ? phoneEntries(url, pasted) : [];
   // Only what Add would take as a link (queueLink's test): "https://notalink" is refused, never fetched.
   const link = only.length === 1 && only[0]!.kind === "link" && /^https?:\/\/[^\s/]+\.[^\s.]+\S*$/i.test(only[0]!.url) ? only[0]!.url : null;
-  const peek = usePeek(link);
+  const saved = useMemo(() => alreadyHere(link, have ?? []), [link, have]);
+  const opens = saved && onOpen && !saved.item.archived_at && (!skill || saved.item.skills.includes(skill)) ? saved.item : null;
+  const peek = usePeek(saved ? null : link);
   // Feed discovery shares the phone's write queue. Ordinary pages go straight to the inbox.
   // A page already read as an article goes in at once, whatever its address looks like.
   const article = !!peek && !("refused" in peek);
-  const candidate = link && !article && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
+  const candidate = link && !saved && !article && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
   const { feed, find } = useFeedOf(candidate);
   const direct = feed?.url === candidate;
-  const preview = direct ? `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
+  const preview = saved ? saved.said : direct ? `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
     if (busy || (follow ? !url.trim() : !only.length)) return;
+    if (opens) {
+      leftLinks.delete(place);
+      onClose();
+      return onOpen!(opens.id);
+    }
     const sent = url;
     let queued = 0;
     setBusy(true);
@@ -259,7 +269,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
             <header>
               <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
               {busy ? <Working label="Adding…" /> : "Add a source"}
-              <button type="submit" disabled={!only.length}>{direct ? "Follow" : "Add"}</button>
+              <button type="submit" disabled={!only.length}>{direct ? "Follow" : opens ? "Open" : "Add"}</button>
             </header>
           )}
           <Grow

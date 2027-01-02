@@ -150,7 +150,7 @@ journey("phone: a relaunch once Finish has marked the source Done never opens Fi
   await tap(page, page.getByRole("button", { name: "Skip", exact: true }));
   await tap(page, page.locator("#quiz-use"));
   await page.keyboard.type("Plan next week with it");
-  await page.evaluate(() => Object.assign(window, { __ORE_SLOW: { notes: 1500 } }));
+  await page.evaluate(() => Object.assign(window, { __ORE_SLOW: { notes: 1500, try: 1500 } }));
   await tap(page, page.locator(".quiz-foot button").filter({ hasText: /^Done/ }));
   await page.locator(".quiz-done.moment").waitFor();
   await page.reload();
@@ -174,7 +174,7 @@ journey("phone: Finish's closing card keeps its unsaved line through a failed sa
   // The closing card's own line, whose save fails: Finish stays open with it, and so does a relaunch.
   await tap(page, page.locator("#quiz-use"));
   await page.keyboard.type("Use it before every exam");
-  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { notes: "The disk is full." }));
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { try: "The disk is full." }));
   await tap(page, page.locator(".quiz-foot button").filter({ hasText: /^Done/ }));
   await page.getByText("The disk is full.").first().waitFor();
   await Bun.sleep(500);

@@ -136,7 +136,8 @@ button:hover > .desk-pic .thumb { filter: none; }
 /* Two lines, then "…": open, it is there in full. */
 .desk-row .t { font-size: 13px; line-height: 18px; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .desk-row .s { font-size: 12px; line-height: 16px; color: var(--muted); }
-.desk-list .forge-add { flex-direction: column; align-items: stretch; margin: 4px 0 8px; padding: 0 10px; }
+.desk-list .forge-add { grid-template-columns: minmax(0, 1fr); margin: 4px 0 8px; padding: 0 10px; }
+.desk-list .forge-add .settings-btn { justify-self: end; }
 .desk-none { place-self: center; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-bottom: 20vh; font-size: 16px; color: var(--text-read); }
 .desk-none p { margin: 0; }
 .phone .desk-none .pill-btn { min-height: 44px; }
@@ -202,6 +203,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-earned b { font-weight: 500; color: var(--text); }
 .desk-earned svg { flex: none; }
 .desk-earned svg:first-child { color: var(--c-green); }
+.desk-earned .desk-try svg:first-child { color: var(--muted); }
 .desk-earned svg:last-child:not(:first-child) { color: var(--faint); }
 .desk-put { display: flex; align-items: center; gap: 8px; padding-left: 8px; min-height: 36px; }
 

@@ -395,7 +395,13 @@ journey("add: what he typed and left with Esc is there, selected, at the next âŒ
   const title = `Kept words ${Date.now()}`;
   try {
     await openBox();
+    await field.fill("one line");
+    const tall = () => field.evaluate((f) => f.getBoundingClientRect().height);
+    const one = await tall();
+    await field.fill("a line\n".repeat(10));
+    if ((await tall()) <= one) throw new Error("ten lines are no taller than one, so this proves nothing");
     await field.fill("half a thought about spacing");
+    if (Math.abs((await tall()) - one) > 1) throw new Error(`the box stays ${await tall()}px tall under one line, not ${one}`);
     await page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });
     await openBox();

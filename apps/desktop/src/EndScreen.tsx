@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { AheadLine } from "./DayLine";
 import { endMood, endSays, endVoice, sessionLine, recallLine, weeksAgo } from "./end-says";
 import { ExerciseText } from "./ExerciseText";
-import { cueOf, Stone, usesOf } from "./Forge";
+import { change } from "./change";
+import { cueOf, keepField, planChange, PlanField, planSettled, Stone, TryLine, usesOf, whenSaid } from "./Forge";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
 import { waiting } from "./Home";
@@ -11,6 +12,7 @@ import { Letters } from "./Letters";
 import { Mole } from "./Mole";
 import { MoleSays } from "./MoleSays";
 import { keepKeysIn } from "./keys";
+import type { Notify } from "./util";
 import { PHONE, type ReviewProgress, type Skill, type Try } from "./ore";
 import { SkillSaid } from "./Skills";
 import type { End } from "./review-session";
@@ -44,8 +46,9 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
 }
 
 /** The plan he is on, said from memory from its When (the cue that says which plan, and that must bring it back), then beside the real one (D476). He compares them himself:
- *  nothing is graded or kept. An empty ↵ is Done, so skipping it is the press that ends any session. */
-function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone: () => void; onShown: () => void }) {
+ *  nothing is graded or kept. An empty ↵ is Done, so skipping it is the press that ends any session.
+ *  A try with no When has no plan to recall: that is what he is asked for, and it is saved. */
+function SayPlan({ t, skill, notify, onDone, onShown }: { t: Try; skill?: Skill; notify: Notify; onDone: () => void; onShown: () => void }) {
   const [v, setV] = useState("");
   const [shown, setShown] = useState(false);
   const real = useRef<HTMLDListElement>(null);
@@ -60,6 +63,26 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: Skill; onDone:
   }, [t.id]);
   const cue = cueOf(t);
   const show = () => (setShown(true), onShown());
+  /** The When he gives it here, once saved; ⌘Z gives the field back. */
+  const [when, setWhen] = useState("");
+  const plan = async (to: string) => {
+    const ok = await change(notify, planChange(t, { when: to }, (now) => setWhen(now.when ?? "")));
+    if (ok && to) onShown();
+    return ok;
+  };
+  if (!cue.when) return (
+    <section className="end-plan" aria-label="Plan your try">
+      <p ref={ask} className="end-plan-ask" data-color={skill?.color}><Stone uses={usesOf(t)} size={16} /> <span><TryLine t={t} /></span></p>
+      {when ? <p className="end-plan-when" role="status">{whenSaid(when)}</p> : <>
+        <PlanField label="When" hint="the moment that starts it" value="" draftKey={`${t.id} when`} onSave={plan} onEmpty={onDone} />
+        <button className="settings-btn" onMouseDown={keepField} onClick={(e) => {
+          const field = e.currentTarget.parentElement!.querySelector<HTMLTextAreaElement>(".field")!;
+          if (field.value.trim()) void planSettled(t);
+          else field.focus();
+        }}>Save</button>
+      </>}
+    </section>
+  );
   return (
     <section className="end-plan" aria-label="Your plan, from memory">
       <p ref={ask} className="end-plan-ask" data-color={skill?.color}><Stone uses={usesOf(t)} size={16} /> <span>{cue.when ? <>{cue.when}, what’s your plan?</> : <>What’s your plan{skill && <> for <SkillSaid skill={skill} /></>}?</>} Say it from memory.</span></p>
@@ -107,7 +130,7 @@ const AHEAD_AT = 350, SAID_AT = 900;
 /** The end of a session (D62, D467 "Look ahead"): the day's minutes, what came back to him, and the days
  *  ahead with each exercise on the one it returns; then what he showed, and the mole's one line. The count is of
  *  memories kept, never a score. */
-export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end: End; skills: Skill[]; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {
+export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig }: { end: End; skills: Skill[]; notify: Notify; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {
   // The screen opens at its top, with Done holding the keys: on a short phone it is taller than the window, and the
   // scroll the last exercise left (its rating buttons at the foot) and a plain autoFocus on Done opened it past the
   // goal line and the mole (Codex UX sweep).
@@ -245,7 +268,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           ))}
         </div>
       )}
-      {plan && <SayPlan t={plan} skill={skill(plan.activeSkill ?? "")} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
+      {plan && <SayPlan t={plan} notify={notify} skill={skill(plan.activeSkill ?? "")} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
       {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. One thing
           asked at a time: a plan to say comes first, and the dig is offered after another session, unless a short window hides the plan. */}
       {end.dig && onDig && (!plan || below) && (

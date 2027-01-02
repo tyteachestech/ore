@@ -31,7 +31,7 @@ import { cameWords, canRecall, RecallMenu, useRecalls } from "./RecallMenu";
 import { latestRecalls } from "../ten-minutes";
 import { questionOpened, wantedQuestion } from "./open-question";
 import { SkillHome, useSkillOpening } from "./SkillHome";
-import { TriesView, tryActions } from "./TriesView";
+import { TriesView, tryActions, type TryEntry } from "./TriesView";
 
 import "./skill.css";
 
@@ -112,12 +112,14 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   /** What a button on the overview opened to write in: its page puts the caret there, once. */
   const [enter, setEnter] = useState<string | null>(null);
   const entered = useCallback(() => setEnter(null), []);
+  const [tryEntry, setTryEntry] = useState<TryEntry | null>(null);
   const openQuestion = useCallback((id: string, write = false) => (ask.shut(), setEnter(write ? id : null), setQuestion(id), setTab("questions")), []);
   useEffect(() => {
     const id = wantedQuestion(skill.id);
     if (id) (questionOpened(), openQuestion(id));
   }, [skill.id]);
-  const openTry = useCallback((id: string, write = false) => (setEnter(write ? id : null), onSub(`try:${id}`)), [onSub]);
+  const openTry = useCallback((id: string, write = false) => (setTryEntry(write ? { id, to: "write" } : null), onSub(`try:${id}`)), [onSub]);
+  const rehearse = (id: string) => (setTryEntry({ id, to: "rehearse" }), onSub(`try:${id}`));
 
   // Hints on source rows come from the questions still open here.
   useLayoutEffect(() => {
@@ -239,7 +241,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const recall = useSkillRecall({
     place: opened ? "drawing" : view,
     skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, home: recallOn === "home" ? page : undefined, toPart, onStart: () => (setRecallOn(home ? "home" : "note"), home || show("note")), onNote: toNote,
-    tenButton: () => page.current?.querySelector<HTMLElement>(".desk-recall") ?? null, onOpenSource, onOpenAt: openAt, onPassage: onQuestion, onReviewSkill,
+    tenButton: () => page.current?.querySelector<HTMLElement>(".desk-recall") ?? null, onOpenSource, onOpenAt: openAt, onPassage: onQuestion, onReviewSkill, onRehearse: rehearse,
   });
   const inFocus = view === recallOn && !!recall.view;
   const onNote = view === "note" && !recall.view;
@@ -383,7 +385,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? parts : null} written={!empty} since={since} recalls={recalls} blocked={blocked}
                 failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
                 onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => toList(status as Tab)} onPast={() => toList(shelf?.finished ? "done" : "archived")} onAdd={onAddSource}
-                onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (ask.begin(), show("questions"))}
+                onTry={openTry} onTries={() => show("tries")} onPlan={(t, when) => tries.plan(t, { when })} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (ask.begin(), show("questions"))}
                 onNote={readNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename} drop={drop}
                 recallMenu={!skill.archived && loaded && recallMenu(<Hint text="Recall from memory"><button className="icon-btn desk-recall" aria-label="Recall"><Pickaxe size={16} aria-hidden="true" /></button></Hint>)}
                 menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
@@ -407,10 +409,10 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={setQuestion} asking={!!ask.draft} onAsking={(on) => (on ? ask.begin() : ask.setDraft(null))} ask={ask}
                 onSource={fromQuestion}
-                onPart={toPart} onReview={onReview} onAdded={onAdded} enter={enter} onEntered={entered}
+                onPart={toPart} onReview={onReview} onAdded={onAdded} enter={enter} onEntered={entered} onTry={skill.archived ? undefined : (question, plan) => (setTryEntry({ question, plan }), show("tries"))}
               />
             ) : (
-              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toHome} onReview={onReview} enter={enter} onEntered={entered} />
+              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toHome} onReview={onReview} enter={tryEntry} onEntered={() => setTryEntry(null)} />
             )}
           </div>
         )}

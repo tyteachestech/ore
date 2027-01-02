@@ -164,6 +164,18 @@
   .source-bar .filter, .source-bar .filter.filtered { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; }
   .source-bar .view-menu { margin-left: auto; }
 }
+.feed-bar > :is(.working, .view-menu) { margin-left: auto; }
+.feed-bar > .working + .view-menu { margin-left: 0; }
+/* Beside an open post: names alone, and then the menu by its arrow alone. */
+@container sources (max-width: 330px) {
+  .feed-bar > .working { font-size: 0; }
+  .feed-bar .head-tab .card-icon { display: none; }
+  .feed-bar .head-tab .head-tab-btn, .feed-bar .head-tab.on .head-tab-btn { padding: 0 8px; }
+  .feed-bar .head-tab .head-tab-name > * { padding-left: 0; }
+}
+@container sources (max-width: 260px) {
+  .feed-bar .view-sub { display: none; }
+}
 /* The grow is for a click (the tab list carries data-grow from a pointer press); keys switch at once. */
 @media (prefers-reduced-motion: no-preference) {
   .head-tabs-list[data-grow] .head-tab-name { transition: grid-template-columns var(--t-3) var(--ease-out); }

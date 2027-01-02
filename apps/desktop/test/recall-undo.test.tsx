@@ -32,7 +32,7 @@ test("Recall follows its wording through a Reader trip, failed Undo, Undo and Re
     const notes = useNotes({ skill: skill.id }, notify);
     recall = useSkillRecall({
       skill, notes, parts: [{ heading: part, depth: 2, lines }], tries: { ts: [] } as never,
-      blocked: false, notify, host: { current: slot }, toPart() {}, tenButton: () => null, onOpenSource() {}, onPassage() {},
+      blocked: false, notify, host: { current: slot }, toPart() {}, tenButton: () => null, onOpenSource() {}, onPassage() {}, onRehearse() {},
     });
     return <TooltipProvider>{recall.view}</TooltipProvider>;
   }

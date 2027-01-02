@@ -40,6 +40,11 @@
 .home-acts .home-quiet { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; color: var(--muted); }
 .home-step[data-done] .home-acts .home-quiet { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 13px; }
 .home-acts .bare, .home-step[data-done] .home-quiet { background: none; }
+.home-choose > svg { display: none; }
+/* Beside the sources the three don't fit on one line with the name on: its icon, the name kept for VoiceOver. */
+[data-beside] .home-acts .home-choose { width: 36px; padding: 0; display: grid; place-items: center; }
+[data-beside] .home-choose > svg { display: block; }
+[data-beside] .home-choose > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .home-acts .home-quiet:hover { color: var(--text); background: var(--bg-hover); }
 .home-time { margin: 0; padding-top: 12px; font: 500 13px/20px var(--font); letter-spacing: 0; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .home-time > span { display: flex; gap: 0.28em; }
@@ -136,6 +141,9 @@
   .home-cols[data-beside] { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
   [data-beside] > .home-jump { order: 0; }
   [data-beside] > .home-path { grid-column: auto; }
+  [data-beside] .home-acts .home-choose { width: auto; padding: 0 12px; }
+  [data-beside] .home-choose > svg { display: none; }
+  [data-beside] .home-choose > span { position: static; width: auto; height: auto; clip-path: none; }
 }
 
 .phone .home-jump { margin-top: 44px; padding-bottom: 24px; }

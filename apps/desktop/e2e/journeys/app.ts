@@ -318,6 +318,12 @@ journey("⌘K on an archived source offers Restore source, found by its name, an
     await page.locator(".row").filter({ hasText: AGENTS }).first().click();
     await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
     await page.keyboard.press("Meta+k");
+    // No list holds it, and its Skills… still opens on its skills.
+    await page.locator("[cmdk-item]", { hasText: "Skills…" }).first().click();
+    await page.getByPlaceholder(`File “${AGENTS}” under…`).waitFor();
+    await page.locator("[cmdk-item]", { hasText: "Learning" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByPlaceholder("Search sources or run a command…").waitFor();
     await page.locator("[cmdk-input]").fill("restore");
     await page.locator("[cmdk-item]", { hasText: "Restore source" }).first().waitFor({ timeout: 4000 });
     if (await page.locator("[cmdk-item]", { hasText: "Archive source" }).count()) throw new Error("an archived source is still offered Archive source");

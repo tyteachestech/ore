@@ -52,7 +52,7 @@ type Props = NotesSync & {
 const SURE = ["Guess", "Think so", "Sure"] as const;
 
 // Typed text survives closing the panel (Esc) and reopening it while the reader stays open (D52).
-type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; leave: string; qs: Prequestion[]; feedback?: boolean; unsaved?: boolean };
+type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; when?: string; leave: string; qs: Prequestion[]; feedback?: boolean; unsaved?: boolean };
 const drafts = new Map<string, Draft>();
 /** It survives quitting the app too (for a day, `kept`), once he has typed something: kept without the questions
  *  (they are read from the source again) but with what they were and when it was written, so a draft for questions
@@ -97,7 +97,10 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const [unsaved, setUnsaved] = useState(draft?.unsaved ?? false);
   const [answers, setAnswers] = useState(() => draft?.answers ?? qs.map((q) => q.after ?? ""));
   const [conf, setConf] = useState<(number | undefined)[]>(() => draft?.conf ?? qs.map((q) => q.confidence));
+  /** What he will try, or, for a source in no skill, where he would use it and what it connects to. */
   const [use, setUse] = useState(draft?.use ?? "");
+  const [when, setWhen] = useState(draft?.when ?? "");
+  const trySkill = doc.skills.find((id) => skills?.some((s) => s.id === id && !s.archived));
   /** Marked done by "Just mark done"; otherwise the closing card asks, Done or Keep reading (2026-10-31). */
   const [marked, setMarked] = useState(false);
   const [checked, setChecked] = useState<boolean[]>(() => qs.map(() => false));
@@ -130,12 +133,12 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const isChecked = qi >= 0 && checked[qi]!;
 
   useEffect(() => {
-    drafts.set(doc.id, { step, recall, answers, conf, use, leave, qs, feedback: wantFeedback, unsaved });
+    drafts.set(doc.id, { step, recall, answers, conf, use, when, leave, qs, feedback: wantFeedback, unsaved });
     // Once the source is Done only the closing card's line is his unsaved work.
-    const typed = marked ? !!use.trim() : wantFeedback || recall !== (doc.recall?.text ?? "") || answers.some((a, i) => a !== (qs[i]?.after ?? "")) || !!use.trim() || leave !== (doc.leave_out?.text ?? "");
-    if (typed) keptDrafts.set(doc.id, marked ? { step, recall: "", answers: [], conf: [], use, leave: "", asked: askedIn(qs) } : { step, recall, answers, conf, use, leave, feedback: wantFeedback, unsaved, asked: askedIn(qs) });
+    const typed = marked ? !!(use.trim() || when.trim()) : wantFeedback || recall !== (doc.recall?.text ?? "") || answers.some((a, i) => a !== (qs[i]?.after ?? "")) || !!use.trim() || !!when.trim() || leave !== (doc.leave_out?.text ?? "");
+    if (typed) keptDrafts.set(doc.id, marked ? { step, recall: "", answers: [], conf: [], use, when, leave: "", asked: askedIn(qs) } : { step, recall, answers, conf, use, when, leave, feedback: wantFeedback, unsaved, asked: askedIn(qs) });
     else keptDrafts.delete(doc.id);
-  }, [doc.id, step, recall, answers, conf, use, leave, qs, marked, wantFeedback, unsaved]);
+  }, [doc.id, step, recall, answers, conf, use, when, leave, qs, marked, wantFeedback, unsaved]);
 
   // D56: key points for every prequestion, written while he does the free recall.
   const pointsRun = useRef<Promise<unknown> | null>(null);
@@ -376,8 +379,16 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
 
   const next = () => setStep(step + 1);
 
-  const saveUse = () => ore("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections")).then(onNotes);
+  const saveUse = () => trySkill ? ore("try", opt("skill", trySkill), opt("plan", use.trim()), ...(when.trim() ? [opt("when", when.trim())] : [])) : ore("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections")).then(onNotes);
   const used = notes?.match(/(?:^|\n)## Use and connections\n([\s\S]*?)(?=\n## |$)/)?.[1]!.trim();
+
+  /** A moment with nothing to do in it is no try yet: Done asks for the rest, and leaving keeps it for the next Finish. */
+  const half = !!trySkill && !!when.trim() && !use.trim();
+  const askRest = () => panel.current?.querySelector<HTMLElement>("#quiz-use")?.focus();
+  const letGo = () => {
+    dropDraft(doc.id);
+    if (half) keptDrafts.set(doc.id, { step: 0, recall: marked ? "" : recall, answers: qs.map((q) => q.after ?? ""), conf: qs.map((q) => q.confidence), use: "", when, leave: marked ? "" : leave, asked: askedIn(qs) });
+  };
 
   // Keep Undo behind the optional line and the closing moment.
   const finish = (then?: () => void) => whileOut(finishNow(then));
@@ -393,7 +404,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       return;
     }
     if (!away.current) onMarked?.(true);
-    dropDraft(doc.id);
+    letGo();
     // Drafting starts at once, so a window closed during the moment still drafts the cards.
     complete.current?.(false);
     // Done on "Done with this source?": a second of "Source finished" before going back (D106).
@@ -416,7 +427,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       setBusy(false);
       return;
     }
-    dropDraft(doc.id);
+    letGo();
     if (held && !partway) leftForMac(doc.id);
     onCancel({
       prequestions: qs,
@@ -510,6 +521,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
 
   const primary = () => {
     if (busy) return;
+    if (step > n && half) return askRest();
     if (step === 0) void submitRecall();
     else if (qi >= 0 && !isChecked) void check();
     else if (qi >= 0) next();
@@ -790,11 +802,19 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
               <Missed items={feedback.missed} />
             </div>
           )}
+          {trySkill ? (
+            <div className="quiz-try" role="group" aria-labelledby="quiz-try">
+              <p className="quiz-label" id="quiz-try">What will you try? <span className="quiz-faint">Optional</span></p>
+              <label className="plan-line"><span>When</span><Grow className="field" placeholder="the moment that starts it" value={when} onChange={(e) => setWhen(e.target.value)} readOnly={busy} /></label>
+              <label className="plan-line"><span>I’ll</span><Grow id="quiz-use" className="field" placeholder="what you’ll do" value={use} onChange={(e) => setUse(e.target.value)} readOnly={busy} /></label>
+            </div>
+          ) : <>
           <label className="quiz-label" htmlFor="quiz-use">
             Where would you use this, and what does it connect to? <span className="quiz-faint">Optional</span>
           </label>
           {used && <p className="quiz-sub">You wrote: <span className="quiz-before">{used}</span></p>}
           <Grow ref={field} id="quiz-use" className="field quiz-answer short" value={use} onChange={(e) => setUse(e.target.value)} readOnly={busy} />
+          </>}
           <div className="quiz-grow" />
           <div className="quiz-foot">
             {!marked && !held && (
@@ -806,7 +826,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
             )}
             {nextLesson && !(held && !marked) && (
               <Hint text={`Draft this lesson’s exercises and open “${nextLesson.title}”`} side="top">
-                <button className="quiz-ghost" onClick={() => void finish(nextLesson.open)} disabled={busy}>
+                <button className="quiz-ghost" onClick={() => (half ? askRest() : void finish(nextLesson.open))} disabled={busy}>
                   Next lesson
                 </button>
               </Hint>

@@ -538,7 +538,7 @@ async function guided() {
       skill: { id, name: "Learning" } as Skill, notes: { text: "Note" } as never,
       parts: ["Retrieval", "Counterexamples"].map(heading => ({ heading, depth: 2, lines: ["A line"] })),
       tries, blocked: false, notify: history.notify, host: { current: host }, toPart() {}, tenButton: () => null,
-      onOpenSource() {}, onPassage() {},
+      onOpenSource() {}, onPassage() {}, onRehearse() {},
     });
     return <TooltipProvider>{recall.view}</TooltipProvider>;
   }
@@ -680,4 +680,30 @@ test("a first use saved on the check-in earns its gem until Start review", async
     await q.click("Start review");
     expect(q.host.textContent).toBe("First exercise");
   } finally { await q.close(); }
+});
+
+test("a plan line under another of the same try (a session's end over the skill page) still saves once that one is gone", async () => {
+  const { PlanField, planSettled } = await import("../src/Forge");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const saved: string[] = [];
+  const line = (k: string) => <PlanField key={k} label="When" hint="" value="" draftKey="two when" onSave={async (v) => (saved.push(v), true)} />;
+  const show = (...on: string[]) => act(async () => root.render(<>{on.map(line)}</>));
+  try {
+    await show("under");
+    await show("under", "over");
+    await show("under");
+    const box = host.querySelector("textarea")!;
+    await act(async () => {
+      box.focus();
+      Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(box, "I sit down");
+      box.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+    });
+    await act(async () => void (await planSettled({ id: "two", rev: 1 } as never)));
+    expect(saved).toEqual(["I sit down"]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
 });

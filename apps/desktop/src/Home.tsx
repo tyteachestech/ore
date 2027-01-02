@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useOpening, useOpenThings } from "./HomeNow";
 import { asking, AT_END, leftAt, lengthOf, loadPath, savePath, todaysPath } from "./home-path";
 import { TryLine, whenSaid } from "./Forge";
-import { KeyPointOff, Pin } from "./icons";
+import { KeyPointOff, Pin, Target } from "./icons";
 import { PathStep, StepBody, stepProps, StepSub } from "./PathStep";
 import { questionText } from "./Questions";
 import { QuestionMark, TryMark } from "./skill/Marks";
@@ -512,7 +512,12 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
                       <button className="settings-btn home-quiet" onClick={() => onReview(chosen, true, first?.id)}>2 minutes</button>
                     </Hint>
                   )}
-                  {asksWhat(today, choices) && <button className="home-quiet bare" onClick={() => setPicking(true)}>Choose skills</button>}
+                  {asksWhat(today, choices) && (
+                    // Beside the sources its name took a line of its own: there it is its icon.
+                    <Hint text="Choose skills to review">
+                      <button className="home-quiet bare home-choose" aria-label="Choose skills" onClick={() => setPicking(true)}><Target size={18} aria-hidden="true" /><span>Choose skills</span></button>
+                    </Hint>
+                  )}
                 </div>
               )}
           </PathStep>

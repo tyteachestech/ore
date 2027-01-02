@@ -3,7 +3,8 @@ import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
-import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type ReviewEntry, type Skill } from "./ore";
+import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type ReviewEntry, type Skill, type Try } from "./ore";
+import { tryLabel, whenSaid } from "./Forge";
 import { SkillSaid } from "./Skills";
 import { letGo } from "./drag"; // Review comes in above Back, never under a press on it
 import { store } from "./store";
@@ -380,11 +381,13 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
 }
 
 /** The end of a run of recalls: what it did, in his words, and what might come next, each one press away. */
-export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSource, onClose, ten, overview }: {
+export function RecallRecap({ skill, run, rehearse, readNext, onDig, onReview, onOpenSource, onClose, ten, overview }: {
   skill: Skill;
   /** The end of Ten minutes, not of a run of recalls he started himself. */
   ten?: boolean;
   run: RecallRun;
+  /** His planned try, and the way into rehearsing it: using it comes before more study. */
+  rehearse?: { t: Try; go: () => void };
   /** The first source to read, when there is one. */
   readNext?: Item;
   onDig?: () => void;
@@ -421,10 +424,11 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   ];
   if (!did.length) did.push("Nothing done this time. Your note is as you left it.");
   const choices = [
+    rehearse && { label: `Rehearse your try: ${tryLabel(rehearse.t)}`, why: whenSaid(rehearse.t.when) ?? "", go: rehearse.go },
     onDig && skill.goal && { label: "Dig: write the whole skill from memory", why: "Against your goal. The AI marks which ideas came and asks about the rest. Never a grade.", go: onDig },
     readNext && { label: `Read next: ${readNext.title}`, why: [readNext.status === "reading" ? "Reading" : "Not started", readNext.author].filter(Boolean).join(" · "), go: () => onOpenSource(readNext.id) },
     onReview && due > 0 && { label: `Review only ${skill.name}’s exercises`, why: `${run.missed.length ? "What you left out comes back best tested, not reread. · " : ""}${due} due now`, go: onReview },
-    { label: backSaid(overview), why: "", go: onClose },
+    !rehearse && { label: backSaid(overview), why: "", go: onClose },
   ].filter((c): c is { label: string; why: string; go: () => void } => !!c);
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {

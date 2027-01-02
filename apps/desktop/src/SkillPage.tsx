@@ -37,7 +37,7 @@ import { latestRecalls } from "./ten-minutes";
 import { toFirstRow } from "./skill/rows";
 import type { SkillDrop } from "./SkillDrops";
 import { SkillHome, useSkillOpening } from "./skill/SkillHome";
-import { TriesView, tryActions } from "./skill/TriesView";
+import { TriesView, tryActions, type TryEntry } from "./skill/TriesView";
 
 import { useDrawingFocus } from "./skill/useDrawingFocus";
 
@@ -180,7 +180,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
   /** The try I used it on the overview opened: it is ready to write up. */
-  const [enter, setEnter] = useState<string | null>(null);
+  const [enter, setEnter] = useState<TryEntry | null>(null);
   const [question, setQuestion] = useState<string | null>(() => wantedQuestion(skill.id));
   useEffect(questionOpened, []);
   // Held here, not in the field: a sheet closed while one saves neither loses its words nor opens on a blank field next time.
@@ -259,7 +259,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const recall = useSkillRecall({
     place: phone.covered ? "covered" : sheet ?? sub,
     skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol, home: onNote ? undefined : pageRef,
-    toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill,
+    toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill, onRehearse: (id) => (setEnter({ id, to: "rehearse" }), onSub(`try:${id}`)),
   });
   const drawing = useDrawingFocus(noteCol, skill, noteParts_, notes.text ?? "", notify);
   /** To these words in a part of the note, shown for a moment: where an answer went. */
@@ -336,7 +336,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
               skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? noteParts_ : null} written={!!notes.text?.trim()} since={since} recalls={recalls} blocked={blocked}
               failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
               onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onPast={() => (sources?.go(shelf?.finished ? "done" : "archived"), setSheet("sources"))} onAdd={onAddSource}
-              onTry={(id, write) => (setEnter(write ? id : null), onSub(`try:${id}`))} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
+              onTry={(id, write) => (setEnter(write ? { id, to: "write" } : null), onSub(`try:${id}`))} onPlan={(t, when) => tries.plan(t, { when })} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
               onNote={() => onSub("note")} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? () => onSub("note") : () => recall.whole("warm")} onRename={onRename}
               recallMenu={canMenu && loaded && recallMenu(<button ref={tenBtn} className="icon-btn" aria-label="Recall"><Pickaxe size={18} aria-hidden="true" /></button>)}
               menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
@@ -394,7 +394,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
                 one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={!!ask.draft} onAsking={(on) => (on ? ask.begin() : ask.setDraft(null))} ask={ask}
                 onSource={fromQuestion}
-                onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}
+                onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded} onTry={skill.archived ? undefined : (question, plan) => (setSheet(null), setEnter({ question, plan }), onSub("forge"))}
               />
             </PhoneSheet>
           )}

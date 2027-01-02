@@ -1,6 +1,7 @@
 import { afterEach, expect, jest, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
+import type { Notify } from "../src/util";
 
 // The end of a session on its own: the day's minutes, the days ahead, what became solid and the mole's one line, in that
 // order, and all of it there at once under Reduce Motion.
@@ -27,6 +28,7 @@ const { createRoot } = await import("react-dom/client");
 const { EndScreen } = await import("../src/EndScreen");
 const { TooltipProvider } = await import("@radix-ui/react-tooltip");
 
+const quiet = (() => ({ undo() {}, hold() {} })) as unknown as Notify;
 const today = (met: boolean, active_ms: number) => ({ goal_minutes: 10, goal_ms: 600_000, active_ms, met, counts: true, caught_up: false, new_waiting: 0, skills: [] });
 const end = (cut: string[], before = today(false, 0), now = today(true, 600_000)) => ({ session: { id: "s", reviews: 5, kept: 5, rescued: 0, cut }, today: now, before }) as never;
 const skills = [{ id: "ai", name: "AI", color: "purple", icon: "ai" }, { id: "writing", name: "Writing", color: "blue" }] as never;
@@ -49,7 +51,7 @@ async function mount(e: never, roll = 0, quick = false, onDone: () => void = () 
   const random = Math.random;
   Math.random = () => roll;
   try {
-    await act(async () => root.render(<TooltipProvider><EndScreen end={e} skills={skills} quick={quick} onDone={onDone} onAgain={() => {}} onDig={() => {}} /></TooltipProvider>));
+    await act(async () => root.render(<TooltipProvider><EndScreen end={e} notify={quiet} skills={skills} quick={quick} onDone={onDone} onAgain={() => {}} onDig={() => {}} /></TooltipProvider>));
   } finally {
     Math.random = random;
   }
@@ -347,4 +349,25 @@ test("Reduce Motion lands the rating dot on its day immediately and lifts it aft
     expect(dot()).toEqual(idle);
     expect(idle.slice(1)).toEqual([40, 5]);
   } finally { await act(async () => root.unmount()); }
+});
+
+test("a try with no When is asked for its moment, not recalled: Save plans it, and an empty ↵ is still Done", async () => {
+  reduce = true;
+  g.localStorage = undefined;
+  const asked: string[][] = [];
+  (w as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = { invoke: async (_: string, { args }: { args: string[] }) => (asked.push(args), { id: "idea", rev: 2, note: "Draw it first", when: args.find((a) => a.startsWith("--when="))?.slice(7) }) };
+  let left = 0;
+  const s = await mount(saying([trying({ id: "idea", note: "Draw it first", when: undefined })]), 0, false, () => left++);
+  expect(text(s.body, ".end-plan-ask")?.trim()).toBe("Draw it first");
+  expect(document.activeElement).toBe(inBox(s) as never);
+  await act(async () => void inBox(s).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as never));
+  expect([left, asked.length]).toEqual([1, 0]);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(inBox(s), "I open a blank page");
+    inBox(s).dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  await act(async () => (s.body.querySelector<HTMLButtonElement>(".end-plan button")!.click(), await Bun.sleep(5)));
+  expect(asked).toEqual([["try", "idea", "--when=I open a blank page", expect.stringContaining("--if-fields=")]]);
+  expect(text(s.body, ".end-plan-when")).toBe("When I open a blank page");
+  expect(document.activeElement?.className).toContain("quiz-go");
 });

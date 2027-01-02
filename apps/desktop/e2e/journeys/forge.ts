@@ -28,7 +28,7 @@ journey("try it: 3 marks a technique, the Forge makes it the one he is trying, e
   // Another journey's try may be the one in the works: he picks this one.
   const pick = tryPage(page).getByRole("button", { name: "Try this now" });
   if (await pick.count()) await pick.click();
-  // Plan it, on the overview, asks for the plan: not for what happened, which he hasn't done yet.
+  // An idea is planned where it stands on the overview: Plan it goes to its When, not to what happened, which he hasn't done yet.
   await page.locator(".desk-home").click();
   await page.locator(".sh-try").getByRole("button", { name: "Plan it" }).click();
   await until("Plan it puts the caret in When", async () => page.getByLabel("When").evaluate((el) => el === document.activeElement));
@@ -36,6 +36,7 @@ journey("try it: 3 marks a technique, the Forge makes it the one he is trying, e
   await page.getByLabel("When").fill("I sit down to edit");
   await page.keyboard.press("Enter");
   await until("the cue is saved", async () => ((await ore("tries")) as { note?: string; when?: string }[]).some((t) => t.note === PLAN && t.when === "I sit down to edit"));
+  await openTry();
   const field = whatHappened(page);
   await field.fill("Caught two gaps before recording");
   // Left half-written (a reload, a restart): the try opens on his words, not on "I did it" again (real-use round 16).

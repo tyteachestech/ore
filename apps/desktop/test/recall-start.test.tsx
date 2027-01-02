@@ -18,7 +18,7 @@ for (const move of ["Questions", "another recall", "leave"]) {
         notes: { text: "Note" } as never, tries: { ts: [] } as never,
         parts: [{ heading: "Retrieval", depth: 2, lines: ["A quiz"] }],
         blocked: false, notify: quiet, host: { current: slot }, toPart() {}, tenButton: () => null,
-        onOpenSource() {}, onPassage() {}, onStart() { starts++; },
+        onOpenSource() {}, onPassage() {}, onRehearse() {}, onStart() { starts++; },
       });
       return null;
     }

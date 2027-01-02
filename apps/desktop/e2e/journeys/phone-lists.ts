@@ -681,6 +681,11 @@ journey("phone: Edit exercises… in a source's held menu lists its exercises, a
   await fits44(page, ".exercise-row", "an exercise's row");
   await tap(page, row);
   await box.getByLabel("Question").fill("What is hypercorrection?");
+  // A save that fails says why on the sheet, which stands over the toasts.
+  await page.evaluate(() => void ((window as unknown as { __ORE_FAIL?: Record<string, string> }).__ORE_FAIL = { card: "The disk is full." }));
+  await tap(page, box.getByRole("button", { name: "Save" }));
+  await box.getByText("The disk is full.").waitFor();
+  await page.evaluate(() => void delete (window as unknown as { __ORE_FAIL?: Record<string, string> }).__ORE_FAIL);
   await tap(page, box.getByRole("button", { name: "Save" }));
   await box.locator(".exercise-row", { hasText: "What is hypercorrection?" }).waitFor();
   // A tap outside the sheet closes it.

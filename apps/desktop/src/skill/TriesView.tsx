@@ -22,6 +22,9 @@ const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3
 /** `bare`'s way back: the line with its word again, as it is saved. */
 export const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${bare(s, word)}` : s);
 
+/** What brought him here to do: write up or plan a try, rehearse it, or turn an answer into one. */
+export type TryEntry = { id: string; to: "write" | "rehearse" } | { question: string; plan: string };
+
 /** What he can do to a try from its row; the rest is on its page. */
 export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item" | "id">) => void): MenuAction[] => [
   ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
@@ -29,13 +32,15 @@ export const tryActions = (x: Try, tries: Tries, onPassage: (t: Pick<Try, "item"
   askFirst({ id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) }, "Remove this try", !!x.point),
 ];
 
-export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview, enter, onEntered }: { /** The try a button on the overview opened to write in: its use, or its plan. */ enter?: string | null; onEntered?: () => void; /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
-  const [adding, setAdding] = useState(false);
+export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview, enter, onEntered }: { /** The try a button on the overview opened to write in: its use, or its plan. */ enter?: TryEntry | null; onEntered?: () => void; /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
+  const [adding, setAdding] = useState<boolean | { question: string; plan: string }>(() => (enter && "plan" in enter ? enter : false));
+  useEffect(() => { if (enter && "plan" in enter) onEntered?.(); }, []);
   /** The try he is recalling: its row keeps its words back. */
   const [recalling, setRecalling] = useState<string | null>(null);
   const all = tries.ts ?? [];
   const id = typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : null;
   const t = tries.open ?? all.find((x) => x.id === id) ?? all.find((x) => x.active) ?? all[0];
+  const to = enter && "id" in enter && enter.id === t?.id ? enter.to : undefined;
   // The try he was in is gone (removed, here or on the iPhone), or the app opened here: the list has the keys, not nothing.
   const list = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -54,7 +59,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
           {PHONE && <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
         </div>
         <TechniqueStatus tries={tries} />
-        {adding && <AddTry skill={skill.id} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} />}
+        {adding && <AddTry skill={skill.id} from={typeof adding === "object" ? adding : undefined} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} />}
         {groups.map(([name, list]) => list.length > 0 && (
           <section key={name} aria-label={name}>
             <h3>{name}</h3>
@@ -70,17 +75,18 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
         ))}
       </nav>}
       {one && <TechniqueStatus tries={tries} />}
-      {one === false && t ? null : t ? <One key={t.id} write={enter === t.id} onEntered={onEntered} onRecall={(on) => setRecalling(on ? t.id : null)} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} onReview={onReview} /> : tries.ts && !adding && (
+      {one === false && t ? null : t ? <One key={t.id} to={to} onEntered={onEntered} onRecall={(on) => setRecalling(on ? t.id : null)} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} onReview={onReview} /> : tries.ts && !adding && (
         <div className="desk-none"><p>What will you do differently next time?</p><button className="pill-btn" onClick={() => setAdding(true)}>Plan a try</button></div>
       )}
     </div>
   );
 }
 
-function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, write, onEntered, onRecall }: { write: boolean; onEntered?: () => void; onRecall: (on: boolean) => void; onNotYet: () => void; skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; onReview: (item: string) => void }) {
+function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, to, onEntered, onRecall }: { to?: "write" | "rehearse"; onEntered?: () => void; onRecall: (on: boolean) => void; onNotYet: () => void; skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; onReview: (item: string) => void }) {
   const mine = t.status === "done";
   const step = stepOf(t);
-  const [rehearsing, setRehearsing] = useState(false);
+  const write = to === "write";
+  const [rehearsing, setRehearsing] = useState(to === "rehearse");
   // The one he is on is open to write up, and so is one he left half-written, until he saves it or says otherwise.
   const [asked, setWriting] = useState<boolean | null>(() => (drafts.get(t.id)?.trim() || (write && (t.when || usesOf(t))) ? true : null));
   const writing = asked ?? !!t.active;
@@ -98,12 +104,12 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview, write, onE
   const again = useRef<HTMLButtonElement>(null);
   const page = useRef<HTMLElement>(null);
   useEffect(() => {
+    if (to) onEntered?.();
     if (!write) return;
     // On the iPhone he taps the field himself, which brings up the keyboard.
     // A try with no plan yet was opened by Plan it, even where what happened can be written too.
     const plan = page.current?.querySelector<HTMLElement>(".desk-plan .field");
     if (!PHONE) (t.when || usesOf(t) ? field.current ?? plan : plan ?? field.current)?.focus();
-    onEntered?.();
   }, []);
   const source = useSources(t.point ? [] : [t.item]).get(t.item);
   const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: t.used_under ? t.used_under.plan : planOf(t) || undefined, reflection: t.reflection, when: (t.used_under ?? t).when, line: t.line }] : [])];

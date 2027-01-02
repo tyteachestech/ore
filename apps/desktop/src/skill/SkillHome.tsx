@@ -8,12 +8,12 @@ import { askAhead } from "../ahead";
 import { ExerciseText } from "../ExerciseText";
 import { keepFocusNear } from "../focus-near";
 import { Grow } from "../Grow";
-import { TryLine, usesOf } from "../Forge";
+import { bare, keepField, PlanField, planSettled, TryLine, usesOf } from "../Forge";
 import { Hint } from "../Hint";
 import { ArrowRight, BookOpen, NoteIcon, Plus, Question as QuestionIcon, TryIcon, type Icon } from "../icons";
 import { is } from "../keys";
 import { WithMenu, type MenuAction } from "../Menu";
-import type { Item, PartRecall, Question, ReviewOpening, Skill, Try } from "../ore";
+import { PHONE, type Item, type PartRecall, type Question, type ReviewOpening, type Skill, type Try } from "../ore";
 import { questionText } from "../Questions";
 import { askedOf, drafts, type Straight } from "../review-drafts";
 import { ACTIVE_CAP_MS, openingArgs, pickArgs } from "../review-session";
@@ -94,6 +94,8 @@ export type SkillHomeProps = {
   /** `write`: pressed to write in it, so it opens with the caret in the field the button names. */
   onTry: (id: string, write?: boolean) => void;
   onTries: () => void;
+  /** The moment that starts it, for a try that has none. */
+  onPlan: (t: Try, when: string) => Promise<boolean>;
   onQuestion: (id: string, write?: boolean) => void;
   onQuestions: () => void;
   onAsk: () => void;
@@ -130,21 +132,36 @@ const First = ({ children, onClick }: { children: ReactNode; onClick: () => void
 /** What is there but can't show here: its own page has it. */
 const Go = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <button className="sh-first" onClick={onClick}>{children}</button>;
 /** A press anywhere on a thing opens it, but for its own buttons. */
-const besides = (go: () => void) => (e: { target: EventTarget }) => void ((e.target as Element).closest("button") || go());
+const besides = (go: () => void) => (e: { target: EventTarget }) => void ((e.target as Element).closest("button, label") || go());
 
 const STEPS = ["Idea", "Planned", "Used", "Used again", "Part of how I work"];
 const stepOn = (t: Try) => (usesOf(t) ? Math.min(usesOf(t), 2) + 1 : t.when ? 1 : 0);
 /** What he is trying in real life, as the sentence he set himself: how far it has come, and what came of it last. */
-function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "tries" | "onTry" | "onTries" | "menus"> & { failed: boolean }) {
+function Trying({ tries, failed, onTry, onTries, onPlan, menus }: Pick<SkillHomeProps, "tries" | "onTry" | "onTries" | "onPlan" | "menus"> & { failed: boolean }) {
   const open = tries?.filter((x) => x.status === "open") ?? [];
   const t = open.find((x) => x.active) ?? open.find((x) => x.when) ?? open[0];
   const last = t?.uses?.findLast((u) => u.reflection)?.reflection;
   const waiting = !tries && !failed;
   const late = useLate(waiting, 300);
+  const box = useRef<HTMLElement>(null);
+  /** Only an idea: what is missing is its moment, so he writes that here. */
+  const idea = !!t && stepOn(t) === 0;
+  const plan = async (when: string) => {
+    const ok = await onPlan(t!, when);
+    // The field goes once it is planned: the try has the keys, unless he has moved on.
+    if (ok && when) requestAnimationFrame(() => document.activeElement === document.body && !PHONE && box.current?.querySelector<HTMLElement>(".sh-does")?.focus({ preventScroll: true }));
+    return ok;
+  };
+  const planIt = () => {
+    const field = box.current?.querySelector<HTMLTextAreaElement>(".plan-line .field");
+    if (field?.value.trim()) void planSettled(t!);
+    else field?.focus();
+  };
   return (
-    <section className="sh-try" aria-label="Tries" data-waiting={waiting || undefined}>
+    <section ref={box} className="sh-try" aria-label="Tries" data-waiting={waiting || undefined}>
       <Head name="Tries" Mark={TryIcon} onAll={onTries}>
-        {t && <button className="settings-btn sh-verb" onClick={() => onTry(t.id, true)}>{t.when || usesOf(t) ? "I used it" : "Plan it"}</button>}
+        {t && (idea ? <button key="plan" className="settings-btn sh-verb" onMouseDown={keepField} onClick={planIt}>Plan it</button>
+          : <button key="use" className="settings-btn sh-verb" onClick={() => onTry(t.id, true)}>I used it</button>)}
       </Head>
       {waiting && late && <Working label="Loading tries…" />}
       {t ? (
@@ -153,9 +170,9 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
             <TryMark key={t.id} t={t} size={48} />
             <div>
               <button className="sh-does" onClick={() => onTry(t.id)}>{t.when && <span>{t.when}</span>}<b><TryLine t={t} /></b></button>
-              <ol className="desk-steps sh-steps" aria-label={`How far it has come: ${STEPS[stepOn(t)]}`}>
+              {idea ? <PlanField key={t.id} label="When" hint="the moment that starts it" value={bare(t.when, "When")} draftKey={`${t.id} when`} onSave={plan} /> : <ol className="desk-steps sh-steps" aria-label={`How far it has come: ${STEPS[stepOn(t)]}`}>
                 {STEPS.map((s, i) => <li key={s} data-on={i <= stepOn(t) || undefined} aria-current={i === stepOn(t) ? "step" : undefined}>{i === stepOn(t) ? s : ""}</li>)}
-              </ol>
+              </ol>}
               {last && <p>{last}</p>}
             </div>
           </div>
@@ -339,7 +356,9 @@ export function SkillHome(d: SkillHomeProps) {
   const topped = over || slow, shelved = topped && (d.toread || failed.sources || slow), asked = d.questions || failed.questions || slow;
   const lead = ready ? leadOf({ first: d.first ?? null, toread, worth: d.onRecall && worth, failed: failed.sources }) : null;
   const now = readOn(toread);
-  const reads = [...(now ? [now] : []), ...toread.filter((i) => i !== now)].slice(0, 5);
+  // The one shown large is not shown again under Reading (Home leaves it out of Jump back in the same way, D496).
+  const top = lead?.kind === "read" ? lead.item : undefined;
+  const reads = [...(now ? [now] : []), ...toread.filter((i) => i !== now)].filter((i) => i !== top).slice(0, 5);
   const big = !lead ? null
     : lead.kind === "review" ? { title: <ExerciseText text={lead.first.question} inline />, verb: "Start review", go: () => d.onReview(false), press: () => d.onReview(false, true) }
     : lead.kind === "read" ? { title: lead.item.title, sub: howFar(lead.item), verb: lead.item.status === "reading" ? "Keep reading" : "Start reading", go: () => d.onRead(lead.item.id) }
@@ -349,12 +368,13 @@ export function SkillHome(d: SkillHomeProps) {
   const answering = lead?.kind === "review" && answerable(lead.first) ? lead.first : undefined;
   const typed = useAnswer(answering, d.blocked);
   const check = () => (typed.done(), d.onReview(false, "check"));
+  const ask = big && <button className={`home-title sh-ask${answering ? " whole" : ""}`} onClick={big.press ?? big.go}><span>{big.title}</span></button>;
   return (
     <div className="sh" onKeyDown={moveOn}>
       <section className="sh-lead" aria-label="Next">
         {lead && big ? <>
           {lead.kind === "read" && lead.item.thumbnail && <Picture item={lead.item} />}
-          <button className={`home-title sh-ask${answering ? " whole" : ""}`} onClick={big.press ?? big.go}><span>{big.title}</span></button>
+          {top ? <WithMenu actions={() => d.menus.source(top).filter((a) => a.id !== "rename")} hold>{ask}</WithMenu> : ask}
           {big.sub && <p>{big.sub}</p>}
           {lead.kind === "review" && answerable(lead.first) && <Grow
             className="field sh-answer" rows={lead.first.kind === "card" ? 1 : 3} placeholder="Answer from memory" aria-label="Your answer" dir="auto"
@@ -375,7 +395,7 @@ export function SkillHome(d: SkillHomeProps) {
           </div>
         </> : late && <Working label={`Opening ${skill.name}…`} />}
       </section>
-      <Trying tries={d.tries} failed={failed.tries} onTry={d.onTry} onTries={d.onTries} menus={d.menus} />
+      <Trying tries={d.tries} failed={failed.tries} onTry={d.onTry} onTries={d.onTries} onPlan={d.onPlan} menus={d.menus} />
       {/* With nothing here at all, the large one asks for the first source. */}
       {topped && (reads.length > 0 || d.past > 0 || (lead?.kind !== "add" && lead?.kind !== "failed")) && <Shelf {...d} reads={d.toread && reads} failed={failed.sources} asked={lead?.kind === "add"} />}
       {shelved && <Asking {...d} failed={failed.questions} />}

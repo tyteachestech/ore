@@ -7,7 +7,7 @@ import { more } from "./more";
 import type { Item, Skill } from "./ore";
 import { SkillIcon } from "./IconPicker";
 import { SkillSaid } from "./Skills";
-import { FIELDS, kindLabel, oneSkill, options, settled, summary, toggle, type Field, type Filter } from "./filters";
+import { FIELDS, kindLabel, oneSkill, options, settled, sinceLabel, summary, toggle, type Field, type Filter } from "./filters";
 
 type Props = { items: Item[]; skills: Skill[]; filters: Filter[]; onChange: (f: Filter[]) => void; /** Where focus goes when a list closes: the search, so typing carries on. */ back?: () => void };
 
@@ -100,7 +100,7 @@ function FilterPicker({ start, children, ...p }: Props & { start?: Field; childr
 export function FilterButton(p: Props) {
   return (
     <FilterPicker {...p}>
-      <button className="filter-add" aria-label="Filter by kind, skill or author">
+      <button className="filter-add" aria-label="Filter by kind, skill, author or last opened">
         Filter
       </button>
     </FilterPicker>
@@ -110,7 +110,7 @@ export function FilterButton(p: Props) {
 /** One tag per field filtered, inside the search field: its values open its list again, × lets it go, and
  *  ⌫ in the empty search takes the last one off (a token field, Raycast's). */
 export function FilterTags(p: Props) {
-  const label = (field: Field) => (v: string) => (field === "skill" ? (v ? p.skills.find((k) => k.id === v)?.name ?? v : "No skill") : field === "kind" ? kindLabel(v) : v);
+  const label = (field: Field) => (v: string) => (field === "skill" ? (v ? p.skills.find((k) => k.id === v)?.name ?? v : "No skill") : field === "kind" ? kindLabel(v) : field === "opened" ? sinceLabel(v) : v);
   return p.filters.map((f) => {
     const name = FIELDS.find((x) => x.id === f.field)!.label;
     const one = oneSkill(f, p.skills);

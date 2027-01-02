@@ -1,5 +1,5 @@
 import { ExerciseText } from "./ExerciseText";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { change } from "./change";
 import { escTaken, Hint } from "./Hint";
 import { is } from "./keys";
@@ -8,6 +8,7 @@ import { useMore } from "./more";
 import { ore, opt, PHONE, type CardFull } from "./ore";
 import { X } from "./icons";
 import { EditCard, editDrafts, sameText } from "./Review";
+import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 import { onBackdrop, Trap } from "./Trap";
 import { errorText, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 
@@ -18,7 +19,7 @@ const textOf = (c: Card): Text => ({ question: c.question, answer: c.answer, poi
 /** The exercises of one source or skill, to reword or retire outside a review (Tyler, 2026-12-01: a few clicks
  *  away, never in his face): opened from that source's or skill's menu, never shown on its page. A row opens
  *  Review's own editor; its right-click retires it. Every step is on the history. */
-export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: string } | { skill: string }; sourceOf?: (item: string) => string | undefined; notify: Notify; onClose: () => void }) {
+export function Exercises({ of, sourceOf, notify: toast, onClose }: { of: { item: string } | { skill: string }; sourceOf?: (item: string) => string | undefined; notify: Notify; onClose: () => void }) {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -26,6 +27,12 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [again, setAgain] = useState(0);
+  /** Why a change failed: on the iPhone the sheet stands over the toast that says it. */
+  const [failed, setFailed] = useState("");
+  const notify = useCallback<Notify>((...said) => {
+    if (PHONE) setFailed(said[1] === "error" ? said[0] : "");
+    return toast(...said);
+  }, [toast]);
   const panel = useRef<HTMLDivElement>(null);
   const panelRef = useMore(panel);
   useFocusWhileMounted(panel);
@@ -108,18 +115,22 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
     if (editing) cancel();
     else onClose();
   };
-  return (
-    <div className="overlay" onMouseDown={onBackdrop(() => !typed && !busy && onClose())}>
+  // A sheet on the iPhone. Words he has not saved hold it open, from a pull as from a tap outside (F1176).
+  useSwipeDown(panel, onClose, PHONE && !typed && !busy);
+  const close = () => letDown(panel.current, onClose);
+  return sheetLayer(
+    <div className="overlay" onMouseDown={onBackdrop(() => !typed && !busy && close())}>
       <Trap>
-        <div ref={panelRef} tabIndex={-1} className="panel exercises" role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
+        <div ref={panelRef} tabIndex={-1} className={`panel exercises${PHONE ? " sheet" : ""}`} role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
           <header className="exercises-head">
             <h2>Exercises</h2>
             <Hint text={<>Close <kbd>Esc</kbd></>}>
-              <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && onClose()}>
+              <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && close()}>
                 <X size={14} weight="bold" aria-hidden="true" />
               </button>
             </Hint>
           </header>
+          {failed && <p className="exercises-none err">{failed}</p>}
           {error ? (
             <div className="exercises-none" role="alert">
               <span>Couldn’t read the exercises: {error}</span>

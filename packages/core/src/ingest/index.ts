@@ -27,9 +27,9 @@ import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
 import type { Paper } from "./web.ts";
 import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
-import { arxivId } from "./links.ts";
+import { arxivId, linkKey, untracked, youtubeId } from "../link-key.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
-import { cutsOffCaptions, fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
+import { cutsOffCaptions, fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
 export { transcriptOf, vttWords, youtubeId } from "./youtube.ts";
 export { embeddedVideo, pageDraft, TRANSCRIPT_HEADING, VIDEO_END } from "./page.ts";
@@ -766,28 +766,6 @@ async function fromFile(path: string, opts: AddOptions, input = path): Promise<N
   return draft;
 }
 
-// Tags a share or an ad adds to a link (utm_source=chatgpt.com, fbclid…): not part of the page, so a link is
-// kept without them, as Raindrop does, and the page added again with other tags is the source already here.
-const TRACKING = /^(utm_\w+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|mc_cid|mc_eid|igshid|yclid|_hsenc|_hsmi|mkt_tok)$/i;
-function untracked(url: string): string {
-  const [, head, query, hash] = url.match(/^([^?#]*)(?:\?([^#]*))?(#.*)?$/)!;
-  if (query === undefined) return url;
-  // Only the tags go: the rest of the link is kept exactly as written.
-  const kept = query.split("&").filter((p) => p && !TRACKING.test(p.split("=")[0]!));
-  return `${head}${kept.length ? `?${kept.join("&")}` : ""}${hash ?? ""}`;
-}
-/** The same page's link, however it was written: with or without tags, the host in any case, a default port,
- *  http or https, with or without `www.`. For YouTube, the video ID is the link's identity;
- *  for arXiv, the paper's (its abstract, page and PDF are one paper). */
-export const linkKey = (url: string) => {
-  if (!URL.canParse(url)) return url;
-  const u = new URL(untracked(url));
-  const video = youtubeId(u);
-  if (video) return `youtube.com/watch?v=${video}`;
-  const paper = arxivId(url);
-  if (paper) return `arxiv.org/abs/${paper}`;
-  return `${u.host.replace(/^www\./, "")}${u.pathname}${u.search}${u.hash}`;
-};
 /** The source already here from this link (a course's lessons aside); `preview` counts Feed posts being read. */
 const byLink = (lib: Library, url: string, preview = false) => allItems(lib, { preview }).find((i) => i.meta.url !== undefined && linkKey(i.meta.url) === linkKey(url) && !i.meta.course);
 
@@ -906,6 +884,7 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
 /** What a link will come in as, for the Add box before ↵: the title, author and length the add would read, or why the add
  *  would refuse it (D96). Nothing is saved. Only what is quick to read: a video's or an episode's own details, a page's
  *  HTML; a file behind a link (a PDF), a course or a README answers null, and the box says what it said before. */
+export { linkKey };
 export type Peek = { title: string; author?: string; words?: number; type: "article" | "youtube" } | { refused: string };
 export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   if (!/^https?:\/\//i.test(input) || !URL.canParse(input)) return null;

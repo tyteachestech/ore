@@ -21,8 +21,13 @@ export const Grow = forwardRef(function Grow(p: TextareaHTMLAttributes<HTMLTextA
     const el = own.current;
     if (!el) return;
     const fit = () => {
+      // Measured at its least height: what stands round it keeps its own, or a long answer's page would jump to a new scroll place.
+      // Only a page, which never stretches the field: a parent that does would hand it back its old height, and it could not shrink.
+      const box = el.style.height ? el.closest<HTMLElement>(".review-page") : null, was = box?.style.minHeight ?? "";
+      if (box) box.style.minHeight = `${box.offsetHeight}px`;
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; // border-box: add the borders
+      if (box) box.style.minHeight = was;
     };
     fit();
     // A narrower pane rewraps the text, so refit when the width changes.

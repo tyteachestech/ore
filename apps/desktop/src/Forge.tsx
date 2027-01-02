@@ -196,12 +196,30 @@ const planSaved = new Set<(saved: SavedTry) => void>();
  *  that failed (and said so). */
 const planWrites = new Map<string, Map<string, Promise<Try | null>>>();
 /** The plan lines on the page, by draft key: each saves what it shows, or does nothing when that is saved. */
-const planFields = new Map<string, () => void>();
+const planFields = new Map<string, (() => void)[]>();
 /** The try once every plan line on its page is saved, so a use is kept under the plan he sees. Null when one failed. */
 export const planSettled = async (t: Try): Promise<Try | null> => {
-  for (const [key, save] of planFields) if (key.startsWith(`${t.id} `)) save();
+  for (const [key, saves] of planFields) if (key.startsWith(`${t.id} `)) saves.at(-1)?.();
   const saved = await Promise.all(planWrites.get(t.id)?.values() ?? []);
   return saved.reduce<Try | null>((last, s) => (last && s ? (s.rev >= last.rev ? s : last) : null), t);
+};
+
+/** His plan's lines changed, with their way back. Every write checks the lines it replaces, including the actual
+ *  predecessor of a queued edit. `landed`: the try as each write left it. */
+export const planChange = (t: Try, p: { plan?: string; when?: string; obstacle?: string }, landed?: (now: Try) => void): Change => {
+  const key = `plan ${t.id}`;
+  return valueChange({
+    message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`, after: p,
+    before: { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) } as typeof p,
+    write: async (patch, inverse) => {
+      const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify({ ...inverse, status: t.status }))).catch(e => {
+        const message = errorText(e);
+        throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+      });
+      landed?.({ ...saved, active: t.active, activeSkill: t.activeSkill });
+      for (const update of planSaved) update(saved);
+    },
+  });
 };
 
 /** A skill's tries, read again when the library changes, and every change to one: written, read back, and on
@@ -285,23 +303,8 @@ export function useTries(skill: string, notify: Notify, openId?: string, color?:
       return ok;
     },
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
-      // Every write checks the lines it replaces, including the actual
-      // predecessor of a queued edit.
       let landed = t;
-      const write = async (patch: typeof p, inverse: typeof p) => {
-        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify({ ...inverse, status: t.status }))).catch(e => {
-          const message = errorText(e);
-          throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
-        });
-        landed = { ...saved, active: t.active, activeSkill: t.activeSkill };
-        for (const update of planSaved) update(saved);
-      };
-      const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
-      const key = `plan ${t.id}`;
-      const saving = save(valueChange({
-        message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
-        before, after: p, write,
-      }), false);
+      const saving = save(planChange(t, p, (now) => (landed = now)), false);
       const settled = saving.then((ok) => (ok ? landed : null));
       const lines = planWrites.get(t.id) ?? new Map<string, typeof settled>(), line = Object.keys(p).join(" ");
       planWrites.set(t.id, lines.set(line, settled));
@@ -521,7 +524,11 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
           onChange={(e) => (setNext(e.target.value), e.target.value ? nexts.set(t.id, e.target.value) : nexts.delete(t.id))}
           onKeyDown={keys(() => save(false))} />
       </label>
-      <div className="try-did-actions" onMouseDown={keepField}>
+      {/* On the iPhone saving and going on are one press: no line from the mole comes back to wait for (D477). */}
+      {PHONE && keeps ? <div className="try-did-actions" data-one="" onMouseDown={keepField}>
+        <button className="pill-btn" aria-disabled={pending || undefined} onClick={leave}>{v.trim() || planned ? `Save and ${skip.toLowerCase()}` : skip}</button>
+        <button className="quiz-ghost" aria-disabled={pending || undefined} onClick={() => save(true)}>Part of how I work</button>
+      </div> : <div className="try-did-actions" onMouseDown={keepField}>
         {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
         <Hint text={<>Save how it went <kbd>↵</kbd></>}>
           <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
@@ -532,7 +539,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
         <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
           <button className="settings-btn" aria-disabled={(keeps && pending) || undefined} onClick={onSkip ?? leave}>{skip}</button>
         </Hint>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -566,10 +573,11 @@ function Told({ t, plan, onward, onClose, onEscape }: { t: Try; plan: string; on
  *  keeps his words (D342; Codex UX sweep 5). */
 const addDrafts = kept<{ plan: string; when: string }>("ore.try-add-drafts", 30 * 24 * 3600_000);
 
-export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
-  const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");
-  const [when, setWhenState] = useState(() => addDrafts.get(skill)?.when ?? "");
-  const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(skill, { plan: p, when: w }) : addDrafts.delete(skill));
+export function AddTry({ skill, from, onAdd, onClose }: { skill: string; /** An answer to turn into a try: it fills I'll, and When has the caret. Its draft is its own. */ from?: { question: string; plan: string }; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
+  const draftKey = from ? `${skill} ${from.question}` : skill;
+  const [plan, setPlanState] = useState(() => addDrafts.get(draftKey)?.plan ?? from?.plan ?? "");
+  const [when, setWhenState] = useState(() => addDrafts.get(draftKey)?.when ?? "");
+  const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(draftKey, { plan: p, when: w }) : addDrafts.delete(draftKey));
   /** He has typed since the add went out: a failed one leaves what he has now. */
   const typed = useRef(false);
   const setPlan = (p: string) => ((typed.current = true), setPlanState(p), keep(p, when));
@@ -583,9 +591,9 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
     adding.current = true;
     typed.current = false;
     // Out of the drafts while it is being added, so a + opened meanwhile can't add it twice; back if it fails.
-    const draft = addDrafts.get(skill);
-    addDrafts.delete(skill);
-    void onAdd(plan.trim(), when.trim()).then((ok) => (ok ? onClose() : ((adding.current = false), draft && !typed.current && !addDrafts.get(skill) && addDrafts.set(skill, draft))));
+    const draft = addDrafts.get(draftKey);
+    addDrafts.delete(draftKey);
+    void onAdd(plan.trim(), when.trim()).then((ok) => (ok ? onClose() : ((adding.current = false), draft && !typed.current && !addDrafts.get(draftKey) && addDrafts.set(draftKey, draft))));
   };
   const keys = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     keepKeysIn(e);
@@ -599,8 +607,8 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
   };
   return (
     <div className="forge-add">
-      <Grow ref={first} className="field" aria-label="I’ll…" placeholder="I’ll…" value={plan} onChange={(e) => setPlan(e.target.value)} onKeyDown={keys} />
-      <Grow className="field" aria-label="When…" placeholder="when…" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={keys} />
+      <Grow ref={from ? undefined : first} className="field" aria-label="I’ll…" placeholder="I’ll…" value={plan} onChange={(e) => setPlan(e.target.value)} onKeyDown={keys} />
+      <Grow ref={from ? first : undefined} className="field" aria-label="When…" placeholder="when…" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={keys} />
       {/* The pointer's way to add it, as the Add box's ↵ Add is (F306). */}
       <Hint text={<>Add <kbd>↵</kbd></>}>
         <button className="settings-btn" disabled={!plan.trim()} onMouseDown={keepField} onClick={add}>Add</button>
@@ -617,7 +625,7 @@ const planDrafts = kept<{ from: string; to: string; pending?: string[] }>("ore.t
 // window's in-flight writes count when deciding whether Enter has work to do.
 const savingPlans = new Map<string, string[]>();
 
-export function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
+export function PlanField({ label, hint, value, draftKey, onSave, onEmpty }: { /** ↵ with nothing typed. */ onEmpty?: () => void; label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
   // A change from elsewhere (the phone, ⌘Z) wins. Our own save can arrive
   // while he is already typing the next draft of this line.
@@ -656,8 +664,9 @@ export function PlanField({ label, hint, value, draftKey, onSave }: { label: str
   useLayoutEffect(() => void (saveNow.current = save));
   useEffect(() => {
     const go = () => saveNow.current();
-    planFields.set(draftKey, go);
-    return () => { if (planFields.get(draftKey) === go) planFields.delete(draftKey); };
+    // Two can stand for one line (a session's end over the skill page): the last one on is the one in front.
+    planFields.set(draftKey, [...(planFields.get(draftKey) ?? []), go]);
+    return () => void planFields.set(draftKey, planFields.get(draftKey)!.filter((g) => g !== go));
   }, [draftKey]);
   return (
     <label className="plan-line">
@@ -678,6 +687,7 @@ export function PlanField({ label, hint, value, draftKey, onSave }: { label: str
           keepKeysIn(e);
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
+            if (onEmpty && !v.trim()) return void (e.repeat || onEmpty());
             e.currentTarget.blur(); // the blur saves, once
           } else if (e.key === "Escape") {
             e.preventDefault();

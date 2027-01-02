@@ -5614,11 +5614,10 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                 }}
                 className="field preq-input"
                 value={vals[i] ?? ""}
-                placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
+                placeholder="Your best guess…"
                 aria-label={spoken(q.q)}
                 onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
                 onFocus={() => (settled.current = false)}
-                onBlur={PHONE ? leave : undefined}
                 onKeyDown={(e) => {
                   if (e.key === "?" && !vals[i]) {
                     e.preventDefault();
@@ -5654,7 +5653,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   <span className="preq-text"><ExerciseText text={q.q} inline /></span>
                   {done && at !== i && <span className="preq-said">{saved[i]}</span>}
                 </button>
-                {PHONE || !field ? field : (
+                {field && (
                   <div className="preq-answer"
                     onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) leave(); }}
                     onKeyDown={(e) => {
@@ -5666,16 +5665,16 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   >
                     {field}
                     <div className="preq-actions" onMouseDown={(e) => e.preventDefault()}>
-                      <Hint text={<>Record “no idea” <kbd>?</kbd></>} off={!!vals[i]} through>
+                      {(!PHONE || !vals[i]) && <Hint text={<>Record “no idea” <kbd>?</kbd></>} off={!!vals[i]} through>
                         <button disabled={!!vals[i]} onClick={() => store(i, "no idea")}>
-                          No idea <kbd aria-hidden="true">?</kbd>
+                          No idea {!PHONE && <kbd aria-hidden="true">?</kbd>}
                         </button>
-                      </Hint>
-                      <Hint text={<>Save <kbd>↵</kbd> New line <kbd>⇧↵</kbd></>} off={!vals[i]?.trim()} through>
+                      </Hint>}
+                      {!PHONE && <Hint text={<>Save <kbd>↵</kbd> New line <kbd>⇧↵</kbd></>} off={!vals[i]?.trim()} through>
                         <button disabled={!vals[i]?.trim()} onClick={() => store(i, vals[i] ?? "")}>
                           {nextQuestion(i) >= 0 ? "Save & next" : "Save"} <kbd aria-hidden="true">↵</kbd>
                         </button>
-                      </Hint>
+                      </Hint>}
                     </div>
                   </div>
                 )}

@@ -1,7 +1,7 @@
 import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
@@ -1113,7 +1113,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
             </MoleSays>
           </div>
         )}
-        {end && <EndScreen end={end} skills={skills} quick={quick} onDone={() => onClose()} onAgain={() => onClose(end.again)} onDig={onDig} />}
+        {end && <EndScreen end={end} notify={notify} skills={skills} quick={quick} onDone={() => onClose()} onAgain={() => onClose(end.again)} onDig={onDig} />}
 
         {!end && card && entry && (
           <div className="review-card" data-kind={card.kind} data-id={card.id} key={`${card.id}-${done}-${left}`}>
@@ -1149,6 +1149,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
             {phase === "answer" && card.kind === "prompt" && (
               <>
                 {cueLine}
+                <Page>
                 <Grow
                   ref={field}
                   // In the empty answer field there is no text to undo, so ⌘Z walks the app history.
@@ -1163,6 +1164,7 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
                     drafts.keep(card, e.target.value, conf);
                   }}
                 />
+                </Page>
                 {earlierLine}
                 {!answerBar && controls}
               </>
@@ -1255,8 +1257,8 @@ function Session({ pick, source, short = false, first, straight, skills, onOpenS
                 )}
                 {grade?.feedback && <div className="review-feedback"><ExerciseText text={grade.feedback} /></div>}
                 {gradeError && PHONE ? (
-                  // The phone can't run the AI that checks answers (D7); a retry would fail the same way.
-                  <p className="review-grade-failed">{gradeError === KEY_POINTS_CHANGED ? gradeError : "Checking answers runs on your Mac for now."} Mark what you got.</p>
+                  // The phone can't run the AI that checks answers (D7): he marks the points himself, as their heading asks.
+                  gradeError === KEY_POINTS_CHANGED && <p className="review-grade-failed">{gradeError} Mark what you got.</p>
                 ) : gradeError && (
                   <p className="review-grade-failed">
                     {gradeError} Mark what you got, or{" "}
@@ -1402,6 +1404,10 @@ function KeyFoot({ phase, kind, hint, inHead, tried }: { phase: Phase; kind: Car
     </div>
   );
 }
+
+/** The iPhone's Explain answer is written on the page itself, with no box (Tyler, 2027-01-02): a tap anywhere under the
+ *  question puts the caret there. */
+const Page = ({ children }: { children: ReactNode }) => (PHONE ? <label className="review-page">{children}</label> : children);
 
 function Sure({ refEl, conf, onPick }: { refEl: React.RefObject<HTMLDivElement | null>; conf?: number; onPick: (n: number) => void }) {
   return (

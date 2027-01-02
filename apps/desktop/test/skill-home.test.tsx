@@ -9,11 +9,12 @@ import { withRoot } from "./fixtures/root";
 
 const nothing = () => {};
 const source = { id: "source", title: "Story spine", status: "reading", type: "article", words: 300, skills: ["learning"] } as unknown as Item;
-/** Everything on the page read, with one source and no tries. */
+const next = { ...source, id: "next", title: "Show, do not tell", status: "inbox" } as Item;
+/** Everything on the page read, with a source he is in, one more, and no tries. */
 const loaded: SkillHomeProps = {
-  skill: { id: "learning", name: "Learning" } as Skill, first: null, toread: [source], past: 0, questions: [], tries: [] as Try[], parts: [], written: false, since: 0, recalls: [],
+  skill: { id: "learning", name: "Learning" } as Skill, first: null, toread: [source, next], past: 0, questions: [], tries: [] as Try[], parts: [], written: false, since: 0, recalls: [],
   failed: { sources: false, tries: false, questions: false, note: false }, blocked: false,
-  onReview: nothing, onRead: nothing, onReading: nothing, onPast: nothing, onAdd: nothing, onTry: nothing, onTries: nothing, onQuestion: nothing, onQuestions: nothing, onAsk: nothing, onNote: nothing, onPart: nothing, onWrite: nothing,
+  onReview: nothing, onRead: nothing, onReading: nothing, onPast: nothing, onAdd: nothing, onTry: nothing, onTries: nothing, onPlan: async () => true, onQuestion: nothing, onQuestions: nothing, onAsk: nothing, onNote: nothing, onPart: nothing, onWrite: nothing,
   menus: { source: () => [], try: () => [], question: () => [] },
 };
 
@@ -89,13 +90,42 @@ test("↵ checks a Fact and is a new line in an Explain answer; a question about
 
 test("a new skill keeps the page's shapes: a title for a cover with no picture, or one that can't be read, and a blank sentence and page", () => withRoot(async (_w, slot, root) => {
   await draw(root, {});
-  expect(slot.querySelector("button.sh-cover .sh-face b")?.textContent).toBe("Story spine");
+  expect(slot.querySelector("button.sh-cover .sh-face b")?.textContent).toBe("Show, do not tell");
   expect(slot.querySelector(".sh-lead .desk-pic")).toBeNull(); // never a blank box over the title
   expect(slot.querySelectorAll(".sh-blank, .sh-sheet")).toHaveLength(2);
-  await draw(root, { toread: [{ ...source, thumbnail: "data:image/png;base64,broken" }] });
+  await draw(root, { toread: [source, { ...next, thumbnail: "data:image/png;base64,broken" }] });
   expect(slot.querySelector("button.sh-cover .sh-face")).toBeNull();
   await act(async () => void slot.querySelector("button.sh-cover img")!.dispatchEvent(new Event("error")));
-  expect(slot.querySelector("button.sh-cover .sh-face b")?.textContent).toBe("Story spine");
+  expect(slot.querySelector("button.sh-cover .sh-face b")?.textContent).toBe("Show, do not tell");
+}));
+
+test("the source shown large is not under Reading too, and with no other one Reading asks for the next", () => withRoot(async (_w, slot, root) => {
+  await draw(root, {});
+  expect(slot.querySelector(".sh-ask")?.textContent).toBe("Story spine");
+  expect([...slot.querySelectorAll(".sh-cover .t")].map((t) => t.textContent)).toEqual(["Show, do not tell"]);
+  await draw(root, { toread: [source] });
+  expect(slot.querySelectorAll(".sh-cover")).toHaveLength(0);
+  expect(slot.querySelector(".sh-read")?.textContent).toContain("Add something to read");
+}));
+
+test("a try that is only an idea is planned on the overview: Plan it asks for its When, then saves it", () => withRoot(async (w, slot, root) => {
+  const idea = { id: "an-idea", status: "open", note: "Tell it as a story", ts: "2027-01-01T00:00:00Z", rev: 1 } as unknown as Try;
+  const plans: [string, string][] = [], opened: string[] = [];
+  const props = { tries: [idea], onTry: (id: string) => void opened.push(id), onPlan: async (t: Try, when: string) => (plans.push([t.id, when]), true) };
+  await draw(root, props);
+  expect(slot.querySelector(".sh-steps")).toBeNull();
+  const field = () => slot.querySelector<HTMLTextAreaElement>(".sh-try .field")!;
+  const verb = () => slot.querySelector<HTMLButtonElement>(".sh-try .sh-verb")!;
+  await act(async () => verb().click());
+  expect(document.activeElement).toBe(field());
+  await act(async () => field().click());
+  expect([plans, opened]).toEqual([[], []]); // a press in the field is no press on the try
+  await type(w, field(), "I open a talk");
+  await act(async () => verb().click());
+  expect([plans, opened]).toEqual([[["an-idea", "I open a talk"]], []]);
+  await draw(root, { ...props, tries: [{ ...idea, when: "I open a talk" }] });
+  expect([field(), verb().textContent]).toEqual([null as never, "I used it"]);
+  expect(slot.querySelector(".sh-steps [aria-current]")?.textContent).toBe("Planned");
 }));
 
 test("words typed for the same question in another window show here before he types over them, and a long pause is not time spent", () => withRoot(async (w, slot, root) => {

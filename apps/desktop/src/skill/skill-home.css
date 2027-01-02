@@ -24,6 +24,12 @@
 .sh-plan p { margin: 8px 0 0; font-size: 13px; line-height: 19px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .skill-page .sh-steps { margin: 12px 0 0; }
 .sh-steps li { white-space: nowrap; }
+.sh-plan .plan-line { margin-top: 12px; cursor: text; }
+.sh-plan .plan-line > span { font-size: 14px; color: var(--muted); }
+.sh-plan .plan-line .field { background: var(--field); }
+.phone .sh-plan .plan-line .field { min-height: 44px; padding: 10px 12px; font-size: 17px; }
+/* From the edge, under the gem: its hint fits on one line. */
+.phone .sh-plan .plan-line { margin-left: -60px; }
 /* Reading: covers. */
 .sh-read { grid-column: 1 / -1; }
 .sh-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }

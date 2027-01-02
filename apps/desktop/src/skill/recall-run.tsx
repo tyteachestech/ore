@@ -15,7 +15,7 @@ import { askable, markAsked, resting, useAskable, useAsksPlans } from "../try-as
 import type { Notify } from "../util";
 import type { noteParts } from "../../../../packages/core/src/note-parts";
 
-export function useSkillRecall({ skill, notes, parts, tries, blocked, place, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
+export function useSkillRecall({ skill, notes, parts, tries, blocked, place, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill, onRehearse }: {
   skill: Skill;
   notes: ReturnType<typeof useNotes>;
   parts: ReturnType<typeof noteParts>;
@@ -40,6 +40,8 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, place, rea
   onOpenAt?: (id: string, at: string) => void;
   onPassage: (t: Pick<Try, "item" | "id">) => void;
   onReviewSkill?: () => void;
+  /** Opens the rehearsal of a try. */
+  onRehearse: (id: string) => void;
 }) {
   // The closed-book popup: the D41 warm-up, or the Dig at his goal (D325).
   const [recalling, setRecalling] = useState<"warm" | "goal" | null>(() => (digResult(skill.id) ? "goal" : null));
@@ -117,6 +119,8 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, place, rea
     requestAnimationFrame(back);
   };
   const nowTry = tries.ts?.find((t) => t.active);
+  /** The plan a recap sends him on to: the one he is trying, else his first with a When. */
+  const toRehearse = skill.archived ? undefined : nowTry?.when ? nowTry : tries.ts?.find((t) => t.status === "open" && t.when);
   /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
   const asksPlans = useAsksPlans(), askTry = useAskable(nowTry) && asksPlans;
   // Asked in this run and not written up yet: he can go back to it, though it counts as asked for today.
@@ -175,6 +179,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, place, rea
   const recapOf = (leave: () => void) => ({
     skill, run, readNext, overview: !!home,
     onDig: skill.goal ? () => (leave(), setRecalling("goal")) : undefined,
+    rehearse: toRehearse && { t: toRehearse, go: () => (leave(), onRehearse(toRehearse.id)) },
     onReview: onReviewSkill && (() => (leave(), onReviewSkill())),
     onOpenSource: (id: string) => (leave(), onOpenSource(id)),
   });
