@@ -3989,11 +3989,10 @@ describe("import coverage: files", () => {
 
   // TensorFlow's tutorials open with a table of "Run in Google Colab" buttons written in HTML: it came in as 22
   // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366, F1422).
-  test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as links and text, not raw HTML", async () => {
+  test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as text, its buttons left out", async () => {
     const item = await addSource(await tempLibrary(), file("colab-buttons.ipynb"));
     expect(item.meta.title).toBe("Firing a kiln, step by step");
-    expect(item.body).toContain("[View on kiln.example](https://kiln.example/tutorials/firing)");
-    expect(item.body).toContain("[Run in Google Colab](https://colab.research.google.com/github/kiln/docs/blob/main/firing.ipynb)");
+    expect(item.body).not.toMatch(/View on kiln\.example|Run in Google Colab/); // buttons to open it somewhere else
     expect(item.body).toContain("Never open a kiln above 200 degrees.");
     // A button's icon is not a picture of the notebook's.
     expect(item.body.split("```html")[0]).not.toMatch(/logo_32px|<\/?(?:table|td|div|p|a)\b/);
@@ -8927,12 +8926,24 @@ describe("shapes the live check found", () => {
     const md = `<p align="center">\n  <img src="images/logo.png" alt="Logo">\n</p>\n\n<h3>The Primer</h3>\n\n# Contents\n\nHow to use a load balancer:\n\n<a href="https://primer.example/lb"><img src="images/balancer.png" alt="A load balancer"></a>\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="images/dark.png">\n  <img src="images/chart.png" alt="A chart">\n</picture>\n\n<table>\n<tr><th>Layer</th><th>Job</th></tr>\n\n<tr><td>Cache</td><td>Remembers</td></tr>\n</table>\n\n\`\`\`html\n<img src="https://primer.example/example.png">\n\`\`\`\n`;
     serve({ [raw]: { body: md, type: "text/plain" }, ...Object.fromEntries(["logo", "balancer", "chart"].map((n) => [`https://raw.githubusercontent.com/acme/primer/HEAD/images/${n}.png`, { body: readFileSync(file("screenshot.png")), type: "image/png" }])) });
     const item = await addSource(await tempLibrary(), "https://github.com/acme/primer");
-    expect(item.meta.title).toBe("acme/primer");
+    expect(item.meta.title).toBe("primer");
     expect(item.meta.author).toBe("acme");
     expect(images(item.body).map((i) => i.alt)).toEqual(["Logo", "A load balancer", "A chart"]);
     expect(item.body).toMatch(/\| Layer \| Job \|\n\|[ -]+\|[ -]+\|\n\| Cache \| Remembers \|/);
     expect(item.body).toContain('```html\n<img src="https://primer.example/example.png">\n```');
     expect(item.body.replace(/```[\s\S]*?```/g, "")).not.toMatch(/<(img|table|p|a|h3|picture|source)\b/);
+  });
+
+  test("a Hugging Face model is read from its card, and from its page when the card is kept from him", async () => {
+    const raw = "https://huggingface.co/acme/kiln-7b/resolve/main/README.md", url = "https://huggingface.co/acme/kiln-7b";
+    const said = "A model that reads a kiln's log and says when the glaze will crack. ".repeat(20);
+    serve({ [raw]: { body: `---\nlicense: mit\ntags:\n- kiln\n---\n# Model Card for "Kiln 7B"\n\n${said}\n\nSee [the data](data/list.md).\n`, type: "text/plain" } });
+    const { meta, body } = await addSource(await tempLibrary(), url);
+    expect(meta).toMatchObject({ title: "Kiln 7B", author: "acme", url, type: "markdown" });
+    expect(body).toStartWith("# Kiln 7B\n\nA model that reads");
+    expect(body).toContain("[the data](https://huggingface.co/acme/kiln-7b/resolve/main/data/list.md)");
+    serve({ [url]: { body: page("acme/kiln-7b · Hugging Face", `<article><h1>Kiln</h1><p>${said}</p><p>${said}</p></article>`), type: "text/html" } });
+    expect((await addSource(await tempLibrary(), url)).body).toContain("says when the glaze will crack");
   });
 
   test("a Colab notebook and a Drive file are read by what they show, and one not shared says how", async () => {

@@ -339,3 +339,22 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 335. A podcast's own site that only links Apple Podcasts can be followed (Huberman Lab, Acquired).
 336. A followed feed is named like its site: "Smashing Magazine", not "Articles on Smashing Magazine — For Web Designers And Developers".
 337. Feed pictures whose address was written with codes now load, and a post whose summary was only "..." shows none.
+338. A GitHub README comes in without its row of badges (build passing, version, chat); its real pictures stay.
+339. Links, italics and bold written as HTML inside a README's or note's lines now show as links, italics and bold.
+340. A README with no heading of its own is named "fastapi", not "fastapi/fastapi".
+341. Blank gaps and hidden comments at the top of READMEs are gone.
+342. A Hugging Face model or dataset comes in as its card, by its own name, instead of the page's buttons, like counts and widgets.
+343. "[More Information Needed]" sections nobody filled in are left out of Hugging Face cards.
+344. A notebook leaves out the cells its writer hid and the licence Google's open with.
+345. Pictures placed with HTML in a notebook come in. They were dropped.
+346. A notebook's "Run in Colab / View on GitHub" buttons are gone from its top.
+347. A notebook signed "Peter Norvig, 12 Feb 2016" gets that author and date, not the GitHub login.
+348. Notebook results like "<IPython.core.display.HTML at 0x10f…>" no longer show as text.
+349. A notebook with no heading is named "makemore part1 bigrams", without underscores.
+350. A gist comes in without GitHub's "Raw" bar; several files each get a heading.
+351. A gist named after its file ("rl-for-llms.md") takes its first heading as the title.
+352. Qiita posts keep the links and diagrams they show in frames. They read "Interactive on qiita.com".
+353. Habr, Zenn and Ruan Yifeng's posts name their writer, and Habr's list of hubs is gone from the end.
+354. MDN's translated pages start with the article, not the note about who translated it.
+355. Newsletter pleas at the end of pages in Spanish, Portuguese, French, German, Italian and Russian go, as English ones did.
+356. A title its page wrote in codes ("C&#x2B;&#x2B;") reads "C++".

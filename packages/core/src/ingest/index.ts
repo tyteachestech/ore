@@ -133,7 +133,7 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   // Inline `$…$` math in the reader's own `$$…$$` (D38), as a web page's is; prices and code stay as written.
   body = inlineMath(body.replace(/^\n+/, ""));
   // Raw HTML the reader would hide (Codex sweep 4); turndown loads only for a file that has some.
-  if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
+  if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe|a|em|i|strong|b|sup|sub|span)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   const title = one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback);
   // A tool's note over the first heading ("README.md is generated from README.Rmd"), which hid it from the two rules below; never Ore's own page marks.
@@ -310,7 +310,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
   }
   if (kind === "ipynb") {
     const n = (await import("./notebook.ts")).notebookToDoc(text, base && /^https?:/.test(base) ? base : existsSync(name) ? `file://${resolve(name).split("/").map(encodeURIComponent).join("/")}` : undefined);
-    return { type: "article", title: n.title ?? fileStem(name), author: n.author, url, body: n.body, source: { ext: "ipynb", data: bytes }, assets: n.assets };
+    return { type: "article", title: n.title ?? fileStem(name).replace(/(?<=\w)_+(?=\w)/g, " "), author: n.author, published: n.published, url, body: n.body, source: { ext: "ipynb", data: bytes }, assets: n.assets };
   }
   if (kind === "srt" || kind === "vtt") {
     const vtt = kind === "srt" ? srtToVtt(text) : text;
@@ -532,6 +532,16 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   const arxivPdf = opts.type !== "pdf" && arxivId(url) ? url.replace(/\/(?:abs|html)\//, "/pdf/") : undefined;
   const rw = arxivId(url) && !arxivPdf ? null : (await import("./links.ts")).rewrite(url);
   if (rw?.kind === "readme") return readme(url, rw);
+  const { cardOf, readmeText } = await import("./readme.ts"), card = cardOf(url);
+  const kept = card && (await fetch(card.raw, { headers: { "user-agent": UA } }).catch(() => null));
+  if (card && kept?.ok) {
+    const text = (await import("./links.ts")).absolutize(readmeText(await kept.text()).replace(/^(#{1,2} )(?:Model|Dataset) Card (?:for|of) (?:["“]([^"”\n]+)["”]|(?=\S))/im, "$1$2"), card.raw);
+    // An empty or one-line card: the page has more to say.
+    if (text.replace(/^---\n[\s\S]*?\n---\n/, "").split(/\s+/).length > 40) {
+      const file = await markdownFile(text, card.name);
+      return { type: "markdown", ...file, author: file.author ?? card.owner, url, source: { ext: "md", data: text } };
+    }
+  }
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.
   const host = new URL(url).host;
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
@@ -706,8 +716,8 @@ async function readme(url: string, { owner, repo, file: one }: { owner: string; 
       const d = await (await import("./web.ts")).htmlToDoc(html, raw);
       return { type: "article", title: d.title === raw ? `${owner}/${repo}` : d.title, author: d.author ?? owner, url, body: d.markdown, source: { ext: "html", data: html } };
     }
-    const text = absolutize(await res.text(), raw);
-    const file = await markdownFile(text, `${owner}/${repo}`);
+    const text = absolutize((await import("./readme.ts")).readmeText(await res.text()), raw);
+    const file = await markdownFile(text, repo);
     return { type: "markdown", ...file, author: file.author ?? owner, url, source: { ext: "md", data: text } };
   }
   throw new Error(`Couldn’t find a README in ${owner}/${repo}. Check the link, or open the file you want on GitHub and add that link instead.`);

@@ -199,6 +199,15 @@ export function ownFacts(document: Document, url: string): { author?: string; pu
   if (at?.hostname === "gist.github.com") {
     return { author: at.pathname.split("/").filter(Boolean).length > 1 ? at.pathname.split("/")[1] : undefined };
   }
+  // "作者：" and the name, marked up as a person's card under the text (Ruan Yifeng's blog).
+  const card = Array.from(document.querySelectorAll(".vcard .fn, a.fn.url")).map((e) => ({ name: flat(e.textContent), by: flat(e.closest("p, div, span.author")?.textContent) })).find((c) => c.name && c.name.length < 40 && /^(?:作者|by|author|von|por|par)[：: ]/i.test(c.by));
+  if (card) return { author: card.name };
+  // Programmers' sites in Russian and Japanese, whose writer the page names for its own script.
+  if (at?.hostname === "habr.com") { const who = flat(document.querySelector(".tm-article-presenter__snippet .tm-user-info__username, .tm-article-snippet__author .tm-user-info__username, .tm-user-info__username")?.textContent); if (who) return { author: who }; }
+  if (at?.hostname === "zenn.dev") {
+    const page = JSON.parse(document.getElementById("__NEXT_DATA__")?.textContent || "{}") as { props?: { pageProps?: { user?: { name?: string } } } }, who = page.props?.pageProps?.user?.name;
+    if (who) return { author: who };
+  }
   // A work on Wikisource: its author and year, which the page holds for programs. The last edit is no day of the book's.
   if (at?.hostname.endsWith("wikisource.org")) {
     const held = (id: string) => flat(document.getElementById(id)?.textContent), year = /\b1[0-9]\d\d\b|\b20\d\d\b/.exec(held("ws-year"))?.[0];
@@ -359,6 +368,8 @@ const SAID: [host: string, said: RegExp][] = [
   ["evanmiller.org", /^translations:|wizardmac\.com|^statistics the mac way|^\[back to evan/i],
   ["education.nationalgeographic.org", /^(?:grades|subjects|[\dK]+(?: - \d+)?\+?|loading\.\.\.|print|learning materials|instructional links|(?:[\w ]+, ){1,8}[\w ]+)$|^!\[ngs resource|^- \[(?:lesson|website|video|article) /i],
   ["sciencebasedmedicine.org", /^shares$/i],
+  ["qiita.com", /^(?:register as a new user and use qiita|ユーザー登録して、?qiita|\[(?:what you can do with signing up|ログインすると使える機能について)\])/i],
+  ["cnblogs.com", /阅读\(\d+\)/],
   ["learnpython.org", /datacamp/i],
   ["greenteapress.com", /^\[buy this book/i],
   ["pathsensitive.com", /^\[mirdin advanced/i],
@@ -711,6 +722,9 @@ export function siteWords(md: string, url: string, published?: string, author?: 
   for (const n of [2, 1]) if (blocks.length > n + 2 && /^last (?:updated|modified|edited)(?: on)?:?(?: [\p{L}\d.,:/ -]{4,40})?$/iu.test(blocks.slice(-n).map(bare).join(" "))) { blocks.splice(-n); break; }
 
   blocks = ending(blocks, url);
+  // "Subscribe to our newsletter" and the line that asks for it, in the page's own language, after the last word.
+  const post = blocks.findIndex((b, i) => i > Math.max(3, blocks.length - 7) && /^(?:#{1,6} )?(?=.*\b(?:newsletter|rassegna|рассылк|ニュースレター|boletín))[*_]*(?:inscreva-se|assine|suscríbete|suscribirse|recibe|abonnez-vous|inscrivez-vous|recevez|abonnieren|jetzt|hol dir|iscriviti|подпишитесь|подписаться)/i.test(b.trim().replace(/рассылк\p{L}+/iu, "newsletter")));
+  if (post > 3 && words(blocks.slice(post).join(" ")) < 70) blocks.splice(post);
 
   // The site's other pages: from their heading on there is nothing but links, and each leads to this site.
   for (let i = Math.max(3, Math.floor(blocks.length * 0.5)); i < blocks.length; i++) {
@@ -931,6 +945,28 @@ export function siteFurniture(document: Document, url: string): void {
   if (at?.hostname === "standardebooks.org") for (const e of document.querySelectorAll("#imprint, #colophon, #uncopyright, #halftitlepage")) e.remove();
   // A photo's credit in the tags of a program.
   for (const pre of document.querySelectorAll("pre")) if (/^\s*(?:Photo|Image) credits?: [^\n]{3,60}\s*$/i.test(pre.textContent ?? "")) pre.remove();
+  // Where a post is filed, its cards of other pages and its drawings, each in a frame that names what it shows (Habr, Qiita).
+  if (at?.hostname === "habr.com") for (const e of document.querySelectorAll(".publication-hubs, .tm-article-presenter__meta, .tm-publication-hubs")) e.remove();
+  if (at?.hostname === "qiita.com") for (const e of document.querySelectorAll("iframe[data-content]")) {
+    const held = e.getAttribute("data-content")!, kind = e.getAttribute("src") ?? "", drawn = /embed-contents\/mermaid/.test(kind) && /"data":"((?:\\.|[^"\\])*)"/.exec(held)?.[1];
+    const to = /embed-contents\/link-card/.test(kind) && /^https?%3A/i.test(held) ? decodeURIComponent(held) : undefined;
+    const own = document.createElement(drawn ? "pre" : "p");
+    if (drawn) { const code = document.createElement("code"); code.className = "language-mermaid"; code.textContent = JSON.parse(`"${drawn}"`) as string; own.append(code); }
+    else if (to) { const a = document.createElement("a"); a.setAttribute("href", to); a.textContent = to; own.append(a); }
+    if (drawn || to) e.replaceWith(own);
+  }
+  // "This page was translated from English by the community", over every translated page of MDN.
+  if (at?.hostname === "developer.mozilla.org") for (const e of document.querySelectorAll(".translation-banner")) e.remove();
+  // A gist's bar over each file: its name and a button to the raw one. The name stays where there are several.
+  if (at?.hostname === "gist.github.com") {
+    const bars = document.querySelectorAll(".file-header");
+    for (const bar of bars) {
+      const name = (bar.querySelector(".gist-blob-name")?.textContent ?? "").trim(), head = document.createElement("h2");
+      head.textContent = name;
+      if (bars.length > 1 && name && !/^gistfile\d+/.test(name)) bar.replaceWith(head);
+      else bar.remove();
+    }
+  }
   // When a gist was last active, which its page shows where the day it was made would be.
   if (at?.hostname === "gist.github.com") for (const e of document.querySelectorAll("relative-time")) if (!/\bcreated\b/i.test(e.parentElement?.textContent ?? "")) e.remove();
   controls(document, at?.hostname ?? "");

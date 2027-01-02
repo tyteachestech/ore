@@ -2408,7 +2408,11 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   }
   const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
   const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
-  return { ...d, title: back(d.title)!, author: back(d.author) ?? ownerAt(url), markdown: frameLinks(back(d.markdown)!) };
+  // A title its page wrote with codes twice over ("C&#x2B;&#x2B;"), and a gist named by its file, whose own heading says more.
+  let title = back(d.title)!.replace(/&#(?:x([\da-f]{2,5})|(\d{2,6}));/gi, (_, h?: string, n?: string) => String.fromCodePoint(h ? parseInt(h, 16) : Number(n)));
+  const first = /^https:\/\/gist\.github\.com\//.test(url) && /^\S+\.(?:md|markdown|txt)$/i.test(title) ? /^(?:#{1,3} \S+\.\w+\n+)?#{1,3} (.+)\n/.exec(back(d.markdown)!)?.[1] : undefined;
+  if (first && !/[[\]!]/.test(first)) title = first.replace(/[*_`]/g, "").trim();
+  return { ...d, title, author: back(d.author) ?? ownerAt(url), markdown: frameLinks(back(d.markdown)!) };
 }
 /** `<span><div></span>…</div>`: a browser passes over an end tag whose element holds an open box, and the parser closed the box
  *  with it, so the box's own end tag closed the article and the text after it fell outside (Grammarly: 2,500 words without a
