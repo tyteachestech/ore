@@ -16,6 +16,7 @@ const OWNERS: Record<string, string> = {
   "benkuhn.net": "Ben Kuhn",
   "ferd.ca": "Fred Hebert",
   "slatestarcodex.com": "Scott Alexander",
+  "retrievalpractice.org": "Pooja K. Agarwal",
   "waitbutwhy.com": "Tim Urban",
   "karpathy.bearblog.dev": "Andrej Karpathy",
   "thesephist.com": "Linus Lee",
@@ -797,6 +798,7 @@ const THERE: [host: string, box: string][] = [
   ["visualgo.net", "#mode-menu, #media-controls, #status, #status-hide, #codetrace, #codetrace-hide, #status-for-embed, #left-bar, #right-bar, #progress-bar, .overlays, #mobile-playback-overlay, #actions, #action-hide, .electure-dropdown, #dropdown-temp-holder"],
   ["perseus.tufts.edu", "#navbar_wrapper, #left_col, #right_col, .text_container + .citation, #header_side"],
   ["ai-2027.com", '[class*="[grid-area:capability]"], [class*="[grid-area:header]"]'],
+  ["longform.asmartbear.com", ".print-end-of-content, .sr-only, .newsletter-signup, .site-promos, p.centered:has(a[href*='skills.asmartbear'])"],
   ["fs.blog", ".wp-block-image:has(figcaption a[href*='/tgmm'])"],
 ];
 /** A demo to play with: a slider and what it says beside it ("width:", "Hello", "to", "the", "world") are words of no sentence
@@ -1022,6 +1024,9 @@ export function ownTitle(document: Document, url: string, title: string, md: str
   }
   if (!at) return undefined;
   const flat = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  // The New Yorker writes a second title for search ("The Coach in the Operating Room"); the story's own is over it.
+  const hed = flat(document.querySelector('h1[data-testid="ContentHeaderHed"]')?.textContent);
+  if (hed && hed.length < 160) return hed;
   // No title but an address: what its script or its first heading calls it, or the address's own words.
   if (/^(?:https?:\/\/|www\.)\S+$/.test(title)) {
     const script = Array.from(document.querySelectorAll("script:not([src])")).map((e) => /\b(?:blog|page|post|article)_?title\s*=\s*(["'])(.{3,120}?)\1/i.exec(e.textContent ?? "")?.[2]).find(Boolean);

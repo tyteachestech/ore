@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount } from "./check.ts";
+import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount, sectionInstead } from "./check.ts";
 import { addressDate, graphAuthors, keeper, ownerAt, stopsAtJoin, ownRecord, creditLine, dataAuthors, datedByline, ownFacts, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
 import { markdeep } from "./markdeep.ts";
 import { pageShapes } from "./page-shapes.ts";
@@ -127,6 +127,9 @@ function videoLinks(document: Document, url: string) {
   // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes; a Claude Academy exercise) can't come in: a line stands
   // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
   // Why not every empty box with an id: ad slots are those too. Reopen with the next site whose boxes are missed.
+  // The New Yorker's and WIRED's player for a story read aloud is an empty box, and a picture's credit runs on from its caption.
+  for (const x of document.querySelectorAll('[data-testid="cne-audio-embed-figure"]')) x.remove();
+  for (const credit of document.querySelectorAll(".caption__text + .caption__credit")) credit.before(" ");
   drawnFigures(document, document.querySelectorAll("canvas, div.drawer_container:empty, [data-living-embed], d-figure"));
 }
 
@@ -567,6 +570,17 @@ function frontiers(document: Document) {
   // A number that is a figure's ("Figures 2, 3") read as a note's mark, and the figure as its note.
   for (const a of paper.querySelectorAll('a.ArticleReference[href^="#"]')) if (/^\d{1,3}$/.test(a.textContent!.trim()) && !a.getAttribute("href")!.endsWith(`B${a.textContent!.trim()}`)) a.replaceWith(...a.childNodes);
   for (const part of paper.querySelectorAll(".References__surname, .References__name, .References__source")) part.after(part.matches(".References__name") && part.nextElementSibling ? ", " : " ");
+  for (const journal of paper.querySelectorAll(".References__source")) {
+    journal.before(" ");
+    // The volume and the first page stand side by side as bare numbers ("14301–322").
+    let volume: ChildNode | undefined;
+    for (let n = journal.nextSibling; n; n = n.nextSibling) {
+      if (n.nodeType !== 3 || !n.textContent!.trim()) continue;
+      if (volume && /^\w*\d\w*$/.test(n.textContent!.trim())) volume.textContent = `${volume.textContent!.trim()}, `;
+      if (volume || !/^\d+$/.test(n.textContent!.trim())) break;
+      volume = n;
+    }
+  }
   for (const list of paper.querySelectorAll("ul.References")) {
     const ol = document.createElement("ol");
     ol.append(...list.childNodes);
@@ -2849,7 +2863,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   if (document.querySelector('.paywall[data-testid="paywall"]')) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this post to visitors: the rest is for paid subscribers. If you subscribe, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
   if (gallery) throw new IncompletePage(`That page is a list of ${gallery} videos, with no text of its own. Open the one you want on ${new URL(url).host} and add its own page.`);
   const lecturer = lecture && [...document.querySelectorAll(".video-page .description p")].map((p) => p.textContent!.match(/^\s*(?:Instructor|Speaker|Lecturer):\s*(\S.*?)\s*$/)?.[1]).find(Boolean);
-  const teachers = cleanAuthor(lecturer) ?? (ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim()))]) : undefined);
+  const teachers = cleanAuthor(lecturer) ?? (ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim().replace(/^(?:Prof|Dr)\. /, "")))]) : undefined);
   if (course) for (const x of course.querySelectorAll("#collapsed-description, section:has(.course-info-section-label), #desktop-course-drawer, button, .download-course-link-button, hr")) x.remove();
   pageShapes(document as unknown as Document);
   templatePost(document as unknown as Document);
@@ -3130,6 +3144,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     if ((/"isAccessibleForFree"\s*:\s*"?false/i.test(html) || /^#+ Access options$/m.test(markdown)) && wordCount(markdown) < 200 && !/"@type"\s*:\s*"?VideoObject/.test(html)) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
     // A page that says it isn't there, sent as if it were.
     if (/^https?:/.test(url) && /^(?:(?:error )?404|page not found|not found)(?: (?:error|not found|page not found))?\s*(?:$|[:|–—.-])/i.test(title) && wordCount(markdown) < 400) throw new IncompletePage(`${URL.parse(url)?.host} says this page isn’t there any more. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`);
+    const listed = sectionInstead(url, title, markdown);
+    if (listed) throw new IncompletePage(listed);
     if (/^https?:/.test(url) && stopsAtJoin(markdown)) throw new IncompletePage(`${URL.parse(url)?.host} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).

@@ -1231,7 +1231,7 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
           }}
         />
       </Hint>
-      , I review.
+      <span>, I review.</span>
     </span>
   );
 }

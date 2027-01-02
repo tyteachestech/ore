@@ -281,3 +281,26 @@ export const drawnMath = (md: string): string =>
     // In a line of text KaTeX refuses align and gather.
     return `$$${tex.startsWith("\n") ? said : said.replace(/\\(begin|end)\{(align|gather)\*?\}/g, "\\$1{$2ed}")}$$`;
   });
+
+/** A PLOS paper's page shows each formula and each table as a picture; the paper's own file has them as math and as tables,
+ *  under the same numbers ("10.1371/journal.pone.0120644.e001", "….t001"). */
+export function plosParts(html: string, xml: string): string {
+  const math = new Map<string, string>();
+  for (const m of xml.matchAll(/<(inline|disp)-formula\b[^>]*\bid="([\w.]+)"[^>]*>(?:(?!<\/\1-formula>)[\s\S])*?(<mml:math\b[\s\S]*?<\/mml:math>)/g))
+    math.set(m[2]!, m[3]!.replace(/(<\/?)mml:/g, "$1").replace(/^<math\b[^>]*>/, m[1] === "disp" ? '<math display="block">' : "<math>"));
+  const asHtml = (s: string) => s
+    .replace(/<(inline|disp)-formula\b[^>]*>(?:(?!<\/\1-formula>)[\s\S])*?(<mml:math\b[\s\S]*?<\/mml:math>)[\s\S]*?<\/\1-formula>/g, (_, _kind, m: string) => m.replace(/(<\/?)mml:/g, "$1"))
+    .replace(/<(t[hd])\b([^>]*)\/>/g, "<$1$2></$1>").replace(/<(\/?)italic>/g, "<$1em>").replace(/<(\/?)bold>/g, "<$1strong>").replace(/<break\s*\/>/g, "<br>")
+    .replace(/<\/?(?:xref|ext-link|named-content|styled-content|sc|label|title)\b[^>]*>/g, "")
+    // A table's own marks are explained under it, not notes of the paper.
+    .replace(/<sup>([†‡§¶*#]+)<\/sup>/g, "$1");
+  const tables = new Map<string, string>();
+  for (const m of xml.matchAll(/<table-wrap\b[^>]*\bid="([\w.]+)"[^>]*>([\s\S]*?)<\/table-wrap>/g)) {
+    const table = [...m[2]!.matchAll(/<table\b[\s\S]*?<\/table>/g)].map((t) => t[0]).join("");
+    const notes = [.../<table-wrap-foot>([\s\S]*?)<\/table-wrap-foot>/.exec(m[2]!)?.[1]?.matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g) ?? []].map((p) => p[0]).join("");
+    if (table) tables.set(m[1]!, asHtml(table + notes));
+  }
+  return html
+    .replace(/<img\b[^>]*\bid=10\.1371\/([\w.]+\.e\d+)"[^>]*>/g, (img, id: string) => math.get(id.replace(/^journal\./, "")) ?? img)
+    .replace(/<div class="img-box">(?:(?!<\/div>)[\s\S])*?\bid=10\.1371\/([\w.]+\.t\d+)"(?:(?!<\/div>)[\s\S])*<div class="expand"><\/div>\s*<\/div>/g, (box, id: string) => tables.get(id.replace(/^journal\./, "")) ?? box);
+}

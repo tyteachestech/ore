@@ -542,6 +542,11 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
       return { type: "markdown", ...file, author: file.author ?? card.owner, url, source: { ext: "md", data: text } };
     }
   }
+  const thread = await (await import("./posts.ts")).threadOf(url);
+  if (thread) {
+    const d = await (await import("./web.ts")).htmlToDoc(thread.html, url);
+    return { type: "article", title: thread.title, author: thread.author, published: thread.published, url, body: d.markdown, source: { ext: "html", data: thread.html } };
+  }
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.
   const host = new URL(url).host;
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
@@ -583,11 +588,17 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
     await res.body?.cancel();
     throw new Error(FEED_REFUSAL);
   }
-  const bytes = await readCapped(res);
+  let bytes = await readCapped(res);
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(urlName, ctype) ?? "html");
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
-  const html = kind === "html" ? decodeText(bytes) : undefined;
+  let html = kind === "html" ? decodeText(bytes) : undefined;
+  // A PLOS paper's formulas and tables are pictures on its page, and math and tables in its file.
+  const plos = html?.includes('id=10.1371/') && /^https:\/\/journals\.plos\.org\/\w+\/article\?(?:.*&)?id=([^&#]+)/.exec(res.url || url);
+  if (html && plos && /\.[et]\d+"/.test(html)) {
+    const file = await fetch(new URL(`article/file?id=${plos[1]}&type=manuscript`, res.url || url), { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (file?.ok) bytes = new TextEncoder().encode((html = (await import("./mathml.ts")).plosParts(html, decodeText(await readCapped(file)))));
+  }
   // A link named as a file may answer with a page that sends on to it (Standard Ebooks' "Your Download Has Started!").
   const sends = html ?? (bytes[0] === 0x3c ? decodeText(bytes) : undefined);
   const next = sends !== undefined && hops < 3 ? forwarded(sends, res.url || url, url) : undefined;

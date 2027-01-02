@@ -105,7 +105,7 @@
 .desk-bar .desk-home { padding-right: 10px; }
 .sh-cell { display: grid; min-width: 0; }
 .phone .sh-open .t { -webkit-line-clamp: 3; }
-.phone .sh-open { min-height: 44px; }
+.phone .sh-open { min-height: 44px; justify-content: center; }
 .phone .sh-cover .row-rename { height: 44px; }
 /* The due question's answer, typed under it: the question whole, since he answers it here.
    A class, not :has(): one ending in a bare span made All sources ten times slower to open (the bench). */

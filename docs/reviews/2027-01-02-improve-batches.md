@@ -364,3 +364,14 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 360. Project Gutenberg books: no extra chapter for each picture's larger copy (Dante had 137 of them).
 361. Project Gutenberg books: verse and quotations typed with spaces read as verse and prose, not as 1,200 blocks of code (Montaigne).
 362. A site's "Making sure you're not a bot!" page is refused with a next step instead of saved as the article.
+363. iPhone skill page: a question's words line up with its icon; they sat 11 px too high.
+364. A Bluesky thread comes in whole from the link of any of its posts, with its pictures, links and quoted posts, and without other people's replies. It used to be refused.
+365. A Mastodon thread comes in the same way, from any server.
+366. PLOS papers: every formula is math you can highlight and review. Each used to be a picture with no words (F3139).
+367. PLOS papers: every table is a table, not a picture of one.
+368. New Yorker stories have the title printed over them ("Personal Best"), not the one written for search ("The Coach in the Operating Room").
+369. New Yorker and WIRED stories no longer say an interactive figure is missing where only the audio player was, and a picture's caption and credit stand apart.
+370. MIT course pages name the teacher without "Prof.", like every other author.
+371. An old article's link that now opens the magazine's own list is refused with a next step, not saved as the article (Lapham's Quarterly).
+372. Frontiers papers: references read "Psychol. Methods 14, 301–322", not "analysis.Psychol. Methods 14301–322".
+373. A Smart Bear's essays end where the essay ends, and retrievalpractice.org's pages name their writer.

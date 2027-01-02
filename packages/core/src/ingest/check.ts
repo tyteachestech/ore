@@ -71,6 +71,14 @@ export function elsewhere(asked: string, landed: string): string | null {
   return `That link now leads to ${at.host}${at.pathname === "/" ? "’s home page" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
 }
 
+/** An old article's address that now answers with its section's list ("/roundtable/art-forgetting", titled "Roundtable"). */
+export function sectionInstead(url: string, title: string, markdown: string): string | null {
+  const at = /^https?:/.test(url) ? URL.parse(url) : null, [slug = "", section] = (at?.pathname ?? "").toLowerCase().split("/").filter(Boolean).reverse();
+  const words = slug.split("-"), longest = words.reduce((a, b) => (b.length > a.length ? b : a));
+  if (!section || words.length < 2 || longest.length < 5 || title.toLowerCase().replace(/\W+/g, "-") !== section || wordCount(markdown) > 600 || markdown.toLowerCase().includes(longest)) return null;
+  return `That link now shows ${at!.host}’s list of ${title}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
+}
+
 /** `to`, as `page` writes it, when it is a web address: a page never sends Ore to a file. */
 export const webAddress = (to: string | null | undefined, page: string) => {
   const at = to ? URL.parse(to, page) : null;

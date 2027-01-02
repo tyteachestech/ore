@@ -3735,6 +3735,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-settings .settings-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .phone .phone-settings .settings-row:has(.settings-plan) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(.settings-plan) .settings-row-control { max-width: none; }
+.phone .phone-settings .settings-plan .field + span { margin-left: -5px; }
 .phone .phone-settings .settings-plan .field { flex: 1; min-width: 140px; height: 44px; }
 .phone .phone-settings .settings-btn { height: 44px; padding: 0 14px; font-size: 15px; }
 /* The account's rows on the iPhone: Apple's button the row's width, 44 pt tall (its words then 19 px). */

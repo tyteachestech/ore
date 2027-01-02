@@ -2385,7 +2385,7 @@ describe("import coverage: web pages", () => {
     const about = "2.004 follows a kite from the first tug to the landing. It aims to show what the line, the tail and the wind each do. ".repeat(3);
     const home = shell(`<section class="course-detail-section"><div id="course-description"><h4>Course Description</h4><div id="collapsed-description">${about.slice(0, 200)}…<button>Show more</button></div><div id="expanded-description" class="d-none">${about}</div></div></section><section>${info}</section><section><h3 class="course-info-section-label">Learning Resource Types</h3><p>Lecture Notes</p></section><div class="course-image-section-container"><div><img src="/courses/kites/kite.jpg" alt="A kite."></div><div><span>A delta over the river.</span></div><hr><a class="download-course-link-button" href="/courses/kites/download">Download Course</a></div>`);
     const doc = await htmlToDoc(home, "https://ocw.mit.edu/courses/2-004-kites-fall-2030/");
-    expect(doc).toMatchObject({ title: "Kites and Wind", author: "Prof. Ines Obuya" });
+    expect(doc).toMatchObject({ title: "Kites and Wind", author: "Ines Obuya" });
     expect(doc.markdown).toBe(`#### Course Description\n\n${about.trim()}\n\n![A kite.](https://ocw.mit.edu/courses/kites/kite.jpg)\n\nA delta over the river.\n`);
     const link = "https://ocw.mit.edu/courses/2-004-kites-fall-2030/resources/lec1/";
     const slides = shell(`<div id="main-course-section"><h2>Lecture 1</h2><div class="resource-page-container"><p>This file contains the information regarding the lecture 1.</p><a class="download-file" href="/courses/kites/lec1.pdf">Download File</a><div class="pdf-viewer"><div id="pdf-wrapper"></div></div></div></div>`);
@@ -8771,7 +8771,7 @@ describe("shapes the live check found", () => {
     await expect(htmlToDoc(page("Lecture Videos", `<main>${card(1)}${card(2)}</main>`), at)).rejects.toThrow("That page is a list of 2 videos, with no text of its own. Open the one you want on ocw.mit.edu and add its own page.");
     const lecture = (by: string) => htmlToDoc(page("Lecture 4", `<a class="course-info-instructor">Prof. Eric Gray</a><a class="course-info-instructor">Prof. John Good</a><div class="video-page"><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><div class="description"><p>Random walks and what they are for, with dice.</p>${by}</div></div>`), "https://ocw.mit.edu/courses/6-1/resources/lecture-4/");
     expect((await lecture("<p><strong>Instructor:</strong> John Good</p>")).author).toBe("John Good");
-    expect((await lecture("")).author).toBe("Prof. Eric Gray and Prof. John Good");
+    expect((await lecture("")).author).toBe("Eric Gray and John Good");
   });
 
   test("a README's title stands once under a tool's note, its logo below it", async () => {
