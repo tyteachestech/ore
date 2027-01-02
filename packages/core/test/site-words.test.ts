@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { cleanAuthor } from "../src/ingest/check.ts";
-import { addressDate, creditLine, dataAuthors, datedByline, ownRecord, proposalFacts, siteWords } from "../src/ingest/site-words.ts";
+import { cleanAuthor, cleanDate, movedAway } from "../src/ingest/check.ts";
+import { addressDate, creditLine, dataAuthors, datedByline, ownRecord, proposalFacts, rawRaised, siteWords, stopsAtJoin } from "../src/ingest/site-words.ts";
 import { htmlToDoc } from "../src/ingest/web.ts";
 
 const P = "I have kept a list of what I tried for a year, and I read it again when I start something new. I’ve changed my mind about most of it, and I think that is the point.";
@@ -209,5 +209,93 @@ describe("papers, standards and books, found on live pages", () => {
   });
   test("a way back to the text, a licence over a paper and a zero-width line go", () => {
     expect(siteWords("Provided proper attribution is provided, Google hereby grants permission to reproduce the tables.\n\nOne. [Return to text](#a)\n\nTwo.\n\nThree.\n\n\u200d", "https://a.example/b")).toBe("One.\n\nTwo.\n\nThree.\n");
+  });
+});
+
+describe("learning sites, found on 100 more live pages", () => {
+  const ld = (...nodes: object[]) => `<script type="application/ld+json">${JSON.stringify({ "@graph": nodes })}</script>`;
+  const doc = (title: string, more: Parameters<typeof page>[1], url = "https://quarry.example/learn/ropes") => htmlToDoc(page(title, more), url);
+  test("who wrote it, where the page's data points at them, gives each one's firm, or lists them under the title", async () => {
+    const by = async (...n: object[]) => (await doc("Ropes", { head: ld(...n) })).author;
+    expect(await by({ "@type": "Article", author: { "@id": "#ada" } }, { "@type": "Person", "@id": "#ada", name: "Ada Reyes" })).toBe("Ada Reyes");
+    expect(await by({ "@type": "BlogPosting", author: { "@type": "Person", name: "Ada Reyes (Quarry), Tomas Lind (Boats, Inc), Mei Tan (Quarry)" } })).toBe("Ada Reyes et al.");
+    expect((await doc("Ropes", { under: "<header><dl class='title-meta'><div><dt>Author</dt><dd>Ada Reyes and Tomas Lind</dd></div></dl></header>" })).author).toBe("Ada Reyes and Tomas Lind");
+  });
+  test("a blog named as its own author gives way to whoever the page says keeps it", async () => {
+    const head = '<meta property="og:site_name" content="Calm Ropes"><meta name="author" content="Calm Ropes">';
+    const d = await doc("Ropes", { head, under: "<h6>By Ada Reyes</h6>" });
+    expect([d.author, d.markdown.includes("By Ada")]).toEqual(["Ada Reyes", false]);
+    expect((await doc("Ropes", { head: head + ld({ "@type": ["Person", "Organization"], name: "A.B. Reyes | @reyes" }) })).author).toBe("A.B. Reyes");
+    expect((await doc("Ropes", { head })).author).toBe("Calm Ropes");
+  });
+  test("a space set in italics keeps the words beside it apart", async () =>
+    expect((await doc("Ropes", { body: `<p>They’re trained<em> </em>on ropes.</p>${prose}` })).markdown).toContain("trained on ropes"));
+  test("a theme's notes, each in a box, are notes", async () => {
+    const note = (n: number) => `<div class="footnote"><strong id="footnote-${n}">${n}.</strong><div class="footnote-content"><p>Aside ${n} about a rope.</p></div></div>`;
+    const { markdown } = await doc("Ropes", { body: `<p>The first rope<sup><a href="#footnote-1">1</a></sup> held, the next<sup><a href="#footnote-2">2</a></sup> did not.</p>${prose}<div class="footnotes">${note(1)}${note(2)}</div>` });
+    expect(markdown).toContain("first rope[^1] held, the next[^2]");
+    expect(markdown).toMatch(/^\[\^2\]: Aside 2 about a rope\.$/m);
+  });
+  test("spam in another alphabet after a hacked post's end goes, and a post in that language stays", async () => {
+    const spam = '<p>明るいブロンドヘアのウィッグは、色味や毛量の選び方次第で顔から浮いて見えやすく、初めてだとセットに悩みがちです。<a href="https://shop.example">衣装</a></p>';
+    expect((await doc("Ropes", { body: prose + prose + spam + spam })).markdown).not.toContain("ブロンド");
+    expect((await doc("Ropes", { body: spam.repeat(12) })).markdown).toContain("ブロンド");
+  });
+  test("a page whose title is an address is named by its script or its address", async () => {
+    expect((await doc("https://old.example/ropes.html", { head: '<script>var blog_title = "Ropes from scratch";</script>' }, "https://quarry.example/ropes.html")).title).toBe("Ropes from scratch");
+  });
+  test("counts of shares, minutes to read, points typed with a dot, and marked notes", () => {
+    const ps = [1, 2, 3, 4, 5].map((n) => `${P} ${n}`).join("\n\n");
+    const out = (md: string, author?: string) => siteWords(md, "https://quarry.example/a", undefined, author);
+    expect(out(`17.6k\n\nSHARES\n\n6 minute read\n\nAda Reyes\n\n${ps}`, "Ada Reyes")).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n• Pull it\n\n• Knot it\n\nThen rest.`)).toContain("- Pull it\n- Knot it\n\nThen rest.");
+    expect(out(`${ps}\n\nA rope<sup>†</sup> holds.\n\n<sup>†</sup>To learn more, see a book on ropes.\n\n${P} End.`)).toMatch(/A rope\[\^1\] holds\.[\s\S]*End\.\n\n\[\^1\]: To learn more/);
+    expect(out(`- \n- One\n- Two\n\n${ps}`)).toStartWith("- One\n- Two");
+  });
+  test("a page deep in a site that now leads to the front of a part of it is refused", () => {
+    expect(movedAway("https://cft.quarry.edu/guides/metacognition/", "https://www.quarry.edu/tav/")).toBe(true);
+    expect(movedAway("https://quarry.edu/guides/metacognition/", "https://www.quarry.edu/metacognition/")).toBe(false);
+    expect(movedAway("https://quarry.edu/go/metacognition", "https://www.boats.org/tav/")).toBe(false);
+  });
+});
+
+describe("manuals, magazines and essays, found on a third hundred live pages", () => {
+  const ps = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${P} ${n}`).join("\n\n");
+  const out = (md: string, url = "https://quarry.example/a", author?: string) => siteWords(md, url, undefined, author);
+  test("raised references that stayed as HTML are links with their numbers", () => {
+    expect(rawRaised("beating GANs<sup>&#91;</sup>[**<sup>6</sup>**](https://a.example/#r)<sup>&#93;</sup> on")).toBe("beating GANs[\\[6\\]](https://a.example/#r) on");
+    expect(rawRaised('grow.<sup>20,<a href="https://a.example/x_(1).pdf" title="x">21</a></sup> So')).toBe("grow.\\[20\\][\\[21\\]](https://a.example/x_%281%29.pdf) So");
+    expect(rawRaised("from 45<sup><em>∘</em></sup> to")).toBe("from 45° to");
+    expect(rawRaised("QK<sup>T</sup>")).toBe("QK<sup>T</sup>");
+  });
+  test("a post that stops at a request to join is refused, and one that only offers a newsletter isn't", async () => {
+    const at = (last: string) => htmlToDoc(page("Ropes", { body: prose + last }), "https://quarry.example/a");
+    for (const last of ["<p>This article continues in our Members Area</p><p>Join for 700 guides.</p>", '<p><a href="/subscribe">Upgrade to paid</a> to unlock this piece and learn about:</p><ul><li>Knots</li></ul>', "<p>Create a free account to continue reading</p>"])
+      await expect(at(last)).rejects.toThrow("only shows the start of this article");
+    expect((await at("<p>Subscribe to our newsletter for more ropes.</p>")).markdown).toContain("Part 6");
+    expect(stopsAtJoin(`${ps}\n\nCreate a free account to continue reading\n\n${P} ${P}`)).toBe(false);
+  });
+  test("adverts, a player's greeting, a notebook's buttons and what stands under the end go", () => {
+    expect(out(`Advertisement\n\nGetting your Trinity Audio player ready…\n\n[![Sale](a.png)](https://x.example/?utm_source=b&utm_medium=desktop_popup)\n\n| [Run in Google Colab](https://c.example) | [View source](https://g.example) |\n| --- | --- |\n\n${ps}\n\n[#ropes](https://a.example/t/1) [#knots](https://a.example/t/2)\n\nURL: https://a.example/ropes\n\n© 2027 Quarry`)).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n[One](#one)\n\n[Two](#two)\n\n[Three](#three)`)).toBe(`${ps}\n`);
+    expect(out(`${ps}\n\n699, 1472, 1473, 3068, 3069, 3070`)).toBe(`${ps}\n`);
+  });
+  test("numbers typed “1.)” are a list, and the line under a title isn't said twice", () => {
+    expect(out(`1.) Pull it.\n\n2.) Knot it.\n\n${ps}`)).toStartWith("1. Pull it.\n\n2. Knot it.");
+    expect(out(`A line on ropes.\n\nA line on ropes.\n\n${ps}`)).toBe(`A line on ropes.\n\n${ps}\n`);
+  });
+  test("a manual's name and a site's owner stay out of the title, and an essay's numbered parts are its outline", async () => {
+    const title = async (t: string, url: string) => (await htmlToDoc(page("x", {}).replace("<title>x<", `<title>${t}<`).replace("<h1>x</h1>", ""), url)).title;
+    expect(await title("Quickstart — Ropes and Knots documentation", "https://ropes.example/docs/quickstart.html")).toBe("Quickstart");
+    expect(await title("Ada Reyes — Machines of Rope", "https://adareyes.com/machines-of-rope")).toBe("Machines of Rope");
+    const { markdown } = await htmlToDoc(page("Essay", { body: ["I", "II", "III"].map((n) => `<p><b>${n}.</b></p>${prose}`).join("") }), "https://quarry.example/essay");
+    expect(markdown.match(/^## .*/gm)).toEqual(["## I.", "## II.", "## III."]);
+  });
+  test("“Posted by” and a job, “By” on its own line, an encyclopedia's writer, a date at the end", async () => {
+    expect(cleanAuthor("Posted by Ada Reyes, Software Engineer, Ropes")).toBe("Ada Reyes");
+    expect(creditLine("A line.\n\nBy\n\n[Ada Reyes](https://a.example/ada)\n\nText", "https://a.example")).toBe("Ada Reyes");
+    const d = await htmlToDoc(page("Ropes", { body: `${prose}<p>Originally published October 30, 2018.</p><h3>Author Information</h3><p>Ada Reyes<br>Email: <a href="mailto:a@quarry.example">a@quarry.example</a></p>` }), "https://quarry.example/ropes");
+    expect([d.author, d.published]).toEqual(["Ada Reyes", "2018-10-30"]);
+    expect(cleanDate("October 2024")).toBe("2024-10");
   });
 });

@@ -74,3 +74,38 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 70. Import: an RFC or any page that lists several authors names them all
 71. Import: a standard's version list and an RFC's running head left out
 72. Import: "Return to text" after every note left out
+73. Import: authors a page's data only points at (Sleep Foundation, vidIQ)
+74. Import: authors listed with their firms are names (Together AI)
+75. Import: "Author" in the facts under a title (fast.ai, Quarto sites)
+76. Import: a blog is by its writer, not its own name (Zen Habits, Helping Writers Become Authors)
+77. Import: free AI textbooks name their authors (Deep Learning, MML, SLP3, UDL, Bishop)
+78. Import: the same name twice, or a degree after it, left out of an author
+79. Import: words no longer run together where a page set the space in italics (Anthropic's research posts)
+80. Import: notes in boxes of their own work as notes (Latent Space)
+81. Import: a magazine's † and ‡ notes work as notes (American Educator)
+82. Import: spam in a hacked post left out (The Gradient)
+83. Import: a page titled with an address gets its real title (e2eml.school)
+84. Import: share counts left out (Raptitude)
+85. Import: "6 minute read" and the author's name repeated over the text left out
+86. Import: points typed with a dot are a list
+87. Import: empty list items left out
+88. Import: notes to AI agents, sponsor codes, "Report abuse" and "Download the article" left out
+89. Import: a deep link that now lands on a site's front part is refused, with the next step
+90. Import: numbered references that stayed as raw code are links with their number (AssemblyAI, Gwern)
+91. Import: a post cut off by a members' wall is refused, with the next step (every.to, Industrial Scripts)
+92. Import: pop-up and banner adverts left out (Analytics Vidhya, HISTORY)
+93. Import: a text-to-speech player's greeting left out (Physics Classroom)
+94. Import: "Run in Colab" buttons left out (TensorFlow, Keras)
+95. Import: hashtags, internal numbers, the page's address and copyright lines after the end left out
+96. Import: a column of links down the page after the end left out
+97. Import: steps typed "1.)" are a numbered list
+98. Import: the line under a title is no longer said twice
+99. Import: a manual's name stays out of every page's title
+100. Import: a site owner's name stays out of the front of a title (Dario Amodei)
+101. Import: essays in parts I, II, III get an outline (Slate Star Codex)
+102. Import: "Posted by" and a job title are no part of an author's name (Google Research)
+103. Import: an encyclopedia's writer, from under the article (IEP)
+104. Import: "By" on a line of its own names the author (Sequoia)
+105. Import: a date given only at the end of a post (Melting Asphalt)
+106. Import: a date given as a month and a year sorts as one
+107. Import: twelve more one-person sites and essays name their writer (Better Explained, Raptitude, Situational Awareness, AI 2027)

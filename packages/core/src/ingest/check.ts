@@ -46,7 +46,10 @@ export function movedAway(asked: string, landed: string): boolean {
   if (parts(a).some((p) => /\d{5,}/.test(p) && parts(l).includes(p))) return false;
   const last = parts(a).at(-1) ?? "";
   const slug = words(last);
-  if (!slug.length || !/[-_ ]/.test(last)) return false;
+  // A page deep in a site, named by one long word ("/guides-sub-pages/metacognition/"), that ends at the front of a part of the same one.
+  const org = (u: URL) => u.host.split(".").slice(-2).join(".");
+  const front = parts(a).length > 1 && parts(l).length < 2 && org(a) === org(l) && slug.length === 1 && slug[0]!.length > 7;
+  if (!slug.length || !(front || /[-_ ]/.test(last))) return false;
   if (parts(a).length === 1 && parts(l).length && a.host.replace(/^www\./, "") !== l.host.replace(/^www\./, "")) return false;
   const there = plainPath(l.pathname + l.search);
   return !slug.some((w) => there.includes(w)) && parts(l).length < parts(a).length;
@@ -209,7 +212,13 @@ export function cleanAuthor(a: string | undefined): string | undefined {
   // A byline's day beside its name: "Andrew Gerrand 5 January 2011".
   const dated = /^(\p{Lu}.*?\p{L}{2})[\s,|·–—-]+(?:\d{1,2} [A-Z][a-z]{2,8}|[A-Z][a-z]{2,8} \d{1,2},?) (?:19|20)\d\d$/u.exec(s);
   if (dated) return dated[1];
-  const parts = s.split(/\s*,\s*/);
+  // "Posted by Jakob Uszkoreit, Software Engineer, Natural Language Understanding": the name, not the post.
+  const posted = /^(?:Posted|Published|Reviewed) by (\p{Lu}[\p{L}.’'-]*(?: \p{Lu}[\p{L}.’'-]*){1,3})(?:,|$)/u.exec(s);
+  if (posted) return posted[1];
+  const parts = s.replace(/,? \((?:PhD|Ph\.D\.|MD|M\.D\.|EdD)\)|, (?:PhD|Ph\.D\.|MD|M\.D\.|EdD)(?=,|$)/g, "").split(/\s*,\s*/);
+  // The same names twice, from two tags of one page; a title won, not a name.
+  const once = [...new Set(parts)];
+  if (once.length < parts.length || parts.join(", ") !== s) return once.join(", ");
   if (parts.length > 1 && parts.every((p) => p.replace(/\W/g, "").length <= 3)) return undefined;
   return s;
 }
@@ -241,6 +250,9 @@ export function cleanDate(d: string | undefined): string | undefined {
   // The extractor joins a page's two records of one time ("2020-09-21T23:44:01-04:00, 2020-09-22T03:44:01Z").
   const s = d?.trim().replace(/^(\d{4}-\d\d-\d\dT[^,\s]+), \d{4}-\d\d-\d\dT[^,\s]+$/, "$1");
   if (!s || s.length > 40 || (s.replace(/(:\d\d(?:\.\d+)?) ?[+-]\d{4}$/, "$1").match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
+  // A month alone ("October 2024") is that month, not its first day.
+  const month = /^([A-Z][a-z]{2,8})\.? ((?:19|20)\d\d)$/.exec(s);
+  if (month) return `${month[2]}-${String(new Date(Date.parse(`1 ${month[1]} ${month[2]} UTC`)).getUTCMonth() + 1).padStart(2, "0")}`;
   return s;
 }
 

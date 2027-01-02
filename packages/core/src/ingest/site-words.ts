@@ -2,6 +2,7 @@
 // its address, the record it asks to be cited by. Everything here works from the address, the page's own labels and the
 // Markdown, so it runs after the extractor and needs none of its rules.
 import { authorList, byline, cleanAuthor } from "./check.ts";
+import { pageNodes } from "./json-ld.ts";
 
 /** Well-known writers whose own sites name them nowhere a reader of the page could find it. */
 const OWNERS: Record<string, string> = {
@@ -25,15 +26,39 @@ const OWNERS: Record<string, string> = {
   "d2l.ai": "Aston Zhang et al.",
   "use-the-index-luke.com": "Markus Winand",
   "refactoring.guru": "Alexander Shvets",
+  "deeplearningbook.org": "Ian Goodfellow et al.",
+  "udlbook.github.io": "Simon J. D. Prince",
+  "mml-book.github.io": "Marc Peter Deisenroth et al.",
+  "mml-book.com": "Marc Peter Deisenroth et al.",
+  "probml.github.io": "Kevin P. Murphy",
+  "bishopbook.com": "Christopher M. Bishop and Hugh Bishop",
+  "incompleteideas.net": "Rich Sutton",
+  "supermemo.guru": "Piotr Wozniak",
+  "e2eml.school": "Brandon Rohrer",
+  "brandonrohrer.com": "Brandon Rohrer",
+  "markmanson.net": "Mark Manson",
+  "betterexplained.com": "Kalid Azad",
+  "raptitude.com": "David Cain",
+  "peterbloem.nl": "Peter Bloem",
+  "dugas.ch": "Daniel Dugas",
+  "situational-awareness.ai": "Leopold Aschenbrenner",
+  "ai-2027.com": "Daniel Kokotajlo et al.",
 };
+/** The same for one part of a site others share. */
+const PARTS: [host: string, path: string, who: string][] = [
+  ["git-scm.com", "/book/", "Scott Chacon and Ben Straub"],
+  ["web.stanford.edu", "/~jurafsky/slp3", "Dan Jurafsky and James H. Martin"],
+  ["explained.ai", "/matrix-calculus", "Terence Parr and Jeremy Howard"],
+  ["nlp.seas.harvard.edu", "/annotated-transformer", "Alexander Rush et al."],
+];
 /** The writer of a site kept by one person, by its address. */
 export const ownerAt = (url: string) => {
   const at = URL.parse(url), host = (at?.hostname ?? "").replace(/^www\./, "");
-  return host === "git-scm.com" && at!.pathname.startsWith("/book/") ? "Scott Chacon and Ben Straub" : OWNERS[host];
+  return PARTS.find(([h, path]) => h === host && at!.pathname.startsWith(path))?.[2] ?? OWNERS[host];
 };
 
 const WORD = "\\p{Lu}[\\p{L}’'-]*\\.?";
-const NAME = new RegExp(`^${WORD}(?: ${WORD}){1,3}$`, "u");
+const NAME = new RegExp(`^(?:\\p{Lu}\\.)*${WORD}(?: ${WORD}){1,3}$`, "u");
 /** A firm's or a paper's name is no person's. */
 const FIRM = /\b(?:inc|llc|ltd|gmbh|group|media|press|publishing|university|institute|foundation|labs?|news|times|post|magazine|journal|society|software|company|school|college|health|academy|project|team|blog|docs|documentation|guide|handbook|center|centre|network|association)\b/i;
 const letters = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z]/g, "");
@@ -49,7 +74,7 @@ export function siteOwner(document: Document, url: string, text: string): string
   const title = flat(document.querySelector("title")?.textContent);
   const tail = /(?: [-–—|·•»] | :: )([^|·•»]+)$/u.exec(title)?.[1] ?? "";
   const person = (s: string) => {
-    const n = flat(s).replace(/(?:[’']s)?\s+(?:blog|weblog|website|homepage|site)$/i, "").replace(/,? all rights reserved\.?$/i, "").replace(/[.,]$/, "");
+    const n = flat(s).replace(/[\p{So}\p{Sk}\u2000-\u200f\ufe0f]/gu, "").trim().replace(/(?:[’']s)?\s+(?:blog|weblog|website|homepage|site)$/i, "").replace(/,? all rights reserved\.?$/i, "").replace(/[.,]$/, "");
     return NAME.test(n) && !FIRM.test(n) ? n : undefined;
   };
   // "… by First Last", the site's or the page's own name for its maker.
@@ -102,6 +127,17 @@ export function creditLine(md: string, url: string): string | undefined {
     const who = /^[*_]{0,3}(?:(?:lesson|words|written|story|text|article|post)|this (?:article|post) was (?:contributed|written)) by:?\s+(.{4,60}?)[*_]{0,3}\s*$/i.exec(line.replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1").trim())?.[1];
     if (who && NAME.test(who) && !FIRM.test(who)) return who;
   }
+  // "By" on a line of its own, and the name on the next.
+  const alone = /^\s*(?:[\s\S]{0,600}?\n\n)?by:?\n+\[([^\]]{4,60})\]\(/i.exec(md.slice(0, 1200))?.[1];
+  if (alone && NAME.test(alone) && !FIRM.test(alone)) return alone;
+  for (const line of md.split(/\n+/, 4)) {
+    const plain = line.replace(/^#{1,6} /, "").replace(/[*_]/g, "").trim();
+    // "By Leo Babauta" over the text, or a line that is two writers' names, each leading to them.
+    const by = /^(?:By|by|BY):? (.{4,60})$/.exec(plain.replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1"))?.[1];
+    if (by && NAME.test(by) && !FIRM.test(by)) return by;
+    const linked = /^\[([^\]]+)\]\([^)]+\)(?: and |, )\[([^\]]+)\]\([^)]+\)$/.exec(plain);
+    if (linked && [linked[1]!, linked[2]!].every((n) => NAME.test(n) && !FIRM.test(n))) return `${linked[1]} and ${linked[2]}`;
+  }
   const [before = "", last = ""] = md.trim().split(/\n+/).slice(-2).map((l) => l.trim());
   const signed = last.replace(/^[—–-]+\s*/, ""), host = letters((URL.parse(url)?.hostname ?? "").replace(/^www\.|\.[a-z]+$/g, ""));
   if (!NAME.test(signed) || FIRM.test(signed)) return undefined;
@@ -133,6 +169,14 @@ export function ownFacts(document: Document, url: string): { author?: string; pu
     const day = Date.parse(`${flat(document.querySelector(".article__time")?.textContent)} UTC`);
     return { author: NAME.test(who) ? who : undefined, published: Number.isNaN(day) ? undefined : new Date(day).toISOString().slice(0, 10) };
   }
+  // "Author" and the names beside it, in the list of facts under a title (Quarto's pages, fast.ai).
+  const said = Array.from(document.querySelectorAll("header dt, header .quarto-title-meta-heading, .title-meta dt")).find((e) => /^Authors?$/i.test(flat(e.textContent)))?.nextElementSibling;
+  const people = said ? (said.querySelector("p, a") ? Array.from(said.querySelectorAll(said.querySelector("p") ? "p" : "a")).map((e) => flat(e.textContent)) : flat(said.textContent).split(/,? and |, /)).filter((n) => NAME.test(n)) : [];
+  if (people.length) return { author: cleanAuthor(byline(people)) };
+  // An encyclopedia's writer, under the article ("Author Information", then a name, an address and a university).
+  const under = Array.from(document.querySelectorAll("h2, h3, h4, strong")).find((e) => /^Author Information:?$/i.test(flat(e.textContent)))?.nextElementSibling;
+  const first = flat((under?.innerHTML ?? "").split(/<br|\n|<\/p>/i)[0]!.replace(/<[^>]*>/g, ""));
+  if (NAME.test(first) && !FIRM.test(first)) return { author: first };
   const book = /\bAuthor:\s*([^\n]{3,80})/.exec(document.querySelector("#pg-header, .pg-boilerplate")?.textContent ?? "")?.[1];
   if (book) return { author: cleanAuthor(book) };
   const named = [...new Set(Array.from(document.querySelectorAll('meta[name="author"]')).map((m) => flat(m.getAttribute("content"))))].filter((n) => NAME.test(n));
@@ -152,6 +196,25 @@ export function dataAuthors(html: string, url: string): string | undefined {
   const names = [...new Set([...list.matchAll(/\{"name":"([^"\\]{3,60})"/g)].map((m) => m[1]!))];
   return names.length ? cleanAuthor(byline(names)) : undefined;
 }
+
+/** Who the page's own data names by pointing at them elsewhere in it ("author": {"@id": "…/person/eric-suni"}), or in one
+ *  string with where each works ("Jay Shah (Colfax Research), Tri Dao (Princeton)"): the extractor reads neither. */
+export function graphAuthors(html: string): string | undefined {
+  const nodes = [...pageNodes(html)], named = new Map(nodes.filter((n) => n["@id"] && n.name).map((n) => [n["@id"], n]));
+  const post = nodes.find((n) => /(?:Article|Posting)$/.test(String(n["@type"])) && n.author);
+  const names = [post?.author ?? []].flat().flatMap((a) => {
+    const who = (a && typeof a === "object" ? (a as { name?: unknown }).name ? a : named.get((a as { "@id"?: string })["@id"]) : undefined) as { name?: unknown; "@type"?: unknown } | undefined;
+    if (!who || typeof who.name !== "string" || /Organization/.test(String(who["@type"])) && !/Person/.test(String(who["@type"]))) return [];
+    return who.name.replace(/\s*\([^)]*\)/g, "").split(/,\s+(?=\p{Lu}\p{Ll}+ )/u).map((n) => n.trim());
+  }).filter((n) => NAME.test(n) && !FIRM.test(n));
+  return names.length ? cleanAuthor(byline([...new Set(names)])) : undefined;
+}
+
+/** Who keeps a site that one person publishes, as its own data has them (a WordPress blog: "Person" and "Organization" in one). */
+export const keeper = (html: string): string | undefined => {
+  const who = [...pageNodes(html)].filter((n) => [n["@type"]].flat().includes("Person") && [n["@type"]].flat().includes("Organization") && typeof n.name === "string").map((n) => String(n.name).split(" | ")[0]!);
+  return who.length === 1 && NAME.test(who[0]!) && !FIRM.test(who[0]!) ? who[0] : undefined;
+};
 
 /** Who wrote it, where the first line says so beside the day ("Dr Piotr Wozniak, February, 1999 (updated)"): the page's own
  *  data may name whoever posted it. */
@@ -173,16 +236,50 @@ export function ownRecord(md: string, title: string): { author?: string; year?: 
   return undefined;
 }
 
+/** Raised text that stayed as HTML, which the reader shows none of: a reference led off the page ("beating GANs⁶" as three
+ *  raised pieces) is a link with its number in brackets, and a raised degree sign is one. */
+export const rawRaised = (b: string): string => !b.includes("<sup>") ? b : b.includes("`") ? b.split(/(`+[^`]*`+)/).map((t, i) => (i % 2 ? t : t && rawRaised(t))).join("") : b
+  .replace(/<sup>(?:\[|&#91;)<\/sup>\[\**<sup>([\d, ]+)<\/sup>\**\]\(([^)\s]+)\)<sup>(?:\]|&#93;)<\/sup>/g, "[\\[$1\\]]($2)")
+  .replace(/<sup>(?:<(?:em|i)>)?[∘◦](?:<\/(?:em|i)>)?<\/sup>/g, "°")
+  .replace(/<sup>((?:[\s,;–-]|\d{1,3}|\[|\]|<a\s[^>]*>[^<]{1,12}<\/a>)+)<\/sup>/g, (all, inner: string) => !inner.includes("<a ") ? all : inner
+    .replace(/<a\s[^>]*?href=(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([^<]*)<\/a>/g, (_, a?: string, c?: string, d?: string, t = "") => `\u0001${t.replace(/[[\]]/g, "")}\u0002${(a ?? c ?? d ?? "").replace(/&#38;|&amp;/g, "&").replace(/[()\s]/g, (x) => encodeURIComponent(x).replace("(", "%28").replace(")", "%29"))}\u0003`)
+    .replace(/[\s,;[\]]+/g, "").replace(/(?<=^|\u0003)(\d{1,3})(?=$|\u0001)/g, "\\[$1\\]")
+    .replace(/\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003/g, "[\\[$1\\]]($2)"));
+
+/** A post that stops at a request to join, with nothing after it: the start, sent as if it were the whole. */
+export function stopsAtJoin(md: string): boolean {
+  const blocks = md.trim().split(/\n{2,}/), near = blocks.slice(-12);
+  const at = near.findIndex((b) => /^(?:this (?:article|post|story|guide|lesson|piece) (?:continues|is continued) (?:in|for) (?:our |the )?members|(?:create|sign up for|make) (?:a|your) free account to (?:continue|keep|finish) reading|(?:subscribe|upgrade|join|sign up) to (?:unlock|read|continue reading|keep reading) (?:the (?:rest|full)|this (?:piece|post|article|story))|to (?:read|continue reading) the (?:rest|full (?:article|story|post)),? (?:subscribe|sign|join|become)|the rest of this (?:article|post) is (?:for|only) |.{0,60}\bto unlock this (?:piece|post|article|story)\b)/i.test(bare(b).replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1")));
+  return at >= 0 && blocks.length > 3 && near.slice(at + 1).every((b) => words(b) < 40);
+}
+
 /** Headings over a site's links to its other pages. */
 const MORE = /^(?:keep learning|master .{2,30} step by step|more (?:articles|posts|stories|reading)(?: (?:from|on|by|in) .{1,40})?|(?:all|other|latest|recent|popular|similar) .{0,40}(?:articles|posts|stories)|related(?: (?:articles|posts|stories|content|pages))?|you (?:might|may) also (?:like|enjoy|be interested in).*|read (?:next|this next|more)|up next|what to read next|keep (?:reading|learning)|recommended(?: (?:articles|posts|for you))?)[:.]?$/i;
 const words = (s: string) => (s.replace(/!?\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1").match(/[\p{L}\p{N}]+/gu) ?? []).length;
 const TIPS = /^(?:www\.)?(?:ko-fi\.com|buymeacoffee\.com|patreon\.com|paypal\.me|liberapay\.com)$/;
+const AD = /\]\([^)]*[?&]utm_medium=[^)&]*(?:popup|flashstrip|banner)/i;
 const bare = (b: string) => b.replace(/^#{1,6}\s+/, "").replace(/^(\*{2,3}|_{2,3})(.*)\1$/s, "$2").trim();
+
+/** A magazine's notes marked * † ‡ and printed in the text where its page ended, as notes of the page, each with its mark. */
+function printedNotes(blocks: string[]): string[] {
+  let next = Math.max(0, ...blocks.flatMap((b) => [...b.matchAll(/\[\^(\d+)\]/g)].map((m) => Number(m[1]))));
+  const notes: string[] = [], out = [...blocks];
+  for (let i = 0; i < out.length; i++) {
+    const [, mark, words] = /^<sup>([*†‡§¶]{1,2})<\/sup>\s*(\S[\s\S]{15,})$/.exec(out[i]!) ?? [];
+    if (!mark) continue;
+    const sign = `<sup>${mark}</sup>`, at = out.slice(0, i).findLastIndex((b) => !b.startsWith(sign) && b.includes(sign));
+    if (at < 0) continue;
+    out[at] = out[at]!.replace(sign, `[^${++next}]`);
+    notes.push(`[^${next}]: ${words}`);
+    out.splice(i--, 1);
+  }
+  return [...out, ...notes];
+}
 
 /** The article without what its site sets around every one of them: a list of its other posts, a tip jar, "Edit this page",
  *  the word "Contents" over a list that stayed behind, the same pull quote again between every two parts. Only whole
  *  paragraphs go, and only where they stand as the site's: a list an author made, with words of their own in it, stays. */
-export function siteWords(md: string, url: string, published?: string): string {
+export function siteWords(md: string, url: string, published?: string, author?: string): string {
   const host = URL.parse(url)?.host;
   // A post written with two line breaks between its paragraphs (HEY World) is one paragraph no longer.
   md = md.replace(/(?<=\S)(?:[ \u00a0]*\n){2,}(?=\S)/g, "\n\n");
@@ -211,9 +308,36 @@ export function siteWords(md: string, url: string, published?: string): string {
     const n = /^\[\^(\d+)\]: \1$/.exec(b.trim())?.[1];
     return n && blocks[i + 1] && !/^\[\^/.test(blocks[i + 1]!) ? [] : [i && new RegExp(`^\\[\\^(\\d+)\\]: \\1$`).test(blocks[i - 1]!.trim()) && !/^\[\^/.test(b) ? `${blocks[i - 1]!.trim().replace(/\d+$/, "")}${b.trim()}` : b];
   });
+  // Points typed as "• …", a paragraph each: a list.
+  const dot = (b?: string) => !!b && /^[•‣▪●] ?\S/.test(b) && !/\n/.test(b.trim());
+  blocks = blocks.reduce<string[]>((all, b, i) => {
+    if (!dot(b) || !(dot(blocks[i - 1]) || dot(blocks[i + 1]))) return [...all, b];
+    const item = `- ${b.trim().slice(1).trim()}`;
+    return dot(blocks[i - 1]) ? [...all.slice(0, -1), `${all.at(-1)}\n${item}`] : [...all, item];
+  }, []);
+  blocks = printedNotes(blocks.map((b) => (code(b) ? b : rawRaised(b))));
+  // An advert by its own link's label, a player's greeting, "Advertisement", a notebook's buttons, a rule drawn with underscores.
+  blocks = blocks.filter((b) => code(b) || !((AD.test(b) && words(b) < 40) || /^(?:advertisement|ad|getting your trinity audio player ready.*|hold down the t key for 3 seconds to activate.*|share this page and inspire others!?|be a conversation starter: share this page.*)$/i.test(bare(b).replace(/\*/g, "").replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1")) || (words(b) < (b.startsWith("|") ? 90 : 24) && /\b(?:run|view|open) in (?:google )?colab\b/i.test(b) && b.includes("](http"))))
+    .map((b) => (/^(?:\\?_){5,}$/.test(b.trim()) ? "---" : b));
+  // "1.) First", steps with two marks after the number.
+  if (blocks.filter((b) => /^\d{1,2}\.\) /.test(b)).length > 1) blocks = blocks.map((b) => (code(b) ? b : b.replace(/^(\d{1,2})\.\) /gm, "$1. ")));
+  // The line under a title, said again as the first paragraph.
+  if (blocks.length > 3 && blocks[0] === blocks[1] && blocks.filter((b) => b === blocks[0]).length === 2) blocks.shift();
+  // What a page says over its text that the source says under its title: who wrote it, how long it takes to read, how often it was shared.
+  const line1 = (b: string) => bare(b).replace(/[\s\u00a0]+/g, " ").replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1").trim();
+  for (let i = 0; i < Math.min(7, blocks.length - 3); i++) {
+    const t = line1(blocks[i]!);
+    if (/^\d{1,3}[ -]?min(?:ute)?s?(?: read(?:ing time)?)?$|^(?:estimated )?(?:reading|read) time:? (?:about )?\d{1,3} min(?:ute)?s?\.?$/i.test(t) || (i < 6 && /^(?:by|,|and)$/i.test(t) && (i === 0 || blocks.length > 8)) || /^(?:published|posted|updated):? [A-Z][a-z]{2,8}\.? \d{1,2},? (?:19|20)\d\d$/.test(t) || (author && (t === author || t.toLowerCase().replace(/^by:/, "by") === `by ${author.toLowerCase()}`))) blocks.splice(i--, 1);
+    else if (/^\d+(?:[.,]\d+)?[kKmM]?$/.test(t) && /^(?:shares?|likes?|claps?|views?)$/i.test(line1(blocks[i + 1]!))) blocks.splice(i--, 2);
+    else if (/^\d+(?:[.,]\d+)?[kKmM]? (?:shares?|likes?|claps?|views?)$/i.test(t)) blocks.splice(i--, 1);
+  }
+  // An item of a list with nothing in it.
+  blocks = blocks.map((b) => (code(b) || !/^\s*[-*+]\s*$/m.test(b) ? b : b.split("\n").filter((l) => !/^\s*[-*+]\s*$/.test(l)).join("\n"))).filter((b) => b.trim());
   // The list of parts went, its name stayed.
   for (let i = 0; i < Math.min(25, blocks.length - 1); i++)
     if (/^(?:table of )?contents:?$|^on this page:?$/i.test(bare(blocks[i]!)) && !/^\s*(?:[-*+]|\d+[.)])\s/.test(blocks[i + 1]!) ) blocks.splice(i--, 1);
+  // A mark with no words (a category's icon) and a rule over the first paragraph.
+  if (blocks.length > 4 && /^!\[\]\([^)]*svg[^)]*\)$/.test(blocks[0]!.trim()) && blocks[1]!.trim() === "---") blocks.splice(0, 2);
   // Pro Git's edition, and its chapter's name twice.
   if (host === "git-scm.com") while (/^\d(?:st|nd|rd|th) Edition$|^#+ \d+\.\d+ /.test(blocks[0] ?? "")) blocks.shift();
   // A paper's licence for its figures, over its abstract.
@@ -248,12 +372,18 @@ export function siteWords(md: string, url: string, published?: string): string {
   // A count of likes, and what asks for one.
   const ask = (b: string) => /^\d{1,5}$/.test(b.trim()) || /^(?:enjoyed (?:reading )?this|your likes, comments)\b.{0,80}$/i.test(bare(b));
   for (let i = 0; i < Math.min(4, blocks.length - 3); i++) if (/^\d{1,5}$/.test(blocks[i]!.trim()) || /^last (?:updated|modified)(?: on)?:? [\p{L}\d., ]{6,24}$/iu.test(bare(blocks[i]!))) blocks.splice(i--, 1);
-  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|use code .{3,20} for \d+% off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|this content has been made available for informational purposes only|updated on \w{3,9} \d{1,2}, \d{4}$|disclaimer:?|as a service to our readers, harvard health|no content on this site, regardless of date)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
-  const last = (b: string) => closing(b) || /^#{1,6} (?:browse all .{3,60}|related examples|feedback|share this.{0,20})$/i.test(b.trim()) || /^\[browse [^\]]{3,30}\]\([^)]*\)$/i.test(b.trim()) || /^related examples$/i.test(bare(b));
+  const closing = (b: string) => own(b) || ask(b) || /^(?:was this (?:article|page|guide|tutorial|post) (?:helpful|useful)\??$|previous next$|loading(?:…|\.{3})?$|did you find what you were looking for|let us know so we can improve the quality|browse all .{3,40} content here:?$|explore all courses$|discover our full catalog|.{0,400}\b(?:use|apply) (?:promo )?code .{3,20} for (?:\$\d+|\d+%) off|(?:subscribe|sign up) (?:to|for) our (?:blog|newsletter)|get the latest posts in your inbox|licensed under (?:\[)?cc by|this content has been made available for informational purposes only|updated on \w{3,9} \d{1,2}, \d{4}$|disclaimer:?|as a service to our readers, harvard health|google sites$|this entry was posted in\b|(?:\d{2,5}, ){5,}\d{2,5}$|url: https?:\/\/\S+$|we recommend these next steps:?$|©|copyright ©|(?:\[#[^\]]{2,40}\]\([^)]*\)\s*){2,}$|\*?forum\*?$|our \[?forums?\]?.{0,60} (?:is|are) full of helpful|\[connect these docs\]|share this (?:article|post|page)[.:!]?$|report abuse$|(?:\d+\. )?\[show more notes\]|\[?download the article \([\d.]+ [km]b\)|if you enjoyed this piece and want to hear more|this (?:page|post|article) (?:may )?contains? affiliate links|\[?\S+ is user supported\. we (?:may )?earn a commission|no content on this site, regardless of date)/i.test(bare(b)) || /^(?:\*{2})?follow (?:topics and authors|\S+ on (?:twitter|x|linkedin|instagram))\b/i.test(b.trim());
+  const last = (b: string) => closing(b) || /^#{1,6} (?:browse all .{3,60}|related examples|feedback|still have questions\?|share this.{0,20})$/i.test(b.trim()) || /^\[browse [^\]]{3,30}\]\([^)]*\)$/i.test(b.trim()) || /^related examples$/i.test(bare(b));
   while (blocks.length > 3 && last(blocks.at(-1)!)) {
     blocks.pop();
     if (blocks.at(-1)!.trim() === "---") blocks.pop();
   }
+  // A column of links down the page, set after its end.
+  const down = blocks.length - 1 - blocks.findLastIndex((b) => !/^\[(?:\\.|[^\]\\])*\]\(#[^)\s]+\)$/.test(b.trim()));
+  if (down > 2) blocks.splice(-down);
+  // A player's words ("Listen to this scenario", "0:00 / 3:23").
+  if (blocks.length > 4 && /^\d+:\d\d \/ \d+:\d\d$/.test(blocks.at(-1)!.trim())) { blocks.pop(); if (/^listen to this\b.{0,30}$/i.test(bare(blocks.at(-1)!))) blocks.pop(); }
+  while (blocks[0]?.trim() === "---") blocks.shift();
   // "Last updated on", and its day, under the last paragraph.
   for (const n of [2, 1]) if (blocks.length > n + 2 && /^last (?:updated|modified|edited)(?: on)?:?(?: [\p{L}\d.,:/ -]{4,40})?$/iu.test(blocks.slice(-n).map(bare).join(" "))) { blocks.splice(-n); break; }
 
@@ -289,11 +419,39 @@ const TEXT: [host: RegExp, path: RegExp, box: string][] = [
 
 /** Parts of a page its site sets inside the article, by the names the site gives them: PostgreSQL's news and version bars and
  *  its correction form, Smashing Magazine's newsletter box, a Docsy manual's commit line. */
-const FURNITURE = ".sphx-glr-thumbnails, .w3-sidebar, .nextprev, #book-promo, .banner-content.prom, .sphx-glr-download-link-note, .sphx-glr-footer, .sphx-glr-signature, .sphx-glr-timing, .pillar-post-header-cta, .blog-topics-container, .pg-shout-box, #docComments, .c-garfield__nl, .td-page-meta__lastmod, .td-page-meta";
+const FURNITURE = ".agent-docs-hint, .ns-buttons, .sphx-glr-thumbnails, .w3-sidebar, .nextprev, #book-promo, .banner-content.prom, .sphx-glr-download-link-note, .sphx-glr-footer, .sphx-glr-signature, .sphx-glr-timing, .pillar-post-header-cta, .blog-topics-container, .pg-shout-box, #docComments, .c-garfield__nl, .td-page-meta__lastmod, .td-page-meta";
+const EAST = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Cyrillic}\p{sc=Thai}\p{sc=Arabic}]/gu;
+function hijacked(document: Document) {
+  for (const article of document.querySelectorAll("article")) {
+    const ps = Array.from(article.querySelectorAll("p")), other = (p: Element) => { const t = (p.textContent ?? "").replace(/\s/g, ""); return t.length > 30 && (t.match(EAST)?.length ?? 0) > t.length * 0.5; };
+    const from = ps.findIndex(other);
+    if (from < 8 || !ps.slice(from).some((p) => p.querySelector("a[href]")) || !ps.slice(from).every((p) => other(p) || !(p.textContent ?? "").trim())) continue;
+    for (const p of ps.slice(from)) p.remove();
+  }
+}
 /** Takes them out before the extractor reads the page, and puts a TypeScript manual's samples back as plain code: the
  *  language's name, the compiler's words (said twice) and a "Try" link were lines of the program. */
 export function siteFurniture(document: Document, url: string): void {
   const at = URL.parse(url);
+  // A space alone in italics or bold ("trained<em> </em>on") went with its marks, and the words beside it ran together.
+  for (const e of document.querySelectorAll("em, i, strong, b")) if (!e.children.length && /^[\s\u00a0]+$/.test(e.textContent ?? "")) e.replaceWith(" ");
+  // Spam a hacked site holds after its article's end, in letters the article never uses (The Gradient's posts sell costumes in Japanese).
+  hijacked(document);
+  // A theme's notes: each a box of its own, its number in bold, and no list (Latent Space).
+  const noted = Array.from(document.querySelectorAll(".footnote")).filter((n) => /^footnote-\d+$/.test(n.firstElementChild?.id ?? "") && /^\d+\.?$/.test((n.firstElementChild!.textContent ?? "").trim()));
+  if (noted.length && noted.every((n) => document.querySelector(`a[href="#${n.firstElementChild!.id}"]`))) {
+    const list = document.createElement("ol");
+    noted[0]!.before(list);
+    for (const n of noted) {
+      const id = n.firstElementChild!.id.slice(9), item = document.createElement("li");
+      n.firstElementChild!.remove();
+      item.id = `fn:${id}`;
+      item.append(...Array.from(n.childNodes));
+      list.append(item);
+      n.remove();
+      for (const a of document.querySelectorAll(`a[href="#footnote-${id}"]`)) a.setAttribute("href", `#fn:${id}`), a.closest("sup")?.setAttribute("id", `fnref:${id}`);
+    }
+  }
   const box = at && TEXT.find(([host, path]) => host.test(at.hostname) && path.test(at.pathname))?.[2];
   const text = box ? document.querySelector(box) : undefined;
   if (text && (text.textContent ?? "").length > 400) {
@@ -353,10 +511,22 @@ export function ownTitle(document: Document, url: string, title: string, md: str
   const at = URL.parse(url);
   if (!at || at.pathname === "/") return undefined;
   const flat = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  // No title but an address: what its script or its first heading calls it, or the address's own words.
+  if (/^(?:https?:\/\/|www\.)\S+$/.test(title)) {
+    const script = Array.from(document.querySelectorAll("script:not([src])")).map((e) => /\b(?:blog|page|post|article)_?title\s*=\s*(["'])(.{3,120}?)\1/i.exec(e.textContent ?? "")?.[2]).find(Boolean);
+    const slug = at.pathname.split("/").filter(Boolean).at(-1)!.replace(/\.\w+$/, "").replace(/[-_]+/g, " ").trim();
+    return flat(script) || flat(document.querySelector("h1")?.textContent) || (/\p{L}{3}/u.test(slug) ? slug[0]!.toUpperCase() + slug.slice(1) : undefined);
+  }
   const sites = Array.from(document.querySelectorAll("a[href]")).some((a) => {
     const to = URL.parse(a.getAttribute("href")!, url);
     return to?.host === at.host && to.pathname === "/" && flat(a.textContent) === title;
   });
+  // "Quickstart — Sentence Transformers documentation", "Keras documentation: Layers": the manual's name.
+  const manual = /^(.{2,90}?) [—–-] .{2,60} documentation$/.exec(title)?.[1] ?? /^\S+ documentation: (.{2,120})$/.exec(title)?.[1];
+  if (manual) return manual;
+  // "Dario Amodei — Machines of Loving Grace": whose site it is, then the page.
+  const mine = /^(.{5,40}?) (?:[—–|:-]) (\S.{2,120})$/.exec(title);
+  if (mine && letters(mine[1]!) === letters(at.hostname.replace(/^www\./, "").split(".")[0]!)) return mine[2];
   // "Git - Rebasing": the book, then the chapter.
   if (at.host === "git-scm.com" && title.startsWith("Git - ")) return title.slice(6);
   if (!sites && !/^sre\.google$/.test(at.host)) return undefined;

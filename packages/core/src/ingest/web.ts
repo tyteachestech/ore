@@ -7,7 +7,7 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount } from "./check.ts";
-import { addressDate, ownerAt, ownRecord, creditLine, dataAuthors, datedByline, ownFacts, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
+import { addressDate, graphAuthors, keeper, ownerAt, stopsAtJoin, ownRecord, creditLine, dataAuthors, datedByline, ownFacts, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
@@ -1884,6 +1884,11 @@ const nameOverTitle = (md: string, title: string) => {
 const boldHeads = (md: string) => {
   let n = 0;
   const headed = md.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*$|(?<![^\n]\n?)\*\*([^*\n]{1,90}[^*\n.,;:])\*\*( ?ORELINE\d+ORELINE)?(?=\n\n)/gm, (all, _fence: string | undefined, head: string | undefined, mark = "") => (head === undefined ? all : (n++, `## ${head}${mark}`)));
+  // An essay in parts numbered alone ("**I.**", "**II.**").
+  if (!/^#{1,6} /m.test(md)) {
+    const parts = [...md.matchAll(/^\*\*([IVX]+)\.\*\*$/gm)].map((m) => m[1]);
+    if (parts.length > 2 && parts.slice(0, 3).join() === "I,II,III") return headed.replace(/^\*\*([IVX]+\.)\*\*$/gm, "## $1");
+  }
   return n < 2 || /^#{1,6} /m.test(md) ? md : headed;
 };
 /** The authors a text's first line names ("By: Megan Smith & Yana Weinstein"), when it names several: the page's own data
@@ -2400,7 +2405,7 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   }
   const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
   const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
-  return { ...d, title: back(d.title)!, author: back(d.author), markdown: frameLinks(back(d.markdown)!) };
+  return { ...d, title: back(d.title)!, author: back(d.author) ?? ownerAt(url), markdown: frameLinks(back(d.markdown)!) };
 }
 /** A page may leave out its `<html>`, `<head>` and `<body>` tags (HTML allows it: Eloquent JavaScript, Automate the
  *  Boring Stuff). linkedom doesn't put them back as a browser does, so no reader found the text: the page was refused, or
@@ -3089,6 +3094,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     let markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
     // A page its own data calls paid, with a paragraph or two and no more: a visitor gets the start of it (Nature's news).
     if ((/"isAccessibleForFree"\s*:\s*"?false/i.test(html) || /^#+ Access options$/m.test(markdown)) && wordCount(markdown) < 200 && !/"@type"\s*:\s*"?VideoObject/.test(html)) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
+    if (/^https?:/.test(url) && stopsAtJoin(markdown)) throw new IncompletePage(`${URL.parse(url)?.host} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
@@ -3096,11 +3102,15 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const record = ownRecord(markdown, title);
       const facts = proposalFacts(markdown, url);
       if (facts) markdown = facts.rest;
-      const author = ownerAt(url) ?? said.author ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site));
+      const author = ownerAt(url) ?? said.author ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site) ?? graphAuthors(html));
       // The extractor takes one of several authors: the page's own record names them all.
       const all = record?.author && (!author || (/ et al\.$| and /.test(record.author) && !/,| and | et al\./.test(author))) ? record.author : author;
-      const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: all ?? creditLine(markdown, url) ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown), published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published), ...(assets.length ? { assets } : {}) };
+      // A site's name is its owner's where the page says who that is ("Zen Habits", "By Leo Babauta" over the text).
+      const name = (t?: string) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), site = [named.site, html.match(/<meta[^>]+property="og:site_name"[^>]*content="([^"]+)"/)?.[1]];
+      const person = !all || /\([^)]*\),/.test(all) || site.some((n) => n && name(n) === name(all)) ? creditLine(markdown, url) ?? graphAuthors(html) ?? keeper(html) : undefined;
+      const who = person ?? all ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown);
+      const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year ?? dateIn(/^[*_]*(?:Originally published|Published|Posted)(?: on)?:? ([A-Z][a-z]{2,8} \d{1,2}, (?:19|20)\d\d)\.?[*_]*$/m.exec(markdown)?.[1] ?? "");
+      return { ...(video ? { lessonVideo: video } : {}), title, author: who, published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published, who), ...(assets.length ? { assets } : {}) };
     }
   } catch (e) {
     if (e instanceof IncompletePage) throw e;
