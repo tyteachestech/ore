@@ -6,8 +6,10 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode
 import { Grow } from "./Grow";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
-import { is, label, useKeymap, keepKeysIn } from "./keys";
-import { change } from "./change";
+import { inTextField, is, label, useKeymap, keepKeysIn } from "./keys";
+import { change, valueChange } from "./change";
+import { citeAnswer, copyCited } from "./cite";
+import { toEnd } from "./typeahead";
 import { Working } from "./Working";
 import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, type CardFull, type Question, type QuestionList, type Skill } from "./ore";
 import { SkillSaid } from "./Skills";
@@ -466,8 +468,63 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
     },
     [notify, setQs, writing],
   );
-  return { setStatus, remove };
+  /** His question in other words (a typo, a sharper one). Saved on the question, so what he typed first stays in its file
+   *  and his answers stay with it. */
+  const reword = useCallback(
+    (q: Question, text: string): Promise<boolean> => {
+      const was = q.note?.trim() ?? "", to = text.trim();
+      if (!to || to === questionText(q)) return Promise.resolve(true);
+      return change(notify, valueChange({
+        field: `question ${q.id}`, before: was, after: to,
+        message: "Changed the question",
+        kind: "quiet",
+        key: q.id,
+        out: writing,
+        show: (v) => setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, note: v || undefined } : x))),
+        write: async (v, from) => {
+          // Reworded elsewhere since (the iPhone, its source's page): those words stand.
+          const r = await ore<{ stands?: true }>("annotate", q.id, "--field=question", opt("note", v), opt("if-note", from));
+          if (r?.stands) throw new Stale("Left as it is: the question was changed since");
+        },
+      }));
+    },
+    [notify, setQs, writing],
+  );
+  return { setStatus, remove, reword };
 }
+
+/** His question's words, edited in place: Enter or clicking away saves, Esc keeps the old ones. A save that fails leaves
+ *  what he typed in the field. */
+export function QuestionWords({ q, className = "", onSave, onClose }: { q: Question; className?: string; onSave: (text: string) => Promise<boolean>; onClose: () => void }) {
+  const [text, setText] = useState(() => questionText(q));
+  const done = useRef(false);
+  const save = () => {
+    if (done.current) return;
+    done.current = true;
+    void onSave(text).then((ok) => (ok ? onClose() : (done.current = false)));
+  };
+  return (
+    <Grow
+      autoFocus
+      className={`field q-words ${className}`}
+      aria-label="Your question"
+      value={text}
+      onFocus={(e) => e.currentTarget.setSelectionRange(text.length, text.length)}
+      onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, " "))}
+      onBlur={() => document.hasFocus() && save()}
+      onKeyDown={(e) => {
+        keepKeysIn(e); // ⌘Z still reaches the app history
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter") (e.preventDefault(), save());
+        else if (e.key === "Escape") (e.preventDefault(), (done.current = true), onClose());
+      }}
+    />
+  );
+}
+
+/** A question with his answer so far, for another app. */
+export const copyQuestion = (q: Question, notify: Notify) =>
+  copyCited(citeAnswer(questionText(q), q.answers.map((a) => a.text))).then(() => notify("Copied as Markdown"), (e) => notify(errorText(e), "error"));
 
 type QuestionDraft = { text: string; busy?: boolean; error?: string };
 
@@ -614,12 +671,13 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const grouped = ask !== undefined;
   const { qs, setQs, failed, retrying, reload, retry, writing } = useQuestions("item", item, marked);
   const [open, setOpen] = useState<string | null>(null);
+  const [wording, setWording] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const local = useQuestionDraft();
   const editor = ask ?? local;
   const asking = !!editor.draft;
   const listRef = useRef<HTMLDivElement>(null);
-  const { setStatus, remove } = useQuestionEdits(setQs, notify, writing);
+  const { setStatus, remove, reword } = useQuestionEdits(setQs, notify, writing);
   /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. It stays owed for a
    *  moment, not one draw: the list read again after the undo draws the row anew, so focus put on the first row fell
    *  to the page with it (F355, CI on #731). He moving focus elsewhere ends it. */
@@ -666,10 +724,11 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
 
   // ↑ ↓ move between questions, as in any list here; Enter or a click opens one.
   const onListKey = (e: ReactKeyboardEvent) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const end = inTextField(e.nativeEvent) ? 0 : toEnd(e);
+    if (!end && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const rows = [...(listRef.current?.querySelectorAll<HTMLButtonElement>(".qp-row") ?? [])];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
-    const next = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
+    const next = end ? rows.at(end < 0 ? 0 : -1) : rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
     if (next) {
       e.preventDefault();
       e.stopPropagation();
@@ -688,6 +747,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       ...(q.here === "from" ? [{ id: "asked", label: "Show where it was asked", run: () => onJumpHighlight(q.id) }] : []),
       ...(q.item === item && quoteAction ? quoteAction(q.id) : []),
       ...(match && !done ? [{ id: "dismiss", label: "Not answered here", run: () => void dismiss(q) }] : []),
+      ...(done ? [] : [{ id: "edit", label: "Edit question…", run: () => setWording(q.id) }]),
+      { id: "copy", label: "Copy as Markdown", run: () => void copyQuestion(q, notify) },
       { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void setStatus(q, done ? "open" : "done") },
       askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) }, "Delete this question"),
     ];
@@ -695,10 +756,13 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       <WithMenu key={q.id} actions={actions} hold>
       <div className={`qp-q${open === q.id ? " open" : ""}${done ? " done" : ""}`}>
         <div className="qp-line">
-          <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
+          {wording === q.id ? <QuestionWords q={q} onSave={(t) => reword(q, t)} onClose={() => {
+            setWording(null);
+            requestAnimationFrame(() => usable(document.activeElement as HTMLElement) || listRef.current?.querySelector<HTMLButtonElement>(`[data-q="${q.id}"]`)?.focus());
+          }} /> : <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
             {context ? <AskIcon className="cp-symbol question" size={20} aria-label="Question" /> : <span className="qp-icon" aria-hidden="true">?</span>}
             <span className="qp-text"><span><Formulas text={title} /></span>{excerpt && excerpt !== title && <span className="cp-quote">“<Formulas text={excerpt} />”</span>}</span>
-          </button>
+          </button>}
           {!PHONE && <MoreButton label="Question actions" actions={actions} />}
         </div>
         {PHONE && (

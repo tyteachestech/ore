@@ -18,12 +18,13 @@ import { load, save, type Notify } from "../util";
 import { Trap } from "../Trap";
 import {
   absPoints, addChild, addMap, addMatrix, align, connect, tidy, bindTarget, bounds, boundsOf, byId, cellOf, centre, clone, DEFAULT_STYLE, distribute, duplicate, FILLS,
-  fitLink, flip, flowDir, FONT_SIZES, frame, GAP, GRID, group, growMatrix, isLabel, isLinear, isNode, isShape, labelOf, labelWidth, layoutMatrix, linear, lineHeightOf,
+  fitLink, flip, flowDir, FONT_SIZES, frame, GAP, GRID, group, isLabel, isLinear, isNode, isShape, labelOf, labelWidth, layoutMatrix, linear, lineHeightOf,
   measureText, minLabelWidth, MONO, move, nearestIn, nextCell, pickSet, remove, reorder, reroute, resize, resizeMany, rot, rotate, route, SANS, setLabel, setMeasure,
   setText, shape, snapBox, snapPoint, STROKES, syncAll, text, topAt, ungroup, uid, union, withLabels, withPoints, wrap, describe, sameDrawing,
   type Box, type Dir, type El, type Guide, type Handle, type Pt, type Shape, type Style, type Tool,
   contains, midpoint,
 } from "./model";
+import { alike, branch, deleteLine, insertLine, mapIn, matrixSize, matrixTable, moveLine, reverse, sameSize, sizable, tableIn, tableMatrix } from "./extras";
 import { Defs, Element, fontOf, onPage } from "./render";
 import { copyPng, svgMarkup } from "./export";
 import { placeQuick } from "./quick";
@@ -196,6 +197,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   // panel across the canvas. `more` shows the rarer rows; `held` is when S went down, to close on release.
   const [quick, setQuick] = useState<{ x: number; y: number; more: boolean } | null>(null);
   const pointer = useRef<[number, number] | null>(null);
+  const rightOn = useRef<string | null>(null);
   const held = useRef(0);
   const [, force] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -425,7 +427,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     if (cell && (how === "tab" || how === "back-tab")) {
       let next = nextCell(els, self.id, how === "back-tab");
       if (!next && how === "tab") {
-        els = growMatrix(els, cell.matrix, "row");
+        els = insertLine(els, cell.matrix, "row", matrixSize(els, cell.matrix).row);
         next = nextCell(els, self.id, false);
       }
       recordFrom(before, els);
@@ -527,12 +529,25 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       return;
     }
     if (!txt.trim()) return;
-    // A pasted list of links ("A -> B") becomes a map; anything else, a text box.
-    if (/\s-(?:[^>]+?-)?>\s|->/.test(txt)) {
-      const r = addMap(live.current.els, txt, live.current.style, p);
+    // A web address goes on what is picked as its link (Notion's paste over a selection), or stands as its site's name.
+    const url = /^https?:\/\/\S+$/.test(txt.trim()) ? txt.trim() : null;
+    if (url && !at && live.current.sel.length === 1) return setLink(url);
+    // A table from a spreadsheet or a note becomes a matrix; a list of links ("A -> B") or a Mermaid chart, a map;
+    // anything else, a text box.
+    const rows = tableIn(txt);
+    if (rows) {
+      const all = boundsOf(live.current.els);
+      const m = tableMatrix(live.current.els, all && !at ? [all.x, all.y + all.h + 80] : p, rows, live.current.style);
+      const ids = m.els.filter((e) => cellOf(e)?.matrix === m.mid);
+      apply(m.els, ids.map((e) => e.id));
+      return reveal(boundsOf(ids)!);
+    }
+    const map = mapIn(txt);
+    if (map) {
+      const r = addMap(live.current.els, map, live.current.style, p);
       if (r.ids.length) return apply(r.els, r.ids);
     }
-    const t = text(p, txt.trim(), live.current.style);
+    const t = { ...text(p, url ? url.replace(/^https?:\/\/(www\.)?|\/$/g, "") : txt.trim(), live.current.style), link: url };
     apply([...live.current.els, { ...t, x: p[0] - t.width / 2, y: p[1] - t.height / 2 }], [t.id]);
   };
   const pasteImage = (file: File, at?: Pt) => {
@@ -589,21 +604,18 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     });
     apply(syncAll(reroute(next, ids)));
   };
+  /** What is picked, with its labels, or the whole drawing when nothing is. */
+  const shownEls = () => {
+    const ids = withLabels(live.current.els, live.current.sel);
+    return ids.size ? live.current.els.filter((e) => ids.has(e.id)) : live.current.els;
+  };
   const exportPng = () =>
-    void copyPng(live.current.sel.length ? live.current.els.filter((e) => withLabels(live.current.els, live.current.sel).has(e.id)) : live.current.els, live.current.files).then(
+    void copyPng(shownEls(), live.current.files).then(
       () => notify("Copied as PNG", "info"),
       (e) => notify(`Couldn't copy the PNG: ${(e as Error).message}. Try again, or copy it as SVG.`, "error"),
     );
-  const exportSvg = () =>
-    void navigator.clipboard.writeText(svgMarkup(live.current.els, live.current.files, { plain: true })).then(
-      () => notify("Copied as SVG", "info"),
-      () => notify("Couldn't reach the clipboard. Try again.", "error"),
-    );
-  const exportText = () =>
-    void navigator.clipboard.writeText(describe(live.current.els)).then(
-      () => notify("Copied as text", "info"),
-      () => notify("Couldn't reach the clipboard. Try again.", "error"),
-    );
+  const exportSvg = () => copyOut(svgMarkup(shownEls(), live.current.files, { plain: true }), "Copied as SVG");
+  const exportText = () => copyOut(describe(shownEls()), "Copied as text");
 
   // The menu's Cut, Copy and Paste, which ⌘X ⌘C ⌘V do through the copy and paste events (Excalidraw's menu has them).
   const clip = (cut: boolean) => {
@@ -633,18 +645,68 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     }
   };
 
+  /** The matrix cell a command is about: the one picked, or the one under a right-click when the whole matrix is. */
+  const cellAt = () => {
+    const picked = selected.filter(cellOf);
+    return (picked.length === 1 ? picked[0] : picked.find((e) => e.id === rightOn.current)) ?? null;
+  };
+  /** Rows and columns, in the words the note's tables use. Row and column 1 hold the names, so they stay first. */
+  const matrixCmds = (): Cmd[] => {
+    const e = cellAt();
+    const c = e ? cellOf(e)! : selected.map(cellOf).find(Boolean);
+    if (!c) return [];
+    const size = matrixSize(els, c.matrix);
+    const set = (next: El[]) => apply(next, e && next.some((x) => x.id === e.id) ? [e.id] : []);
+    const cmd = (id: string, label: string, run: () => El[], when = true): Cmd[] => (when ? [{ id, label, group: "Matrix", run: () => set(run()) }] : []);
+    const all = live.current.els;
+    const table: Cmd = { id: "m-copy", label: "Copy as a table", group: "Matrix", run: () => copyOut(matrixTable(live.current.els, c.matrix), "Copied as a table") };
+    if (!e) return [...cmd("add-row", "Insert row at the end", () => insertLine(all, c.matrix, "row", size.row)), ...cmd("add-col", "Insert column at the end", () => insertLine(all, c.matrix, "col", size.col)), table];
+    const { row, col } = c;
+    return [
+      ...cmd("row-above", "Insert row above", () => insertLine(all, c.matrix, "row", row), row > 0),
+      ...cmd("row-below", "Insert row below", () => insertLine(all, c.matrix, "row", row + 1)),
+      ...cmd("col-left", "Insert column left", () => insertLine(all, c.matrix, "col", col), col > 0),
+      ...cmd("col-right", "Insert column right", () => insertLine(all, c.matrix, "col", col + 1)),
+      ...cmd("row-up", "Move row up", () => moveLine(all, c.matrix, "row", row, -1), row > 1),
+      ...cmd("row-down", "Move row down", () => moveLine(all, c.matrix, "row", row, 1), row > 0 && row < size.row - 1),
+      ...cmd("col-move-left", "Move column left", () => moveLine(all, c.matrix, "col", col, -1), col > 1),
+      ...cmd("col-move-right", "Move column right", () => moveLine(all, c.matrix, "col", col, 1), col > 0 && col < size.col - 1),
+      ...cmd("row-delete", "Delete row", () => deleteLine(all, c.matrix, "row", row), row > 0 && size.row > 2),
+      ...cmd("col-delete", "Delete column", () => deleteLine(all, c.matrix, "col", col), col > 0 && size.col > 2),
+      table,
+    ];
+  };
+  const copyOut = (txt: string, said: string) =>
+    void navigator.clipboard.writeText(txt).then(
+      () => notify(said, "info"),
+      () => notify("Couldn't reach the clipboard. Try again.", "error"),
+    );
+  /** The words of a text box, one node or link a line, as the map they describe. */
+  const textToMap = () => {
+    const t = selected[0]!;
+    const words = t.originalText ?? t.text ?? "";
+    const r = addMap(remove(live.current.els, new Set([t.id])), mapIn(words) ?? words, live.current.style, [t.x, t.y]);
+    apply(r.els, r.ids);
+    const made = boundsOf(r.els.filter((e) => r.ids.includes(e.id)));
+    if (made) reveal(made);
+  };
+
   type Cmd = { id: string; label: string; key?: KeyId; run: () => void; when?: () => boolean; group: string };
   const cmds: Cmd[] = [
     { id: "map", label: "Type a map", key: "d-map", group: "Learn", run: () => setPanel("map") },
     { id: "matrix", label: "Compare matrix", key: "d-matrix", group: "Learn", run: insertMatrix },
-    { id: "add-row", label: "Add a row to the matrix", group: "Learn", when: () => !!selected.some(cellOf), run: () => { const c = selected.map(cellOf).find(Boolean)!; apply(growMatrix(live.current.els, c.matrix, "row")); } },
-    { id: "add-col", label: "Add a column to the matrix", group: "Learn", when: () => !!selected.some(cellOf), run: () => { const c = selected.map(cellOf).find(Boolean)!; apply(growMatrix(live.current.els, c.matrix, "col")); } },
+    ...matrixCmds(),
     { id: "edit", label: "Edit text", key: "d-edit", group: "Edit", when: () => live.current.sel.length === 1, run: () => editSelected() },
     { id: "child", label: "New linked node", key: "d-child", group: "Edit", when: () => selected.length === 1 && isNode(selected[0]!), run: () => child() },
     { id: "sibling", label: "New node beside this one", key: "d-sibling", group: "Edit", when: () => selected.length === 1 && isNode(selected[0]!), run: () => sibling() },
     { id: "link", label: "Link to a node…", key: "d-link", group: "Edit", when: () => selected.length === 1 && isNode(selected[0]!), run: () => setPanel("link") },
     { id: "url", label: "Add or edit link…", key: "d-url", group: "Edit", when: () => selected.length === 1, run: () => setPanel("url") },
     { id: "shape", label: "Change shape (box, ellipse, diamond)", key: "d-shape", group: "Edit", when: () => selected.some((e) => e.type === "rectangle" || e.type === "ellipse" || e.type === "diamond"), run: () => cycleShape() },
+    { id: "to-map", label: "Turn text into a map", group: "Edit", when: () => selected.length === 1 && selected[0]!.type === "text" && !isLabel(selected[0]!) && (selected[0]!.originalText ?? selected[0]!.text ?? "").trim().includes("\n"), run: textToMap },
+    { id: "reverse", label: "Reverse the arrow", group: "Edit", when: () => selected.some((e) => e.type === "arrow"), run: () => apply(syncAll(reverse(live.current.els, selIds()))) },
+    { id: "branch", label: "Select this branch", group: "Select", when: () => selected.length === 1 && live.current.els.some((e) => e.type === "arrow" && e.startBinding?.elementId === selected[0]!.id && e.endBinding), run: () => setSel(branch(live.current.els, live.current.sel)) },
+    { id: "alike", label: "Select all like this", group: "Select", when: () => selected.length === 1 && !cellOf(selected[0]!) && alike(live.current.els, selected[0]!).length > 1, run: () => setSel(alike(live.current.els, selected[0]!)) },
+    { id: "same-size", label: "Make the same size", group: "Arrange", when: () => selected.filter(sizable).length > 1, run: () => apply(sameSize(live.current.els, selIds())) },
     { id: "tidy", label: "Tidy up the map", key: "d-tidy", group: "Arrange", when: () => live.current.els.some((e) => e.type === "arrow" && e.startBinding && e.endBinding), run: () => { apply(tidy(live.current.els, live.current.sel.length > 1 ? selIds() : new Set())); } },
     { id: "cut", label: "Cut", group: "Edit", when: nonEmpty, run: () => clip(true) },
     { id: "copy", label: "Copy", group: "Edit", when: nonEmpty, run: () => clip(false) },
@@ -659,10 +721,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     { id: "front", label: "Bring to front", key: "d-front", group: "Arrange", when: nonEmpty, run: () => apply(reorder(live.current.els, selIds(), "front")) },
     { id: "back", label: "Send to back", key: "d-back", group: "Arrange", when: nonEmpty, run: () => apply(reorder(live.current.els, selIds(), "back")) },
     { id: "align-left", label: "Align left", key: "d-align-left", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "left")) },
-    { id: "align-hcenter", label: "Align centres horizontally", key: "d-align-hcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "hcenter")) },
+    { id: "align-hcenter", label: "Align centers horizontally", key: "d-align-hcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "hcenter")) },
     { id: "align-right", label: "Align right", key: "d-align-right", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "right")) },
     { id: "align-top", label: "Align top", key: "d-align-top", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "top")) },
-    { id: "align-vcenter", label: "Align centres vertically", key: "d-align-vcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "vcenter")) },
+    { id: "align-vcenter", label: "Align centers vertically", key: "d-align-vcenter", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "vcenter")) },
     { id: "align-bottom", label: "Align bottom", key: "d-align-bottom", group: "Arrange", when: () => units().length > 1, run: () => apply(align(live.current.els, units(), "bottom")) },
     { id: "dist-h", label: "Space evenly across", key: "d-dist-h", group: "Arrange", when: () => units().length > 2, run: () => apply(distribute(live.current.els, units(), "x")) },
     { id: "dist-v", label: "Space evenly down", key: "d-dist-v", group: "Arrange", when: () => units().length > 2, run: () => apply(distribute(live.current.els, units(), "y")) },
@@ -986,9 +1048,11 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     pointer.current = [e.clientX, e.clientY];
     if (quick && e.button !== 2) closeQuick();
+    rightOn.current = null;
     if (e.button === 2) {
       const p = toScene(e.clientX, e.clientY);
       const hit = topAt(live.current.els, p, tol(), true);
+      rightOn.current = (hit && isLabel(hit) ? hit.containerId : hit?.id) ?? null;
       if (hit && !selSet.has(hit.id) && !(isLabel(hit) && hit.containerId && selSet.has(hit.containerId))) setSel(hit.locked ? [hit.id] : pickSet(live.current.els, hit, entered));
       if (!hit) setSel([]);
       return;
@@ -1626,7 +1690,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
             {(kinds.has("text") || tool === "text" || selected.some((e) => e.type === "rectangle" && labelOf(els, e.id))) && (
               <Row label="Align">
                 {(["left", "center", "right"] as const).map((a) => (
-                  <Seg key={a} on={(alignOf() ?? "left") === a} onPick={() => setAlign(a)} label={{ left: "Left", center: "Centre", right: "Right" }[a]}>
+                  <Seg key={a} on={(alignOf() ?? "left") === a} onPick={() => setAlign(a)} label={{ left: "Left", center: "Center", right: "Right" }[a]}>
                     <span className="mono">{{ left: "L", center: "C", right: "R" }[a]}</span>
                   </Seg>
                 ))}
@@ -1747,10 +1811,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   const menu = (): MenuAction[] => {
     const pick = (ids: string[]) => cmds.filter((c) => ids.includes(c.id) && (!c.when || c.when()));
     const rows = live.current.sel.length
-      ? pick(["cut", "copy", "paste", "edit", "child", "sibling", "link", "url", "shape", "duplicate", "copy-style", "paste-style", "add-row", "add-col", "tidy", "group", "ungroup", "forward", "backward", "front", "back", "align-left", "align-hcenter", "align-right", "align-top", "align-vcenter", "align-bottom", "dist-h", "dist-v", "flip-h", "flip-v", "lock", "style", "fit-sel", "png", "svg", "txt", "delete"])
+      ? [...matrixCmds(), ... pick(["cut", "copy", "paste", "edit", "child", "sibling", "link", "url", "shape", "reverse", "to-map", "branch", "alike", "duplicate", "copy-style", "paste-style", "same-size", "tidy", "group", "ungroup", "forward", "backward", "front", "back", "align-left", "align-hcenter", "align-right", "align-top", "align-vcenter", "align-bottom", "dist-h", "dist-v", "flip-h", "flip-v", "lock", "style", "fit-sel", "png", "svg", "txt", "delete"])]
       : pick(["paste", "map", "matrix", "all", "lock", "style", "tidy", "fit", "grid", "snap", "png", "svg", "txt"]);
     const sys: Record<string, string> = { cut: "⌘X", copy: "⌘C", paste: "⌘V" };
-    return rows.map((c, i) => ({ id: c.id, label: c.label, hint: c.key ? hintKeys(c.key) : sys[c.id], danger: c.id === "delete", divider: i > 0 && rows[i - 1]!.group !== c.group, run: c.run }));
+    return rows.map((c, i) => ({ id: c.id, label: c.label, hint: c.key ? hintKeys(c.key) : sys[c.id], danger: c.id.endsWith("delete"), divider: i > 0 && rows[i - 1]!.group !== c.group, run: c.run }));
   };
 
   const arrowHeads = ["arrow", "triangle", "dot", "bar", null] as const;
@@ -1917,7 +1981,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
         <TypeMap
           onClose={() => { setPanel(null); root.current?.focus(); }}
           onAdd={(src) => {
-            const r = addMap(live.current.els, src, live.current.style, viewCentre());
+            const r = addMap(live.current.els, mapIn(src) ?? src, live.current.style, viewCentre());
             if (!r.ids.length) return;
             apply(r.els, r.ids.filter((id) => r.els.find((e) => e.id === id && !isLinear(e))));
             fit(boundsOf(r.els), 1);
@@ -2122,9 +2186,9 @@ function CustomColour({ label, value, presets, used, onPick, onDone }: { label: 
   };
   return (
     <Popover.Root open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
-      <Hint text={`Custom ${label} colour`}>
+      <Hint text={`Custom ${label} color`}>
         <Popover.Trigger asChild>
-          <button className="draw-swatch draw-custom" aria-pressed={custom} aria-label={`Custom ${label} colour`} style={custom ? ({ "--swatch": onPage(value) } as CSSProperties) : undefined} data-empty={!custom || undefined}>
+          <button className="draw-swatch draw-custom" aria-pressed={custom} aria-label={`Custom ${label} color`} style={custom ? ({ "--swatch": onPage(value) } as CSSProperties) : undefined} data-empty={!custom || undefined}>
             {!custom && <span aria-hidden="true">+</span>}
           </button>
         </Popover.Trigger>
@@ -2136,7 +2200,7 @@ function CustomColour({ label, value, presets, used, onPick, onDone }: { label: 
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          aria-label={`Custom ${label} colour`}
+          aria-label={`Custom ${label} color`}
           onCloseAutoFocus={(e) => e.preventDefault()}
           // The hex field takes the caret once the popover's focus scope is up, so the diagram sheet's trap
           // has let go (an autoFocus would land first, and the trap would pull it back).
@@ -2155,7 +2219,7 @@ function CustomColour({ label, value, presets, used, onPick, onDone }: { label: 
           )}
           <label className="draw-colour-hex">
             <span aria-hidden="true">#</span>
-            <HexColorInput color={custom ? value : ""} onChange={onPick} aria-label="Hex colour" spellCheck={false} />
+            <HexColorInput color={custom ? value : ""} onChange={onPick} aria-label="Hex color" spellCheck={false} />
           </label>
         </Popover.Content>
       </Popover.Portal>

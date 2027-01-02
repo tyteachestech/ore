@@ -82,6 +82,15 @@ describe("find in source", () => {
     root.remove();
   });
 
+  test("a formula is found by its TeX when nothing on the page says it, as library search found it", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p>The rate ${katex.renderToString("\\alpha + 1", { output: "htmlAndMathml" })} falls.</p>`;
+    document.body.append(root as unknown as Node);
+    const found = (query: string) => search([root] as unknown as HTMLElement[], query).map((r) => r.startContainer.parentElement!.closest(".katex-html")?.className);
+    expect([found("\\alpha"), found("alpha"), found("beta")]).toEqual([["katex-html"], ["katex-html"], []]);
+    root.remove();
+  });
+
   test("the match he is on stays the current one as a long book's earlier text is drawn above it", () => {
     const root = document.createElement("div");
     root.innerHTML = "<p>memory one</p><p>memory two, memory three</p>";

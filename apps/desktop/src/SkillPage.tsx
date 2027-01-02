@@ -10,7 +10,7 @@ import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import * as Popover from "@radix-ui/react-popover";
 import { focusFilter, hasIcon, IconPicker, SkillIcon } from "./IconPicker";
 import { is, isNotes, label, useKeymap, keepKeysIn } from "./keys";
-import { LinkedFrom, NoteBody, useNotes } from "./Notes";
+import { copyPart, LinkedFrom, NoteBody, useNotes } from "./Notes";
 import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
 import { MoreButton, useTapCloses, type MenuAction } from "./Menu";
@@ -71,6 +71,8 @@ export type Props = {
   onAddSource: () => void;
   /** After the icon or color changed from the badge. */
   onSkillChanged: () => void;
+  /** What the sidebar offers for this skill, on a right-click of its name here too. */
+  menu?: MenuAction[];
   /** Its importance levels to pick (D173), and Bring back once it is archived. */
   importance: MenuAction[];
   onBringBack: () => void;
@@ -277,7 +279,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   if (onSubPage)
     return (
       <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
-        <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} enter={enter} onEntered={() => setEnter(null)} />
+        <TriesView notify={notify} one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} enter={enter} onEntered={() => setEnter(null)} />
       </div>
     );
   const canMenu = !skill.archived && canRecall(skill, noteParts_, [], recall.onTen, !!notes.text?.trim() || !shelf || shelf.toread.length + shelf.finished + shelf.archived > 0);
@@ -337,9 +339,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
               failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
               onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onPast={() => (sources?.go(shelf?.finished ? "done" : "archived"), setSheet("sources"))} onAdd={onAddSource}
               onTry={(id, write) => (setEnter(write ? { id, to: "write" } : null), onSub(`try:${id}`))} onPlan={(t, when) => tries.plan(t, { when })} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
-              onNote={() => onSub("note")} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? () => onSub("note") : () => recall.whole("warm")} onRename={onRename}
+              onNote={() => onSub("note")} onPart={toPart} onCopy={(i) => copyPart(notes.text ?? "", i, notify)} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? () => onSub("note") : () => recall.whole("warm")} onRename={onRename}
               recallMenu={canMenu && loaded && recallMenu(<button ref={tenBtn} className="icon-btn" aria-label="Recall"><Pickaxe size={18} aria-hidden="true" /></button>)}
-              menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
+              menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, notify, onQuestion), question: (q) => questionActions(q, { edits, notify, onSource: fromQuestion }) }}
             />
           ) : <>
           {/* Read and written in place, as in Apple Notes. */}

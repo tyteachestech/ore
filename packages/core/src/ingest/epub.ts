@@ -7,6 +7,7 @@ import { assetName } from "./assets.ts";
 import { authorList, cleanDate, cleanTitle, removeSoftHyphens, SOFT_HYPHEN } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
 import { BLOCK, headingPlaces, headingSlug, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
+import { gutenbergPages, plainName, titleLine } from "./gutenberg.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
 import { raisedText } from "./web.ts";
 
@@ -596,6 +597,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     gutenberg = true;
     e.remove();
   }
+  if (gutenberg) gutenbergPages(docs, text("dc:creator"));
   // A heading the book's own styles set well under its text's size and not bold is a line set apart (a program's
   // lines in Tyler's AI book), not a heading: it read as a run of big titles and filled the outline. A small heading
   // near the text's size stays one (that book's section heads are 0.896em over 0.92em text).
@@ -731,15 +733,16 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     }
     for (const a of best?.links ?? []) entry(best!.from, a.getAttribute("href"), a.textContent, 1);
   }
+  if (gutenberg) toc.splice(0, toc.length, ...toc.filter((e) => !titleLine(e.label.replace(/\s+/g, " ").trim(), text("dc:creator"))));
   joinNumbered(docs, toc);
   outlineFromToc(docs, toc);
   const heads = linkPlaces(docs);
-  const creators = text("dc:creator");
+  const creators = text("dc:creator").map((c) => (gutenberg ? plainName(c) : c));
   // Gutenberg writes a title page's lines as one title: "Calculus Made Easy / Being a very-simplest introduction to…".
   const title = gutenberg ? text("dc:title")[0]?.split(" / ")[0] : text("dc:title")[0];
   const names = [title, title?.split(/[:\u2014(]/)[0], ...creators].filter((s): s is string => !!s);
   const facts: PageFacts[] = [];
-  let pages: Page[] = spine.map(({ path }) => ({ path, page: docs.get(path)! }));
+  let pages: Page[] = spine.filter(({ path }) => docs.has(path)).map(({ path }) => ({ path, page: docs.get(path)! }));
   // A contents that names few of the chapters (Leonardo's notebooks: 1 of 22) leaves the files as they are.
   const entries = gutenberg ? chapterEntries(toc) : [];
   const byContents = entries.length > 0 && entries.length * 2 >= pages.length;

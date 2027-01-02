@@ -5,7 +5,7 @@ const sheet = await Bun.file(new URL("../src/Exercises.tsx", import.meta.url)).t
 const menu = await Bun.file(new URL("../src/Menu.tsx", import.meta.url)).text();
 
 // Run the sheet's own actions and askFirst for both builds without changing the process's PHONE flag.
-const draw = new Function("PHONE", "retire", "card", new Bun.Transpiler({ loader: "ts" }).transformSync(`
+const draw = new Function("PHONE", "retire", "card", "of", "keys", "label", "shown", new Bun.Transpiler({ loader: "ts" }).transformSync(`
   ${menu.match(/export (const askFirst = .*;)/)![1]}
   ${sheet.slice(sheet.indexOf("const actions = "), sheet.indexOf("const onKeyDown = "))}
   return actions(card).find(a => a.id === "retire-card");
@@ -15,7 +15,7 @@ test("Edit exercises asks before deleting a phone draft and retires live or Mac 
   for (const phone of [true, false]) for (const state of ["draft", "live"]) {
     const card = { id: "B", state };
     const removed: unknown[] = [];
-    const action: MenuAction = draw(phone, (c: unknown) => removed.push(c), card);
+    const action: MenuAction = draw(phone, (c: unknown) => removed.push(c), card, { item: "I" }, {}, () => "", null);
     action.run();
     if (phone && state === "draft") {
       expect(removed).toEqual([]);

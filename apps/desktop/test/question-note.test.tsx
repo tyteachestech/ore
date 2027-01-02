@@ -20,7 +20,7 @@ test("his answer goes into a note with no heading, signed with the sources of it
   let adds = true, undone: (() => Promise<void>) | undefined;
   const show = (key: string, text: string | null, over: object) => act(async () => (drafts.set("q", answer), root.render(<TooltipProvider><QuestionsView
     key={key} skill={{ id: "s", name: "Leading" } as Skill} qs={{ qs: [{ ...asked, answers: [], ...over } as unknown as Question], failed: null, retrying: false, reload() {}, retry() {}, writing() {} } as never}
-    edits={{ setStatus() {}, remove() {} }} parts={noteParts(text ?? "")} cites={citesOf(text ?? "", noteParts(text ?? ""))} noteText={text}
+    edits={{ setStatus() {}, remove() {}, reword: async () => true }} parts={noteParts(text ?? "")} cites={citesOf(text ?? "", noteParts(text ?? ""))} noteText={text}
     append={async (...a) => (put.push(a), adds)} strike={async (l) => void struck.push(l)} notify={((_m: string, _k: string, undo?: () => Promise<void>) => { undone = undo; }) as never} open="q" onOpen={() => {}} asking={false} onAsking={() => {}}
     onSource={() => {}} onPart={() => {}} onReview={() => {}} onAdded={() => {}} /></TooltipProvider>)));
   const send = async () => {
@@ -86,7 +86,7 @@ test("a saved question and its Undo and Redo refresh the list without closing a 
   let undo: () => Promise<void>, redo: () => Promise<void>;
   const open = (key: string) => act(async () => root.render(<TooltipProvider><QuestionsView
     key={key} skill={{ id: "s", name: "Learning" } as Skill} qs={{ qs: [], reload: () => reloads++ } as never}
-    edits={{ setStatus() {}, remove() {} }} parts={[]} cites={[]} noteText="" append={async () => true} strike={async () => {}}
+    edits={{ setStatus() {}, remove() {}, reword: async () => true }} parts={[]} cites={[]} noteText="" append={async () => true} strike={async () => {}}
     notify={((_m: string, _k: string, u: typeof undo, r: typeof redo) => { undo = u; redo = r; }) as never}
     open={null} onOpen={() => {}} asking onAsking={(on) => { if (!on) closed++; }}
     onSource={() => {}} onPart={() => {}} onReview={() => {}} onAdded={() => {}} /></TooltipProvider>));

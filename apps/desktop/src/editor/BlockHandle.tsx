@@ -18,7 +18,7 @@ export type Spot = { gap: Gap; y: number; left: number; right: number };
  *  Delete). A click selects the block; ⇧-click takes in the blocks up to it; on a selected block, the
  *  drag and the menu act on all of them. Each action is one editor step, so ⌘Z takes it back. Not
  *  on the phone: no pointer to hover. */
-export function BlockHandle({ view, host }: { view: () => EditorView | undefined; host: RefObject<HTMLElement | null> }) {
+export function BlockHandle({ view, host, replacePicture }: { replacePicture: (pos: number) => void; view: () => EditorView | undefined; host: RefObject<HTMLElement | null> }) {
   const keys = useKeymap();
   const viewNow = useRef(view);
   viewNow.current = view;
@@ -128,6 +128,7 @@ export function BlockHandle({ view, host }: { view: () => EditorView | undefined
       setAt(null);
     };
     return blockMenu(v, {
+      replacePicture,
       duplicateHint: label(keys["block-duplicate"]),
       after: () => setAt(null),
       move: [

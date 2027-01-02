@@ -14,7 +14,7 @@ const next = { ...source, id: "next", title: "Show, do not tell", status: "inbox
 const loaded: SkillHomeProps = {
   skill: { id: "learning", name: "Learning" } as Skill, first: null, toread: [source, next], past: 0, questions: [], tries: [] as Try[], parts: [], written: false, since: 0, recalls: [],
   failed: { sources: false, tries: false, questions: false, note: false }, blocked: false,
-  onReview: nothing, onRead: nothing, onReading: nothing, onPast: nothing, onAdd: nothing, onTry: nothing, onTries: nothing, onPlan: async () => true, onQuestion: nothing, onQuestions: nothing, onAsk: nothing, onNote: nothing, onPart: nothing, onWrite: nothing,
+  onReview: nothing, onRead: nothing, onReading: nothing, onPast: nothing, onAdd: nothing, onTry: nothing, onTries: nothing, onPlan: async () => true, onQuestion: nothing, onQuestions: nothing, onAsk: nothing, onNote: nothing, onPart: nothing, onCopy: nothing, onWrite: nothing,
   menus: { source: () => [], try: () => [], question: () => [] },
 };
 

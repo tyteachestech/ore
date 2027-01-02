@@ -4,6 +4,12 @@
  *  are ignored, as in Finder. Returns the index to select, or -1 when no row matches (the selection stays). */
 export const TYPE_GAP = 1000;
 
+/** The press that goes to a list's first (-1) or last (1) row: Home and End, or ⌥↑ and ⌥↓ as in a Mac's own lists; 0 for any other. */
+export const toEnd = (e: { key: string; altKey: boolean; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): -1 | 0 | 1 =>
+  e.metaKey || e.ctrlKey || e.shiftKey ? 0
+  : e.key === "Home" || (e.altKey && e.key === "ArrowUp") ? -1
+  : e.key === "End" || (e.altKey && e.key === "ArrowDown") ? 1 : 0;
+
 const fold = (s: string) =>
   s
     .normalize("NFD")

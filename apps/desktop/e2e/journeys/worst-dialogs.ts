@@ -91,8 +91,8 @@ journey("worst case: the Add box with five skills names two and counts the rest,
   try {
     await page.getByLabel("Link, file path or text").fill(`http://localhost:${site.port}/wall`);
     const why = page.locator(".add-box .add-what");
-    await why.getByText("Can’t read this page").waitFor();
-    if (await cut(why)) throw new Error("“Can’t read this page” is cut");
+    await why.getByText(/bot check/).waitFor();
+    if (await cut(why)) throw new Error("Why the page can't be read is cut");
   } finally {
     site.stop(true);
   }

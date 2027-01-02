@@ -68,6 +68,9 @@ test("a row says how long is left from where he is, and a new source its whole l
   // At its end, what is left is to finish it: the questions the iPhone left to the Mac wait there (month rehearsal, maker M22).
   expect(timeLeft({ words: 4000, type: "article" }, 1)).toBe("Ready to finish");
   expect(timeLeft({ type: "article" }, 0)).toBeNull();
+  // A paper's list of references is not reading left to do.
+  expect(timeLeft({ words: 9200, ends: 0.75, type: "article" }, 0.5)).toBe("10 min left");
+  expect(timeLeft({ words: 9200, ends: 0.75, type: "article" }, 0.76)).toBe("Ready to finish");
   expect(timeLeft({ words: 0, type: "pdf" }, 0)).toBeNull();
 });
 

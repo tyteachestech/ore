@@ -710,11 +710,14 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .add-box .panel-foot { padding: 10px 12px 12px 16px; }
 .add-box .panel-foot .right { flex: 0 1 auto; min-width: 0; align-items: center; gap: 8px; }
 .add-go { flex: none; height: 30px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
-.add-box .panel-foot .right > .add-file, .add-kind.refused { flex: none; white-space: nowrap; }
-.add-box .add-kind:not(.refused) { flex-shrink: 100; }
+.add-box .panel-foot .right > .add-file { flex: none; white-space: nowrap; }
+.add-box .add-kind { flex-shrink: 100; }
 /* A refused source says why on a line of its own, at the box's width, over the buttons (F387). */
-.add-box .panel-foot:has(.err) { flex-wrap: wrap; row-gap: 8px; }
-.add-box .panel-foot .err { flex: 0 0 100%; }
+.add-box .panel-foot:has(.err, .refused) { flex-wrap: wrap; row-gap: 8px; }
+.add-box .panel-foot :is(.err, .refused) { flex: 0 0 100%; }
+/* Why a page can't be read, whole, over the buttons. */
+.add-kind.refused { align-items: flex-start; line-height: 1.4; white-space: normal; }
+.add-kind.refused svg { margin-top: 1px; }
 /* The link he just copied, offered as the box's first row (Chrome's "Link you copied"); ↵ adds it. */
 .add-copied { display: flex; align-items: center; gap: 10px; margin: 6px 6px 0; width: calc(100% - 12px); padding: 7px 10px; border-radius: 8px; background: var(--bg-hover); color: var(--muted); text-align: left; min-width: 0; }
 .add-copied:hover { background: var(--bg-active); }
@@ -966,6 +969,10 @@ img.doc-thumb { cursor: zoom-in; }
 .phone .doc .code-copy { opacity: 1; }
 .phone .doc .code-copy::before { content: ""; position: absolute; inset: -12px -9px; }
 .doc .code-block[data-lang]::after { top: -18px; right: 26px; height: 18px; background: none; }
+.note-editor pre.code-block { overflow: visible; }
+.note-editor pre.code-block > code { display: block; overflow-x: auto; }
+.note-editor .note-code-copy { width: auto; padding: 0 8px; font: 11px var(--label); }
+.note-editor .code-block[data-lang]::after { right: 60px; }
 .code-copy:hover { color: var(--text); background: var(--bg-hover); }
 ::highlight(code-comment) { color: var(--faint); }
 ::highlight(code-keyword) { color: var(--code-keyword); }
@@ -1234,6 +1241,11 @@ body.resizing iframe { pointer-events: none; }
 .ctl.rate, .ctl.finish { min-width: 48px; padding: 0 10px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; border: 1px solid transparent; background: var(--bg-hover); height: 26px; border-radius: 999px; }
 .ctl.finish { color: var(--accent); }
 .controls .time { justify-self: start; white-space: nowrap; color: var(--text-read); font-size: 12px; font-variant-numeric: tabular-nums; }
+.controls button.time { border: 0; padding: 4px 6px; margin-left: -6px; border-radius: 6px; background: none; font-family: inherit; }
+.phone .controls button.time { position: relative; }
+.phone .controls button.time::after { content: ""; position: absolute; inset: -10px -6px; }
+.controls button.time:hover { background: var(--bg-hover); }
+.controls button.time:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .controls .time .total { color: var(--faint); }
 @container (max-width: 400px) { .controls .time .total { display: none; } }
 .scrub, .speed-slider { position: relative; flex: 1; min-width: 60px; display: flex; align-items: center; height: 20px; touch-action: none; user-select: none; }
@@ -1794,7 +1806,7 @@ body.resizing iframe { pointer-events: none; }
 .note-editor .note-diagram.resizing { border-color: var(--focus); /* edge: select */ }
 .note-editor span[data-type="html"] { font-family: var(--mono); font-size: 0.86em; color: var(--faint); }
 .note-editor .callout { background: var(--bg-raised); border: 1px solid var(--border); /* edge: content */ border-radius: var(--radius); padding: 8px 12px; }
-.note-editor .callout::before { content: attr(data-kind); display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 2px; }
+.note-editor .callout::before { content: attr(data-kind); text-transform: capitalize; display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 2px; }
 .note-editor .callout > :last-child { margin-bottom: 0; }
 .note-editor .toggle { position: relative; padding-left: 1.3em; }
 .note-editor .toggle-caret { position: absolute; left: 0; top: 0.1em; width: 1.1em; height: 1.4em; color: var(--faint); }
@@ -2473,6 +2485,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 /* D166: a figure card's figure, its box covered until the answer shows. */
 .review-figure { display: flex; justify-content: center; margin: 14px 0 4px; }
 .review-figure-frame { position: relative; display: inline-block; max-width: 100%; }
+.review-figure-frame[data-opens] { cursor: zoom-in; }
 .review-figure-frame img { display: block; max-width: 100%; max-height: 46vh; border-radius: 6px; }
 .review-figure-box { position: absolute; border-radius: 2px; background: var(--bg-raised); box-shadow: inset 0 0 0 1.5px var(--text), 0 0 0 1.5px var(--bg); }
 .review-figure-box.shown { background: transparent; }
@@ -2489,6 +2502,10 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .end-missed li { display: grid; gap: 6px; padding: 14px 16px 16px; border-radius: 12px; background: color-mix(in srgb, var(--c-orange) 13%, transparent); overflow-wrap: anywhere; }
 .end-missed-q { color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.35; }
 .end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
+.end-missed-from { justify-self: start; display: inline-flex; align-items: center; gap: 4px; height: 24px; margin: 0 0 -6px -8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+.end-missed-from:is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--text); }
+.end-missed-from:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.phone .end-missed-from { height: 44px; margin-bottom: -14px; font-size: 15px; }
 .phone .end-missed-q, .phone .end-missed-a { font-size: 16px; }
 .return-recall { margin: 12px 0; color: var(--muted); font-size: 14px; }
 .then-now { width: min(520px, 100%); margin: 18px auto 0; text-align: left; }
@@ -3282,11 +3299,12 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 :root[data-page="dark"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="dark"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #131315; }
 /* No dimming: the text above the sheet is what he judges each tap by. */
 .phone .overlay.looks-overlay { background: transparent; }
-.looks-size { display: grid; grid-template-columns: 1fr 1fr; height: 52px; border-radius: 12px; background: var(--bg-hover); overflow: hidden; }
+.looks-size { display: grid; grid-template-columns: 1fr 1fr 1fr; height: 52px; border-radius: 12px; background: var(--bg-hover); overflow: hidden; }
 .looks-size button { display: grid; place-items: center; color: var(--text); font-family: var(--font-serif); }
 .looks-size button:first-child { font-size: 15px; }
 .looks-size button:last-child { font-size: 24px; }
 .looks-size button:disabled { color: var(--faint); }
+.looks-size .looks-default { font-family: inherit; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .looks-size button:active:not(:disabled) { background: var(--bg-active); }
 .looks-seg { display: grid; grid-template-columns: repeat(3, 1fr); height: 52px; padding: 3px; border-radius: 12px; background: var(--bg); border: 1px solid transparent; background: var(--bg-hover); }
 .looks-seg button { display: grid; place-items: center; border-radius: 10px; }
@@ -3631,6 +3649,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .feed-tools { margin-left: auto; display: flex; align-items: center; gap: 4px; font-weight: 400; }
 .feed-head .more { opacity: 0; }
 .feed-head:hover .more, .feed-head .more:focus-visible, .feed-head .more[aria-expanded="true"] { opacity: 1; }
+.feed-more { padding: 0 4px 8px; }
 .group-empty { padding: 4px 12px 8px; color: var(--faint); font-size: 13px; }
 .feed-error { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; font-weight: 400; }
 .feed-error .err { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--error); }
@@ -3722,6 +3741,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-settings .settings-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .phone .phone-settings .settings-row:has(.settings-plan) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(.settings-plan) .settings-row-control { max-width: none; }
+.phone .phone-settings .settings-plan .field + span { margin-left: -5px; }
 .phone .phone-settings .settings-plan .field { flex: 1; min-width: 140px; height: 44px; }
 .phone .phone-settings .settings-btn { height: 44px; padding: 0 14px; font-size: 15px; }
 /* The account's rows on the iPhone: Apple's button the row's width, 44 pt tall (its words then 19 px). */
@@ -3848,6 +3868,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .ask-files { align-self: flex-end; max-width: 80%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-bottom: -6px; }
 .ask-files img { display: block; max-width: 160px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border); /* edge: picture */ object-fit: cover; }
 .ask-files .tutor-chip { padding-right: 8px; }
+.ask-picture { padding: 0; border: 0; background: none; border-radius: 8px; cursor: zoom-in; }
+/* Files held over the tutor: the message box they would go into takes the focus ring. */
+.tutor.dropping .ask-input { border-color: var(--accent); /* edge: drop */ }
 .tutor-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; }
 .tutor-chip { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 6px; background: var(--bg-active); color: var(--muted); font-size: 12px; }
 .tutor-chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3905,6 +3928,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-bars i { position: relative; width: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 22%, transparent); }
 .radio-bars i::after { content: ""; position: absolute; inset: 0; background: currentColor; transform: scaleY(var(--h, 0)); transform-origin: 50% 100%; }
 .radio-now .radio-clock { font-weight: 400; }
+.radio-volume { display: flex; align-items: center; gap: 10px; margin: 12px 6px 2px; color: var(--muted); }
+.radio-volume .speed-slider { flex: 1; margin: 0; }
 .radio-pads { display: flex; gap: 6px; margin-top: 10px; }
 .radio-pad { flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--muted); background: var(--bg-hover); transition: transform var(--t-1) var(--ease-out), color var(--t-2), background-color var(--t-2); }
 .radio-pad svg { fill: currentColor; }
@@ -4078,6 +4103,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-chat-del { flex: none; width: 22px; height: 22px; visibility: hidden; color: var(--faint); }
 .tutor-chats [cmdk-item]:hover .tutor-chat-del, .tutor-chats [cmdk-item][data-selected="true"] .tutor-chat-del { visibility: visible; }
 .tutor-chat-del:hover { color: var(--text); }
+.tutor-chats .menu-label .under { display: block; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.tutor-chat-name { padding: 2px 6px; }
+.tutor-chat-name .field { width: 100%; }
 .tutor-chats-none { padding: 10px 12px; color: var(--faint); font-size: 12px; }
 /* A piece of his answer: reads as text, one click edits it in place. */
 .qa-piece { all: unset; vertical-align: top; cursor: text; border-radius: 4px; } /* top: a long one's dot stood at its last line */
@@ -4187,9 +4215,15 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .overlay:has(.sheet) { align-items: flex-end; padding: 0; }
 /* A bottom sheet (portaled to the body, sheetLayer) is above toasts and the sheet it was opened from: neither hides its rows. */
 .phone .overlay:has(.sheet, .review-pick) { z-index: 70; }
+/* A menu held open on a row of a sheet stands over the sheet. */
+.phone .menu-list { z-index: 80; }
 .phone .sheet { width: 100%; padding: 20px 8px max(16px, env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
 /* Sections opens low, so his place in the text still shows above it, and pulls up when the outline is long (D316). */
 .phone .sections-sheet .pick-list { max-height: 38dvh; }
+/* As tall with one section found as with all of them, so the field stays under his thumb as he types. */
+.phone .sections-sheet.long .pick-list { min-height: 38dvh; }
+.phone .sections-sheet.long[data-tall] .pick-list { height: 100dvh; }
+.sections-sheet .exercises-none { margin-inline: 12px; }
 .phone .sheet::before { content: ""; display: block; width: 36px; height: 5px; margin: -12px auto 14px; background: var(--border); }
 /* Action sheet (D155, phone): the ⋯ menu as one sheet of 44pt rows; a submenu swaps in behind a back
    row and the sheet's height eases to fit (Cult UI's family drawer). */
@@ -4403,11 +4437,14 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-feed-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .phone-feed-empty p { margin: 0; line-height: 1.45; }
 .phone-feed-empty .pill-btn { min-height: 44px; padding-inline: 16px; }
-/* A feed that could not be read says why, with the way to try again beside it. */
-.phone-feed-error { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 0; font-size: 14px; line-height: 1.4; }
-.phone-feed-error span { flex: 1; min-width: 0; }
-.phone-feed-error .phone-back { flex: none; min-height: 44px; font-size: 15px; white-space: nowrap; }
+/* A feed that could not be read says why, with the ways on under it. */
+.phone-feed-error { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; padding: 4px 0; font-size: 14px; line-height: 1.4; }
+.phone-feed-error span { flex: 1 0 100%; min-width: 0; }
+.phone-feed-error .phone-back { flex: none; padding-inline: 0 12px; min-height: 44px; font-size: 15px; white-space: nowrap; }
 .phone-feed-error .phone-back:disabled { opacity: 0.45; }
+/* A hold on a link in a source is Ore's own menu (Add to Ore, Copy link), not iOS's preview over it. */
+.phone .doc a[href] { -webkit-touch-callout: none; }
+.phone-feed-more { min-height: 44px; color: var(--muted); font-size: 15px; }
 .phone-feed-none { margin: 0; min-height: 44px; display: flex; align-items: center; color: var(--faint); font-size: 15px; }
 /* By feed: a feed's name takes a long press for its menu. */
 .phone-feed section > h2 { outline: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -4422,6 +4459,12 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Edit exercises… (Exercises.tsx): one source's or skill's exercises in a sheet, a row a question over its answer. */
 .panel.exercises { padding: 8px; }
 .panel.exercises:focus-visible { outline: none; }
+.exercises-find { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; height: 28px; margin: 0 0 4px; padding: 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, var(--bg-raised)); color: var(--muted); }
+.exercises-find input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 13px; }
+.exercises-find:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.phone .exercises-find { height: 44px; margin-bottom: 8px; }
+.phone .sections-sheet .exercises-find { margin-inline: 8px; }
+.phone .exercises-find input { font-size: 17px; }
 .exercises-list { list-style: none; margin: 0; padding: 0; }
 .exercises-list .review-edit { padding: 8px; }
 .exercises-list .field.quiz-answer { min-height: 0; }
@@ -4430,6 +4473,15 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .exercise-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .exercise-q { color: var(--text); }
 .exercise-a { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.exercises-more { display: inline-flex; align-items: center; gap: 4px; height: 28px; margin-top: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+.exercises-more:hover { background: var(--bg-hover); color: var(--text); }
+.exercises-more:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.exercises-more svg { transition: rotate var(--t-1) ease-out; }
+.exercises-more[aria-expanded="true"] svg { rotate: 90deg; }
+.exercise-gone { display: flex; align-items: center; gap: 12px; padding: 6px 8px; }
+.exercise-gone .exercise-q { flex: 1; min-width: 0; color: var(--muted); }
+.phone .exercises-more { height: 44px; font-size: 15px; }
+.phone .exercise-gone { min-height: 44px; padding: 8px 12px; font-size: 16px; }
 .exercises-none { margin: 0; padding: 8px; color: var(--muted); }
 div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .exercises-head { display: flex; align-items: center; padding: 0 0 4px 8px; }

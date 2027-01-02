@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ranked, rankScore } from "../src/match";
+import { matchSpans, nameRank, RANK, ranked, rankScore } from "../src/match";
 
 const rows = [
   { title: "Getting the most out of Opus 5.5 in Claude and Claude Code", author: "Addy Osmani" },
@@ -54,4 +54,13 @@ test("the title that is the query ranks first", () => {
 
 test("B12 as typed finds a title that writes B₁₂", () => {
   expect(ranked(["Vitamin B₁₂", "Vitamin D"], "b12", (t) => [t])).toEqual(["Vitamin B₁₂"]);
+});
+
+test('a list takes "the words side by side" and -a word to leave out, as Search does', () => {
+  expect(find('"ai revolution"')).toEqual(["The AI Revol"]);
+  expect(find('"revolution ai"')).toEqual([]);
+  expect(find("ai -snake")).toEqual(["The AI Revol"]);
+  expect(nameRank("AI Snake Oil", "ai -snake")).toBe(RANK.NONE);
+  expect(nameRank("The AI Revolution", '"ai revolution"')).toBe(RANK.WORD_STARTS_WITH);
+  expect(matchSpans("AI Snake Oil", "oil -urban")).toEqual([[9, 12]]);
 });

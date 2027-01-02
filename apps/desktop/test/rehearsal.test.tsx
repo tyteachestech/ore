@@ -148,7 +148,7 @@ test("the try page hides the passage during rehearsal and a paused attempt offer
   document.body.append(host);
   const root = createRoot(host);
   const render = () => act(async () => root.render(<TooltipProvider>
-    <TriesView one skill={{ name: "Speaking" } as never}
+    <TriesView notify={(() => {}) as never} one skill={{ name: "Speaking" } as never}
       tries={{ ts: [{ id: "real", status: "open", note: "Use a pause", exact: "Pause before answering" }] } as never}
       sub="try:real" onSub={() => {}} onNotYet={() => {}} onReview={() => {}} onPassage={() => {}} />
   </TooltipProvider>));

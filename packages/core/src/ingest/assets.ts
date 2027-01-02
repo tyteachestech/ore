@@ -23,7 +23,9 @@ const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "
 /** The file name an image is saved under: its content's hash, so the same image is stored once. */
 export const assetName = (data: Uint8Array, ext: string) => `${createHash("sha256").update(data).digest("hex").slice(0, 16)}.${ext}`;
 
-const IMAGE = /(!\[(?:\\.|[^\]\\\n])*\]\()((?:(?:https?|file):\/\/|data:image\/[\w.+-]+;base64,)[^)\s]+)((?:\s+"[^"\n]*")?\))/g;
+const IMAGE = /(!\[(?:\\.|[^\]\\\n])*\]\()((?:(?:https?|file):\/\/|data:image\/[\w.+-]+;base64,)(?:\\.|[^)\\\s])+)((?:\s+"[^"\n]*")?\))/g;
+/** An address as it is, without the \ Markdown sets before its brackets ("Cover (2).avif"): asked for with them, no such picture was found. */
+const plain = (url: string) => url.replace(/\\([()\\])/g, "$1");
 const FILE_EXT: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", gif: "gif", webp: "webp", svg: "svg", avif: "avif" };
 
 /** A saved web page's own image (its `_files` folder beside it), read from disk; null when it isn't one,
@@ -45,7 +47,7 @@ export const localImageSaves = (url: string, within?: string) => (localImage(url
 /** Downloads the body's remote images and points the body at the saved copies. */
 export async function saveImages(body: string, opts: { referer?: string; local?: boolean; within?: string } = {}): Promise<{ body: string; assets: Asset[] }> {
   // `file://` images are read only for a file he added himself (a saved page), never for a web page.
-  const urls = [...new Set([...body.matchAll(IMAGE)].map((m) => m[2]!))].filter((u) => opts.local || !u.startsWith("file:")).slice(0, MAX_IMAGES);
+  const urls = [...new Set([...body.matchAll(IMAGE)].map((m) => plain(m[2]!)))].filter((u) => opts.local || !u.startsWith("file:")).slice(0, MAX_IMAGES);
   const saved = new Map<string, Asset>();
   let total = 0;
   const site = (url: string) => URL.parse(url)?.host ?? "";
@@ -60,7 +62,7 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
     const written = /^data:([^;]+);base64,(.+)$/.exec(url);
     if (written || url.startsWith("file:")) {
       const data = written ? new Uint8Array(Buffer.from(written[2]!, "base64")) : localImage(url, opts.within);
-      const ext = written ? EXT[written[1]!] : FILE_EXT[extname(url).slice(1).toLowerCase()];
+      const ext = written ? EXT[written[1]!.toLowerCase()] : FILE_EXT[extname(url).slice(1).toLowerCase()];
       if (!data || !ext || data.length < MIN_IMAGE || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) return;
       total += data.length;
       return void saved.set(url, { name: assetName(data, ext), data });
@@ -105,7 +107,7 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
     for (const u of again) refused.delete(u);
     await all(again);
   }
-  const out = body.replace(IMAGE, (all, pre, url, post) => (saved.has(url) ? `${pre}assets/${saved.get(url)!.name}${post}` : all));
+  const out = body.replace(IMAGE, (all, pre, url, post) => (saved.has(plain(url)) ? `${pre}assets/${saved.get(plain(url))!.name}${post}` : all));
   const assets = [...new Map([...saved.values()].map((a) => [a.name, a])).values()];
   return { body: out, assets };
 }

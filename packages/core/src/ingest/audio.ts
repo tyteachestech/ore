@@ -305,6 +305,20 @@ async function publicFeed(show: string, fetcher: typeof fetch): Promise<string |
   return shows.find((r) => r.feedUrl && words(r.collectionName ?? "") === words(show))?.feedUrl;
 }
 
+const APPLE_SHOW = /^https?:\/\/podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id(\d+)/;
+/** A whole show's public feed, from its page on Apple Podcasts or Spotify: what following the show reads. */
+export async function showFeed(url: string, fetcher: typeof fetch = fetch): Promise<string | undefined> {
+  const apple = APPLE_SHOW.exec(url)?.[1];
+  if (apple) {
+    const res = await fetcher(`https://itunes.apple.com/lookup?id=${apple}`).catch(() => null);
+    return res?.ok ? ((await res.json().catch(() => ({}))) as { results?: { feedUrl?: string }[] }).results?.find((r) => r.feedUrl)?.feedUrl : undefined;
+  }
+  if (!/^https?:\/\/open\.spotify\.com\/(?:intl-\w+\/)?show\//.test(url)) return undefined;
+  const res = await fetcher(url, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" } }).catch(() => null);
+  const name = res?.ok ? /<meta[^>]+property="og:title"[^>]+content="([^"]*)"/i.exec(await res.text())?.[1] : undefined;
+  return name ? publicFeed(decodeXml(name), fetcher) : undefined;
+}
+
 /** Titles compared as words: case, punctuation and "&" vs "and" aside. */
 const words = (s: string) => decodeXml(s).toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const decodeXml = (s: string) =>

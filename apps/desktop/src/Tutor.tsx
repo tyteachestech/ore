@@ -4,6 +4,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { ArrowClockwise, CaretLeft, CaretRight, CaretsRight, At, ArrowDown, ArrowUp, BookOpen, CaretDown, Check, Circle, Copy, FilePdf, FileText, Image, NotePencil, Paperclip, PencilSimple, Plus, Quotes, SidebarRight, Square, Stack, Stop, TextAlignLeft, Trash, X, type Icon } from "./icons";
 import { chatGroups } from "./chat-groups";
+import { chatText, replyText } from "./chat-text";
 import { askAgain, flip, versionCount, versionShown, type Version } from "./chat-versions";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { more } from "./more";
@@ -23,6 +24,8 @@ import { ExerciseText } from "./ExerciseText";
 import { Evidence } from "./Evidence";
 import { SkillIcon } from "./IconPicker";
 import { Grow } from "./Grow";
+import { TitleField } from "./TitleField";
+import { FigureZoom, type Zoomed } from "./FigureZoom";
 import { escTaken, Hint, onlyMoved, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type AppendedNote, type SkillColor } from "./ore";
@@ -118,7 +121,7 @@ const joined = (a: Queued, b: Queued): Queued => ({ ...a, turn: { ...a.turn, mes
 const inField = (d: TutorDraft, q: Queued): TutorDraft => ({ ...d, input: d.input.trim() ? `${quoted(q.turn)}\n${d.input}` : quoted(q.turn), mentions: [...(q.turn.mentions ?? []), ...d.mentions], ...(q.turn.files?.length || d.files?.length ? { files: [...(q.turn.files ?? []), ...(d.files ?? [])] } : {}) });
 
 /** A saved chat as `ore chat` lists it (D172). */
-type ChatRow = { id: string; title: string; updated: string };
+type ChatRow = { id: string; title: string; updated: string; /** The line a search found it by. */ found?: string };
 type SavedChat = { id: string; title: string; updated?: string; carry: Mention[]; turns: TutorTurn[] };
 /** A chat's name until its first reply names it: his first message, on one line. */
 const firstLine = (m: string) => { const s = m.replace(/\s+/g, " ").trim(); return s.length > 60 ? `${s.slice(0, 59).trimEnd()}…` : s; };
@@ -265,8 +268,11 @@ export function useTutorChat(notify: Notify) {
     notify("This chat isn’t saved. Leave it again to go without it, or keep it open and try later.", "error");
     return false;
   };
+  /** Chats he has named: the name a first reply brings no longer takes its place. */
+  const named = useRef(new Set<string>());
   /** A turn's change, in the chat on screen or, once he has moved on, in its own saved chat. */
   const patch = (chat: string, id: string, p: Partial<TutorTurn>, title?: string) => {
+    if (named.current.has(chat)) title = undefined;
     if (metaNow.current?.id === chat) {
       if (p.partial !== undefined) pulse("tutor"); // Only words in this chat wake its lamp (D263).
       update((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
@@ -541,6 +547,34 @@ export function useTutorChat(notify: Notify) {
       ask(q.turn, q.page, q.id);
     }
   };
+  /** Names a chat (right-click in the list); ⌘Z gives its old name back. */
+  const rename = async (id: string, was: string, title: string) => {
+    const name = title.replace(/\s+/g, " ").trim();
+    if (!name || name === was) return true;
+    const put = async (t: string) => {
+      named.current.add(id);
+      await serial(() => ore("chat", id, opt("title", t)));
+      if (metaNow.current?.id === id) setMeta({ id, title: t });
+    };
+    try {
+      await whileOut(put(name));
+      notify("Chat renamed", "quiet", () => put(was), () => put(name));
+      return true;
+    } catch (e) {
+      notify(errorText(e, "rename that chat"), "error");
+      return false;
+    }
+  };
+  /** A whole chat on the clipboard, his questions as quotes, each reply with the sources it cites. */
+  const copyOut = async (id: string) => {
+    try {
+      const c = metaNow.current?.id === id ? { title: metaNow.current.title, turns: now.current } : await serial(() => ore<SavedChat>("chat", id));
+      await navigator.clipboard.writeText(chatText(c));
+      notify("Chat copied as Markdown");
+    } catch (e) {
+      notify(errorText(e, "copy that chat"), "error");
+    }
+  };
   /** Deletes a saved chat; Undo puts it back where it was in the list (and on screen, if it was open). */
   const remove = async (id: string) => {
     // Off the screen first, so a reply landing meanwhile can't save it back.
@@ -583,7 +617,7 @@ export function useTutorChat(notify: Notify) {
   };
   /** A web page a reply cites, in his browser. */
   const openLink = (url: string) => void openUrl(url).catch((e) => notify(`Couldn’t open the link: ${errorText(e)}`, "error"));
-  return { turns, draft, setDraft, carry, drop, ask, queue: hold, unqueue, stop, retry, version, showSteps, attach, attaching: attaching > 0, say: notify, keep, quote, fresh, open, remove, current: meta, openLink };
+  return { turns, draft, setDraft, carry, drop, ask, queue: hold, unqueue, stop, retry, version, showSteps, attach, attaching: attaching > 0, say: notify, keep, quote, fresh, open, remove, rename, copyOut, current: meta, openLink };
 }
 
 /** Starters for an empty chat, so he sees what it does (NotebookLM's suggested questions). */
@@ -800,13 +834,25 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
     return () => window.removeEventListener("keydown", key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy]);
+  const [zoom, setZoom] = useState<Zoomed | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (t: TutorTurn) => {
-    // Without the [n] markers of its sources (the pills), and only those: `arr[0]` in a reply stays.
-    const cited = new Set((t.citations ?? []).map((c) => String(c.n)));
-    const text = [t.reply, ...(t.steps ?? []).map((x, i) => `${i + 1}. ${x}`)].join("\n\n").replace(/\s?\[(\d+)\](?!\()/g, (m, n: string) => (cited.has(n) ? "" : m));
-    void navigator.clipboard.writeText(text).then(() => { setCopied(t.id); setTimeout(() => setCopied((c) => (c === t.id ? null : c)), 1500); }, (e) => chat.say(errorText(e, "copy that"), "error"));
+    void navigator.clipboard.writeText(replyText(t)).then(() => { setCopied(t.id); setTimeout(() => setCopied((c) => (c === t.id ? null : c)), 1500); }, (e) => chat.say(errorText(e, "copy that"), "error"));
   };
+  const copyText = (text: string) => void navigator.clipboard.writeText(text).then(() => chat.say("Copied", "quiet"), (e) => chat.say(errorText(e, "copy that"), "error"));
+  // Files dropped on the tutor go with his message (App tells it: the drop is the window's).
+  const panel = useRef<HTMLElement>(null);
+  const attachRef = useRef(chat.attach);
+  attachRef.current = chat.attach;
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const over = (e: Event) => el.classList.toggle("dropping", !!(e as CustomEvent<boolean>).detail);
+    const drop = (e: Event) => { el.classList.remove("dropping"); void attachRef.current((e as CustomEvent<string[]>).detail); field.current?.focus(); };
+    el.addEventListener("ore-tutor-drag", over);
+    el.addEventListener("ore-tutor-drop", drop);
+    return () => { el.removeEventListener("ore-tutor-drag", over); el.removeEventListener("ore-tutor-drop", drop); };
+  }, []);
   const pickFiles = async () => {
     const picked = await openDialog({ multiple: true, directory: false, filters: [{ name: "Images, PDFs and text", extensions: ATTACH_EXTS }] });
     if (picked) await chat.attach(Array.isArray(picked) ? picked : [picked]);
@@ -915,12 +961,20 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
     <aside
       className={`tutor${docked ? "" : " float"}${dragging ? " dragging" : ""}`}
       aria-label="Tutor"
+      ref={panel}
       style={docked ? { width } : undefined}
       // A press in the message box or on a starter clears the source's selection before its click lands: the words are held first,
       // so the quote's × is still there to be clicked, and what it leaves out stays out (F983).
       // A press elsewhere (a reply's text, a menu) leaves them unheld, as before.
       onPointerDownCapture={(e) => selection && (e.target as Element).closest(".ask-input, .tutor-starters button") && hold()}
       onKeyDown={(e) => {
+        if (is(e.nativeEvent, "tutor-new") && turns.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          void chat.fresh();
+          field.current?.focus();
+          return;
+        }
         if (e.key !== "Escape") return;
         // An Esc something in the tutor took (a citation's list, a menu) ends here too: it went on to the source
         // behind, which closed on the same press.
@@ -940,7 +994,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         <ChatList chat={chat} onPicked={() => field.current?.focus()} />
       </div>
       <div className="tutor-head">
-        <Hint text="New chat">
+        <Hint text="New chat" keys="tutor-new">
           <button className="icon-btn" aria-label="New chat" disabled={!turns.length} onClick={() => { void chat.fresh(); field.current?.focus(); }}>
             <NotePencil size={14} aria-hidden="true" />
           </button>
@@ -976,7 +1030,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
             {!!t.files?.length && (
               <div className="ask-files">
                 {t.files.map((x) => (x.kind === "image" && libraryRoot
-                  ? <img key={x.path} src={convertFileSrc(`${libraryRoot}/${x.path}`)} alt={x.name} draggable={false} />
+                  ? <button key={x.path} className="ask-picture" aria-label={`Open “${x.name}”`} onClick={(e) => { const img = e.currentTarget.querySelector("img")!; if (img.naturalWidth) setZoom({ img, from: img.getBoundingClientRect() }); }}><img src={convertFileSrc(`${libraryRoot}/${x.path}`)} alt={x.name} draggable={false} /></button>
                   : <span key={x.path} className="tutor-chip"><FileIcon kind={x.kind} /><span className="tutor-chip-title">{x.name}</span></span>))}
               </div>
             )}
@@ -1000,6 +1054,10 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 }}
               />
             ) : (
+              <WithMenu actions={[
+                { id: "copy", label: "Copy", run: () => copyText(t.message) },
+                ...(i === turns.length - 1 && !busy ? [{ id: "edit", label: "Edit", run: edit }] : []),
+              ]} keepFocus>
               <p className="ask-me">
                 {t.selected && <span className="ask-selected">“{t.selected}”</span>}
                 {lit?.turn === t.id ? <Evidence answer={t.message} quote={lit.quote} /> : marked(t.message, t.mentions ?? [])}
@@ -1011,6 +1069,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                   </Hint>
                 )}
               </p>
+              </WithMenu>
             )}
             <div className={`ask-ai${i === turns.length - 1 ? " newest" : ""}`}>
               <div className={`ask-text${typing(t) ? ` typing${steady.shown && !steady.caught ? " moving" : ""}` : ""}`}>
@@ -1027,6 +1086,14 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                   <Working label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} long="You can keep reading, or stop it and ask again." />
                 ) : (
                   <>
+                    <WithMenu actions={() => {
+                      const item = firstSource(t.citations) ?? t.item;
+                      return [
+                        { id: "copy", label: "Copy reply", run: () => copyText(replyText(t)) },
+                        ...(item ? [{ id: "to-note", label: "Add to the source note", run: () => void chat.quote(item, replyText(t)) }] : []),
+                        ...(last ? [{ id: "again", label: "Try another reply", run: () => { chat.retry(t.id); field.current?.focus(); } }] : []),
+                      ];
+                    }}>
                     <div data-reply={t.id}>
                       <Answer text={t.reply} citations={t.citations ?? []} onOpen={onOpen} onLink={chat.openLink} general={t.general} worked={t.steps?.length ? {
                         steps: t.steps,
@@ -1037,6 +1104,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                         },
                       } : undefined} />
                     </div>
+                    </WithMenu>
                     {t.stopped && <p className="tutor-general">Stopped</p>}
                     {t.exercise?.cases?.length === 2 && (
                       <Cases cases={t.exercise.cases} open={last} said={caseDraft?.turn === t.id ? caseDraft.said : NO_CASES} onSaid={(said) => setDraft((d) => ({ ...d, cases: { turn: t.id, said } }))} onSend={sendCases} />
@@ -1141,6 +1209,14 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 <button onClick={() => { send(`Make an exercise from this: “${picked.text}”`); done(); }}>
                   <Plus size={12} aria-hidden="true" />Exercise
                 </button>
+              </Hint>
+              <Hint text="Ask about these words">
+                <button onClick={() => {
+                  const said = `“${picked.text.replace(/\s+/g, " ")}”\n`;
+                  done();
+                  setInput(`${input}${input && !/\s$/.test(input) ? "\n" : ""}${said}`);
+                  field.current?.focus();
+                }}>Ask</button>
               </Hint>
               {item && (
                 <Hint text={`Quote it in the note on ${t?.title || "its source"}`}>
@@ -1266,6 +1342,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
           </div>
         </div>
       </div>
+      {zoom && <FigureZoom fig={zoom} item="" notify={chat.say} onClose={() => setZoom(null)} />}
     </aside>
   );
 }
@@ -1477,8 +1554,19 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
   const load = () => void ore<ChatRow[]>("chat").then((r) => (setFailed(null), setRows(r)), (e) => (setFailed(errorText(e)), setRows(null)));
   // The chat on screen as it is now, though its last save may still be on its way.
   const cur = chat.current;
+  // His words in the chats themselves, not only their names.
+  const [found, setFound] = useState<{ q: string; rows: ChatRow[] } | null>(null);
+  const q = query.trim();
+  useEffect(() => {
+    if (!open || q.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => void ore<ChatRow[]>("chat", opt("find", q)).then((r) => live && setFound({ q, rows: r }), () => {}), 150);
+    return () => ((live = false), clearTimeout(t));
+  }, [q, open]);
   const all = !rows ? [] : cur ? [{ id: cur.id, title: cur.title, updated: rows.find((r) => r.id === cur.id)?.updated ?? new Date().toISOString() }, ...rows.filter((r) => r.id !== cur.id)] : rows;
-  const shown = all.filter((r) => r.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const byName = all.filter((r) => r.title.toLowerCase().includes(q.toLowerCase()));
+  const shown = q.length > 1 && found?.q === q && rows ? [...byName, ...found.rows.filter((r) => !byName.some((x) => x.id === r.id) && rows.some((x) => x.id === r.id))] : byName;
+  const [renaming, setRenaming] = useState<string | null>(null);
   // A picked chat puts focus in the field; on Esc Radix gives it back to the title (a click outside, to where it lands).
   const picked = useRef(false);
   const pick = (id: string) => {
@@ -1490,10 +1578,11 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
     setRows((rs) => rs?.filter((r) => r.id !== id) ?? null);
     void chat.remove(id).then(load); // as the library has it, should the delete fail
   };
+  const input = useRef<HTMLInputElement>(null);
   const title = chat.current?.title ?? "New chat";
   const [sel, setSel] = useState("");
   return (
-    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setQuery(""); setSel(""); if (o) load(); }}>
+    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setQuery(""); setSel(""); setRenaming(null); if (o) load(); }}>
       <Hint text="Your chats">
         <Popover.Trigger asChild>
           <button className="tutor-title" aria-label={chat.current ? `Chats: ${title}` : "Chats"}>
@@ -1503,7 +1592,7 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
         </Popover.Trigger>
       </Hint>
       <Popover.Portal>
-        <Popover.Content className="popover menu tutor-chats" side="bottom" align="start" sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => {
+        <Popover.Content className="popover menu tutor-chats" side="bottom" align="start" sideOffset={4} collisionPadding={8} onEscapeKeyDown={(e) => renaming && e.preventDefault()} onCloseAutoFocus={(e) => {
           if (!picked.current) return;
           picked.current = false;
           e.preventDefault();
@@ -1517,7 +1606,7 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
             onValueChange={setSel}
           >
             {/* ⌘⌫ in the empty field deletes the chat the keys are on, as in Finder and Mail (real-use round 20: Delete was for the pointer only). */}
-            <Command.Input className="menu-input" placeholder="Find a chat…" value={query} onValueChange={setQuery} autoFocus
+            <Command.Input ref={input} className="menu-input" placeholder="Find a chat…" value={query} onValueChange={setQuery} autoFocus
               onKeyDown={(e) => {
                 // In an empty field only: with words in it, ⌘⌫ clears them, as in any Mac field.
                 if (e.key !== "Backspace" || !e.metaKey || query || !shown.some((r) => r.id === sel)) return;
@@ -1532,13 +1621,23 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
                   <Command.Item value="try again" onSelect={load}>Try again</Command.Item>
                 </>
               )}
-              {rows && !shown.length && <Command.Empty className="tutor-chats-none">{query.trim() ? "No chat by that name" : "No chats yet"}</Command.Empty>}
+              {rows && !shown.length && <Command.Empty className="tutor-chats-none">{q ? (q.length > 1 && found?.q !== q ? "Searching…" : "No chat has those words") : "No chats yet"}</Command.Empty>}
               {chatGroups(shown).map((g) => (
                 <Command.Group key={g.heading} heading={g.heading}>
                   {g.rows.map((r) => (
-                    <WithMenu key={r.id} actions={[{ id: "delete", label: "Delete chat", danger: true, run: () => remove(r.id) }]}>
+                    renaming === r.id ? (
+                      <div key={r.id} className="tutor-chat-name">
+                        <TitleField value={r.title} label="Chat name" className="field" onSave={async (t) => {
+                          const ok = await chat.rename(r.id, r.title, t);
+                          const name = (x: ChatRow) => (x.id === r.id ? { ...x, title: t.trim() } : x);
+                          if (ok && t.trim()) setRows((rs) => rs?.map(name) ?? null), setFound((f) => f && { ...f, rows: f.rows.map(name) });
+                          return ok;
+                        }} onClose={() => { setRenaming(null); input.current?.focus(); }} />
+                      </div>
+                    ) :
+                    <WithMenu key={r.id} keepFocus actions={[{ id: "rename", label: "Rename", run: () => setRenaming(r.id) }, { id: "copy", label: "Copy chat as Markdown", run: () => void chat.copyOut(r.id) }, { id: "delete", divider: true, label: "Delete chat", danger: true, run: () => remove(r.id) }]}>
                       <Command.Item value={r.id} onSelect={() => pick(r.id)}>
-                        <span className="menu-label">{r.title}</span>
+                        <span className="menu-label">{r.title}{r.found && !byName.includes(r) && <span className="under">{r.found}</span>}</span>
                         {r.id === chat.current?.id && <Check size={12} className="check" aria-label="Open" />}
                         <Hint text={<>Delete chat <kbd>⌘⌫</kbd></>} side="right">
                           <button

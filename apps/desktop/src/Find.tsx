@@ -122,6 +122,25 @@ export function search(roots: HTMLElement[], query: string): Range[] {
       out.push(r);
     }
   }
+  return out.length || query.trim().length < 2 ? out : asWritten(roots, query.trim());
+}
+
+/** The formulas whose TeX holds `query` (`\\alpha`, "frac"): library search reads a source as it was written, and a result
+ *  found only there opened on Not found (F3585). Each match is the formula as drawn. */
+function asWritten(roots: HTMLElement[], query: string): Range[] {
+  const out: Range[] = [], q = query.replace(/^\\/, "").toLowerCase();
+  for (const tex of roots.flatMap((r) => [...r.querySelectorAll(".katex annotation")])) {
+    const drawn = tex.closest(".katex")?.querySelector(".katex-html");
+    if (!drawn || !tex.textContent?.toLowerCase().includes(q) || tex.closest("[hidden]")) continue;
+    const text = document.createTreeWalker(drawn, NodeFilter.SHOW_TEXT), first = text.nextNode();
+    if (!first) continue;
+    let last = first;
+    for (let n = text.nextNode(); n; n = text.nextNode()) if (n.nodeValue) last = n;
+    const r = document.createRange();
+    r.setStart(first, 0);
+    r.setEnd(last, last.nodeValue!.length);
+    out.push(r);
+  }
   return out;
 }
 

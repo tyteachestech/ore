@@ -1,9 +1,10 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useRef, useState } from "react";
-import { channelName, level, toggle, useAmbience } from "./ambience";
+import * as Slider from "@radix-ui/react-slider";
+import { channelName, level, setVolume, toggle, useAmbience } from "./ambience";
 import { CHANNEL_ICON, CHANNELS, clock, type ChannelId } from "./channels";
 import { Hint } from "./Hint";
-import { RadioIcon } from "./icons";
+import { RadioIcon, SpeakerLow } from "./icons";
 import { still } from "./still";
 import { LampRing } from "./Lamp";
 
@@ -86,6 +87,20 @@ function Pads() {
   );
 }
 
+/** How loud it is beside what else plays; always there, so the panel never changes size as a channel starts. */
+function Volume() {
+  const { volume } = useAmbience();
+  return (
+    <div className="radio-volume">
+      <SpeakerLow size={14} aria-hidden="true" />
+      <Slider.Root className="speed-slider" min={0.05} max={1} step={0.05} value={[volume]} onValueChange={([v]) => v && setVolume(v)} aria-label="Ambience volume">
+        <Slider.Track className="scrub-track"><Slider.Range className="scrub-range" /></Slider.Track>
+        <Slider.Thumb className="scrub-thumb" aria-label="Ambience volume" />
+      </Slider.Root>
+    </div>
+  );
+}
+
 export function Radio({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { playing, since, loading } = useAmbience();
   return (
@@ -123,6 +138,7 @@ export function Radio({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
         >
           <Now />
           <Pads />
+          <Volume />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

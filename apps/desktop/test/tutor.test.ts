@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { chatText } from "../src/chat-text";
 import { mentionMatches, pointedAt } from "../src/mentions";
 
 const sources = [{ id: "s1", title: "The Testing Effect" }, { id: "s2", title: "Building Effective Agents" }, { id: "s3", title: "Effortful learning" }];
@@ -23,4 +24,15 @@ test("a message on a skill's page points at the @s in effect and that skill, onc
   expect(pointedAt([source], [learning])).toEqual([source, learning]);
   expect(pointedAt([learning], [{ ...learning }])).toEqual([learning]);
   expect(pointedAt([source], [])).toEqual([source]);
+});
+
+test("a chat copied out quotes his questions and names what each reply cites, without its markers", () => {
+  const text = chatText({ title: "Spacing", turns: [
+    { id: "1", message: "Why?\nBriefly", selected: "the forgetting curve", reply: "Effort helps [1]. `a[0]` stays [2].", citations: [
+      { n: 1, item: "x", title: "How memory works", heading: "", quote: "", text: "", start: 0, end: 1 },
+      { n: 2, url: "https://example.com", title: "A page", site: "", quote: "", text: "" },
+    ] },
+    { id: "2", message: "And then?", error: "Stopped." },
+  ] });
+  expect(text).toBe("# Spacing\n\n> “the forgetting curve”\n> Why?\n> Briefly\n\nEffort helps. `a[0]` stays.\n\nSources: How memory works · [A page](https://example.com)\n\n> And then?\n");
 });

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { ask, drawn, rectOf, reveal } from "./slabs";
 import { sourceHeadings } from "./source-headings";
+import { MagnifyingGlass } from "./icons";
+import { WithMenu, type MenuAction } from "./Menu";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
 import { useFocusWhileMounted } from "./util";
@@ -8,6 +10,10 @@ import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 
 /** Most lines the collapsed outline shows; deeper levels drop out until it fits. */
 const MAX_LINES = 40;
+/** Sections past this many get a field to find one by its words (a textbook's two hundred, in a sheet of eight rows). */
+const CROWDED = 24;
+/** Words as he'd type them: small letters, no accents. */
+const plainOf = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** A heading counts as current once its top passes this far below the top of the pane. */
 const READ_LINE = 96;
 
@@ -17,7 +23,7 @@ type Heading = { el: HTMLElement; level: number; title: string; ghost?: number }
 
 const HEADS = "h1, h2, h3";
 /** A heading's words as they show: a formula is on the page twice more, as the MathML and TeX for VoiceOver. */
-function titleOf(el: HTMLElement) {
+export function titleOf(el: HTMLElement) {
   if (!el.querySelector(".katex-mathml")) return el.textContent?.trim() ?? "";
   const copy = el.cloneNode(true) as HTMLElement;
   for (const hidden of copy.querySelectorAll(".katex-mathml")) hidden.remove();
@@ -88,10 +94,15 @@ export const readingAt = () => (measure?.(), at);
 let near = 0;
 export const readingNear = () => near;
 
+// The section keys (Reader.tsx) move by the outline's own headings.
+let step: ((by: 1 | -1) => boolean) | null = null;
+/** To the next section, or back to this one's start and then the one before. False where there is none to go to. */
+export const stepSection = (by: 1 | -1) => step?.(by) ?? false;
+
 /** `early`: a long text still being drawn (`ready` not yet): the page so far, its Markdown, and a count that
  *  goes up as more is drawn, so the outline is whole from the start. `was`: how far down he left it, 0 to 1, for the
  *  seconds before any of it is there to measure (month rehearsal: a half-read book said "0% read"). */
-type Place = { was?: number; scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void; early?: { doc: HTMLElement | null; text: string; tick: number } };
+type Place = { was?: number; /** What a right-click (a hold on the iPhone) on a heading's row offers. */ menu?: (title: string, head?: HTMLElement) => MenuAction[]; scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void; early?: { doc: HTMLElement | null; text: string; tick: number } };
 
 /** How far down the source he is and which heading he is in, kept up as he scrolls. */
 function useReadingPlace({ scroll, doc, ready, early, was = 0 }: Place) {
@@ -222,6 +233,19 @@ export function Position(place: Place) {
   const leave = () => (clearTimeout(intent.current), setHovered(false));
   // A pick puts it away: it lies over the text he jumped to, so his next press would land on it.
   const jump = (h: Heading) => (leave(), jumpTo(scroll, h, onJump));
+  useEffect(() => {
+    const go = (by: 1 | -1) => {
+      const el = scroll.current;
+      const here = headings[current];
+      // Well into a section, back is its own start first, as a player's back button.
+      const into = !!el && !!here && el.getBoundingClientRect().top - rectOf(here.el).top > 40;
+      const h = headings[by > 0 ? current + 1 : into ? current : current - 1];
+      if (h) jumpTo(scroll, h, onJump);
+      return !!h;
+    };
+    step = go;
+    return () => void (step === go && (step = null));
+  }, [headings, current]);
 
   // The Tab stop follows the arrows while he is in the outline; a jump or scroll hands it back to the heading he is in.
   const [stop, setStop] = useState<number | null>(null);
@@ -258,9 +282,11 @@ export function Position(place: Place) {
               (a macOS sidebar's outline). Tab onto it opens it, as hovering does. */}
           <div className="outline-panel" ref={panel} onKeyDown={onKey}>
             {headings.map((h, i) => (
-              <button key={i} className={i === current ? "on" : undefined} tabIndex={i === (stop ?? Math.max(0, current)) ? 0 : -1} onFocus={() => setStop(i)} style={{ paddingLeft: 10 + (h.level - top) * 12 }} onClick={() => jump(h)}>
+              <WithMenu key={i} actions={() => place.menu?.(h.title, h.ghost === undefined ? h.el : undefined) ?? []}>
+              <button className={i === current ? "on" : undefined} tabIndex={i === (stop ?? Math.max(0, current)) ? 0 : -1} onFocus={() => setStop(i)} style={{ paddingLeft: 10 + (h.level - top) * 12 }} onClick={() => jump(h)}>
                 {h.title}
               </button>
+              </WithMenu>
             ))}
           </div>
         </nav>
@@ -294,13 +320,15 @@ export function ReadingSections(place: Place) {
       <button className="read-sections" aria-label={`${percent}% read. ${name ? `In ${name}. ` : ""}Sections`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {ring}Sections
       </button>
-      {open && <SectionsSheet headings={headings} current={current} scroll={scroll} close={() => setOpen(false)} pick={(h) => jumpTo(scroll, h, onJump)} />}
+      {open && <SectionsSheet headings={headings} current={current} scroll={scroll} close={() => setOpen(false)} pick={(h) => jumpTo(scroll, h, onJump)} menu={place.menu} />}
     </>
   );
 }
 
-function SectionsSheet({ headings, current, scroll, close, pick }: { headings: Heading[]; current: number; scroll: Place["scroll"]; close: () => void; pick: (h: Heading) => void }) {
+function SectionsSheet({ headings, current, scroll, close, pick, menu }: { menu?: Place["menu"]; headings: Heading[]; current: number; scroll: Place["scroll"]; close: () => void; pick: (h: Heading) => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const [find, setFind] = useState("");
+  const wanted = plainOf(find).split(/\s+/).filter(Boolean);
   const top = Math.min(...headings.map((h) => h.level));
   useSwipeDown(box, close, PHONE, true);
   useFocusWhileMounted(box, () => scroll.current, true, false);
@@ -310,13 +338,22 @@ function SectionsSheet({ headings, current, scroll, close, pick }: { headings: H
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>
       <Trap>
-        <div ref={box} className="panel sheet sections-sheet" role="dialog" aria-modal="true" aria-label="Sections" data-gives-back="" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
+        <div ref={box} className={`panel sheet sections-sheet${headings.length > CROWDED ? " long" : ""}`} role="dialog" aria-modal="true" aria-label="Sections" data-gives-back="" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
           <h2>Sections</h2>
+          {headings.length > CROWDED && (
+            <label className="exercises-find">
+              <MagnifyingGlass size={13} aria-hidden="true" />
+              <input type="search" value={find} placeholder="Find a section" aria-label="Find a section" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setFind(e.target.value)} />
+            </label>
+          )}
           <div className="pick-list">
-            {headings.map((h, i) => (
-              <button key={i} className={`pick-row${i === current ? " on" : ""}`} aria-current={i === current ? "location" : undefined} style={{ paddingLeft: 12 + (h.level - top) * 14 }} onClick={() => { close(); pick(h); }}>
+            {!!wanted.length && !headings.some((h) => wanted.every((w) => plainOf(h.title).includes(w))) && <p className="exercises-none">No section has those words.</p>}
+            {headings.map((h, i) => wanted.every((w) => plainOf(h.title).includes(w)) && (
+              <WithMenu key={i} actions={() => menu?.(h.title, h.ghost === undefined ? h.el : undefined) ?? []} hold>
+              <button className={`pick-row${i === current ? " on" : ""}`} aria-current={i === current ? "location" : undefined} style={{ paddingLeft: 12 + (h.level - top) * 14 }} onClick={() => { close(); pick(h); }}>
                 <span className="name">{h.title}</span>
               </button>
+              </WithMenu>
             ))}
           </div>
         </div>

@@ -1,7 +1,7 @@
 import { CaretRight, FileText, House, Plus, Rss, Stack } from "./icons";
 import { glideFold } from "./glide";
 import { watchMore } from "./more";
-import { keepKeysIn } from "./keys";
+import { is, keepKeysIn } from "./keys";
 import {
   closestCenter, defaultDropAnimationSideEffects, DndContext, DragOverlay, pointerWithin, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type DropAnimation, type UniqueIdentifier,
@@ -16,7 +16,7 @@ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { SkillIcon } from "./IconPicker";
 import { ore, opt, type Skill } from "./ore";
-import { layoutOf, sidebarGroups, skillGroups, UNGROUPED, type SkillLayout } from "./Skills";
+import { byName, layoutOf, sorted, sidebarGroups, skillGroups, UNGROUPED, type SkillLayout } from "./Skills";
 import { errorText, inQuotes, load, save } from "./util";
 import { focusQuietly } from "./focus-near";
 
@@ -46,7 +46,7 @@ const SETTLE: DropAnimation = { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 
  *  where it will land and the other rows slide aside; a skill drops into, out of and within any
  *  collection. Icons sit bare (Dia, Notion); the open skill's row takes its color, as Dia tints a space,
  *  and holds a fainter tint while one of its sources is open. */
-export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loose, noSkill, onNoSkill, hidden, peek, drop, onPointer, onOpen, menu, onCreated, onError, newSkill: asked, collection: wanted, onArrange, onDeleteCollection }: {
+export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loose, noSkill, onNoSkill, hidden, peek, drop, onPointer, onOpen, menu, onCreated, onError, newSkill: asked, collection: wanted, onArrange, onDeleteCollection, onReview, places }: {
   /** A collection ⌘K found: the keys go to its header, or its name opens to rename. `n` counts the asks. */
   collection?: { name: string; rename: boolean; n: number };
   skills: Skill[];
@@ -82,6 +82,10 @@ export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loo
   /** A new sidebar layout: a skill or collection moved, or a collection renamed. `step` names a step
    *  taken from a menu or a name field, which gets a toast with Undo (a drag shows its result in place). */
   onArrange: (layout: SkillLayout, step?: string) => Promise<boolean> | void;
+  /** Reviews every skill of a collection in one session. */
+  onReview?: (skills: string[]) => void;
+  /** What each place offers on a right-click: start today's review, follow a feed, add a source. */
+  places?: { home: MenuAction[]; feed: MenuAction[]; all: MenuAction[] };
   /** Removes a collection; its skills move to the ungrouped ones. */
   onDeleteCollection: (collection: string) => void;
 }) {
@@ -137,6 +141,8 @@ export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loo
     setClosed(next);
     save(CLOSED, JSON.stringify(next));
   };
+  /** ⌥ and a click folds or opens every collection with this one (Finder's disclosure triangles). */
+  const toggleAll = (name: string) => setClosedSaved(closed.includes(name) ? [] : shown.filter((g) => !bare(g)).map((g) => g.name));
   const glide = (change: () => void) => glideFold(nav.current, ".side-head, .side-section .side-item", change);
   const toggle = (name: string) => setClosedSaved(closed.includes(name) ? closed.filter((n) => n !== name) : [...closed, name]);
   // Beside collections, the skills in none have no header (Tyler, 2026-11-20): they sit at the top like
@@ -269,7 +275,9 @@ export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loo
   const groupMenu = (g: Group): MenuAction[] => {
     const i = named.indexOf(g);
     return [
+      ...(g.collection && onReview && g.skills.length > 1 ? [{ id: "review", label: "Review this collection", run: () => onReview(g.skills.map((s) => s.id)) }] : []),
       { id: "new", label: "New skill", run: () => setAdding(g.collection) },
+      ...(byName(g.skills) ? [] : [{ id: "sort", label: "Sort skills A to Z", run: () => arrange(layoutOf(groups.map((x) => (x === g ? { ...x, skills: sorted(x.skills) } : x))), `Sorted ${inQuotes(g.name)} A to Z`) }]),
       ...(g.collection
         ? [
             { id: "rename", label: "Rename…", run: () => setRenaming(g.collection) },
@@ -310,24 +318,24 @@ export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loo
     >
       {/* The places as a row of tiles over the skills (Ardia's pinned tiles, D460): each says its name on hover. */}
       <div className="side-places">
-        <Hint text="Home" keys="home" side="bottom">
+        <WithMenu actions={places?.home ?? []}><Hint text="Home" keys="home" side="bottom">
           <button className={`side-item side-main side-tile${home ? " on" : ""}`} aria-pressed={home} onClick={onHome}>
             <House size={18} weight={home ? "fill" : "regular"} aria-hidden="true" />
             <span className="label">Home</span>
           </button>
-        </Hint>
-        <Hint text="Feed" keys="go-feed" side="bottom">
+        </Hint></WithMenu>
+        <WithMenu actions={places?.feed ?? []}><Hint text="Feed" keys="go-feed" side="bottom">
           <button className={`side-item side-main side-tile${feed ? " on" : ""}`} aria-pressed={feed} onClick={onFeed}>
             <Rss size={18} weight={feed ? "fill" : "regular"} aria-hidden="true" />
             <span className="label">Feed</span>
           </button>
-        </Hint>
-        <Hint text="All sources" side="bottom">
+        </Hint></WithMenu>
+        <WithMenu actions={places?.all ?? []}><Hint text="All sources" side="bottom">
           <button className={`side-item side-main side-tile${skill || home || feed || none ? "" : " on"}${drop === "" ? " drop-on" : ""}`} data-drop-skill="" aria-pressed={!skill && !home && !feed && !none} onClick={() => onOpen(null)}>
             <Stack size={18} weight={!skill && !home && !feed && !none ? "fill" : "regular"} aria-hidden="true" />
             <span className="label">All sources</span>
           </button>
-        </Hint>
+        </Hint></WithMenu>
       </div>
       {/* A row, not a tile: it comes and goes with his unfiled sources, and a fourth tile moved the other three from under the pointer. */}
       {(loose || none) && (
@@ -352,7 +360,7 @@ export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loo
               renaming={renaming === g.collection && !!g.collection}
               draft={renaming === g.collection ? renameDraft : null}
               menu={g === freshGroup ? [] : groupMenu(g)}
-              onToggle={() => glide(() => toggle(g.name))}
+              onToggle={(all) => glide(() => (all ? toggleAll : toggle)(g.name))}
               onAdd={() => setAdding(g.collection)}
               taken={(name) => isOther(name) || groups.some((x) => x !== g && !!x.collection && x.collection.toLowerCase() === name.toLowerCase())}
               onRename={(name) => rename(g, name)}
@@ -429,7 +437,7 @@ function Section({ group, bare, open, target, renaming, draft, menu, onToggle, o
   /** What a refused rename had typed, to try again. */
   draft?: string | null;
   menu: MenuAction[];
-  onToggle: () => void;
+  onToggle: (all: boolean) => void;
   onAdd: () => void;
   /** Another collection already has this name. */
   taken: (name: string) => boolean;
@@ -467,7 +475,10 @@ function Section({ group, bare, open, target, renaming, draft, menu, onToggle, o
           {renaming ? (
             <RenameField value={group.collection} initial={draft ?? undefined} taken={taken} onSave={onRename} onCancel={onCancelRename} />
           ) : (
-            <button ref={head} className="side-label" aria-expanded={open} onClick={onToggle}>
+            <button ref={head} className="side-label" aria-expanded={open} onClick={(e) => onToggle(e.altKey)} onKeyDown={(e) => {
+              const rename = is(e.nativeEvent, "rename") && menu.find((a) => a.id === "rename");
+              if (rename) (e.preventDefault(), e.stopPropagation(), rename.run());
+            }}>
               <span className="side-label-text">{group.name}</span>
               <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
             </button>
@@ -660,7 +671,10 @@ function SkillRow({ s, on, drop, marked, onOpen, menu }: {
         data-color={s.color}
         style={{ transform: CSS.Translate.toString(transform), transition }}
       >
-        <button className="side-main" aria-pressed={on} {...listeners} onClick={() => onOpen(s.id)}>
+        <button className="side-main" aria-pressed={on} {...listeners} onClick={() => onOpen(s.id)} onKeyDown={(e) => {
+          if (is(e.nativeEvent, "rename")) return e.preventDefault(), e.stopPropagation(), menu.find((a) => a.id === "edit")?.run();
+          listeners?.onKeyDown?.(e);
+        }}>
           <SkillLabel s={s} marked={marked} />
         </button>
         <MoreButton className="side-more" label={`Actions for ${s.name}`} actions={menu} hint={SKILL_MORE_HINT} hoverOnly />

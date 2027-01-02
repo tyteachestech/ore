@@ -1,3 +1,4 @@
+import { asked } from "../../../packages/core/src/asked";
 import { plainDigits } from "../../../packages/core/src/small-digits";
 
 /** Lower case with accents taken off and small digits plain, so "cafe" and "Café" are one word, and "B12" and "B₁₂". */
@@ -5,6 +6,14 @@ export const fold = (s: string) => plainDigits(s).normalize("NFD").replace(/\p{M
 
 /** A word keeps a trailing # or + (C#, C++, F#), or "c#" would match every title with a c-word. */
 export const WORDS = /[\p{L}\p{N}_]+[#+]*/gu;
+
+/** Whether these texts hold every "quoted phrase" a search asks for, and no -word it leaves out. */
+function allows(texts: string[], { phrases, not }: ReturnType<typeof asked>): boolean {
+  if (!phrases.length && !not.length) return true;
+  const plain = (s: string) => ` ${(s.match(WORDS) ?? []).join(" ")} `;
+  const all = texts.map(plain), holds = (p: string) => all.some((t) => t.includes(plain(fold(p))));
+  return phrases.every(holds) && !not.some(holds);
+}
 
 /** Edits between a word and each start of another (entry j: its first j letters): a letter added,
  *  dropped or changed, or two swapped ("teh"). */
@@ -80,9 +89,10 @@ function prepared(field: string): { text: string; words: string[] } {
  *  shuffling it (Raindrop), which also keeps a big library's list from being rebuilt on every key (bench
  *  "filter sources"). */
 export function rankScore(fields: (string | undefined)[], query: string): number {
-  const q = fold(query).trim();
+  const ask = asked(query), q = fold(ask.text).trim();
   const prep = fields.map((f) => prepared(f ?? ""));
   const texts = prep.map((p) => p.text);
+  if (!allows(texts, ask)) return 0;
   const terms = q.match(WORDS) ?? [];
   // No letters: emoji (🔥) match the rows that hold them; punctuation alone (: . -) matches nothing.
   if (!terms.length) return /\p{Extended_Pictographic}/u.test(q) && texts.some((t) => t.includes(q)) ? 1 : 0;
@@ -127,7 +137,8 @@ const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
 
 export function nameRank(name: string, query: string): number {
   const t = fold(name).trim();
-  const q = fold(query).trim();
+  const ask = asked(query), q = fold(ask.text).trim();
+  if (!allows([t], ask)) return RANK.NONE;
   const terms = q.match(WORDS) ?? [];
   // No letters: emoji (🔥) match the names that hold them; punctuation alone (: . -) matches nothing.
   if (!terms.length) {
@@ -159,7 +170,7 @@ export function nameRank(name: string, query: string): number {
  *  [start, end) in the name's own characters, in order. */
 export function matchSpans(name: string, query: string): [number, number][] {
   const rank = nameRank(name, query);
-  const terms = fold(query).trim().match(WORDS) ?? [];
+  const terms = fold(asked(query).text).trim().match(WORDS) ?? [];
   if (!rank || !terms.length) return [];
   // The folded name, and where each of its characters came from in the name.
   let t = "";

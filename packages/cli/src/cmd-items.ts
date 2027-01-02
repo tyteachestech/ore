@@ -207,13 +207,13 @@ export const itemCommands: Record<string, Command> = {
   },
 
   add: {
-    usage: "<url|path> | --stdin [--html] | --tab [--skill s] [--type t] [--for <question>] [--course] [--no-enrich]   ingest → items/, status inbox (--stdin: pasted text as a Markdown source, --html: the paste is HTML, its headings, tables, math, code and images kept; --tab: the page open in the frontmost Safari or Chrome window, as signed in there, D96; --for: added for a question, D75; --course: every lesson of a Claude Academy course or YouTube playlist as its own source, D79); enrich runs in background",
-    options: { skill: { type: "string", multiple: true }, type: { type: "string" }, stdin: { type: "boolean" }, html: { type: "boolean" }, tab: { type: "boolean" }, for: { type: "string" }, course: { type: "boolean" }, "no-enrich": { type: "boolean" } },
+    usage: "<url|path> | --stdin [--html] | --tab [--skill s] [--type t] [--for <question>] [--course [--update]] [--no-enrich]   ingest → items/, status inbox (--stdin: pasted text as a Markdown source, --html: the paste is HTML, its headings, tables, math, code and images kept; --tab: the page open in the frontmost Safari or Chrome window, as signed in there, D96; --for: added for a question, D75; --update: only lessons a course has gained, leaving archived ones archived; --course: every lesson of a Claude Academy course or YouTube playlist as its own source, D79); enrich runs in background",
+    options: { skill: { type: "string", multiple: true }, type: { type: "string" }, stdin: { type: "boolean" }, html: { type: "boolean" }, tab: { type: "boolean" }, for: { type: "string" }, course: { type: "boolean" }, update: { type: "boolean" }, "no-enrich": { type: "boolean" } },
     async run([input], f) {
       const lib = openLibrary();
       if (f.course) {
         const plan = await planCourse(need(input, "<url>"));
-        const r = await addCourse(lib, plan, { skills: strs(f.skill), onLesson: (done, of, t) => progress(done, of, plan.title, `Adding lesson ${done + 1} of ${of}: ${t}`) });
+        const r = await addCourse(lib, plan, { skills: strs(f.skill), update: !!f.update, onLesson: (done, of, t) => progress(done, of, plan.title, `Adding lesson ${done + 1} of ${of}: ${t}`) });
         // One background run enriches the lessons in course order, so the AI isn't asked 14 things at once.
         const enrich = f["no-enrich"] ? "skipped" : startEnrich(lib, r.added.map((i) => i.meta.id));
         if (f["no-enrich"]) for (const i of r.added) markEnrichSkipped(lib, i.meta.id);

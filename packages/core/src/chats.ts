@@ -36,7 +36,8 @@ export const Chat = z.strictObject({
   turns: z.array(Turn).min(1, "a chat holds at least one message"),
 });
 export type Chat = z.infer<typeof Chat>;
-export type ChatRow = { id: string; title: string; updated: string };
+/** `found`: the line of a message that a search found it by. */
+export type ChatRow = { id: string; title: string; updated: string; found?: string };
 
 const file = (lib: Library, id: string) => {
   if (!Chat.shape.id.safeParse(id).success) throw new Error(`no chat "${id}"`);
@@ -62,8 +63,25 @@ function parse(text: string, where: string): Chat {
 // What the list needs of a chat, checked without walking every turn's citations and steps.
 const Head = z.looseObject({ id: Chat.shape.id, exercise: Chat.shape.exercise, title: Chat.shape.title, created: z.string().optional(), updated: z.string().optional(), turns: z.array(z.unknown()).min(1) });
 
-/** Tutor chats, last changed first. Exercise chats open from Review. A file that isn't a chat is skipped. */
-export function listChats(lib: Library): ChatRow[] {
+/** The words around a find in a chat, on one line; "" when its name alone has it, null when neither does. */
+function said(c: { title: string; turns: unknown[] }, words: string[]): string | null {
+  const low = (s: string) => s.normalize("NFKC").toLowerCase();
+  const lines = c.turns.flatMap((t) => {
+    const { message, reply } = t as { message?: unknown; reply?: unknown };
+    return [message, reply].filter((x): x is string => typeof x === "string");
+  });
+  const all = low([c.title, ...lines].join("\n"));
+  if (!words.every((w) => all.includes(w))) return null;
+  if (words.every((w) => low(c.title).includes(w))) return "";
+  const line = lines.map((l) => l.replace(/\s*\[\d+\](?!\()|\*\*|`|^[#>]+ /gm, "").replace(/\s+/g, " ")).find((l) => words.some((w) => low(l).includes(w))) ?? "";
+  const at = Math.max(0, Math.min(...words.map((w) => low(line).indexOf(w)).filter((i) => i >= 0)) - 24);
+  return `${at ? "…" : ""}${line.slice(at, at + 90).trim()}${at + 90 < line.length ? "…" : ""}`;
+}
+
+/** Tutor chats, last changed first. Exercise chats open from Review. A file that isn't a chat is skipped.
+ *  With `find`, those whose name or messages hold every word, each with the line that does (`found`). */
+export function listChats(lib: Library, find = ""): ChatRow[] {
+  const words = find.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
   const dir = paths.chats(lib);
   return visible(dir)
     .filter((n) => n.endsWith(".json"))
@@ -71,7 +89,9 @@ export function listChats(lib: Library): ChatRow[] {
       try {
         const c = Head.parse(JSON.parse(readFileSync(join(dir, n), "utf8")));
         if (c.exercise) return [];
-        return [{ id: c.id, title: c.title, updated: c.updated ?? c.created ?? "" }];
+        const found = words.length ? said(c, words) : "";
+        if (found === null) return [];
+        return [{ id: c.id, title: c.title, updated: c.updated ?? c.created ?? "", ...(found ? { found } : {}) }];
       } catch {
         return [];
       }
@@ -173,6 +193,15 @@ export async function saveChat(lib: Library, json: string, { touch = true, merge
     const out: Chat = { ...c, turns: was && merge ? merged(was.turns, c.turns) : c.turns, created: was?.created ?? c.created ?? now, updated: touch || !c.updated ? now : c.updated };
     writeAtomic(f, JSON.stringify(out, null, 1) + "\n");
     return out;
+  });
+}
+
+/** Names a chat. Its place in the list stays: a new name is no new message. */
+export async function renameChat(lib: Library, id: string, title: string): Promise<Chat> {
+  return withLock(paths.lock(lib), () => {
+    const c = parse(JSON.stringify({ ...readChat(lib, id), title: title.replace(/\s+/g, " ").trim().slice(0, 120) }), "the chat");
+    writeAtomic(file(lib, id), JSON.stringify(c, null, 1) + "\n");
+    return c;
   });
 }
 

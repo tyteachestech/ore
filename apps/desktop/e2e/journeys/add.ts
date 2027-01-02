@@ -476,9 +476,7 @@ journey("add: a link says what it will come in as before ↵, its title, author 
     await box.fill(`http://localhost:${site.port}/post`);
     await foot.getByText("How to Move Fast · NFX · 6 min").waitFor();
     await box.fill(`http://localhost:${site.port}/wall`);
-    await foot.getByText("Can’t read this page").waitFor();
-    await foot.getByText("Can’t read this page").hover();
-    await page.getByRole("tooltip").filter({ hasText: "bot check" }).first().waitFor();
+    await foot.getByText(/bot check/).waitFor();
     await page.keyboard.press("Escape");
   } finally {
     site.stop(true);

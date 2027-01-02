@@ -1,7 +1,7 @@
 import { Folder, X } from "../icons";
 import { importanceActions } from "../importance";
 import { askFirst, type MenuAction } from "../Menu";
-import { layoutOf, skillGroups } from "../Skills";
+import { byName, layoutOf, sorted, skillGroups } from "../Skills";
 import { inQuotes } from "../util";
 import type { Skill } from "../ore";
 import type { skillActions } from "../list-actions";
@@ -10,13 +10,16 @@ import type { skillActions } from "../list-actions";
  *  the Mac where a slip can't take a skill's exercises with it. With it, a collection heading's menu and its
  *  rename: the Mac sidebar's Rename…, Move up, Move down and Delete collection (parity by default, Tyler
  *  2026-11-22). What each does is the Mac's own (list-actions.ts): at once, with Undo. */
-export function skillMenu({ skills, actions, open, review, exercises, edit }: {
+export function skillMenu({ skills, actions, open, review, reviewAll, exercises, edit, copyNote }: {
   skills: Skill[];
   actions: ReturnType<typeof skillActions>;
   open: (s: Skill) => void;
   review: (s: Skill) => void;
   exercises: (s: Skill) => void;
   edit: (s: Skill) => void;
+  copyNote: (s: Skill) => void;
+  /** One session over several skills. */
+  reviewAll: (skills: string[]) => void;
 }) {
   const { move: moveSkill, setImportance, archive } = actions;
   const collections = actions.collections();
@@ -52,7 +55,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
     const at = placeIn(s);
     return [
     { id: "open", label: "Open", run: () => open(s) },
-    { id: "review", label: "Review this skill", run: () => review(s) },
+    ...(s.archived ? [] : [{ id: "review", label: "Review this skill", run: () => review(s) }]),
     { id: "exercises", label: "Edit exercises…", run: () => exercises(s) },
     { id: "edit", label: "Edit skill…", run: () => edit(s) },
     ...(at.i > 0 ? [{ id: "up", label: "Move up", run: () => nudgeSkill(s, -1) }] : []),
@@ -69,6 +72,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
         }]
       : []),
     { id: "importance", label: "Importance", run: () => {}, sub: importanceActions(s, setImportance) },
+    { id: "copy-note", label: "Copy skill note", run: () => copyNote(s) },
     s.archived ? { id: "unarchive", label: "Bring back", run: () => archive(s, false) } : { id: "archive", label: "Archive skill", danger: true, divider: true, run: () => archive(s, true) },
   ];
   };
@@ -81,8 +85,11 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
       const a = now.findIndex((g) => g.collection === name), b = now.findIndex((g) => g.collection === named[i + by]!.collection);
       relayout(`Moved ${inQuotes(name)} ${by < 0 ? "up" : "down"}`, swap(now, a, b));
     };
+    const at = layout().find((g) => g.collection === name), own = skills.filter((s) => at?.skills.includes(s.id)).sort((a, b) => at!.skills.indexOf(a.id) - at!.skills.indexOf(b.id));
     return [
+      ...(own.length > 1 ? [{ id: "review", label: "Review this collection", run: () => reviewAll(own.map((s) => s.id)) }] : []),
       { id: "rename", label: "Rename…", run: rename },
+      ...(byName(own) ? [] : [{ id: "sort", label: "Sort skills A to Z", run: () => relayout(`Sorted ${inQuotes(name)} A to Z`, layout().map((g) => (g.collection === name ? { ...g, skills: sorted(own).map((s) => s.id) } : g))) }]),
       ...(i > 0 ? [{ id: "up", label: "Move up", run: () => nudge(-1) }] : []),
       ...(i >= 0 && i < named.length - 1 ? [{ id: "down", label: "Move down", run: () => nudge(1) }] : []),
       askFirst({ id: "delete", label: "Delete collection", danger: true, divider: true, run: () => void actions.deleteCollection(name) }, `Delete “${name}”`),

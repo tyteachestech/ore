@@ -6,10 +6,15 @@ import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress } from "./check.ts";
+import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount, sectionInstead } from "./check.ts";
+import { addressDate, graphAuthors, keeper, ownerAt, stopsAtJoin, ownRecord, creditLine, dataAuthors, datedByline, ownFacts, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
+import { markdeep } from "./markdeep.ts";
+import { pageShapes } from "./page-shapes.ts";
+import { withIngredients } from "./recipe.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
+import { speakers } from "./speakers.ts";
 import { plainText } from "./plain.ts";
 import { drawnMath, joinMatrixTables, mathmlToTex, mathSpan, picturedMath, spacedMath, unknownTex } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
@@ -123,6 +128,9 @@ function videoLinks(document: Document, url: string) {
   // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes; a Claude Academy exercise) can't come in: a line stands
   // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
   // Why not every empty box with an id: ad slots are those too. Reopen with the next site whose boxes are missed.
+  // The New Yorker's and WIRED's player for a story read aloud is an empty box, and a picture's credit runs on from its caption.
+  for (const x of document.querySelectorAll('[data-testid="cne-audio-embed-figure"]')) x.remove();
+  for (const credit of document.querySelectorAll(".caption__text + .caption__credit")) credit.before(" ");
   drawnFigures(document, document.querySelectorAll("canvas, div.drawer_container:empty, [data-living-embed], d-figure"));
 }
 
@@ -563,6 +571,17 @@ function frontiers(document: Document) {
   // A number that is a figure's ("Figures 2, 3") read as a note's mark, and the figure as its note.
   for (const a of paper.querySelectorAll('a.ArticleReference[href^="#"]')) if (/^\d{1,3}$/.test(a.textContent!.trim()) && !a.getAttribute("href")!.endsWith(`B${a.textContent!.trim()}`)) a.replaceWith(...a.childNodes);
   for (const part of paper.querySelectorAll(".References__surname, .References__name, .References__source")) part.after(part.matches(".References__name") && part.nextElementSibling ? ", " : " ");
+  for (const journal of paper.querySelectorAll(".References__source")) {
+    journal.before(" ");
+    // The volume and the first page stand side by side as bare numbers ("14301–322").
+    let volume: ChildNode | undefined;
+    for (let n = journal.nextSibling; n; n = n.nextSibling) {
+      if (n.nodeType !== 3 || !n.textContent!.trim()) continue;
+      if (volume && /^\w*\d\w*$/.test(n.textContent!.trim())) volume.textContent = `${volume.textContent!.trim()}, `;
+      if (volume || !/^\d+$/.test(n.textContent!.trim())) break;
+      volume = n;
+    }
+  }
   for (const list of paper.querySelectorAll("ul.References")) {
     const ol = document.createElement("ol");
     ol.append(...list.childNodes);
@@ -1770,7 +1789,7 @@ function texMarks(doc: Document, html: string) {
   // MathJax reads it so from version 3 on, or when told to; KaTeX and MathJax 2 leave the mark on the page.
   const escapes = /processEscapes\s*:\s*true/.test(html) || (/mathjax@[34]|mathjax\/[34]\./i.test(html) && !/processEscapes\s*:\s*false/.test(html));
   // Where a price is written `\$5`, every pair of dollars is a formula, a space inside it or not ("$x $is").
-  const pairs = escapes && /inlineMath\b[^;]{0,60}?\[\s*['"]\$['"]\s*,\s*['"]\$['"]/.test(html);
+  const pairs = /<devsite-mathjax/.test(html) || escapes && /inlineMath\b[^;]{0,60}?\[\s*['"]\$['"]\s*,\s*['"]\$['"]/.test(html);
   // Which equations MathJax numbers: every one shown on its own, or an `equation`, `align` or `gather`. LibreTexts opens each number with its page's ("6.2.1").
   const tags = /\b(?:tags|autoNumber)["']?\s*:\s*["'](all|ams)["']/i.exec(html)?.[1]?.toLowerCase();
   const front = /\bfront \+ n\b/.test(html) ? (/^\s*([\d.]+):/.exec(doc.title)?.[1]?.replace(/\b0+(?=\d)/g, "").concat(".") ?? "") : "";
@@ -1868,7 +1887,7 @@ const noteBoxes = (md: string) =>
     quote ? `${quote}**${name.trim() || kind[0]!.toUpperCase() + kind.slice(1)}**\n${quote.trimEnd()}` : all);
 /** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box) or a plain line of its own: the source already says it. */
 const titleOnce = (md: string, title: string) => {
-  const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+  const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
   // A plain line only where it says the title to the letter: "x - y" under "x + y" is the text's.
   const line = (t: string) => t.replace(/\\(?=[^\p{L}\p{N}\s])/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
   return md.replace(/^((?:>[^\n]*\n|\n)*)(#{1,6} |(?=[^\n|[\]`<*$]+\n\n)(?![-+] ))([^\n]+)\n+/, (all, over: string, mark: string, head: string) => (words(head) && (mark ? words(head) === words(title) : line(head) === line(title)) ? over : all));
@@ -1883,6 +1902,11 @@ const nameOverTitle = (md: string, title: string) => {
 const boldHeads = (md: string) => {
   let n = 0;
   const headed = md.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*$|(?<![^\n]\n?)\*\*([^*\n]{1,90}[^*\n.,;:])\*\*( ?ORELINE\d+ORELINE)?(?=\n\n)/gm, (all, _fence: string | undefined, head: string | undefined, mark = "") => (head === undefined ? all : (n++, `## ${head}${mark}`)));
+  // An essay in parts numbered alone ("**I.**", "**II.**").
+  if (!/^#{1,6} /m.test(md)) {
+    const parts = [...md.matchAll(/^\*\*([IVX]+)\.\*\*$/gm)].map((m) => m[1]);
+    if (parts.length > 2 && parts.slice(0, 3).join() === "I,II,III") return headed.replace(/^\*\*([IVX]+\.)\*\*$/gm, "## $1");
+  }
   return n < 2 || /^#{1,6} /m.test(md) ? md : headed;
 };
 /** The authors a text's first line names ("By: Megan Smith & Yana Weinstein"), when it names several: the page's own data
@@ -2318,7 +2342,7 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
   const led = new Set([...doc.querySelectorAll('a[href*="#"]')].map((a) => a.getAttribute("href")!.replace(/^[^#]*#/, "")));
   for (const el of marks) {
     // Gwern marks how long ago a year was, in small letters after it ("2008<sub>18ya</sub>"): it read as "200818ya".
-    if (/^\d+ya$/.test(el.textContent ?? "") && el.querySelector('[title$=" ago."]')) {
+    if (/^\d+ya$/.test((el.textContent ?? "").trim())) {
       el.remove();
       continue;
     }
@@ -2354,6 +2378,7 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
     const named = kind === "sub" && !lowered && /^\p{L}[\p{L}\d]*$/u.test(t) && (index ? before.at(-1)! : prev && /^(?:em|i)$/i.test(prev.nodeName) ? /^\p{L}{2,4}$/u.exec(before)?.[0] : undefined);
     // Its bold or italics would go from all they hold, and a heading or a link is its words.
     const held = el.closest("em, i, strong, b, a, h1, h2, h3, h4, h5, h6, title");
+    const sole = held && /^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === t ? held : undefined;
     if (named && last?.nodeType === 3 && last.textContent!.endsWith(named) && (last === prev || !last.parentElement!.closest("a")) && (!held || (/^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === named + t))) {
       last.textContent = last.textContent!.slice(0, -named.length);
       if (!prev!.textContent && prev!.nodeType === 1) prev!.remove();
@@ -2363,7 +2388,8 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
     const mapped = lowered ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
     if (mapped) el.replaceWith(doc.createTextNode(mapped));
     // What has no such letters (the median in quantile<sub>0.5</sub>) is a formula too: the reader draws no HTML, so it read "quantile0.5".
-    else if (!held && /\S$/.test(before) && /^[\p{L}\d .,:;/+–−*∗†‡§¶-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) el.replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t}}}`, false));
+    // So is one whose italics hold nothing else ("<em><sub>E</sub></em>"), and the event that doesn't happen (P<sub>~H</sub>).
+    else if ((!held || sole) && /\S$/.test(sole ? sole.previousSibling?.textContent ?? "" : before) && /^[\p{L}\d .,:;/+–−*∗†‡§¶~¬|=()-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) (sole ?? el).replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t.replace(/~/g, "\\textasciitilde ")}}}`, false));
   }
 }
 
@@ -2381,24 +2407,62 @@ function hackerNews(doc: Document, url: string): string | undefined {
   return name && /^[\w-]{2,15}$/.test(name) ? name : undefined;
 }
 
+/** Letters the page's own writer saved twice over ("KÃ¶hler", "stateâ€dependent"), as they were meant. A page that writes
+ *  about such letters keeps them. */
+const HIGH = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
+const SCRAMBLED = new RegExp(`Â(?:&nbsp;|[\\u00a0-\\u00bf])|Ã[\\u00a0-\\u00bf${HIGH}]|â€[\\u0080-\\u00bf${HIGH}]`, "g");
+function unscrambled(html: string): string {
+  if ((html.match(SCRAMBLED)?.length ?? 0) < 3 || /mojibake|double[- ]encod|windows-1252|cp1252/i.test(html)) return html;
+  return html.replace(SCRAMBLED, (run) => {
+    const bytes = [...run.replace("&nbsp;", "\u00a0")].map((c) => (HIGH.includes(c) ? 0x80 + HIGH.indexOf(c) : c.charCodeAt(0)));
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
+    } catch {
+      return run;
+    }
+  });
+}
+
 /** `min`: the fewest characters a page's article holds before the plain reader is tried instead; a
  *  paste is all content, however short. */
 export async function htmlToDoc(html: string, url: string, min = 200): Promise<WebDoc> {
+  html = unscrambled(drawnPage(html, url) ?? html);
   // Defuddle deletes every zero-width joiner, which splits a joined emoji (👩🏽‍🔬 into 👩🏽🔬) and some Indic
   // letters: held as a private-use letter through it, then put back (Codex sweep 4).
   // Ruby flattened first, as in a Markdown file: Defuddle spaced its reading off, 東京 （ とうきょう ）.
   // `<image src>` is an `<img>` to every browser (a post of 37 drawings came in with none).
   // An attribute's name is read in any case by a browser, and only in small letters by the parser: a page from the nineties
   // (`<IMG SRC=…>`, `<A HREF=…>`) came in with no picture and no link.
-  html = flattenRuby(whole(html)).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
+  html = spanEnds(flattenRuby(whole(html))).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
   if (SOFT_HYPHEN.test(html)) {
     const { document } = parseHTML(html);
     removeSoftHyphens(document as unknown as Document);
     html = document.toString();
   }
-  const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
-  const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
-  return { ...d, title: back(d.title)!, author: back(d.author), markdown: frameLinks(back(d.markdown)!) };
+  const d = await readHtml(heldLines(html.replaceAll(ZWJ, HELD_ZWJ)), url, min);
+  const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ).replaceAll(HELD_LINE, "");
+  // A title its page wrote with codes twice over ("C&#x2B;&#x2B;"), and a gist named by its file, whose own heading says more.
+  let title = back(d.title)!.replace(/&#(?:x([\da-f]{2,5})|(\d{2,6}));/gi, (_, h?: string, n?: string) => String.fromCodePoint(h ? parseInt(h, 16) : Number(n)));
+  const first = /^https:\/\/gist\.github\.com\//.test(url) && /^\S+\.(?:md|markdown|txt)$/i.test(title) ? /^(?:#{1,3} \S+\.\w+\n+)?#{1,3} (.+)\n/.exec(back(d.markdown)!)?.[1] : undefined;
+  if (first && !/[[\]!]/.test(first)) title = first.replace(/[*_`]/g, "").trim();
+  return { ...d, title, author: back(d.author) ?? ownerAt(url), markdown: frameLinks(back(d.markdown)!) };
+}
+/** `<span><div></span>…</div>`: a browser passes over an end tag whose element holds an open box, and the parser closed the box
+ *  with it, so the box's own end tag closed the article and the text after it fell outside (Grammarly: 2,500 words without a
+ *  heading, a link or a picture, from the page's plain copy for search engines). */
+function spanEnds(html: string): string {
+  const open: string[] = [];
+  return html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|<(\/?)(span|div|section|article|aside|main|header|footer|ul|ol|table|blockquote)(?=[\s>/])(?:"[^"]*"|'[^']*'|[^"'>])*>/gi, (all, _raw, end: string | undefined, name: string | undefined) => {
+    if (!name) return all;
+    const tag = name.toLowerCase();
+    if (!end) { if (!all.endsWith("/>") || tag !== "span") open.push(tag); return all; }
+    const at = open.lastIndexOf(tag);
+    if (tag === "span") {
+      if (at < 0 || at < open.length - 1) return at < 0 ? all : "";
+      open.pop();
+    } else if (at >= 0) open.length = at;
+    return all;
+  });
 }
 /** A page may leave out its `<html>`, `<head>` and `<body>` tags (HTML allows it: Eloquent JavaScript, Automate the
  *  Boring Stuff). linkedom doesn't put them back as a browser does, so no reader found the text: the page was refused, or
@@ -2412,7 +2476,16 @@ function whole(html: string): string {
 }
 const ZWJ = "\u200d";
 const HELD_ZWJ = "\ufdd0";
-
+/** Two empty lines or more in a row inside code (between Python's functions) came out as one: the reader of the page closes
+ *  them up, so each is held by a sign of its own until the text is done. */
+const HELD_LINE = "\uE0B7";
+const heldLines = (html: string) => {
+  const pres = html.match(/<pre\b[\s\S]*?<\/pre>/gi) ?? [];
+  // A page that is all one block or a few (an RFC) is text.
+  if (!pres.length || pres.join("").length > html.length * 0.6) return html;
+  return html.replace(/<pre\b[\s\S]*?<\/pre>/gi, (pre) =>
+    pre.replace(/(?<=[^\s>]|<\/\w+>)(?:[ \t]*\n){3,}(?!\s*(?:<\/\w+>\s*)*$)/g, (run) => `\n${`${HELD_LINE}\n`.repeat(run.split("\n").length - 2)}`));
+};
 /** A Claude Academy lesson's video card: its line of title and length and its Summary/Transcript
  *  switch belong to the player, which the reader draws itself; the video's summary is the lesson's text. */
 function videoCards(doc: Document) {
@@ -2519,13 +2592,23 @@ export function shownDate(document: Document): string | undefined {
     if (iso) return iso;
   }
   const all = Array.from(document.body?.querySelectorAll("*") ?? []);
-  const away = (el: Element) => !!el.closest("nav, script, style, svg, aside, footer, header:not(article header), [class*=comment i]");
+  const away = (el: Element) => !!el.closest("nav, script, style, svg, aside, footer, [class*=comment i]") || (!!el.closest("header:not(article header)") && !el.closest("header")!.contains(h1 ?? null));
   const short = (t: string) => t.split(" ").length <= 12;
   const ownText = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim());
   const isProse = (t: string) => !short(t) && /[.?!]/.test(t);
   // From the title, or with no title from the block that holds the first prose (paulgraham.com's text runs on in
   // one element, its date first), so a site's banner never gives a page its date.
-  const h1 = document.querySelector("article h1, main h1") ?? document.querySelector("h1");
+  // The title set a level down, under the site's own name as the first heading (kentcdodds.com).
+  const flat = (e: Element | null) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const title = flat(document.querySelector("title"));
+  const named = title && !all.some((e) => e.tagName === "H1" && flat(e) && title.startsWith(flat(e))) ? all.find((e) => e.tagName === "H2" && flat(e) && title.startsWith(flat(e))) : undefined;
+  const h1 = named ?? document.querySelector("article h1, main h1") ?? document.querySelector("h1");
+  // A line that is only a date, right over the title (OpenAI's posts).
+  for (const box of [h1?.previousElementSibling, h1?.parentElement?.previousElementSibling])
+    for (const e of box ? [box, ...box.querySelectorAll("*")] : []) {
+      const t = flat(e);
+      if (!away(e) && t.length < 24 && /^(?:\d{1,2} )?\p{Lu}\p{L}+\.? (?:\d{1,2}(?:st|nd|rd|th)?,? )?\d{4}$/u.test(t) && dateIn(t)) return dateIn(t);
+    }
   const first = h1 ? undefined : all.find((el) => !away(el) && ((el.matches("p") && isProse((el.textContent ?? "").replace(/\s+/g, " ").trim())) || ownText(el).some(isProse)));
   const start = h1 ?? (first && (ownText(first).some(isProse) ? first : first.parentElement));
   if (!start) return undefined;
@@ -2679,7 +2762,7 @@ function prePage(html: string, url: string): WebDoc | undefined {
 /** An article a Next.js page sends only in its script's data, for the browser to draw (DigitalOcean's tutorials: the page
  *  itself held the site's promotions, which were saved in its place): the longest text the data files under this page's
  *  own name, when it is Markdown with an outline and none of it is on the page. */
-function sentArticle(html: string, url: string): string | undefined {
+function sentArticle(html: string, url: string, kind: "markdown" | "html" = "markdown"): string | undefined {
   if (!html.includes("self.__next_f.push")) return undefined;
   // An old link may have been sent on to the page's new address, so its title says which article it is too.
   const slug = URL.parse(url)?.pathname.split("/").filter(Boolean).at(-1);
@@ -2704,13 +2787,58 @@ function sentArticle(html: string, url: string): string | undefined {
     if (used < 0 || !named(data.slice(Math.max(0, used - 2000), used + 500))) continue;
     if (text.length > best.length) best = text;
   }
-  if (best.length < 1500 || (best.match(/^#{1,4} \S/gm) ?? []).length < 2 || /^\s*[<{[]/.test(best)) return undefined;
+  if (best.length < 1500) return undefined;
+  if (kind === "html" ? !/^\s*<(?:p|h[1-6]|div|article|section)\b/i.test(best) || (best.match(/<p\b/gi) ?? []).length < 4 : (best.match(/^#{1,4} \S/gm) ?? []).length < 2 || /^\s*[<{[]/.test(best)) return undefined;
+  if (kind === "html") best = best.replace(/<[^>]+>/g, (t) => t.replace(/\s+/g, " "));
   const flat = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, " ");
-  const words = flat(best.replace(/\]\([^)]*\)/g, "]"));
+  const words = flat(best.replace(kind === "html" ? /<[^>]+>/g : /(?<=\])\([^)]*\)/g, " "));
   const page = flat(html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " "));
   if ([0.3, 0.5, 0.7].some((f) => page.includes(words.slice(Math.floor(words.length * f)).slice(0, 60).trim()))) return undefined;
+  if (kind === "html") return best;
   // DigitalOcean's own marks: a word to change in a command, what a block of code is, a boxed note's edges.
   return best.replace(/<\^>/g, "").replace(/^```(?:super_user|command|custom_prefix\(.*?\))$/gm, "```bash").replace(/^(```.*\n)(?:\[(?:label|secondary_label|environment) .*\]\n)+/gm, "$1").replace(/^<\$>(?:\[\w+\])?[ \t]*\n?/gm, "").trim();
+}
+
+/** Simple Markdown as HTML: headings, lists, links, bold and italics, and notes kept as "[1](#footnote1)" and "**1.** … [↩](#…)". */
+function essayHtml(md: string): string {
+  const line = (s: string) => s.replace(/\[(\d+)\]\(#footnote\d*\)/g, '<sup id="fnref:$1"><a href="#fn:$1">$1</a></sup>')
+    .replace(/!\[([^\]\n]*)\]\((https?:[^)\s"]+)\)/g, '<img alt="$1" src="$2">').replace(/\[([^\]\n]+)\]\((https?:[^)\s"]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\*\*(\S(?:[^*\n]*\S)?)\*\*/g, "<strong>$1</strong>").replace(/(?<![*\w])[*_](\S(?:[^*_\n]*\S)?)[*_](?![*\w])/g, "<em>$1</em>");
+  const notes: string[] = [];
+  const body = md.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => {
+    const note = /^\*\*(\d+)\.\*\* ([\s\S]*?)\s*\[↩\uFE0E?\]\(#[^)]*\)$/.exec(p);
+    if (note) return notes.push(`<li id="fn:${note[1]}"><p>${line(note[2]!)}</p></li>`), "";
+    const head = /^(#{1,5}) +(.+)$/.exec(p);
+    if (head) return `<h${head[1]!.length}>${line(head[2]!)}</h${head[1]!.length}>`;
+    const items = p.split("\n"), mark = [/^[-*+] +/, /^\d+[.)] +/].findIndex((m) => items.every((i) => m.test(i)));
+    if (mark >= 0) return `<${mark ? "ol" : "ul"}>${items.map((i) => `<li>${line(i.replace(/^\S+ +/, ""))}</li>`).join("")}</${mark ? "ol" : "ul"}>`;
+    return p.startsWith("&gt;") || p.startsWith(">") ? `<blockquote><p>${line(p.replace(/^(?:&gt;|>) ?/gm, ""))}</p></blockquote>` : `<p>${line(p)}</p>`;
+  }).join("").replace(/<h\d>(?:Foot)?notes<\/h\d>$/i, "").replace(/<h\d>(?:Foot)?notes<\/h\d>(?=<h\d)/i, "");
+  return body + (notes.length ? `<div id="footnotes"><ol>${notes.join("")}</ol></div>` : "");
+}
+
+/** The page as it would be with what its own data holds written in it, where the browser draws it and the page sends none:
+ *  an older DigitalOcean tutorial (HTML in the script's data), and Y Combinator's library, whose talks come with a whole
+ *  transcript and were refused as empty. */
+function drawnPage(html: string, url: string): string | undefined {
+  const head = html.match(/<head\b[\s\S]*?<\/head>/i)?.[0].replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "") ?? "";
+  const made = (head: string, body: string) => `<!doctype html><html>${head}<body><article>${body}</article></body></html>`;
+  const sent = sentArticle(html, url, "html");
+  if (sent) return made(head, sent);
+  const data = /^(?:www\.)?ycombinator\.com$/.test(URL.parse(url)?.hostname ?? "") ? parseHTML(html).document.querySelector("[data-page]")?.getAttribute("data-page") : undefined;
+  if (!data) return undefined;
+  try {
+    const a = (JSON.parse(data) as { props?: { article?: { title?: string; content?: string; transcript?: string; author?: string; authors?: { name?: string }[]; created_at?: string; youtube_id?: string } } }).props?.article;
+    // An essay there is Markdown, and has no transcript.
+    const essay = !a?.transcript && (a?.content?.length ?? 0) > 1500;
+    if (!a?.title || (!essay && (!a.transcript || a.transcript.length < 1000))) return undefined;
+    const safe = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const paragraphs = (s: string) => s.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${safe(p)}</p>`).join("");
+    const by = ((a.authors ?? []).map((n) => n.name).filter(Boolean).join(", ") || a.author || "").replace(/"/g, "&quot;");
+    return made(`<head><title>${safe(a.title)}</title><meta name="author" content="${by}"><meta property="article:published_time" content="${/^[\dT:.Z-]+$/.test(a.created_at ?? "") ? a.created_at : ""}"></head>`, `<h1>${safe(a.title)}</h1>${essay ? essayHtml(safe(a.content!)) : paragraphs(a.content ?? "") + paragraphs(a.transcript!)}`);
+  } catch {
+    return undefined;
+  }
 }
 
 /** What a page holds to read: the length of its paragraphs, list items, cells and code outside its menus, asides, forms
@@ -2752,6 +2880,7 @@ export function proseOf(doc: Document): { length: number; main: Element } | unde
 export const plainLength = (md: string) => md.replace(/\]\([^)]*\)/g, "]").replace(/\s+/g, " ").length;
 
 async function readHtml(html: string, url: string, min: number): Promise<WebDoc> {
+  if (!html.trim() && /^https?:/.test(url)) throw new Error(`${URL.parse(url)?.host} answered with an empty page: some sites only answer a web browser. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
   if (!html.trim()) throw new Error("This HTML file is empty. Open the page in your browser and save a fresh copy, or paste its text here.");
   // A chat shared from Claude, as the browser drew it.
   const chat = chatMarkdown(html);
@@ -2762,6 +2891,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const title = parseHTML(html).document.querySelector("title")?.textContent?.trim();
     return { title: title || url, markdown: unlinkFileNames(notion) };
   }
+  const drawnText = markdeep(html, url);
+  if (drawnText) return { ...drawnText, title: drawnText.title || parseHTML(html).document.querySelector("title")?.textContent?.trim() || url };
   const deck = speakerDeck(html, url);
   const pre = prePage(html, url);
   if (pre) return pre;
@@ -2781,8 +2912,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   if (document.querySelector('.paywall[data-testid="paywall"]')) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this post to visitors: the rest is for paid subscribers. If you subscribe, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
   if (gallery) throw new IncompletePage(`That page is a list of ${gallery} videos, with no text of its own. Open the one you want on ${new URL(url).host} and add its own page.`);
   const lecturer = lecture && [...document.querySelectorAll(".video-page .description p")].map((p) => p.textContent!.match(/^\s*(?:Instructor|Speaker|Lecturer):\s*(\S.*?)\s*$/)?.[1]).find(Boolean);
-  const teachers = cleanAuthor(lecturer) ?? (ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim()))]) : undefined);
+  const teachers = cleanAuthor(lecturer) ?? (ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim().replace(/^(?:Prof|Dr)\. /, "")))]) : undefined);
   if (course) for (const x of course.querySelectorAll("#collapsed-description, section:has(.course-info-section-label), #desktop-course-drawer, button, .download-course-link-button, hr")) x.remove();
+  pageShapes(document as unknown as Document);
   templatePost(document as unknown as Document);
   headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
@@ -2808,6 +2940,13 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell; LibreTexts' number for the page ("Page ID 4520").
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, #pageNumberHolder, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    const said = ownFacts(document as unknown as Document, url);
+    siteFurniture(document as unknown as Document, url);
+    // A link to a writer's page inside a sentence ("Special thanks to Jay Rughani, …"): the extractor took the names out as a byline.
+    for (const a of document.querySelectorAll('p a[href*="/author/"]')) {
+      const line = a.closest("p")!.textContent!.replace(/\s+/g, " ").trim();
+      if (line.length > 60 && /^\p{Lu}\p{Ll}+ .*\b(?:thanks?|to|and|with|from)\b/u.test(line)) a.setAttribute("href", a.getAttribute("href")!.replace("/author/", `/${HELD_AUTHOR}/`));
+    }
     // The year in a copyright line is not the page's date.
     for (const t of document.querySelectorAll("time")) if (/^\s*\d{4}\s*$/.test(t.textContent ?? "") && /(?:©|\bcopyright\b)[^\p{L}]*$/iu.test(t.previousSibling?.textContent ?? "")) t.replaceWith(t.textContent ?? "");
     // A Tumblr post's list of who liked and shared it.
@@ -3025,11 +3164,19 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // names its book and author in one line.
     const ebook = /^The Project Gutenberg eBook of (.+?),? by (.+)$/i.exec(r.title);
     const found = ebook?.[1] || siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named);
-    const title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
+    let title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
-    const over = nameOverTitle(full, title);
+    const tab = title;
+    title = ownTitle(document as unknown as Document, url, title, full.replace(/^(?:\*\*)?table of contents:?(?:\*\*)?\n+/i, "")) ?? title;
+    // A mark written out twice over ("Bayes&amp;rsquo; Theorem").
+    if (/&(?:#\d+|[a-z]{2,8});/i.test(title)) title = parseHTML(`<html><body>${title.replace(/</g, "&lt;")}</body></html>`).document.body.textContent!.trim() || title;
+    // A title the site prints in quotation marks, all of it.
+    title = title.replace(/^(?:"([^"]{4,})"|“([^“”]{4,})”)$/, "$1$2");
+    // A manual's page that says both its days over its title ("Last update: … Created: July 30, 2014").
+    const both = /^Last update: [^\n]{6,30}?\s+Created: ([A-Z][a-z]+ \d{1,2}, \d{4})[^\n]*\n+/.exec(full);
+    const over = nameOverTitle(both ? full.slice(both[0].length) : full, title);
     // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.
-    const text = titleOnce((over?.rest ?? full).replace(/^#+ (?:table of )?contents\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
+    const text = titleOnce((over?.rest ?? (both ? full.slice(both[0].length) : tab !== title && full.startsWith(`## ${tab}\n`) ? full.slice(tab.length + 3).trimStart() : full)).replace(/^(?:#+ )?(?:table of )?contents:?\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
@@ -3041,14 +3188,33 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       return own.has(id) && !(place.startsWith("ORELINE") ? drawn.includes(place) : lands(slugs, place)) ? own.get(id) : place;
     }), (n) => heads[n]);
     // A list that starts past 1 (`numberedReferences`) has nothing to say of the numbers before it.
-    const markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
+    let markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
+    // A page its own data calls paid, with a paragraph or two and no more: a visitor gets the start of it (Nature's news).
+    if ((/"isAccessibleForFree"\s*:\s*"?false/i.test(html) || /^#+ Access options$/m.test(markdown)) && wordCount(markdown) < 200 && !/"@type"\s*:\s*"?VideoObject/.test(html)) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
+    // A page that says it isn't there, sent as if it were.
+    if (/^https?:/.test(url) && /^(?:(?:error )?404|page not found|not found)(?: (?:error|not found|page not found))?\s*(?:$|[:|–—.-])/i.test(title) && wordCount(markdown) < 400) throw new IncompletePage(`${URL.parse(url)?.host} says this page isn’t there any more. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`);
+    const listed = sectionInstead(url, title, markdown);
+    if (listed) throw new IncompletePage(listed);
+    if (/^https?:/.test(url) && stopsAtJoin(markdown)) throw new IncompletePage(`${URL.parse(url)?.host} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site), published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      const record = ownRecord(markdown, title);
+      const facts = proposalFacts(markdown, url);
+      if (facts) markdown = facts.rest;
+      const author = said.author ?? facts?.author ?? dataAuthors(html, url) ?? (paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? datedByline(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? ownerAt(url) ?? over?.name ?? creators(html, named.site) ?? graphAuthors(html));
+      // The extractor takes one of several authors: the page's own record names them all.
+      const all = record?.author && (!author || (/ et al\.$| and /.test(record.author) && !/,| and | et al\./.test(author))) ? record.author : author;
+      // A site's name is its owner's where the page says who that is ("Zen Habits", "By Leo Babauta" over the text).
+      const name = (t?: string) => (t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), site = [named.site, html.match(/<meta[^>]+property="og:site_name"[^>]*content="([^"]+)"/)?.[1]];
+      const person = !all || /\([^)]*\),/.test(all) || site.some((n) => n && name(n) === name(all)) ? creditLine(markdown, url) ?? graphAuthors(html) ?? keeper(html) : undefined;
+      const who = person ?? all ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown);
+      const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year ?? dateIn(both?.[1] ?? "") ?? dateIn(/^[*_]*(?:Originally published|Published|Posted)(?: on)?:? ([A-Z][a-z]{2,8} \d{1,2}, (?:19|20)\d\d)\.?[*_]*$/m.exec(markdown)?.[1] ?? "");
+      return { ...(video ? { lessonVideo: video } : {}), title, author: who, published, markdown: rebuilt || sequence ? markdown + "\n" : withIngredients(speakers(siteWords(markdown, url, published, who, title)), html), ...(assets.length ? { assets } : {}) };
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof IncompletePage) throw e;
     // fall through to Readability
   }
   // The raw page behind a rebuilt article may hold only an overview or a collapsed paper.

@@ -120,3 +120,31 @@ describe("the caret's cell (the phone's keyboard bar)", () => {
     expect(((await run(T, at("Top"))).got as { cell: unknown }).cell).toBe(null);
   });
 });
+
+describe("a table's duplicate, sort and align", () => {
+  const cells = (md: string) => rows(md).filter((_, i) => i !== 1).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()).join(","));
+  const BIG = "| Technique | Hours |\n| --- | --- |\n| Spacing | 12 |\n| |  |\n| testing | 9 |\n| Mixing | 100 |\n";
+  const go = (make: (s: import("@milkdown/kit/prose/state").EditorState, t: number) => import("@milkdown/kit/prose/state").Transaction | null) => (v: View, t: number) => {
+    const tr = make(v.state, t);
+    if (tr) v.dispatch(tr);
+    return tr && v.state.selection.$from.parent.textContent;
+  };
+  test("a copied row stands under its own, the header's as a row, and a copied column beside its own", async () => {
+    const row = await run(T, go((s, t) => tables.copyLine(s, t, "row", 1)));
+    expect(cells(row.md)).toEqual(["Technique,Effort", "Spacing,Medium", "Spacing,Medium", "Testing,High"]);
+    expect(row.got).toBe("Spacing");
+    expect(cells((await run(T, go((s, t) => tables.copyLine(s, t, "row", 0)))).md)).toEqual(["Technique,Effort", "Technique,Effort", "Spacing,Medium", "Testing,High"]);
+    expect(cells((await run("| A | B |\n| --- | --- |\n", go((s, t) => tables.copyLine(s, t, "row", 0)))).md)).toEqual(["A,B", "A,B", ","]);
+    expect(cells((await run(T, go((s, t) => tables.copyLine(s, t, "col", 0)))).md)).toEqual(["Technique,Technique,Effort", "Spacing,Spacing,Medium", "Testing,Testing,High"]);
+  });
+  test("rows sort by a column, numbers by size, empty rows last both ways, the header on top", async () => {
+    expect(cells((await run(BIG, go((s, t) => tables.sortRows(s, t, 1)))).md)).toEqual(["Technique,Hours", "testing,9", "Spacing,12", "Mixing,100", ","]);
+    expect(cells((await run(BIG, go((s, t) => tables.sortRows(s, t, 0, true)))).md)).toEqual(["Technique,Hours", "testing,9", "Spacing,12", "Mixing,100", ","]);
+    expect((await run(T, go((s, t) => tables.sortRows(s, t, 0)))).got).toBe(null);
+  });
+  test("a column's words stand where he puts them, and left is a table's own way", async () => {
+    const right = (await run(T, go((s, t) => tables.alignCol(s, t, 1, "right")))).md;
+    expect(rows(right)[1]).toMatch(/^\| -+ \| -+: \|$/);
+    expect(rows((await run(right, go((s, t) => tables.alignCol(s, t, 1, "left")))).md)[1]).not.toContain(":");
+  });
+});

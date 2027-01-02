@@ -5,11 +5,14 @@
 import { opening, useOpening } from "../opening";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { citeSources, copyCited } from "../cite";
+import { citeSources, copyCited, copyLinks } from "../cite";
 import { PostThumb } from "../Feed";
-import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedGroups, useFeedRead, markFeedLater, markFeedRead, moveFeed, postDay, shownPosts, unfollowFeed, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedGroups, useFeedLanding, fileFeed, renameFeed, unreadPosts, useFeedRead, markFeedLater, markFeedRead, moveFeed, postDay, shownPosts, unfollowFeed, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
+import { SkillIcon } from "../IconPicker";
+import type { Skill } from "../ore";
+import { TitleField } from "../TitleField";
 import { Trap } from "../Trap";
 import { errorText, load, save, useFocusWhileMounted, type Notify } from "../util";
 import { useLate, Working } from "../Working";
@@ -96,7 +99,7 @@ function MuteSheet({ feed, onMute, onClose }: { feed: FeedInfo; /** One word mut
 
 /** The Feed's list. `tick`: bumped when a post he read was closed, so read marks and kept posts show.
  *  `refresh`: set to the check for new posts, which the list's pull runs (Mail, News). */
-export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: number; notify: Notify; onOpen: (post: FeedPost) => Promise<void>; onFollow: () => void; refresh: MutableRefObject<(() => void) | null> }) {
+export function PhoneFeed({ skills, tick, notify, onOpen, onFollow, refresh, at }: { /** The feed he picked in Search. */ at?: { url: string } | null; skills: Skill[]; tick: number; notify: Notify; onOpen: (post: FeedPost) => Promise<void>; onFollow: () => void; refresh: MutableRefObject<(() => void) | null> }) {
   const { data, loadError, check, checking, trying, retryRead, feedsIo, marks, setMute } = useFeedRead(tick, notify);
   const [view, setViewState] = useState<FeedViewId>(() => {
     const v = load("ore.feed.view");
@@ -107,6 +110,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const setShow = (v: FeedShow) => (setShowState(v), save("ore.feed.show", v));
   const loading = useOpening();
   const [muting, setMuting] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   /** Posts read while he is on the Feed stay in Unread, dimmed, until he leaves it: the list keeps its place (Mail). */
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
 
@@ -130,7 +134,10 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     wasNone.current = none;
   }, [none]);
   const shown = useMemo(() => shownPosts(data?.posts ?? [], { view, show, kept }), [data, view, show, kept]);
-  const groups = useMemo(() => feedGroups(feeds, shown), [feeds, shown]);
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
+  const showWhole = (url: string) => setWhole((w) => new Set(w).add(url));
+  const groups = useMemo(() => feedGroups(feeds, shown, whole), [feeds, shown, whole]);
+  useFeedLanding(at, !!data, (url) => (setView("byfeed"), showWhole(url)));
 
   const setRead = (p: FeedPost) => void markFeedRead(p, !p.read, marks);
   const setLater = (p: FeedPost) => void markFeedLater(p, !p.later, marks);
@@ -140,6 +147,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     void opening(p.url, onOpen(p));
   };
   const said = (e: unknown) => void notify(errorText(e), "error");
+  const older = (p: FeedPost) => (view === "later" ? [] : unreadPosts(data?.posts ?? [], { than: p, feed: view === "byfeed" ? p.feed : undefined }));
   /** The Mac's row menu (Feed.tsx `postActions`), less its key hints. */
   const postMenu = (p: FeedPost) => (): MenuAction[] => {
     const f = feeds.find((x) => x.url === p.feed);
@@ -147,16 +155,29 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       { id: "open", label: "Open", run: () => open(p) },
       { id: "read", label: p.read ? "Mark unread" : "Mark read", run: () => setRead(p) },
       { id: "read-later", label: p.later ? "Remove from Later" : "Read later", run: () => setLater(p) },
+      ...(older(p).length ? [{ id: "older", label: "Mark older read", run: () => void markFeedRead(older(p), true, marks) }] : []),
       { id: "original", label: "Open original", divider: true, run: () => void openUrl(p.url).catch(said) },
+      { id: "link", label: "Copy link", run: () => void copyLinks([p], notify) },
       { id: "copy", label: "Copy as Markdown", run: () => void copyCited(citeSources([p])).then(() => notify("Copied as Markdown"), said) },
       ...(f ? [{ id: "mute", label: `Mute words in ${f.title}…`, divider: true, run: () => setMuting(f.url) }] : []),
       ...(f ? [askFirst({ id: "unfollow", label: `Unfollow ${f.title}`, danger: true, run: () => void unfollowFeed(f, feedsIo) }, "Unfollow")] : []),
     ];
   };
-  /** A feed's own menu, on its name in By feed. Renaming it and filing it under a skill stay on the Mac. */
+  /** A feed's own menu, on its name in By feed: the Mac's, its skills a list in the same sheet. */
   const feedMenu = (f: FeedInfo) => (): MenuAction[] => {
     const i = feeds.indexOf(f);
+    const unread = unreadPosts(data?.posts ?? [], { feed: f.url });
     return [
+      ...(unread.length ? [{ id: "read", label: "Mark all read", run: () => void markFeedRead(unread, true, marks) }] : []),
+      { id: "rename", label: "Rename…", run: () => setRenaming(f.url) },
+      ...(skills.length
+        ? [{
+            id: "skills",
+            label: "Skills",
+            run: () => {},
+            sub: skills.filter((k) => !k.archived || f.skills.includes(k.id)).map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: f.skills.includes(k.id), run: () => void fileFeed(f, f.skills.includes(k.id) ? f.skills.filter((s) => s !== k.id) : [...f.skills, k.id], feedsIo) })),
+          }]
+        : []),
       { id: "mute", label: "Mute words…", run: () => setMuting(f.url) },
       ...(f.site ? [{ id: "site", label: "Open site", run: () => void openUrl(f.site!).catch(said) }] : []),
       ...(i > 0 ? [{ id: "up", label: "Move up", run: () => void moveFeed(f, -1, feedsIo) }] : []),
@@ -170,6 +191,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     ...(Object.keys(FEED_VIEWS) as FeedViewId[]).map((v) => ({ id: v, label: FEED_VIEWS[v], checked: view === v, run: () => setView(v) })),
     // Later lists every post kept for later, read or not: Unread / All has nothing to switch there.
     ...(view === "later" ? [] : (["unread", "all"] as const).map((v, i) => ({ id: v, label: v === "unread" ? "Unread" : "All", divider: i === 0, checked: show === v, run: () => setShow(v) }))),
+    ...(view !== "later" && unreadPosts(data?.posts ?? []).length ? [{ id: "read-all", label: "Mark all read", divider: true, run: () => void markFeedRead(unreadPosts(data?.posts ?? []), true, marks) }] : []),
     { id: "follow", label: "Follow a feed…", divider: true, run: onFollow },
   ];
   const viewName = `${FEED_VIEWS[view]}${show === "all" && view !== "later" ? " · All" : ""}`;
@@ -182,6 +204,10 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       <span>{view === "byfeed" ? f.error : `${f.title}: ${f.error}`}</span>
       <button className="phone-back" disabled={checking} onClick={() => void check()}>
         Try again
+      </button>
+      {/* A feed that is gone for good can go from here too, as on the Mac. Undo brings it back. */}
+      <button className="phone-back" aria-label={`Unfollow ${f.title}`} onClick={() => void unfollowFeed(f, feedsIo)}>
+        Unfollow
       </button>
     </p>
   );
@@ -236,12 +262,19 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
         </>
       ) : (
         groups.map((g) => (
-          <section key={g.feed.url}>
-            <WithMenu actions={feedMenu(g.feed)} hold>
-              <h2 tabIndex={0}>{g.feed.title}</h2>
-            </WithMenu>
+          <section key={g.feed.url} data-feed={g.feed.url}>
+            {renaming === g.feed.url ? (
+              <div className="phone-row-rename">
+                <TitleField value={g.feed.title} label="Feed name" onSave={(t) => renameFeed(g.feed, t, feedsIo)} onClose={() => setRenaming(null)} />
+              </div>
+            ) : (
+              <WithMenu actions={feedMenu(g.feed)} hold>
+                <h2 tabIndex={0}>{g.feed.title}</h2>
+              </WithMenu>
+            )}
             {g.feed.error && failed(g.feed)}
             {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : g.feed.error ? null : <p className="quiet phone-feed-none">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
+            {g.more > 0 && <button className="phone-feed-more" onClick={() => showWhole(g.feed.url)}>Show all {g.posts.length + g.more}</button>}
           </section>
         ))
       )}

@@ -21,7 +21,7 @@ function app(origin: string | null, saved = Promise.resolve(), backToSourceNote 
     backTo, backToSourceNote, skill, linkedNow: { current: false }, searched: { current: null }, confirmed: true, skills: [], items: [], archived: [],
     setSearching: noop, setSide: noop, setNoting: noop, setJumpTo: noop, setReviewOver: noop,
     notify: noop, planReminders: noop, setTick: noop, setFinishing: noop, setRecorded: noop,
-    noting: false, side: "note", finishing: false, jumpTo: undefined, actions: {}, targets: [], openLink: noop,
+    noting: false, side: "note", finishing: false, jumpTo: undefined, actions: {}, targets: [], openLink: noop, addLink: noop,
   };
   const render = new Function(...Object.keys(env), "reviewing", "openId", ts.transformSync(`
     const Screen = "Screen", Back = "Back", Reader = "Reader", Boundary = "Boundary", Review = "Review";

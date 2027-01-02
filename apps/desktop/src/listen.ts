@@ -46,6 +46,20 @@ export function firstFrom(list: Range[], top: number): number {
   return i < 0 ? 0 : i;
 }
 
+/** How long an unpunctuated run may be before it is no sentence (captions YouTube wrote by itself have no full stops). */
+const LONG = 400;
+
+/** The whole sentences under `said`, the words of the last few seconds: what "highlight that" means while he listens.
+ *  Null where the words have no sentence of a sensible length round them, and the words themselves do. */
+export function wholeSentences(list: Range[], said: Range): Range | null {
+  const in_ = list.filter((r) => r.compareBoundaryPoints(Range.START_TO_END, said) > 0 && r.compareBoundaryPoints(Range.END_TO_START, said) < 0);
+  if (!in_.length || in_.some((r) => r.toString().length > LONG)) return null;
+  const out = in_[0]!.cloneRange();
+  const end = in_.at(-1)!;
+  out.setEnd(end.endContainer, end.endOffset);
+  return out;
+}
+
 /** A speech error code (SpeechSynthesisErrorEvent.error) in plain words, for the toast. */
 export function speechTrouble(why: string): string {
   if (why === "voice-unavailable" || why === "language-unavailable") return "the Mac has no voice for this language";

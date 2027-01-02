@@ -3,16 +3,17 @@ import { land } from "./carry";
 import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { AskIcon, Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
+import { ArrowClockwise, AskIcon, Copy, Eraser, Highlighter, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { flushSync } from "react-dom";
 import { prose, rehypeAutoDir, textOf } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins, spoken } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
+import { coverOf, FigureZoom, zoomable, type Zoomed } from "./FigureZoom";
 import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
 import { useQuestionDraft } from "./Questions";
 import { FindBar, onceFound } from "./Find";
@@ -47,14 +48,15 @@ import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
-import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
+import { citeMarks, citeQuote, citeSources, copyCited, copyLinks, tableOut, type Cited } from "./cite";
+import { momentUrl, objectAt, objectMenu, passageUrl, type TextObject } from "./reader-object";
 import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
-import { clickBelow, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
-import { Position, ReadingSections } from "./Outline";
+import { clickBelow, copyNote, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
+import { Position, ReadingSections, stepSection, titleOf } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
@@ -70,13 +72,13 @@ import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, quoteIn, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
-import { byTime, topLevel } from "./sections";
+import { byTime, sectionStep, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
-import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from "./listen";
+import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble, wholeSentences } from "./listen";
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
-import { errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
+import { brief, count, errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
 import { GAP, marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
@@ -201,227 +203,6 @@ export const stamped: Components = {
 };
 
 
-/** A figure open to fill the window (D143): its image in the text, and where it sat. */
-/** `max`: the most it grows by (a cover is saved small, so it opens at its own size, not blown up soft). */
-type Zoomed = { img: HTMLImageElement; from: DOMRect; max?: number };
-
-/** A link that only holds a picture and leads to that picture's own file (a forum's or a blog's larger copy): it says
- *  "see this bigger", which the large view does, so the picture opens there and not in the browser (D423).
- *  A picture that leads anywhere else (a page, a video) is a link he follows. */
-function leadsToItself(a: Element): boolean {
-  if (a.querySelectorAll("img").length !== 1 || a.textContent?.trim()) return false;
-  const path = (u: string) => u.replace(/[?#].*$/, "");
-  const href = a.getAttribute("href") ?? "";
-  if (path(href) === path(a.querySelector("img")!.getAttribute("src") ?? "")) return true;
-  // A wiki's page about a file ("/wiki/File:Map.png") ends like a picture but is a page: the link wins.
-  return /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|tiff?)$/i.test(path(href)) && !/:[^/]*$/.test(path(href).replace(/^[a-z][\w+.-]*:\/\/[^/]*/i, ""));
-}
-
-/** The figure a click opens (D143): a loaded picture in the text, not one that is a link to somewhere else (the link
- *  wins), and not already about as big as the window. */
-function zoomable(t: EventTarget | null, doc: HTMLElement | null): Zoomed | null {
-  // Enter on the link of a picture that leads to itself clicks the link, not the picture.
-  const at = t as Element | null;
-  const img = at?.closest?.("img") ?? (at?.matches?.("a[href]") && leadsToItself(at) ? at.querySelector("img") : null);
-  const link = img?.closest("a[href]");
-  if (!(img instanceof HTMLImageElement) || !doc?.contains(img) || (link && !leadsToItself(link)) || !img.naturalWidth) return null;
-  const from = img.getBoundingClientRect();
-  // On the phone any picture opens, to pinch in on (Books): the screen is as wide as the column.
-  if (PHONE) return { img, from };
-  return Math.min((innerWidth - 48) / from.width, (innerHeight - 48) / from.height) > 1.1 ? { img, from } : null;
-}
-
-/** The cover at the top of a book or PDF, which a click opens larger, as Quick Look does: at the size it was saved. */
-function coverOf(t: EventTarget | null): Zoomed | null {
-  const img = t instanceof HTMLImageElement && t.matches("img.doc-thumb") && t.naturalWidth ? t : null;
-  if (!img) return null;
-  const from = img.getBoundingClientRect();
-  const max = img.naturalHeight / from.height;
-  // Opened even when it was saved no bigger than shown, as Quick Look opens a small picture: a click on it always does something.
-  return { img, from, max: Math.max(1, max) };
-}
-
-type Box = [number, number, number, number];
-type FigureCard = { id: string; answer: string; box: Box };
-const plainSrc = (s: string) => {
-  try {
-    return decodeURI(s);
-  } catch {
-    return s;
-  }
-};
-
-/** A figure, slide or chart drawn at the column's width opens to fill the window, so labels too small to
- *  read there can be read (Medium, Readwise Reader). It grows from where it sits; a click or a scroll puts it
- *  back the same way, Esc at once (keys don't animate). While it is open no key reaches the page behind.
- *  D166: a drag over part of it draws a box, and the box with what's under it becomes a Fact card that hides
- *  that part in review (image occlusion, after Mischief's redaction, MIT); the figure's cards show as boxes. */
-function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: string; notify: Notify; onClose: () => void }) {
-  const reduced = still();
-  const [open, setOpen] = useState(reduced);
-  const leaving = useRef(false);
-  const close = useRef(onClose);
-  close.current = onClose;
-  const src = fig.img.dataset.src ?? "";
-  const [cards, setCards] = useState<FigureCard[]>([]);
-  const [draft, setDraft] = useState<Box | null>(null);
-  const [label, setLabel] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const drag = useRef<{ x: number; y: number; drew: boolean } | null>(null);
-  const drew = useRef(false);
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
-  const back = () => {
-    if (leaving.current) return;
-    leaving.current = true;
-    setDraft(null);
-    if (reduced || !open) close.current(); // not grown yet: nothing to animate back
-    else setOpen(false);
-  };
-  const backRef = useRef(back);
-  backRef.current = back;
-  // Put back before it had moved (a scroll in the frame it starts to grow): no transition runs, so none ends.
-  const pic = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    if (open || !leaving.current) return;
-    const id = requestAnimationFrame(() => !pic.current?.getAnimations().length && close.current());
-    return () => cancelAnimationFrame(id);
-  }, [open]);
-  useEffect(() => {
-    if (!src || !item) return;
-    let live = true;
-    ore<CardFull[]>("cards", opt("item", item))
-      .then((all) => live && setCards(all.filter((c) => c.figure && c.state !== "retired" && plainSrc(c.figure.src) === plainSrc(src)).map((c) => ({ id: c.id, answer: c.answer, box: c.figure!.box }))))
-      .catch(() => {});
-    return () => void (live = false);
-  }, [src, item]);
-  const save = async () => {
-    const box = draftRef.current;
-    if (!box || !label.trim() || busy) return;
-    setBusy(true);
-    try {
-      const c = await ore<CardFull>("card", "figure", item, opt("src", src), opt("box", box.map((n) => n.toFixed(4)).join(",")), opt("answer", label.trim()));
-      const made = { id: c.id, answer: c.answer, box: c.figure!.box };
-      setCards((cs) => [...cs, made]);
-      setDraft(null);
-      setLabel("");
-      notify(
-        "Exercise made",
-        "info",
-        () => ore("card", "retire", c.id).then(() => setCards((cs) => cs.filter((x) => x.id !== c.id))),
-        () => ore("card", "restore", c.id, "--state=draft").then(() => setCards((cs) => [...cs.filter((x) => x.id !== c.id), made])),
-      );
-    } catch (e) {
-      notify(`Couldn’t make the exercise: ${errorText(e)}`, "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  useLayoutEffect(() => {
-    fig.img.style.visibility = "hidden";
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)));
-    return () => {
-      cancelAnimationFrame(id);
-      fig.img.style.visibility = "";
-    };
-  }, [fig]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      e.stopImmediatePropagation();
-      // Typing what's under a box: the field takes the keys; Enter makes the card, Esc drops the box.
-      if (draftRef.current && e.target instanceof HTMLInputElement && e.target.closest(".figure-zoom")) {
-        if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) e.preventDefault(), void saveRef.current();
-        else if (e.key === "Escape") e.preventDefault(), setDraft(null), setLabel("");
-        return;
-      }
-      e.preventDefault();
-      if (e.key === "Escape") draftRef.current ? (setDraft(null), setLabel("")) : close.current();
-    };
-    const onWheel = (e: WheelEvent) => (e.preventDefault(), backRef.current());
-    const onResize = () => close.current();
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("resize", onResize);
-    };
-  }, []);
-  // Drawn at its open size, so a picture larger than the column comes in sharp, and shrunk back onto its place.
-  const { from } = fig;
-  const scale = Math.min((innerWidth - 48) / from.width, (innerHeight - 48) / from.height, fig.max ?? Infinity);
-  const w = from.width * scale;
-  const h = from.height * scale;
-  const left = (innerWidth - w) / 2;
-  const top = (innerHeight - h) / 2;
-  const stop = (e: MouseEvent) => e.stopPropagation();
-  const at = (e: { clientX: number; clientY: number }) => ({ x: Math.min(1, Math.max(0, (e.clientX - left) / w)), y: Math.min(1, Math.max(0, (e.clientY - top) / h)) });
-  const place = (b: Box) => ({ left: left + b[0] * w, top: top + b[1] * h, width: b[2] * w, height: b[3] * h });
-  const shown = open && !leaving.current && !!src && !!item;
-  const below = draft && top + (draft[1] + draft[3]) * h + 44 < innerHeight;
-  return createPortal(
-    <div
-      className={`figure-zoom${open ? " open" : ""}`}
-      onClick={(e) => {
-        stop(e);
-        if (drew.current) return void (drew.current = false);
-        if (draftRef.current) return setDraft(null), setLabel("");
-        back();
-      }}
-      onMouseDown={stop}
-      onMouseUp={stop}
-      onMouseMove={stop}
-    >
-      <img
-        ref={pic}
-        src={fig.img.currentSrc || fig.img.src}
-        alt={fig.img.alt}
-        draggable={false}
-        className={shown ? "drawable" : undefined}
-        style={{ left, top, width: w, height: h, transform: open ? "none" : `translate(${from.left - left}px, ${from.top - top}px) scale(${1 / scale})` }}
-        onTransitionEnd={(e) => e.propertyName === "transform" && leaving.current && close.current()}
-        onPointerDown={(e) => {
-          if (!shown || e.button !== 0 || draftRef.current) return;
-          const p = at(e);
-          drag.current = { ...p, drew: false };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d) return;
-          const p = at(e);
-          if (!d.drew && Math.hypot((p.x - d.x) * w, (p.y - d.y) * h) < 5) return;
-          if (!d.drew) setDragging(true);
-          d.drew = true;
-          setDraft([Math.min(d.x, p.x), Math.min(d.y, p.y), Math.abs(p.x - d.x), Math.abs(p.y - d.y)]);
-        }}
-        onPointerUp={() => {
-          const d = drag.current;
-          drag.current = null;
-          if (!d?.drew) return;
-          drew.current = true;
-          setDragging(false);
-          const b = draftRef.current;
-          if (b && (b[2] * w < 6 || b[3] * h < 6)) setDraft(null); // a slip, not a box
-        }}
-      />
-      {shown && cards.map((c) => <div key={c.id} className="figure-box saved" style={place(c.box)} aria-label={`Exercise: ${spoken(c.answer)}`} role="img" />)}
-      {shown && draft && <div className="figure-box draft" style={place(draft)} />}
-      {shown && draft && !dragging && (
-        <div className="popover figure-label" style={{ left: left + (draft[0] + draft[2] / 2) * w, top: below ? top + (draft[1] + draft[3]) * h + 8 : top + draft[1] * h - 8, translate: below ? "-50% 0" : "-50% -100%" }} onClick={stop}>
-          <input className="field" autoFocus aria-label="What’s under the box" placeholder="What’s under it?" value={label} disabled={busy} onChange={(e) => setLabel(e.target.value)} />
-        </div>
-      )}
-      {shown && !draft && <div className="figure-tip">Drag over a part to make an exercise of it</div>}
-    </div>,
-    document.body,
-  );
-}
-
 /** What a table needs from the reader to make an exercise of a cell (D200). */
 const TableCtx = createContext<{ item: string; notify: Notify } | null>(null);
 /** A table's columns he has covered, for its headings' buttons. */
@@ -484,7 +265,10 @@ function DocTable({ children }: { children?: ReactNode }) {
   };
   const actions = (): MenuAction[] => {
     const cell = at.current;
-    if (!cell || !table.current?.contains(cell)) return [];
+    if (!table.current) return [];
+    // A heading: nothing to test there.
+    const whole: MenuAction = { id: "copy", label: "Copy table", run: () => void copyCited(tableOut(table.current!)).then(() => ctx?.notify("Table copied"), (e) => ctx?.notify(`Couldn’t copy it: ${errorText(e)}`, "error")) };
+    if (!cell || !table.current.contains(cell)) return [whole];
     const i = cell.cellIndex;
     // The row's first cell is the question's half: a row with none (a grouped table's continued rows) has no
     // exercise to offer, only the cover (real-use round 16: "missing --row").
@@ -493,11 +277,12 @@ function DocTable({ children }: { children?: ReactNode }) {
     const make: MenuAction[] = cover.length && named ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : [];
     // A cell he has not covered offers the same exercise, with no words selected (native-menu.ts): covering the
     // column first was a step nobody found (real-use round 12). Selected words keep the Mac's own menu (D83).
-    if (!cell.classList.contains("covered")) return [...cover, ...make];
+    if (!cell.classList.contains("covered")) return [...cover, ...make, { ...whole, divider: !!cover.length }];
     return [
       { id: "show", label: "Show", run: () => show(cell) },
       { id: "column", label: "Show this column", run: () => toggle(i) },
       ...make,
+      { ...whole, divider: true },
     ];
   };
   const cols = useMemo(() => ({ covered, toggle }), [covered, toggle]);
@@ -859,6 +644,8 @@ type Props = {
   /** The course this source is a lesson of, its lessons in order (D79), and opening one of them. */
   lessons?: Item[];
   onOpenLesson: (id: string) => void;
+  /** Gets the lessons a course lacks. On the iPhone a course is added by the Mac. */
+  onUpdateCourse?: (url: string) => void;
   /** Whether the open source has sound of its own (a video or a recording): the menu bar greys out Listen there. */
   onSound?: (sound: boolean) => void;
   onPassages?: (places: { id: string; back: boolean; forward: boolean }) => void;
@@ -874,6 +661,9 @@ type Props = {
   jumpTo?: string;
   /** Learn this (D97): add the picked sources for his question; `now` opens the first, with a way back here. */
   onLearnAdd?: (urls: string[], skills: string[], question: string, now: boolean, from: { id: string; title: string }) => void;
+  /** A link in the text: the source he has for it, and adding the page it leads to. */
+  linkedSource?: (href: string) => { id: string } | undefined;
+  onAddLink?: (url: string) => void;
   /** Opened from Learn this's Read now: the pill back to the passage he left. */
   back?: { title: string; go: () => void };
   blocked: boolean;
@@ -1266,6 +1056,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [words, painted, audio]);
 
   /** The outline's top headings at the time each is first spoken: cuts and hover titles on the scrubber. */
+  /** The controls’ right-click: the moment playing, as a link that opens at it, and the start. */
+  const momentMenu = (t: number): MenuAction[] => {
+    const link = doc && momentUrl(playerLink(doc) ?? doc.url, t);
+    return [
+      ...(link && link !== (playerLink(doc!) ?? doc!.url) ? [{ id: "link", label: `Copy link at ${clock(t)}`, run: () => void navigator.clipboard.writeText(link).then(() => p.notify("Link copied"), (e) => p.notify(errorText(e), "error")) }] : []),
+      { id: "start", label: "Play from the start", run: () => seekTo(0) },
+    ];
+  };
   const talkParts = useMemo(() => {
     const index = idx.current;
     const el = docEl.current;
@@ -1423,7 +1221,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (hidden) stopListening();
   }, [hidden]);
 
-  function startListening() {
+  /** From the first sentence in view, or from `after`, a heading he chose. */
+  function startListening(after?: HTMLElement) {
     const el = docEl.current;
     if (!speechAvailable()) return p.notify("This Mac can’t read aloud here. Check Spoken Content in System Settings › Accessibility, then try again.", "error");
     const list = el ? sentences(el) : [];
@@ -1446,7 +1245,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     following.current = true;
     setListen({ playing: true, rate });
     // From the first sentence in view: scrolling while it was stopped is how he picks the place.
-    speaker.current.play(firstFrom(list, band().top));
+    const from = after ? list.findIndex((r) => after.contains(r.startContainer) || !!(after.compareDocumentPosition(r.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING)) : -1;
+    speaker.current.play(from >= 0 ? from : firstFrom(list, band().top));
   }
   /** Stops and keeps the place: the page is where the voice was, and that is saved as he left it. */
   function stopListening() {
@@ -2611,6 +2411,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     openPopup(id, range);
   }
 
+  /** The highlight after or before the open one, or the nearest past the middle of the page with none open. */
+  function stepMark(by: 1 | -1) {
+    const view = scrollRef.current?.getBoundingClientRect();
+    if (!view) return;
+    const all = annsRef.current.flatMap((a) => {
+      const r = rangeOf(a.id);
+      return r ? [{ id: a.id, r }] : [];
+    }).sort((a, b) => a.r.compareBoundaryPoints(Range.START_TO_START, b.r));
+    const at = all.findIndex((a) => sameId(a.id, popup?.id ?? null));
+    const middle = view.top + view.height / 2;
+    const next = at >= 0 ? all[at + by] : by > 0 ? all.find((a) => a.r.getBoundingClientRect().top > middle) : all.findLast((a) => a.r.getBoundingClientRect().bottom < middle);
+    if (!next) return p.notify(!all.length ? "No highlights in this source yet" : by > 0 ? "That’s the last highlight" : "That’s the first highlight");
+    if (popup) closePopup();
+    jumpToHighlight(next.id);
+  }
+
   /** A jump from Collected to the passage; on the phone, on the source's page once it has slid back in. */
   function onSource(run: () => void) {
     if (!PHONE) return run();
@@ -2836,6 +2652,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
+  /** While something plays or is read aloud: the sentence just said becomes a highlight, and it plays on. Nobody is
+   *  quick enough for the word itself, so it goes back a few seconds and out to whole sentences. */
+  function highlightSaid(intent: Intent = "keep") {
+    const index = idx.current;
+    const el = docEl.current;
+    if (!index || !el) return;
+    let said: Range | null = sentence.current;
+    if (words) {
+      const now = player.time();
+      const at = wordAtTime(words, now);
+      if (at < 0) return p.notify("Nothing has been said yet.");
+      const back = (s: number) => skeletonRange(index, words.pos[Math.max(0, wordAtTime(words, now - s))]!, words.end[at]!);
+      said = wholeSentences(sentences(el), back(3)) ?? back(12);
+    }
+    if (!said) return;
+    const inside = holderOf(said);
+    if (inside) return p.notify("That is highlighted already.");
+    createHighlight(said.cloneRange(), intent, undefined, false);
+    p.notify(`Highlighted “${brief(said.toString().replace(/\s+/g, " ").trim())}”`);
+  }
   function highlightFocus(intent: Intent) {
     if (!focus) return;
     const [first, last] = focusSpan(focus);
@@ -3051,7 +2887,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // a selection reaching past it keeps the Mac's menu, so plain text is copied, looked up, spoken as anywhere.
     const hit = PHONE ? null : hitTest(ranges.current, e.clientX, e.clientY);
     menuHl.current = hit && withinHighlight(hit) ? hit : null;
-    return !menuHl.current;
+    const at = getSelection()?.isCollapsed === false && !menuHl.current ? null : objectAt(e.target, docEl.current ?? drawing.current);
+    menuObject.current = PHONE && at?.kind !== "link" ? null : at;
+    return !menuHl.current && !menuObject.current;
   };
   const withinHighlight = (id: string) => {
     const sel = getSelection();
@@ -3060,18 +2898,60 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const r = rangeOf(id), s = sel.getRangeAt(0);
     return !!r && r.compareBoundaryPoints(Range.END_TO_START, s) < 0 && r.compareBoundaryPoints(Range.START_TO_END, s) > 0 && r.toString().includes(s.toString().trim());
   };
+  /** The link, picture or equation under a right-click with no words selected (a link's on a hold too): reader-object.ts. */
+  const menuObject = useRef<TextObject | null>(null);
+  const objectActions = (): MenuAction[] => {
+    const at = menuObject.current;
+    return !at ? [] : objectMenu(at, {
+      have: at.kind === "link" ? p.linkedSource?.(at.href) : undefined,
+      open: (id) => p.onOpenLesson(id),
+      add: p.onAddLink,
+      section: (head) => sectionActions(titleOf(head), head),
+      moment: (t) => (doc?.url && momentUrl(doc.url, t) !== doc.url ? momentUrl(doc.url, t) : undefined),
+      browse: (href) => void openUrl(href).catch((e) => p.notify(`Couldn’t open the link: ${errorText(e)}`, "error")),
+      copied: (done, said) => void done.then(() => p.notify(said), (e) => p.notify(`Couldn’t copy it: ${errorText(e)}`, "error")),
+      note: PHONE || closedBook || block || !doc || doc.preview ? undefined : (img) => {
+        setQuoting({ target: { kind: "item", id: p.id, title: doc.title }, picture: { src: img.dataset.src!, alt: img.alt } });
+        p.onShowSide("note", true);
+      },
+    });
+  };
+  /** A web page's address at a passage of it; the source's own where it has no page to scroll (a PDF, a video). */
+  const linkAt = (words: string) => (doc && !["pdf", "epub", "youtube"].includes(doc.type) && !doc.video && !doc.transcript ? passageUrl(doc.url, words) : doc?.url);
+  const copyPlain = (text: string, said: string) => void navigator.clipboard.writeText(text).then(() => p.notify(said), (e) => p.notify(`Couldn’t copy it: ${errorText(e)}`, "error"));
+  /** A heading's menu, in the text and in the outline: its section runs to the next heading as high. */
+  const sectionActions = (title: string, head?: HTMLElement): MenuAction[] => {
+    if (!doc) return [];
+    const heads = sourceHeadings(doc.body), same = heads.filter((h) => h.title === title);
+    // Two sections of one name ("Summary"): the one at this heading's count.
+    const before = head && docEl.current ? [...docEl.current.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")].filter((h) => titleOf(h) === title).indexOf(head) : 0;
+    const at = same[Math.max(0, before)] ?? same[0], link = linkAt(title);
+    return [
+      ...(at ? [{ id: "copy", label: "Copy section", run: () => {
+        const text = doc.body.slice(at.start, heads.find((h) => h.start > at.start && h.level <= at.level)?.start)
+          // A footnote's mark, and no regular expression in code: one the text has a note for.
+          .replace(/\[\^([^\]\n]+)\](?!:)/g, (mark, id: string) => (doc.body.includes(`[^${id}]:`) ? "" : mark)).trim();
+        copyPlain(`${text}\n\n— ${citeSources([{ title: doc.title, url: link }]).text}`, "Section copied");
+      } }] : []),
+      ...(link && link !== doc.url ? [{ id: "link", label: "Copy link to this section", run: () => copyPlain(link, "Link copied") }] : []),
+      ...(!video && !PHONE && head?.isConnected ? [{ id: "listen", label: "Listen from here", run: () => startListening(head) }] : []),
+    ];
+  };
   const textMenu = (): MenuAction[] => {
     const id = menuHl.current;
     const range = id ? rangeOf(id) : null;
-    if (!id || !range) return [];
+    const things = objectActions();
+    if (!id || !range) return things;
     const el = range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement;
     const heading = !!el?.closest("h1, h2, h3, h4, h5, h6");
     const cut = !!el && (!asTranscript || cardMode) && !el.closest(".video-card") && !annOf(id)?.point;
     return [
+      ...things,
       ...(pdf ? [{ id: "page", label: "Show on the page", run: () => showOnPage(range) }] : []),
       ...(spokenAt(id) !== null ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
       { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id) },
+      ...(linkAt(range.toString()) !== doc?.url ? [{ id: "link", label: "Copy link to this passage", run: () => copyPlain(linkAt(range.toString())!, "Link copied") }] : []),
       ...quoteAction(id),
       ...(cut ? [{ id: "cut-text", label: heading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), divider: true, run: () => void cutOut(id) }] : []),
       { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
@@ -3308,6 +3188,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             ? () => seekTo(player.time() - 15)
             : is(e, "forward") || is(e, "forward-alt")
               ? () => seekTo(player.time() + 30)
+              : is(e, "back-5") || is(e, "forward-5")
+                ? () => seekTo(player.time() + (is(e, "back-5") ? -5 : 5))
+              : talkParts.length && (is(e, "part-prev") || is(e, "part-next"))
+                ? () => {
+                  const to = sectionStep(talkParts, player.time(), is(e, "part-next") ? 1 : -1);
+                  if (to !== undefined) seekTo(to);
+                }
               : is(e, "slower")
                 ? () => player.setRate(player.rate - 0.25)
                 : is(e, "faster")
@@ -3425,10 +3312,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         moveFocus(e.key === "ArrowDown" ? 1 : -1, e.shiftKey);
         return;
       }
+      if (!PHONE && doc && !inField && !inNote && !inSide && !ownsArrows && (is(e, "next-section") || is(e, "prev-section"))) {
+        e.preventDefault();
+        if (popup) closePopup();
+        stepSection(is(e, "next-section") ? 1 : -1);
+        return;
+      }
+      if (!PHONE && doc && !inField && !inNote && !inSide && !ownsArrows && (is(e, "next-mark") || is(e, "prev-mark"))) {
+        e.preventDefault();
+        stepMark(is(e, "next-mark") ? 1 : -1);
+        return;
+      }
       // 1 with nothing selected: Card here, a line of his own from this spot.
       if (!popup && !inField && !inNote && is(e, "card") && !window.getSelection()?.toString() && !focusSeen()) {
         e.preventDefault();
         cardHere();
+        return;
+      }
+      if (!popup && !inField && !inNote && !inSide && is(e, "highlight") && !focusSeen() && !window.getSelection()?.toString() && (listen || (words && player.started))) {
+        e.preventDefault();
+        highlightSaid();
         return;
       }
       if (focus && !popup && !inField && !inNote && !inSide) {
@@ -3746,6 +3649,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     if (/^(?:https?|mailto):/i.test(href)) return void openUrl(href).catch((e) => p.notify(`Couldn’t open the link: ${errorText(e)}`, "error"));
     p.notify(`This links to “${dec(href)}”, a file beside the original that isn’t in Ore. ${PHONE ? "Add it from Add a link › Choose a file to read it here." : `Add it with ${label(keys.file)} to read it here.`}`, "error");
+  };
+  /** ← → with a figure open: the one before or after it in the text, which the page goes to as well. */
+  const stepFigure = async (img: HTMLImageElement, by: 1 | -1) => {
+    const all = Array.from(docEl.current?.querySelectorAll<HTMLImageElement>("img") ?? []);
+    for (let i = all.indexOf(img) + by; all[i]; i += by) {
+      const to = all[i]!;
+      layOut(to);
+      to.loading = "eager";
+      await to.decode().catch(() => {});
+      const fig = to.isConnected && !to.closest(".video-card") ? zoomable(to, docEl.current) : null;
+      // An icon or an emoji in the line is no figure.
+      if (!fig || fig.from.width < 80 || fig.from.height < 40) continue;
+      to.scrollIntoView({ block: "center" });
+      return setZoom({ img: to, from: to.getBoundingClientRect(), stepped: true });
+    }
   };
   const onClick = (e: MouseEvent) => {
     const fig = zoomable(e.target, docEl.current) ?? coverOf(e.target);
@@ -4303,16 +4221,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
 
   const openFind = () => {
+    // The words just selected are the ones to look for (an editor's ⌘F); typing replaces them.
+    const words = popup && sameId(fresh.current, popup.id) ? (rangeOf(popup.id)?.toString().replace(/\s+/g, " ").trim() ?? "") : "";
     if (popup) closePopup();
-    setFind((f) => ({ ...f, open: true, focus: f.focus + 1, note: false }));
+    setFind((f) => ({ ...f, open: true, focus: f.focus + 1, note: false, ...(words && words.length <= 60 ? { query: words, near: undefined } : {}) }));
   };
   const closeFind = () => {
     setFind((f) => ({ ...f, open: false }));
     (PHONE && notesShown ? sideBody : scrollRef).current?.focus({ preventScroll: true });
   };
 
-  const copyLink = (item: Item) =>
-    navigator.clipboard.writeText(item.url!).then(() => p.notify("Link copied"), (e) => p.notify(errorText(e), "error"));
+  const copyLink = (item: Item) => copyLinks([item], p.notify);
   const copyPath = (item: Item) =>
     navigator.clipboard.writeText(pathOf(item)).then(() => p.notify("Path copied"), (e) => p.notify(errorText(e), "error"));
   const copy = (c: Cited, done: string) => copyCited(c).then(() => p.notify(done), (e) => p.notify(errorText(e), "error"));
@@ -4325,7 +4244,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A highlight as a quote with its source (Readwise), and his note under it. */
   const copyHighlight = (id: string) => {
     const a = annOf(id);
-    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
+    if (doc && a) void copy(citeQuote(quoteIn(doc.body)(a.exact, a.anchor?.start ?? a.start), { title: doc.title, url: spokenAt(id) === null ? linkAt(a.exact) : momentUrl(doc.url, spokenAt(id)) }, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
+  };
+
+  /** Every highlight, key point and question of his in this source, in reading order under its headings. */
+  const copyMarks = () => {
+    if (!doc) return;
+    const quote = quoteIn(doc.body), heads = sourceHeadings(doc.body), at = (a: Annotation) => a.anchor?.start ?? a.start;
+    const marks = anns.filter((a) => a.status !== "deleted").sort((a, b) => at(a) - at(b)).map((a) => ({
+      heading: headingAt(heads, at(a), doc.body)?.title,
+      ...(a.point ? {} : { quote: quote(a.exact, at(a)) }),
+      words: [previewWords(a)].filter(Boolean),
+    }));
+    void copy(citeMarks(doc, marks), `Copied ${count(marks.length, "highlight")}`);
   };
 
   /** The open source’s rename, filing, pin and move are the lists’ (list-actions.ts), this page's one source as the list:
@@ -4465,6 +4396,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const readingFor = !!doc && !doc.preview && !(doc.chat && !PHONE) && doc.status !== "done" && !!doc.prequestions?.length && (doc.status === "reading" || anns.length > 0);
   // Nothing to finish while its text is still owed (an episode coming in, D227).
   const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
+  // One row on the phone, whose sheet they would push Archive out of.
+  const copies: MenuAction[] = !doc ? [] : [
+    ...(doc.url ? [{ id: "link", label: "Copy link", hint: label(keys.link), run: () => copyLink(doc) }] : []),
+    { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), paletteOnly: !PHONE, run: () => void copy(citeSources([doc]), "Copied as Markdown") },
+    ...(anns.length ? [{ id: "copy-marks", label: "Copy highlights", run: copyMarks }] : []),
+    ...(notes.text?.trim() ? [{ id: "copy-note", label: "Copy source note", run: () => void notes.flush().then(() => copyNote({ item: doc.id }, p.notify)) }] : []),
+  ];
   const actions: MenuAction[] = !doc
     ? []
     : [
@@ -4485,8 +4423,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         ]),
         ...group([
         ...(doc.url || doc.source_file ? [{ id: "original", label: "Open original", hint: label(keys.original), run: () => void openOriginal(doc).catch((e) => p.notify(errorText(e), "error")) }] : []),
-        ...(doc.url ? [{ id: "link", label: "Copy link", hint: label(keys.link), run: () => copyLink(doc) }] : []),
-        { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), paletteOnly: !PHONE, run: () => void copy(citeSources([doc]), "Copied as Markdown") },
+        ...(PHONE && copies.length > 1 ? [{ id: "copy", label: "Copy", run: () => {}, sub: copies }] : copies),
         { id: "path", label: "Copy path", hint: label(keys.path), run: () => copyPath(doc) },
         { id: "reveal", label: "Reveal in Finder", hint: label(keys.reveal), run: () => void revealInFinder(doc).catch((e) => p.notify(errorText(e), "error")) },
         ]),
@@ -4694,7 +4631,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             <VideoPlayer
               player={driven}
               ticks={ticks}
-              sections={talkParts}
+              sections={talkParts} menu={momentMenu} onHighlight={words ? () => highlightSaid() : undefined}
               title={doc.title}
               onFinish={() => p.setFinishing(true)}
               // Open on YouTube goes to the video, not the page that plays it (a course's lesson; Codex UX sweep 10).
@@ -4756,6 +4693,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 <button className={`ctl${listen.playing ? " lamp" : ""}`} aria-label={listen.playing ? "Pause" : "Play"} onClick={togglePause}>
                   {listen.playing && <LampRing level={() => 0.35 + 0.65 * glow("listen")} />}
                   {listen.playing ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />}
+                </button>
+              </Hint>
+              <Hint text="Highlight what was just said" keys="highlight">
+                <button className="ctl" aria-label="Highlight what was just said" onClick={() => highlightSaid()}>
+                  <Highlighter size={15} aria-hidden="true" />
                 </button>
               </Hint>
               <Speed rate={listen.rate} onRate={setListenRate} />
@@ -4836,13 +4778,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         {!PHONE && <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcedPassage}
         </div>}
-        <WithMenu actions={textMenu} native={menuNative}>
+        <WithMenu actions={textMenu} native={menuNative} hold>
         <div className={`page${asTranscript ? " video" : ""}${cardMode ? " vcard" : ""}${video && player.started ? " listening" : ""}`} ref={pageRef} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onClick={onClick} onMouseMove={onMouseMove} {...(PHONE ? { onTouchStart, onTouchMove, onTouchEnd } : {})} onMouseLeave={() => !matchMedia("(hover: none)").matches && setTip(null)}>
           <header className="doc-head">
             {/* A book's cover or a PDF's first page at the top (D77): the picture is the source. A page's
                 og:image or site logo only repeats what the title says, and a video's picture is its player. */}
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
-            {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
+            {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} onUpdate={p.onUpdateCourse} />}
             {renaming ? (
               <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={(byKey) => closeHead(setRenaming, byKey)} />
             ) : (
@@ -4932,7 +4874,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 book={!!audio?.book}
                 owed={!!doc.owed?.length}
                 ticks={ticks}
-                sections={talkParts}
+                sections={talkParts} menu={momentMenu} onHighlight={words ? () => highlightSaid() : undefined}
                 title={doc.title}
                 onFinish={() => p.setFinishing(true)}
                 onOpen={() => void openOriginal(doc).catch((e) => p.notify(errorText(e), "error"))}
@@ -5173,7 +5115,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+      {!closedBook && !asTranscript && !PHONE && <Position menu={sectionActions} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -5190,7 +5132,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       )}
       {PHONE && !closedBook && !find.open && (
         <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
-          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+          {!asTranscript && <ReadingSections menu={sectionActions} was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
@@ -5374,7 +5316,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           highlightsSaved={hl.allSaved}
         />
       ) : null}
-      {zoom && (PHONE ? <FigureView img={zoom.img} from={zoom.from} onClose={() => setZoom(null)} /> : <FigureZoom fig={zoom} item={doc?.id ?? ""} notify={p.notify} onClose={() => setZoom(null)} />)}
+      {zoom && (PHONE ? <FigureView key={zoom.img.dataset.src ?? zoom.img.src} img={zoom.img} from={zoom.from} stepped={zoom.stepped} onStep={zoom.max === undefined ? (by) => void stepFigure(zoom.img, by) : undefined} onClose={() => setZoom(null)} /> : <FigureZoom key={zoom.img.dataset.src ?? zoom.img.src} fig={zoom} onStep={zoom.max === undefined ? (by) => void stepFigure(zoom.img, by) : undefined} item={doc?.id ?? ""} notify={p.notify} onClose={() => setZoom(null)} />)}
     </div>
   );
 }
@@ -5689,7 +5631,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
 
 /** Where a lesson sits in its course (D79), above its title: the course's name opens its lessons to
  *  jump to one, and ‹ › go to the previous and next lesson. */
-function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNullable<Item["course"]>; lessons: Item[]; onOpen: (id: string) => void }) {
+function CourseLine({ id, course, lessons, onOpen, onUpdate }: { onUpdate?: (url: string) => void; id: string; course: NonNullable<Item["course"]>; lessons: Item[]; onOpen: (id: string) => void }) {
   const at = lessons.findIndex((l) => l.id === id);
   if (at < 0) return null;
   const prev = lessons[at - 1];
@@ -5714,6 +5656,15 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
                 {l.status === "done" && <Check size={11} weight="bold" aria-label="Done" />}
               </DropdownMenu.Item>
             ))}
+            {onUpdate && course.url && (
+              <>
+                <DropdownMenu.Separator className="menu-sep" />
+                <DropdownMenu.Item className="menu-item" onSelect={() => onUpdate(course.url!)}>
+                  <span className="part"><ArrowClockwise size={12} aria-hidden="true" /></span>
+                  <span className="menu-label">Get missing and new lessons</span>
+                </DropdownMenu.Item>
+              </>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

@@ -92,7 +92,7 @@ journey("phone: Source actions puts study first, keeps the file tools and opens 
   const sheet = page.getByRole("dialog", { name: "Source actions" });
   await sheet.waitFor();
   const order = (await sheet.locator("button .name, h2").allTextContents()).join("|");
-  if (!/^Finish\|Review\|Key point\|Collected\|Source\|Rename…\|(Edit|Add) author…\|Skills\|Importance\|Tools\|Edit exercises…\|Copy as Markdown\|Archive$/.test(order))
+  if (!/^Finish\|Review\|Key point\|Collected\|Source\|Rename…\|(Edit|Add) author…\|Skills\|Importance\|Tools\|Edit exercises…\|Copy\|Archive$/.test(order))
     throw new Error(`Source actions: ${order}`);
   const study = sheet.getByRole("group", { name: "Study" });
   for (const [width, large] of [[390, false], [390, true], [320, true]] as const) {

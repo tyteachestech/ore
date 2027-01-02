@@ -136,7 +136,22 @@ export const autolink = $prose(() => {
  *  Markdown has only numbers, so the list reads 1, 2, 3. */
 const letterRule = lineRule(/^[ai]\.\s$/, "number");
 
+/** `[words](address)` typed out is that link, as in Notion and every Markdown editor. Not in code. */
+const linkRule = $inputRule(
+  () =>
+    new InputRule(/(^|[^!\\])\[([^[\]\n]+)\]\(((?:https?:\/\/|ore:)[^\s()]+)\)$/, (state, m, start, end) => {
+      const { link, inlineCode } = state.schema.marks;
+      const from = start + m[1]!.length;
+      if (!link || state.doc.resolve(start).parent.type.spec.code || (inlineCode && state.doc.rangeHasMark(from, end, inlineCode))) return null;
+      const $from = state.doc.resolve(from);
+      if (($from.parent.textBetween(0, $from.parentOffset).match(/`/g)?.length ?? 0) % 2) return null; // `code he hasn't closed yet
+      const words = from + 1;
+      return state.tr.delete(words + m[2]!.length, end).delete(from, words).addMark(from, from + m[2]!.length, link.create({ href: m[3]! })).removeStoredMark(link);
+    }),
+);
+
 export const notionRules = [
+  linkRule,
   headingRule,
   listRule(/^\s*([-+*])\s$/, () => "bullet"),
   listRule(/^(\d+)\.\s$/, () => "number"),

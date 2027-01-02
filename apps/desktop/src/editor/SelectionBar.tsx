@@ -264,9 +264,9 @@ function Colors({ v, sel }: { v: EditorView; sel: Sel }) {
   );
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Hint text="Colour">
+      <Hint text="Color">
         <Popover.Trigger asChild>
-          <button aria-label="Colour" onMouseDown={(e) => e.preventDefault()}>
+          <button aria-label="Color" onMouseDown={(e) => e.preventDefault()}>
             <span className="sel-a">A</span>
             <CaretDown size={12} aria-hidden="true" />
           </button>
@@ -275,7 +275,7 @@ function Colors({ v, sel }: { v: EditorView; sel: Sel }) {
       <Popover.Portal>
         <Popover.Content className="popover sel-pop sel-colors" side={SIDE} align="end" sideOffset={6} collisionPadding={8} {...toNote} onMouseDown={(e) => e.preventDefault()}>
           <div className="sel-label">Text</div>
-          {row(text!, "Text colour")}
+          {row(text!, "Text color")}
           <div className="sel-label">Highlight</div>
           {row(back!, "Highlight")}
         </Popover.Content>

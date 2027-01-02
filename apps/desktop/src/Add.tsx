@@ -2,7 +2,7 @@ import { Rss, BookOpenText, FilePdf, FileText, FileX, Globe, GraduationCap, Head
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Grow } from "./Grow";
 import { feedProof, type FoundFeed } from "./Feed";
-import { FEED_REFUSAL, feedAddress } from "../../../packages/core/src/feed-link";
+import { FEED_REFUSAL, feedAddress, isItself, showLink } from "../../../packages/core/src/feed-link";
 import { Hint } from "./Hint";
 import { Trap, useEscCloses } from "./Trap";
 import { is } from "./keys";
@@ -58,16 +58,14 @@ export function useFeedOf(url: string | null) {
   return { feed: url && found?.from === url ? found.feed : undefined, find };
 }
 
-/** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in, the whole reason on hover. */
+/** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in. */
 function Peeked({ peek }: { peek: Peek }) {
   if ("refused" in peek)
     return (
-      <Hint text={peek.refused} side="top" align="start">
-        <span className="add-kind refused" tabIndex={0}>
-          <FileX size={14} aria-hidden="true" />
-          <span className="add-what">Can’t read this page</span>
-        </span>
-      </Hint>
+      <span className="add-kind refused">
+        <FileX size={14} aria-hidden="true" />
+        <span className="add-what">{peek.refused}</span>
+      </span>
     );
   const Icon = peek.type === "youtube" ? YoutubeLogo : LinkSimple;
   return (
@@ -78,7 +76,7 @@ function Peeked({ peek }: { peek: Peek }) {
   );
 }
 
-function Detected({ list, peek }: { list: Entry[]; peek: Peek | null }) {
+function Detected({ list, peek, here }: { list: Entry[]; peek: Peek | null; /** How many of the links are sources already. */ here: number }) {
   const one = list.length === 1 && list[0]!.kind === "link" && isCourseLink(list[0]!.url) ? list[0]!.url : null;
   const course = useCourse(one);
   if (!list.length) return null;
@@ -99,7 +97,7 @@ function Detected({ list, peek }: { list: Entry[]; peek: Peek | null }) {
   return (
     <span className="add-kind">
       <Icon size={14} aria-hidden="true" />
-      {what}
+      {what}{here > 0 && ` · ${here} already here`}
     </span>
   );
 }
@@ -182,10 +180,11 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
   const { feed } = useFeedOf(busy || (one && linkedFile(one)) ? null : one);
   const peek = usePeek(busy || following || alreadyHere(one, have) ? null : one);
   const saved = useMemo(() => alreadyHere(following ? null : one, have), [following, one, have]);
+  const here = useMemo(() => (list.length > 1 ? list.filter((e) => e.kind === "link" && alreadyHere(e.url, have)).length : 0), [value, files, have]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Nothing to add: it is open to read and under the skills he picked. Else ↵ files it there, or brings it back. */
   const opens = saved && !saved.item.archived_at && picked.every((k) => saved.item.skills.includes(k)) ? saved.item : null;
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
-  const isFeed = !!feed && feed.url === one;
+  const isFeed = !!feed && isItself(feed, one);
   /** `link`: the feed, when it isn't the one in the box (the link he copied, offered and taken with ↵). */
   const follow = async (link = one, chosen?: string[]) => {
     if (!link || busy) return;
@@ -232,7 +231,7 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
     // Only what Ore refused as a feed, or what is addressed like one, is looked up: a page that failed says why at once.
     // Still busy while it looks, so nothing else starts meanwhile.
     const link = what.length === 1 && what[0]!.kind === "link" ? what[0]!.url : null;
-    if (failure && !cancelled && link && (failure.endsWith(FEED_REFUSAL) || feedAddress(link)) && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link, chosen) : late();
+    if (failure && !cancelled && link && (failure.endsWith(FEED_REFUSAL) || feedAddress(link) || showLink(link)) && isItself(await ore<FoundFeed>("feed", "find", link).catch(() => null), link)) return open.current ? follow(link, chosen) : late();
     if (!open.current) return late();
     setBusy(false);
     ref.current?.focus(); // the button he pressed was disabled while it ran, and took the keys with it
@@ -251,7 +250,7 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
     else if (list.length || offer) setError("Following takes one link: a blog, a newsletter or a YouTube channel. Paste its link here.");
   };
 
-  const goes = isFeed || following ? "Follow" : opens ? "Open" : "Add";
+  const goes = opens || (isFeed && feed.following && !picked.length) ? "Open" : isFeed || following ? "Follow" : "Add";
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>
@@ -330,20 +329,20 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
           {busy ? <span><Working label={following ? "Following…" : "Adding…"} /></span> : error ? <span id="add-error" className="err" role="alert">{error}</span> : isFeed ? (
             <span className="add-kind">
               <Rss size={14} aria-hidden="true" />
-              Feed · {feed.title} · {feedProof(feed)}
+              {feed.following ? `You follow ${feed.following}` : `Feed · ${feed.title} · ${feedProof(feed)}`}
             </span>
           ) : feed && !saved && (!peek || "refused" in peek || frontPage(one!)) ? (
             // The page has a feed: what it holds, so he can tell Follow will bring real posts.
             <span className="add-kind">
               <Rss size={14} aria-hidden="true" />
-              {feed.title} · {feedProof(feed)}
+              {feed.following ? `You follow ${feed.following}` : `${feed.title} · ${feedProof(feed)}`}
             </span>
           ) : saved ? (
             <span className="add-kind">
               <LinkSimple size={14} aria-hidden="true" />
               <span className="add-what">{saved.said}</span>
             </span>
-          ) : <Detected list={list} peek={peek} />}
+          ) : <Detected list={list} peek={peek} here={here} />}
           <span className="right">
             <span className="add-skills" ref={skillsRef}>
               <SkillPicker skills={skills} value={picked} title="the new source" disabled={busy} onChange={(next) => setPicked(next)} onCreate={create} returnFocus={ref}>
@@ -358,7 +357,7 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
               </SkillPicker>
             </span>
             {/* A blog, newsletter or channel: its new posts land in the Feed, nothing saved until he keeps one. */}
-            {feed && !isFeed && !following && (
+            {feed && !feed.following && !isFeed && !following && (
               <Hint text={`Follow ${feed.title} (${feedProof(feed)}): new posts show in the Feed`}>
                 <button className="add-file" onClick={() => void follow()} disabled={busy}>
                   <Rss size={13} aria-hidden="true" />

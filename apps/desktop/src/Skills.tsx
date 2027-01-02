@@ -260,6 +260,10 @@ export function sidebarGroups(skills: Skill[]) {
 
 /** The sidebar layout `ore skills arrange` takes: collections in order with their skill ids. */
 export type SkillLayout = { collection: string; skills: string[] }[];
+const named = (a: Skill, b: Skill) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+/** Skills A to Z, as Finder orders names: case aside, and 2 before 10. */
+export const sorted = (skills: Skill[]) => [...skills].sort(named);
+export const byName = (skills: Skill[]) => skills.every((s, i) => !i || named(skills[i - 1]!, s) <= 0);
 export const layoutOf = (groups: ReturnType<typeof skillGroups>): SkillLayout => groups.map((g) => ({ collection: g.collection, skills: g.skills.map((s) => s.id) }));
 
 /** A skill's name, renamed in place like a Notion page title: click it (or open with `editing`),

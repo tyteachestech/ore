@@ -1,3 +1,4 @@
+import { sourceFor } from "./reader-object";
 import { clampSide } from "./split";
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
@@ -35,14 +36,14 @@ import { FullText } from "./full-text";
 import { CHANNELS } from "./channels";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
 import { Reader, type PracticeRef } from "./Reader";
-import { settleNote, setSidebarShown, useSideWidth, type SideTab } from "./Notes";
+import { copyNote, settleNote, setSidebarShown, useSideWidth, type SideTab } from "./Notes";
 import type { LinkTarget } from "./editor/NoteEditor";
 import { Settings, useReminderAgent, type SettingsSection } from "./Settings";
 import { Shortcuts } from "./Shortcuts";
 import { SkillIcon } from "./IconPicker";
 import { Hint } from "./Hint";
 import { LongList, OnScreen } from "./Lite";
-import { citeSources, copyCited } from "./cite";
+import { citeSources, copyCited, copyLinks } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
 import { comingBackHome, EmptyStart, Home, timeLeft } from "./Home";
@@ -56,7 +57,7 @@ import type { KeepGoing } from "./review-session";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
 import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
-import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
+import { toEnd, TYPE_GAP, typeJump, typesTitle } from "./typeahead";
 import { store } from "./store";
 import { change, type Change } from "./change";
 import { skillJump } from "./cite-pills";
@@ -539,7 +540,7 @@ export function App() {
           if ("lessons" in r) {
             // A course (D79): every lesson it could add, in order; adding the link again adds only the lessons still missing.
             last = r.lessons[0] ?? r.first ?? last;
-            const c = courseAdded(r, skills, to);
+            const c = e.kind === "link" && e.update && !r.lessons.length && !r.filled.length && !r.failed.length ? { added: `No new lessons in ${inQuotes(r.course.title)}`, here: true, failure: undefined } : courseAdded(r, skills, to);
             added = c.added;
             if (c.here) here++;
             if (c.failure) {
@@ -641,6 +642,12 @@ export function App() {
       const el = document.elementFromPoint(x, y)?.closest<HTMLElement>(".note-editor");
       return el ? { el, x, y } : null;
     };
+    /** The tutor under the pointer: files dropped there go with his message. */
+    const tutorAt = (p: { x: number; y: number }) => {
+      const { x, y } = dropPoint(p, MAC, devicePixelRatio);
+      return paths.length ? (document.elementFromPoint(x, y)?.closest<HTMLElement>(".tutor") ?? null) : null;
+    };
+    const overTutor = (to: HTMLElement | null) => document.querySelectorAll<HTMLElement>(".tutor").forEach((el) => tell(el, "ore-tutor-drag", el === to));
     const tell = (el: HTMLElement, type: string, detail: unknown) => el.dispatchEvent(new CustomEvent(type, { detail }));
     /** Moves the note's drop line to `to`, taking it off a note the pointer left. */
     const over = (to: ReturnType<typeof noteAt>) => {
@@ -657,9 +664,12 @@ export function App() {
       if (p.type === "enter" || p.type === "over") {
         const n = noteAt(p.position);
         over(n);
-        setDropping(kinds.length && !n ? { kinds, skill: target(p.position) } : null);
+        const t = tutorAt(p.position);
+        overTutor(t);
+        setDropping(kinds.length && !n && !t ? { kinds, skill: target(p.position) } : null);
       } else if (p.type === "leave") {
         over(null);
+        overTutor(null);
         setDropping(null);
       }
       else if (p.type === "drop") {
@@ -667,7 +677,9 @@ export function App() {
         paths = p.paths;
         const n = noteAt(p.position);
         over(null);
-        if (n) tell(n.el, "ore-image-drop", { paths: p.paths, x: n.x, y: n.y });
+        const t = tutorAt(p.position);
+        if (t) tell(t, "ore-tutor-drop", p.paths);
+        else if (n) tell(n.el, "ore-image-drop", { paths: p.paths, x: n.x, y: n.y });
         else if (p.paths.length) {
           const to = target(p.position);
           void dropRef.current.addSources(files(p.paths), to ? [to] : []);
@@ -782,6 +794,7 @@ export function App() {
   }, []);
 
   /** The Feed: posts from what he follows, none saved until he keeps something from one. */
+  const [feedAt, setFeedAt] = useState<{ url: string } | null>(null);
   const goFeed = useCallback(() => {
     setOpenId(null);
     setFinishing(false);
@@ -793,7 +806,7 @@ export function App() {
     try {
       const r = await ore<{ feed: { url: string; title: string }; already: boolean; found: FoundFeed }>("feed", "follow", url, ...to.map((k) => opt("skill", k)));
       setFeedTick((n) => n + 1);
-      if (r.already) notify(`Already following ${r.feed.title}`, "info", undefined, undefined, goFeed);
+      if (r.already) goFeed(), notify(`Already following ${r.feed.title}`);
       else notify(`Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(() => setFeedTick((n) => n + 1)), () => ore("feed", "follow", url, ...to.map((k) => opt("skill", k))).then(() => setFeedTick((n) => n + 1)), goFeed);
       return null;
     } catch (e) {
@@ -1601,6 +1614,11 @@ export function App() {
       const i = itemIds.indexOf(currentLine.item.id);
       setKeyed(true);
       pickRange(itemIds[Math.max(0, Math.min(itemIds.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]!);
+    } else if (!inTextField(e.nativeEvent) && toEnd(e)) {
+      e.preventDefault();
+      unpick();
+      setKeyed(true);
+      setCursor(lineKey(lines.at(toEnd(e) < 0 ? 0 : -1)!));
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       unpick();
@@ -1636,6 +1654,9 @@ export function App() {
     } else if (is(e.nativeEvent, "rename") && keyed) {
       e.preventDefault();
       setRenamingRow(lineKey(currentLine));
+    } else if (is(e.nativeEvent, "link") && (many.length > 1 ? many : keyed && currentLine.kind === "item" ? [currentLine.item] : []).some((i) => i.url)) {
+      e.preventDefault();
+      void copyLinks(many.length > 1 ? many : [(currentLine as Extract<Line, { kind: "item" }>).item], notify);
     } else if (is(e.nativeEvent, "pin") && many.length > 1 && !many.some((i) => i.archived_at)) {
       e.preventDefault();
       pinMany();
@@ -1718,6 +1739,7 @@ export function App() {
         }]
       : []),
     { id: "importance", label: "Importance", run: () => {}, sub: importanceActions(s, setImportance) },
+    { id: "copy-note", label: "Copy skill note", run: () => void copyNote({ skill: s.id }, notify) },
     s.archived ? { id: "unarchive", label: "Bring back", divider: true, run: () => archiveSkill(s, false) } : { id: "archive", label: "Archive skill", divider: true, run: () => archiveSkill(s, true) },
     { id: "delete", label: "Delete skill…", danger: true, run: () => setDeleting(s.id) },
   ];
@@ -1735,11 +1757,14 @@ export function App() {
     if (openId && lessons.some((l) => l.id === openId)) setOpenId(null);
     void sourceList.archiveCourse(c, lessons);
   };
+  /** Lessons the course has gained since, and those that didn't come in the first time (F2563). */
+  const updateCourse = (url: string) => void addSources([{ kind: "link", url, update: true }], []);
   const courseActions = (c: CourseLine): MenuAction[] => [
     { id: "open", label: c.next && c.next.status !== "inbox" ? "Continue" : "Open", hint: "↵", run: () => openSource(lessonFirst(c).id) },
     { id: "lessons", label: c.open ? "Hide lessons" : "Show lessons", hint: c.open ? "←" : "→", run: () => toggleCourse(c.id) },
     { id: "rename", label: "Rename…", hint: label(keys.rename), divider: true, run: () => setRenamingRow(`course:${c.id}`) },
-    ...(c.url ? [{ id: "original", label: "Open course page", hint: label(keys.original), run: () => original({ ...lessonFirst(c), url: c.url }, "open") }] : []),
+    sourceList.courseMove(c, wholeCourse(c)),
+    ...(c.url ? [{ id: "original", label: "Open course page", hint: label(keys.original), run: () => original({ ...lessonFirst(c), url: c.url }, "open") }, { id: "new-lessons", label: "Get missing and new lessons", run: () => updateCourse(c.url!) }] : []),
     ...(skills.length
       ? [{
           id: "skills",
@@ -1748,6 +1773,7 @@ export function App() {
           sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: c.lessons.every((l) => l.skills.includes(k.id)), run: () => fileCourse(c, k) })),
         }]
       : []),
+    { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(wholeCourse(c), skills, (p) => void sourceList.importanceMany(wholeCourse(c), p, inQuotes(c.title))) },
     showMenu,
     { id: "archive", label: "Archive course", hint: label(keys.archive), danger: true, divider: true, run: () => void archiveCourse(c) },
   ];
@@ -1797,6 +1823,7 @@ export function App() {
       { id: "pin", label: sel.every((i) => i.pinned_at) ? `Unpin ${what}` : `Pin ${what} to top`, hint: label(keys.pin), run: () => pinMany(sel) },
       { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(sel, skills, (p) => importanceMany(p, sel)) },
       { id: "copy", label: `Copy ${what} as Markdown`, hint: label(keys.copy), divider: true, run: () => copySources(sel) },
+      ...(sel.some((i) => i.url) ? [{ id: "link", label: "Copy links", hint: label(keys.link), run: () => void copyLinks(sel, notify) }] : []),
       { id: "path", label: "Copy paths", hint: label(keys.path), run: () => copyPaths(sel) },
       showMenu,
       { id: "archive", label: `Archive ${what}`, hint: label(keys.archive), danger: true, divider: true, run: () => archiveMany(sel) },
@@ -1858,6 +1885,7 @@ export function App() {
     ...(r.url || r.source_file ? [{ id: "original", divider: true, label: "Open original", hint: label(keys.original), run: () => original(r, "open") }] : []),
     { id: "reveal", label: "Reveal in Finder", hint: label(keys.reveal), divider: !(r.url || r.source_file), run: () => original(r, "reveal") },
     { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), run: () => copySources([r]) },
+    ...(r.url ? [{ id: "link", label: "Copy link", hint: label(keys.link), run: () => void copyLinks([r], notify) }] : []),
     { id: "path", label: "Copy path", hint: label(keys.path), run: () => copyPaths([r]) },
     showMenu,
     ...(r.archived_at ? [] : [{ id: "archive", label: "Archive", hint: label(keys.archive), danger: true, divider: true, run: () => void archiveSource(r) }]),
@@ -1942,6 +1970,8 @@ export function App() {
           { id: "delete-skill", label: `Delete skill ${skillOf(skill).name}…`, run: () => setDeleting(skill) },
         ]
       : []),
+    // Any skill, from anywhere: its name after the word is enough.
+    ...skills.filter((s) => !s.archived && s.id !== skill).map((s) => ({ id: `review-skill:${s.id}`, label: `Review ${s.name}`, keywords: ["quiz", "practice", "exercises"], typed: true, run: () => startReview([s.id]) })),
     // Display settings last: ⌘K ↵ on an empty query does the likely thing, never flips a setting (2026-11-08).
     ...THEMES.filter((t) => t.id !== theme).map((t) => ({ id: `theme:${t.id}`, label: `Appearance: ${t.label}`, keywords: ["theme", "light", "dark", "mode"], run: () => setTheme(t.id) })),
     ...CHIP_LOOKS.filter((l) => l.id !== chipLook()).map((l) => ({ id: `chips:${l.id}`, label: `Skill tags: ${l.label}`, keywords: ["chips", "pills", "compact"], run: () => setChipLook(l.id) })),
@@ -2384,6 +2414,12 @@ export function App() {
         // A drag is a step too, quietly (Finder): ⌘Z puts the skill or collection back where it was.
         onArrange={(layout, step) => arrange(step ?? "Moved in the sidebar", layout, step ? "info" : "quiet")}
         onDeleteCollection={deleteCollection}
+        onReview={(ids) => startReview(ids)}
+        places={{
+          home: [{ id: "review", label: "Start review", run: () => startReview(null) }],
+          feed: [{ id: "follow", label: "Follow a blog or newsletter…", run: () => (goFeed(), setFollowing(true), setAdding(true)) }],
+          all: [{ id: "add", label: "Add a source…", hint: label(keys.add), run: () => setAdding(true) }],
+        }}
       />
 
       <main className="main">
@@ -2412,7 +2448,7 @@ export function App() {
         {(onFeed || feedSplit) && (
           <div className={feedSplit ? `feed-col${feedAway ? " away" : ""}` : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost.url : null} stepOut={feedStep} checkOut={feedCheck} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost.url : null} stepOut={feedStep} checkOut={feedCheck} at={feedAt} />
             </Boundary>
           </div>
         )}
@@ -2437,6 +2473,7 @@ export function App() {
             onArchive={(item) => void (item.archived_at ? restoreSource(item) : archiveSource(item))}
             lessons={lessons}
             onOpenLesson={(id) => openSource(id)}
+            onUpdateCourse={updateCourse}
             onSound={setSound}
             onPassages={setPassages}
             onListening={setListening}
@@ -2452,6 +2489,8 @@ export function App() {
             onCloseSide={() => morph(() => setSideOpen(false))}
             onToggleSide={() => morph(toggleSide)}
             jumpTo={jumpTo}
+            linkedSource={(href) => sourceFor(items ?? [], href)}
+            onAddLink={(url) => void addSources([{ kind: "link", url }], [])}
             onLearnAdd={(urls, to, question, now, from) => void learnAdd(urls, to, question, now, from)}
             back={
               reviewing?.paused === openId
@@ -2514,6 +2553,7 @@ export function App() {
             onAdded={reload}
             onAddSource={() => setAdding(true)}
             onSkillChanged={reloadSkills}
+            menu={skillMenu(skillOf(skill)).filter((a) => a.id !== "open")}
             importance={importanceActions(skillOf(skill), setImportance)}
             onBringBack={() => archiveSkill(skillOf(skill), false)}
             notify={notify}
@@ -2526,6 +2566,7 @@ export function App() {
           </SkillPage>
         ) : onHome ? (
           <Home
+            notify={notify}
             onAdd={() => setAdding(true)}
             items={items ?? []}
             empty={sourcesReady && !listError && items?.length === 0}
@@ -2646,6 +2687,8 @@ export function App() {
           }}
           onOpen={openSource}
           onAsk={(q) => openTutor(q)}
+          onFeed={(url) => (goFeed(), setFeedAt({ url }))}
+          onChat={(id) => (openTutor(), void tutor.open(id))}
           onLink={{
             follow: (url) => (progress("Finding its feed…"), void followFeed(url, []).then((why) => why && notify(why, "error"))),
             add: (url) => void addSources([{ kind: "link", url }], addTo ? [addTo] : []),
@@ -2684,7 +2727,7 @@ export function App() {
         />
       )}
       {help && <Shortcuts onClose={() => setHelp(false)} notify={notify} />}
-      {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
+      {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onOpenSource={openSource} onClose={() => setExercisesOf(null)} />}
       {settings && <Settings section={settings.section} onClose={closeSettings} notify={notify} giveBack={screenFocus} />}
       {editing && skills.some((s) => s.id === editing) && (
         <SkillEditor

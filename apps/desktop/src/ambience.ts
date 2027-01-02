@@ -6,8 +6,11 @@ import { CHANNELS, type ChannelId } from "./channels";
    so they never live in git: the build takes them from a folder on his Mac (vite.config.ts, `ambienceSounds`) and
    serves them at /sounds/<id>.mp3. A channel whose file is missing says so and stays off. */
 
-type State = { playing: ChannelId | null; since: number; missing: ChannelId[]; loading: ChannelId | null };
-let state: State = { playing: null, since: 0, missing: [], loading: null };
+import { load as loaded, save } from "./util";
+
+type State = { volume: number; playing: ChannelId | null; since: number; missing: ChannelId[]; loading: ChannelId | null };
+const VOLUME = "ore.ambience-volume";
+let state: State = { volume: Math.min(1, Math.max(0, Number(loaded(VOLUME) || 1))), playing: null, since: 0, missing: [], loading: null };
 const subs = new Set<() => void>();
 const emit = (s: Partial<State>) => { state = { ...state, ...s }; subs.forEach((f) => f()); };
 export const useAmbience = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state);
@@ -23,6 +26,7 @@ function audio() {
   if (!ctx) {
     ctx = new AudioContext();
     out = ctx.createGain();
+    out.gain.value = loudness(state.volume);
     meter = ctx.createAnalyser();
     meter.fftSize = 512;
     wave = new Uint8Array(meter.fftSize);
@@ -42,6 +46,15 @@ function load(id: ChannelId) {
     buffers.set(id, b);
   }
   return b;
+}
+
+/** Halfway along the slider sounds half as loud: hearing is not linear. */
+const loudness = (v: number) => v * v;
+/** Its own volume, so it can sit under a podcast or a lecture, which the Mac's volume keys can't do. */
+export function setVolume(volume: number) {
+  save(VOLUME, String(volume));
+  if (out && ctx) out.gain.setTargetAtTime(loudness(volume), ctx.currentTime, 0.03);
+  emit({ volume });
 }
 
 function fadeOut() {

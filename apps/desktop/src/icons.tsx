@@ -113,6 +113,7 @@ export const DotsSix = line("DotsSix");
 export const DotsThree = line("DotsThree");
 
 export const Eraser = line("Eraser");
+export const Highlighter = line("Highlighter");
 
 export const Expand = line("Expand");
 
@@ -172,6 +173,7 @@ export const Pause = line("Pause");
 export const PencilSimple = line("PencilSimple");
 
 export const Play = line("Play");
+export const SpeakerLow = line("SpeakerLow");
 
 export const PlayCircle = line("PlayCircle");
 

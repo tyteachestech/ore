@@ -949,7 +949,7 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   });
   await until("the words are selected", async () => (await page.evaluate(() => String(getSelection()))) === "learning event");
   await page.locator(".sel-bar").waitFor();
-  await page.locator(".sel-bar button[aria-label=Colour]").click();
+  await page.locator(".sel-bar button[aria-label=Color]").click();
   await page.getByRole("button", { name: "Highlight: Blue" }).click();
   const marked = () => page.locator('.note-editor mark[data-color="blue"]', { hasText: "learning event" }).isVisible();
   // Once failed on CI in WebKit with only "learning " selected: say what was selected and marked (F943).
@@ -1208,7 +1208,7 @@ journey("note: ↓ at the end of a code block that ends the note makes a line un
   await page.keyboard.type("x = 1");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.type("after");
-  await until("the words land under the block", async () => (await pm.locator("pre").textContent())?.trim() === "x = 1" && (await pm.locator("p", { hasText: "after" }).count()) === 1);
+  await until("the words land under the block", async () => (await pm.locator("pre code").textContent())?.trim() === "x = 1" && (await pm.locator("p", { hasText: "after" }).count()) === 1);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");

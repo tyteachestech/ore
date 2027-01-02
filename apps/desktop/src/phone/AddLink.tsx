@@ -6,7 +6,7 @@
 import { Working } from "../Working";
 import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { feedAddress, FEED_REFUSAL } from "../../../../packages/core/src/feed-link";
+import { feedAddress, FEED_REFUSAL, isItself, showLink } from "../../../../packages/core/src/feed-link";
 import { useFeedOf } from "../Add";
 import { Grow } from "../Grow";
 import { Camera, CaretRight, FileText, Image, X } from "../icons";
@@ -151,10 +151,10 @@ export function AddLink({ skill, follow, start, notify, onClose, have, onOpen, o
   // Feed discovery shares the phone's write queue. Ordinary pages go straight to the inbox.
   // A page already read as an article goes in at once, whatever its address looks like.
   const article = !!peek && !("refused" in peek);
-  const candidate = link && !saved && !article && (feedAddress(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
+  const candidate = link && !saved && !article && (feedAddress(link) || showLink(link) || (peek && "refused" in peek && peek.refused.endsWith(FEED_REFUSAL))) ? link : null;
   const { feed, find } = useFeedOf(candidate);
-  const direct = feed?.url === candidate;
-  const preview = saved ? saved.said : direct ? `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
+  const direct = !!feed && isItself(feed, candidate);
+  const preview = saved ? saved.said : direct ? feed.following ? `You follow ${feed.following}` : `Feed · ${feed.title}` : peek && ("refused" in peek ? retryMessage(peek.refused) : peekLine(peek));
   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
     if (busy || (follow ? !url.trim() : !only.length)) return;
@@ -170,7 +170,7 @@ export function AddLink({ skill, follow, start, notify, onClose, have, onOpen, o
     try {
       // Go can beat the preview. Only the feed itself qualifies, never a page advertising it.
       const found = candidate && feed === undefined ? await find() : feed;
-      const target = follow ? url.trim() : found?.url === candidate ? candidate : null;
+      const target = follow ? url.trim() : isItself(found, candidate) ? candidate : null;
       if (target) {
         // The words of a link only: anything else is no feed, and is never saved as a source from here.
         if (/\s/.test(target) || !/^(https?:\/\/)?[^\s/]+\.[^\s/]+/i.test(target)) throw new Error("Paste the link of a blog, a newsletter or a YouTube channel.");
@@ -269,7 +269,7 @@ export function AddLink({ skill, follow, start, notify, onClose, have, onOpen, o
             <header>
               <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
               {busy ? <Working label="Adding…" /> : "Add a source"}
-              <button type="submit" disabled={!only.length}>{direct ? "Follow" : opens ? "Open" : "Add"}</button>
+              <button type="submit" disabled={!only.length}>{opens || (direct && feed?.following && !skill) ? "Open" : direct ? "Follow" : "Add"}</button>
             </header>
           )}
           <Grow

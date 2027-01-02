@@ -649,3 +649,15 @@ test("a long title is cut inside a toast's message, so what the message is for i
   await tick();
   expect(d.t.history.undoName).toBe(`Moved “${"🧠".repeat(50)}” to Done`);
 });
+
+test("a course's Move to Done moves only the lessons not done yet; once all are, it offers To read", async () => {
+  const lessons = [item("l1", { status: "done" }), item("l2"), item("l3")];
+  const d = await device({ items: lessons });
+  const move = d.sources().courseMove({ title: "Course" }, lessons);
+  expect(move.label).toBe("Move to Done");
+  await act(async () => move.run());
+  await tick();
+  expect(d.state.items.map((i) => i.status)).toEqual(["done", "done", "done"]);
+  expect(d.calls.filter((c) => c.includes("l1"))).toEqual([]);
+  expect(d.sources().courseMove({ title: "Course" }, d.state.items).label).toBe("Move to To read");
+});

@@ -202,7 +202,7 @@ export interface CourseAdded {
  *  (same course link) adds only the lessons it lacks, so a retry never repeats what already worked. */
 /** `onLesson` runs as each lesson starts, with how many of the lessons this add fetches are done, so a
  *  retry that fetches 2 missing lessons counts 0 of 2, not 12 of 14. */
-export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?: string[]; onLesson?: (done: number, of: number, title: string) => void } = {}): Promise<CourseAdded> {
+export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?: string[]; /** Only what it lacks: lessons he archived stay archived. */ update?: boolean; onLesson?: (done: number, of: number, title: string) => void } = {}): Promise<CourseAdded> {
   if (plan.lessons.some((l) => l.video) && !ytDlp()) throw new Error("This course’s videos need yt-dlp, which isn’t installed. Run `brew install yt-dlp` in Terminal, then try again.");
   const existing = listItems(lib).concat(listItems(lib, { archived: true })).filter((i) => i.meta.course?.url === plan.url);
   const first = existing[0]?.meta.course;
@@ -233,9 +233,10 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   const failed: CourseAdded["failed"] = [];
   const blocked = new Set<Item>();
   for (const { item, part } of positions) {
-    if (item.meta.course!.part === part && !item.meta.archived_at && skills.every((k) => item.meta.skills.includes(k))) continue;
+    if (item.meta.course!.part === part && !item.meta.archived_at && (opts.update || skills.every((k) => item.meta.skills.includes(k)))) continue;
+    if (opts.update && item.meta.archived_at) continue;
     try {
-      const change = await fileItemSkills(lib, item.meta.id, { filed: skills, restore: true, coursePart: part });
+      const change = await fileItemSkills(lib, item.meta.id, opts.update ? { filed: [], coursePart: part } : { filed: skills, restore: true, coursePart: part });
       const { filed, preserved, topicSkills, move } = change;
       if (filed.length || move) filings.push({ id: item.meta.id, filed, preserved, topicSkills, move });
       if (change.restored) restored.push(item.meta.id);

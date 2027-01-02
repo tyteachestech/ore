@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { STROKES,
-  addChild, addMap, addMatrix, align, bounds, centre, DEFAULT_STYLE, distribute, duplicate, edgePoint, fitLink, flowDir, fromScene, growMatrix, labelOf,
+  addChild, addMap, addMatrix, align, bounds, centre, DEFAULT_STYLE, distribute, duplicate, edgePoint, fitLink, flowDir, fromScene, labelOf,
   layoutMatrix, merge3, minLabelWidth, sameDrawing, syncAll, tidy, absPoints as absPointsOf, nearestIn, nextCell, parseMap, remove, reorder, resize, rotate, route, byId, setLabel, shape, snapBox, toScene, topAt, move, type El, type Scene,
 } from "../src/draw/model";
+import { insertLine } from "../src/draw/extras";
 import { svgMarkup } from "../src/draw/export";
 import { onPage } from "../src/draw/render";
 
@@ -292,7 +293,7 @@ describe("compare matrix", () => {
 
   test("adding a row adds a cell per column", () => {
     const { els } = addMatrix([], [0, 0], 2, 3, DEFAULT_STYLE);
-    expect(growMatrix(els, els[0]!.groupIds[0]!, "row")).toHaveLength(9);
+    expect(insertLine(els, els[0]!.groupIds[0]!, "row", 2)).toHaveLength(9);
   });
 });
 

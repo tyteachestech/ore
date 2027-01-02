@@ -1,3 +1,4 @@
+import { sourceFor } from "../reader-object";
 import { addedAgain, importHistory } from "../import-actions";
 import { sourceLists, useSourceSearch, WantsLine } from "../source-rows";
 import { store } from "../store";
@@ -28,7 +29,7 @@ import { planReminders } from "./reminder";
 import { followAppearance } from "./appearance";
 import { useNativeUndo } from "./native-undo";
 import { SkillIcon } from "../IconPicker";
-import { settleNote, type SideTab } from "../Notes";
+import { copyNote, settleNote, type SideTab } from "../Notes";
 import type { LinkTarget } from "../editor/NoteEditor";
 import { BAR_OPEN } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
@@ -38,6 +39,7 @@ import { FIELDS, kindLabel, oneSkill, options, passes, sinceLabel, summary, togg
 import { Palette, snippet } from "../Palette";
 import { SkillEditor, SkillSaid, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
+import { citeSources, copyCited, copyLinks } from "../cite";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
@@ -52,7 +54,7 @@ import { Working } from "../Working";
 import { change, type Change } from "../change";
 import { skillActions, sourceActions, type Lists } from "../list-actions";
 import { motionMs } from "../glide";
-import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
+import { count, errorText, inQuotes, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
 if (PHONE) followAppearance();
@@ -259,7 +261,8 @@ type RowActions = {
   retitle: (item: Item, title: string) => Promise<boolean>;
   /** A course row: a tap opens its lessons; a long press its menu. */
   course: (id: string) => void;
-  courseMenu: (line: Extract<Line, { kind: "course" }>) => MenuAction[];
+  courseMenu: (line: Extract<Line, { kind: "course" }>, rename?: () => void) => MenuAction[];
+  renameCourse: (line: Extract<Line, { kind: "course" }>, title: string) => Promise<boolean>;
   /** Picking several sources (Mail's Select, the Mac's ⌘-click): the ids picked, or null when a tap opens. */
   picked: string[] | null;
   pick: (id: string) => void;
@@ -333,13 +336,20 @@ function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item; 
 }
 
 /** A course as one row (Podcasts' show): its picture, its title and the lesson a tap goes on with; the tap opens its lessons. */
-function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Line, { kind: "course" }>; onCourse: (id: string) => void; menu: (line: Extract<Line, { kind: "course" }>) => MenuAction[] }) {
+function CourseRow({ id, line, row }: { id: string; line: Extract<Line, { kind: "course" }>; row: RowActions }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [renaming, setRenaming] = useState(false);
   const cover = courseThumb(line.lessons);
   const started = line.lessons.some((l) => l.status !== "inbox");
   return (
-    <WithMenu actions={() => menu(line)} hold>
+    <WithMenu actions={() => row.courseMenu(line, () => setRenaming(true))} hold>
       <li id={id}>
-        <button className="phone-course" onClick={() => onCourse(line.id)}>
+        {renaming && (
+          <div className="phone-row-rename">
+            <TitleField value={line.title} onSave={(t) => row.renameCourse(line, t)} onClose={() => (flushSync(() => setRenaming(false)), ref.current?.focus({ preventScroll: true }))} />
+          </div>
+        )}
+        <button ref={ref} hidden={renaming} className="phone-course" onClick={() => row.course(line.id)}>
           {cover ? <Thumb item={cover} className="thumb phone-thumb" /> : <span className="thumb phone-thumb none" aria-hidden="true"><GraduationCap size={16} /></span>}
           <span className="phone-title phone-two">
             <span>{line.title}</span>
@@ -368,7 +378,7 @@ const Rows = memo(function Rows({ lines, row, onOpen, place, search }: { lines: 
           return (
             <OnScreen id={id} key={key} full={i < 24}>
               {search && snip === "" && <WantsLine id={key} want={search.wantSnippet} />}
-              {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} passage={search && snip ? snippet(snip, search.hits.q) : undefined} />}
+              {l.kind === "course" ? <CourseRow id={id} line={l} row={row} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} passage={search && snip ? snippet(snip, search.hits.q) : undefined} />}
             </OnScreen>
           );
         })}
@@ -726,6 +736,7 @@ function LibraryApp() {
     setAsking(null);
     flushSync(() => (setNaming(false), setSearching(true)));
   };
+  const [feedAt, setFeedAt] = useState<{ url: string } | null>(null);
   const feedRefresh = useRef<(() => void) | null>(null);
   /** Keep Sources' filters together with its scroll position when he goes elsewhere and back. */
   const [filters, setFilters] = useState<Filter[]>([]);
@@ -902,6 +913,8 @@ function LibraryApp() {
     }
   }, [refresh, notify, fill, reportAdded]);
   bringInRef.current = bringIn;
+  /** A link from Search or from a source's own text: it waits in the inbox as a shared one does, and is brought in now. */
+  const addLink = useCallback((url: string) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")), [refresh, bringIn, notify]);
   jumping.current = () => refresh().then(bringIn);
   useEffect(() => void (jump(), refresh().then(bringIn), planReminders()), [jump, refresh, bringIn]);
   // The Mac's changes arrive through Ore Sync: read them in when the app comes back, and every 30 s while it shows.
@@ -1070,7 +1083,7 @@ function LibraryApp() {
    *  the Mac: its posts are in the list behind the toast, and the phone's toast has two short lines. */
   const followed = (r: Followed, link: string, skill?: string) => {
     setFeedTick((n) => n + 1);
-    if (r.already) return void notify(`Already following ${r.feed.title}`, "info");
+    if (r.already) return go("feed"), void notify(`Already following ${r.feed.title}`, "info");
     const again = () => setFeedTick((n) => n + 1);
     notify(r.found.posts ? `Following ${r.feed.title}` : `Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(again), () => ore("feed", "follow", link, ...(skill ? ["--skill", skill] : [])).then(again));
   };
@@ -1222,9 +1235,13 @@ function LibraryApp() {
     actions: skillActions(lists),
     open: (s) => setSkill(s.id),
     review: (s) => startReview({ pick: [s.id] }),
+    reviewAll: (pick) => startReview({ pick }),
     exercises: (s) => setExercisesOf({ skill: s.id }),
     edit: (s) => setEditingSkill(s.id),
+    copyNote: (s) => void copyNote({ skill: s.id }, notify),
   });
+  /** Every listed lesson of a course, whatever this list shows of it. */
+  const wholeCourse = (id: string) => (items ?? []).filter((i) => i.course?.id === id);
   /** A course archived from its menu: every lesson, at once, with Undo; out of its lessons' list too. */
   const archiveCourse = (c: Extract<Line, { kind: "course" }>) => {
     setCourse((now) => (now === c.id ? null : now));
@@ -1271,6 +1288,7 @@ function LibraryApp() {
         : []),
       { id: "pin", label: sel.every((i) => i.pinned_at) ? `Unpin ${what}` : `Pin ${what} to top`, run: stay(() => sources.pinMany(sel)) },
       { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(sel, skills, (p) => void sources.importanceMany(sel, p)) },
+      { id: "copy", label: `Copy ${what} as Markdown`, run: () => void copyCited(citeSources(sel)).then(() => notify(`Copied ${what} as Markdown`), (e) => notify(errorText(e), "error")) },
       { id: "archive", label: `Archive ${what}`, danger: true, run: act(() => sources.archiveMany(sel)) },
     ];
   };
@@ -1414,6 +1432,8 @@ function LibraryApp() {
             onOpenLesson={(id) => open(id)}
             onReview={paused ? undefined : (item) => startReview({ pick: null, source: item.id })}
             onExercises={(item) => setExercisesOf({ item: item.id })}
+            linkedSource={(href) => sourceFor(items ?? [], href)}
+            onAddLink={addLink}
             jumpTo={jumpTo}
             blocked={false}
             targets={targets}
@@ -1461,9 +1481,24 @@ function LibraryApp() {
     picked,
     pick: (id) => setPicking(picked?.includes(id) ? picked.filter((x) => x !== id) : [...(picked ?? []), id]),
     course: setCourse,
-    courseMenu: (c) => [
+    renameCourse: (c, t) => sources.renameCourse(c, [...wholeCourse(c.id), ...(archived ?? []).filter((i) => i.course?.id === c.id)], t),
+    courseMenu: (c, rename) => [
       { id: "open", label: c.next && c.next.status !== "inbox" ? "Continue" : "Open", run: () => open((c.next ?? c.lessons[0]!).id) },
       { id: "lessons", label: "Show lessons", run: () => setCourse(c.id) },
+      ...(rename ? [{ id: "rename", label: "Rename…", run: rename }] : []),
+      sources.courseMove(c, wholeCourse(c.id)),
+      ...(skills.length
+        ? [{
+            id: "skills",
+            label: "Skills",
+            run: () => {},
+            sub: skills.map((k) => {
+              const all = wholeCourse(c.id).every((i) => i.skills.includes(k.id));
+              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: () => void sources.fileItems(wholeCourse(c.id), inQuotes(c.title), k, !all) };
+            }),
+          }]
+        : []),
+      { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(wholeCourse(c.id), skills, (p) => void sources.importanceMany(wholeCourse(c.id), p, inQuotes(c.title))) },
       ...(c.url ? [{ id: "original", label: "Open original", run: () => void openUrl(c.url!).catch((e) => notify(errorText(e), "error")) }] : []),
       { id: "archive", label: "Archive course", danger: true, divider: true, run: () => archiveCourse(c) },
     ],
@@ -1482,7 +1517,10 @@ function LibraryApp() {
         { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
         ...pinMoves(item),
         { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
-        ...(item.url ? [{ id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) }] : []),
+        ...(item.url ? [
+          { id: "original", label: "Open original", run: () => void openUrl(item.url!).catch((e) => notify(errorText(e), "error")) },
+          { id: "link", label: "Copy link", run: () => void copyLinks([item], notify) },
+        ] : []),
         ...(skills.length
           ? [{ id: "skills", label: "Skills", run: () => {}, sub: skills.map((k) => ({ id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: item.skills.includes(k.id), run: () => void fileUnder(item, k) })) }]
           : []),
@@ -1588,10 +1626,11 @@ function LibraryApp() {
               </div>
             )}
             {rootTab === "feed" ? (
-              <PhoneFeed tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
+              <PhoneFeed skills={skills} tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} at={feedAt} />
             ) : rootTab === "today" ? (
               <Home
-                onAdd={() => (setNaming(false), setAdding({}))}
+                notify={notify}
+            onAdd={() => (setNaming(false), setAdding({}))}
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}
                 skills={skills}
@@ -1870,7 +1909,7 @@ function LibraryApp() {
       )}
       {!linkedSkill && review}
       {reader}
-      {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
+      {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onOpenSource={open} onClose={() => setExercisesOf(null)} />}
       {asking && asking !== "loading" && (
         <ReviewPick today={asking} skills={pickerSkills(asking, skills, !skillsKnown)}
           onClose={() => setAsking(null)}
@@ -1899,9 +1938,10 @@ function LibraryApp() {
           onSkillNote={(id, query) => { setSkillFind({ id, query }); setSkill(id); }}
           onOpen={(id, at) => open(id, at, "search")}
           left={searched}
+          onFeed={(url) => (setFeedAt({ url }), go("feed"))}
           onLink={{
             follow: (url) => setFollowing(url),
-            add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),
+            add: addLink,
           }}
           onCollection={(collection, rename) => {
             flushSync(() => {

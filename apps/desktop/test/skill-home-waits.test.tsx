@@ -11,7 +11,7 @@ const overview: SkillHomeProps = {
   skill: { id: "writing", name: "Writing" } as Skill, first: null, toread: [], past: 0,
   questions: [], tries: [], parts: [], written: false, since: 0, recalls: [], failed: ok, blocked: false,
   onReview: noop, onRead: noop, onReading: noop, onPast: noop, onAdd: noop, onTry: noop, onTries: noop, onPlan: async () => true,
-  onQuestion: noop, onQuestions: noop, onAsk: noop, onNote: noop, onPart: noop, onWrite: noop,
+  onQuestion: noop, onQuestions: noop, onAsk: noop, onNote: noop, onPart: noop, onCopy: noop, onWrite: noop,
   menus: { source: () => [], try: () => [], question: () => [] },
 };
 

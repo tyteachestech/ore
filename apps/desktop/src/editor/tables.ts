@@ -87,6 +87,74 @@ export function moveLine(state: EditorState, table: number, kind: "row" | "col",
   return tr.setSelection(TextSelection.near(tr.doc.resolve(cell + 1))).scrollIntoView();
 }
 
+/** A table's rows as their cells, the header's first. */
+const rowsOf = (table: PMNode): PMNode[][] => {
+  const rows: PMNode[][] = [];
+  table.forEach((r) => {
+    const cells: PMNode[] = [];
+    r.forEach((c) => void cells.push(c));
+    rows.push(cells);
+  });
+  return rows;
+};
+
+/** The table at `table` with its rows' cells through `to`, as one editor step, the caret in the cell at `row`, `col`. */
+function rebuilt(state: EditorState, table: number, rows: PMNode[], row: number, col: number): Transaction {
+  const node = state.doc.nodeAt(table)!;
+  const tr = state.tr.replaceWith(table, table + node.nodeSize, node.copy(Fragment.from(rows)));
+  return tr.setSelection(TextSelection.near(tr.doc.resolve(cellAt(state.apply(tr), table, row, col) + 1))).scrollIntoView();
+}
+
+/** A row or a column made again under or beside itself (Notion's Duplicate). A copy of the header is a row like any other. */
+export function copyLine(state: EditorState, table: number, kind: "row" | "col", at: number): Transaction {
+  const node = state.doc.nodeAt(table)!;
+  const cell = state.schema.nodes.table_cell!;
+  const rows: PMNode[] = [];
+  node.forEach((r, _, i) => {
+    if (kind === "row") {
+      rows.push(r);
+      if (i !== at) return;
+      const cells: PMNode[] = [];
+      r.forEach((c) => void cells.push(cell.create(c.attrs, c.content)));
+      return void rows.push(i ? r.copy(Fragment.from(cells)) : state.schema.nodes.table_row!.create(null, cells));
+    }
+    const cells: PMNode[] = [];
+    r.forEach((c, __, j) => void (j === at ? cells.push(c, c) : cells.push(c)));
+    rows.push(r.copy(Fragment.from(cells)));
+  });
+  return rebuilt(state, table, rows, kind === "row" ? at + 1 : 0, kind === "row" ? 0 : at + 1);
+}
+
+const byWords = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** The rows under the header in the order of one column's words, numbers by size; rows with nothing there go last either way.
+ *  Null when they are in that order already. */
+export function sortRows(state: EditorState, table: number, col: number, down = false): Transaction | null {
+  const node = state.doc.nodeAt(table)!;
+  const words = (r: PMNode) => r.child(Math.min(col, r.childCount - 1)).textContent.trim();
+  const body: PMNode[] = [];
+  node.forEach((r, _, i) => void (i && body.push(r)));
+  const sorted = [...body].sort((a, b) => {
+    const [x, y] = [words(a), words(b)];
+    if (!x || !y) return Number(!x) - Number(!y);
+    return byWords.compare(x, y) * (down ? -1 : 1);
+  });
+  if (sorted.every((r, i) => r === body[i])) return null;
+  return rebuilt(state, table, [node.firstChild!, ...sorted], 0, col);
+}
+
+export type Align = "left" | "center" | "right";
+/** Which way a column's words stand, as its header says. */
+export const alignOf = (state: EditorState, table: number, col: number): Align => (rowsOf(state.doc.nodeAt(table)!)[0]?.[col]?.attrs.alignment as Align | null) ?? "left";
+
+/** A column's words to the left, the middle or the right: GFM keeps one way for the whole column. */
+export function alignCol(state: EditorState, table: number, col: number, to: Align): Transaction {
+  const tr = state.tr;
+  const map = TableMap.get(state.doc.nodeAt(table)!);
+  for (let r = 0; r < map.height; r++) tr.setNodeAttribute(cellAt(state, table, r, col), "alignment", to === "left" ? null : to);
+  return tr;
+}
+
 /** GFM cells hold one paragraph and cannot store spans. Normalize clipboard tables before the
  *  schema parses them, keeping each value in its column. Existing notes are not rewritten here. */
 function pasteTableHTML(html: string): string {

@@ -1,5 +1,5 @@
 import TurndownService from "turndown";
-import { flattenRuby, outsideCode } from "./check.ts";
+import { flattenRuby, outsideCode, raised } from "./check.ts";
 import { mathmlToTex } from "./mathml.ts";
 import { lineStart, passageText } from "../text-map.ts";
 
@@ -397,7 +397,7 @@ export const frameLinks = (md: string, keep = (link: string) => link): string =>
       const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
       const page = URL.parse(src);
       if (!page || !/^https?:$/.test(page.protocol)) return "";
-      return keep(`[${attr(tag, "title").replace(/[[\]\n]/g, " ").trim() || `Interactive on ${page.hostname.replace(/^www\./, "")}`}](${src})`);
+      return keep(`[${attr(tag, "title").replace(/[[\]\n]/g, " ").trim().replace(/^CodePen Embed \S+$/, "Demo on CodePen") || (page.hostname.endsWith("libsyn.com") ? "Listen to the episode" : "") || `Interactive on ${page.hostname.replace(/^www\./, "")}`}](${src})`);
     }));
 
 /** The pictures a Markdown file writes as HTML (a README centring its diagrams: `<p align="center"><img src="…">`) as
@@ -415,8 +415,24 @@ export function htmlToMarkdown(md: string): string {
   const blocks = htmlBlocksToMarkdown(frameLinks(held, hold));
   // A linked picture outside any block.
   const linked = outsideCode(blocks, (s) => s.replace(/<a\b[^>]*>\s*(ORE0PICTURE\d+ORE0)\s*<\/a>/gi, (tag, p: string) => (/^https?:/i.test(attr(tag, "href")) ? `[${p}](${attr(tag, "href")})` : p)));
-  return linked.replace(/ORE0PICTURE(\d+)ORE0/g, (_, n) => pictures[+n]!);
+  return inlineTags(linked).replace(/ORE0PICTURE(\d+)ORE0/g, (_, n) => pictures[+n]!);
 }
+
+/** Tags written inside a line of Markdown as Markdown: a README's `<a href="…">tutorial</a>` lost its link and
+ *  `<em>` its slant, since the reader shows no raw HTML. */
+const inlineTags = (md: string): string =>
+  outsideCode(md, (s) => {
+    const marked = (tag: string, mark: string) => (text: string) => text.replace(new RegExp(`<${tag}(?:\\s[^>]*)?>([^<\\n]*?\\S[^<\\n]*?)</${tag}>`, "gi"), (_, words: string) => `${/^\s/.test(words) ? " " : ""}${mark}${words.trim()}${mark}${/\s$/.test(words) ? " " : ""}`);
+    let out = s;
+    for (const [tag, mark] of [["em", "*"], ["i", "*"], ["strong", "**"], ["b", "**"]] as const) out = marked(tag, mark)(out);
+    return out.replace(/<a\b[^>]*>([^<\n]*?\S[^<\n]*?)<\/a>/gi, (tag, words: string) => {
+      const to = attr(tag.slice(0, tag.indexOf(">") + 1), "href");
+      return /^(?:https?:|#|mailto:)/i.test(to) && !/\]\(/.test(words) ? `[${words.trim()}](${to.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : words;
+    })
+      // 10<sup>6</sup> is no 106. Words set small ("<sub>Built by us</sub>") are words.
+      .replace(/<(sup|sub)\b[^>]*>([^<\n]*)<\/\1>/gi, (_, kind: string, t: string) => raised(kind.toLowerCase() as "sup" | "sub", t.trim()) ?? (/^\S{1,12}$/.test(t) && /\d/.test(t) ? `${/sup/i.test(kind) ? "^" : "_"}(${t})` : t))
+      .replace(/<(?:span|small|u|ins|font)\b[^>]*>([^<\n]*)<\/(?:span|small|u|ins|font)>/gi, "$1");
+  });
 
 /** Rewrite rendered Markdown images, including references, without touching examples inside code. */
 export function rewriteImageUrls(md: string, resolve: (url: string) => string | undefined): string {

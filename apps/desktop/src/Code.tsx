@@ -46,6 +46,17 @@ function colour(code: HTMLElement, lang: string, live: () => boolean) {
   }, () => {});
 }
 
+/** Colours `code` as `lang` until the returned function is called: the Reader's blocks, and a note's (editor/code-view.ts). */
+export function colourCode(el: HTMLElement, lang: string): () => void {
+  let live = true;
+  colour(el, lang, () => live);
+  return () => {
+    live = false;
+    if (blocks.delete(el)) repaint();
+  };
+}
+export const canColour = () => typeof CSS !== "undefined" && "highlights" in CSS;
+
 /** A code block in a source or a tutor reply, as GitHub and Linear draw one (D300): its
  *  parts coloured by kind when its fence names a language, and on hover that language's name and Copy.
  *  The button holds no text and the name is drawn by CSS, so neither is part of the source's words. */
@@ -57,13 +68,7 @@ export function CodeBlock({ children }: { children?: ReactNode }) {
   const text = isValidElement<{ children?: ReactNode }>(code) ? String(code.props.children ?? "") : "";
   useEffect(() => {
     const el = pre.current?.querySelector("code");
-    if (!el || !lang || lang === "text" || typeof CSS === "undefined" || !("highlights" in CSS)) return;
-    let live = true;
-    colour(el, lang, () => live);
-    return () => {
-      live = false;
-      if (blocks.delete(el)) repaint();
-    };
+    return el && lang && lang !== "text" && canColour() ? colourCode(el, lang) : undefined;
   }, [lang, text]);
   const copy = () => void navigator.clipboard.writeText(pre.current?.querySelector("code")?.textContent?.replace(/\n$/, "") ?? "").then(() => {
     setCopied(true);

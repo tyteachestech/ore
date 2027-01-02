@@ -1,6 +1,7 @@
+import { asked as wordsOf } from "../../../packages/core/src/asked";
 import { more } from "./more";
 import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
-import { CaretRight, Check, Folder, GraduationCap, X } from "./icons";
+import { CaretRight, ChatCircleDots, Check, Folder, GraduationCap, Rss, X } from "./icons";
 import { Command } from "cmdk";
 import { flushSync } from "react-dom";
 import { LongList } from "./Lite";
@@ -21,8 +22,8 @@ import { useSwipeDown } from "./phone/sheet";
 import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
 import type { MenuAction } from "./Menu";
-import { entries } from "./paste";
-import { feedProof, type FoundFeed } from "./feed-actions";
+import { entries, sameLink } from "./paste";
+import { feedProof, type FeedData, type FoundFeed } from "./feed-actions";
 
 /** `typed`: a row found only once he types (F136), so one of a set, like an ambience channel, never crowds the list ⌘K opens on. */
 /** `sub`: a row that opens a list of its own (a source's Skills, Importance); once he types, its choices are rows too. */
@@ -51,6 +52,9 @@ type Props = {
   onAsk?: (question: string) => void;
   /** A link typed or pasted as the query (D390): follow the feed behind it, or add it as a source. */
   onLink?: { follow: (url: string) => void; add: (url: string) => void };
+  /** Opens the Feed at one he follows; a saved chat in the tutor (the Mac). Both are found by name once he types. */
+  onFeed?: (url: string) => void;
+  onChat?: (id: string) => void;
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];
   /** The source that is open, for its own lists among ⌘K's rows. */
@@ -284,7 +288,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, openSource, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, onFeed, onChat, sourceActions, openSource, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
   const [q, setQ] = useState(left?.current?.q ?? "");
   const pasted = useRef<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
@@ -542,6 +546,26 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     if (!PHONE && unfolded.size) sheet.current?.querySelector('[cmdk-item][data-selected="true"] + [cmdk-item]:has(.under)')?.scrollIntoView({ block: "nearest" });
   }, [unfolded, matches]);
 
+  // His feeds and saved chats, read once, at the first letter. A read that fails only leaves these rows out.
+  // Chats that say his words, beside the ones named for them: a chat's name is often only its first question.
+  const [saying, setSaying] = useState<{ q: string; rows: { id: string; title: string; found?: string }[] }>({ q: "", rows: [] });
+  useEffect(() => {
+    if (!onChat || page || query.length < 3) return;
+    let live = true;
+    const t = setTimeout(() => void ore<{ id: string; title: string; found?: string }[]>("chat", opt("find", query)).then((rows) => live && setSaying({ q: query, rows: rows.slice(0, 5) }), () => {}), 250);
+    return () => void ((live = false), clearTimeout(t));
+  }, [query, page]);
+  const [kept, setKept] = useState<{ feeds: { url: string; title: string }[]; chats: { id: string; title: string }[] } | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!query || asked.current) return;
+    asked.current = true;
+    void Promise.all([
+      onFeed ? ore<FeedData>("feed").then((d) => d.feeds, () => []) : [],
+      onChat ? ore<{ id: string; title: string }[]>("chat").catch(() => []) : [],
+    ]).then(([feeds, chats]) => up.current && setKept({ feeds, chats }));
+  }, [query]);
+
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
   const searching = !page && query.length >= 2 && matches === null;
@@ -658,6 +682,9 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
         { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" /><Name>{c}</Name></>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <Name>Rename collection “{c}”…</Name>, run: () => onCollection(c, true) },
       ]) : []),
+      group("Feeds", query ? (kept?.feeds ?? []).map((f) => ({ value: `feed ${f.url}`, name: f.title, label: <><Rss size={16} className="palette-icon" aria-hidden="true" /><Name><Marked text={f.title} query={query} /></Name></>, run: () => onFeed!(f.url) })) : []),
+      rankGroup("Chats", query ? (kept?.chats ?? []).map((c) => ({ value: `chat ${c.id}`, name: c.title, label: <><ChatCircleDots size={16} className="palette-icon" aria-hidden="true" /><Name><Marked text={c.title} query={query} /></Name></>, run: () => onChat!(c.id) })) : [], query, undefined, 5),
+      group("In your chats", saying.q === query ? saying.rows.filter((c) => c.found).map((c) => ({ value: `chat said ${c.id}`, label: <><ChatCircleDots size={16} className="palette-icon" aria-hidden="true" /><Name>{c.title}</Name></>, extra: <span className="sub course-of"><Marked text={c.found!} query={query} /></span>, run: () => onChat!(c.id) })) : [], 0.45),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
       // so a title match is never pushed down by a word deep in a long source.
       group(
@@ -694,7 +721,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <Name>Ask your library: “{query}”</Name>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
+      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <Name>Ask your library: “{wordsOf(query).text}”</Name>, run: () => onAsk(wordsOf(query).text) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
     ];
   }
   groups = orderGroups(groups);
@@ -927,9 +954,6 @@ export const linkOf = (query: string): string | null => {
   return list.length === 1 && list[0]!.kind === "link" ? list[0]!.url : null;
 };
 const siteOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url);
-/** The same page written another way (http, www., a closing slash, a #place), as core's `linkKey` reads a link. */
-const pageKey = (url: string) => (URL.canParse(url) ? ((u) => `${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${u.search}`)(new URL(url)) : url);
-const sameLink = (a: string, b: string) => pageKey(a) === pageKey(b);
 /** A site's front page, a feed's own address or a YouTube channel is a thing to follow; a page deeper in is a thing to read. */
 export const followFirst = (url: string) => {
   if (!URL.canParse(url)) return false;
@@ -991,7 +1015,7 @@ const CUT_LINK = new RegExp("^" + LABEL_AND_ADDRESS);
  *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out,
  *  a formula is drawn (one the line's edge cuts goes), and a table's bars are dots. */
 export function snippet(text: string, query: string): ReactNode {
-  const terms = foldWords(query).match(/[\p{L}\p{N}_]+/gu) ?? [];
+  const terms = foldWords(wordsOf(query).text).match(/[\p{L}\p{N}_]+/gu) ?? [];
   const isHit = (s: string) => !s.includes("[") && terms.some((t) => foldWords(s).startsWith(t));
   // What the source's Markdown adds around the words is not why it matched (F380): page markers
   // and other comments (whole, or a page marker cut by the snippet's edge; an arrow in his own words stays), heading and quote marks, code fences, bold and

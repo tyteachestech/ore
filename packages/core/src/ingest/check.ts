@@ -46,7 +46,10 @@ export function movedAway(asked: string, landed: string): boolean {
   if (parts(a).some((p) => /\d{5,}/.test(p) && parts(l).includes(p))) return false;
   const last = parts(a).at(-1) ?? "";
   const slug = words(last);
-  if (!slug.length || !/[-_ ]/.test(last)) return false;
+  // A page deep in a site, named by one long word ("/guides-sub-pages/metacognition/"), that ends at the front of a part of the same one.
+  const org = (u: URL) => u.host.split(".").slice(-2).join(".");
+  const front = parts(a).length > 1 && parts(l).length < 2 && org(a) === org(l) && slug.length === 1 && slug[0]!.length > 7;
+  if (!slug.length || !(front || /[-_ ]/.test(last))) return false;
   if (parts(a).length === 1 && parts(l).length && a.host.replace(/^www\./, "") !== l.host.replace(/^www\./, "")) return false;
   const there = plainPath(l.pathname + l.search);
   return !slug.some((w) => there.includes(w)) && parts(l).length < parts(a).length;
@@ -66,6 +69,14 @@ export function elsewhere(asked: string, landed: string): string | null {
   const home = at.pathname === "/" && !at.search && site(at) === site(from) && !/^\/(?:(?:index|home|default)(?:\.\w+)?|[a-z]{2}(?:-[a-z]{2})?)?\/?$/i.test(from.pathname);
   if (!home && !movedAway(asked, landed)) return null;
   return `That link now leads to ${at.host}${at.pathname === "/" ? "’s home page" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
+}
+
+/** An old article's address that now answers with its section's list ("/roundtable/art-forgetting", titled "Roundtable"). */
+export function sectionInstead(url: string, title: string, markdown: string): string | null {
+  const at = /^https?:/.test(url) ? URL.parse(url) : null, [slug = "", section] = (at?.pathname ?? "").toLowerCase().split("/").filter(Boolean).reverse();
+  const words = slug.split("-"), longest = words.reduce((a, b) => (b.length > a.length ? b : a));
+  if (!section || words.length < 2 || longest.length < 5 || title.toLowerCase().replace(/\W+/g, "-") !== section || wordCount(markdown) > 600 || markdown.toLowerCase().includes(longest)) return null;
+  return `That link now shows ${at!.host}’s list of ${title}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
 }
 
 /** `to`, as `page` writes it, when it is a web address: a page never sends Ore to a file. */
@@ -118,6 +129,18 @@ export const lineBreakSpace = (before: string, after: string): string => (CJK_EN
  *  open math, a doubled `~` strikethrough or a code fence. */
 export const escapeMarkdown = (s: string) => s.replace(/([\\`*_[\]<>])/g, "\\$1").replace(/([$~])(?=\1)/g, "\\$1");
 
+/** A Markdown text cut at its empty lines, a block of code whole however many it holds. */
+export function paragraphs(md: string): string[] {
+  const parts: string[] = [], cuts = md.trim().split(/(\n{2,})/);
+  let fence = "";
+  for (let i = 0; i < cuts.length; i += 2) {
+    if (fence) parts[parts.length - 1] += cuts[i - 1]! + cuts[i]!;
+    else parts.push(cuts[i]!);
+    for (const [, mark] of cuts[i]!.matchAll(/^\s*(?:>\s?)*(`{3,}|~{3,})/gm)) fence = !fence ? mark! : mark!.startsWith(fence) ? "" : fence;
+  }
+  return parts;
+}
+
 /** Changes a Markdown text, its code left as written: fenced or indented, in a list or not, and inline. */
 export function outsideCode(md: string, change: (text: string) => string): string {
   const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
@@ -151,7 +174,7 @@ export function raised(kind: "sup" | "sub", text: string): string | undefined {
 /** The next step for a page only his browser can open (D96). */
 export const FROM_TAB = "add it from the browser (Browser tab in the add box, or `ore add --tab`)";
 
-export const BOT = /client challenge|just a moment|one moment, please|attention required|verify (?:to continue|you are human)|are you a (?:robot|human)|checking (?:if the site connection is secure|your browser)|security check|access denied|enable javascript and cookies|a required part of this site couldn.t load/i;
+export const BOT = /client challenge|making sure you[’']re not a bot|just a moment|one moment, please|attention required|verify (?:to continue|you are human)|are you a (?:robot|human)|checking (?:if the site connection is secure|your browser)|security check|access denied|enable javascript and cookies|a required part of this site couldn.t load/i;
 const LOGIN = /\b(?:log ?in|sign ?in|sign up|create (?:an|your) account|subscribe to (?:continue|read))\b/i;
 
 /** Why a page can't be kept, as the message to show, or null when it reads as content. */
@@ -168,7 +191,7 @@ export function refusal(title: string, markdown: string, host: string): string |
 
 /** A file's author unless it is only a tool's or a template's default name ("anonymous" is ReportLab's). */
 export const fileAuthor = (a: string | undefined): string | undefined =>
-  a?.trim() && !/^(python-(docx|pptx)|openpyxl|microsoft office user|windows user|user|owner|author|unknown|anonymous|administrator|admin)$/i.test(a.trim()) ? a.trim() : undefined;
+  a?.trim() && !/^(python-(docx|pptx)|openpyxl|microsoft office user|windows user|user|owner|author|unknown|anonymous|administrator|admin|[a-z]{1,3}(?::[a-z]{1,4}){2,})$/i.test(a.trim()) ? a.trim() : undefined;
 
 /** Authors as a reader names them, from a book's creators or a file's author field. A creator a tool left as its default ("Unknown") is no one, and a
  *  library manager's sort form, several in one ("Lovett, Marsha C.;Bridges, Michael W."), is turned back
@@ -179,6 +202,9 @@ export function authorList(creators: string[], { field = false } = {}): string |
   // "Brewer, William F.", or names a library manager joined with ";").
   const sorted = (c: string, given: string) => !field || c.includes(";") || /(?:^|\s)\p{Lu}\.(?:\s|$)/u.test(given);
   const names = creators
+    .map((c) => c.replace(/\s*\((?:authors?|editors?|eds?\.?)\)$/i, "").replace(/(?<=\p{L})\*+(?=,|$)/gu, "").replace(/(?<=\b\p{Lu}\.)(?=\p{Lu}\p{Ll}{2})/gu, " "))
+    // "Ada Reyes and Tomas Bell and Mo Lind", as some tools join them.
+    .map((c) => (field && (c.match(/ and /g)?.length ?? 0) > 1 && c.split(" and ").every((n) => /^(?:\p{Lu}[\p{L}.'’-]* ){1,3}\p{Lu}[\p{L}.'’-]+$/u.test(n) && !/\b(?:Department|Institute|University|Office|Health|Services)\b/.test(n)) ? c.replace(/ and /g, ", ") : c))
     .flatMap((c) => c.split(/\s*;\s*/).map((n) => [c, n] as const))
     // A library's heading for a person, "Thompson, Silvanus P. (Silvanus Phillips), 1851-1916" (Project Gutenberg's pages).
     .map(([c, n]) => [c, n.replace(/(?:\s*\([^()]*\))?,\s*(?:(?:active|approximately|ca\.|b\.|d\.)\s*)?\d{3,4}\??(?:\s*-\s*(?:\d{3,4}\??)?)?(?:\s*(?:BCE?|CE|AD))?\.?$/i, "")] as const)
@@ -194,11 +220,37 @@ export function authorList(creators: string[], { field = false } = {}): string |
 export function cleanAuthor(a: string | undefined): string | undefined {
   // WordPress names the link to their other posts too: "Ana Ruiz, View all posts by Ana Ruiz".
   const others = /[\s,(|·–—-]*\b(?:(?:view|see|read|show) (?:all|more) (?:posts|articles|stories) by|(?:(?:learn|read|see|find out|know) )?more about) /i;
-  const said = a?.replace(/\s+/g, " ").trim();
+  // And the month it was written, held in one field with the name ("Michael Nielsen, January 2019").
+  const said = a?.replace(/\s+/g, " ").trim().replace(/, (?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? (?:\d{1,2}, )?\d{4}$/, "");
+  if (said && / [·|] Last updated\b/i.test(said)) return cleanAuthor(said.replace(/ [·|] Last updated\b.*$/i, ""));
+  // A byline with its editor and a note's number run on ("Ann LearnerORELINE3ORELINE", "Ann Learner6Edited by Bo Tester").
+  if (said && /ORELINE|\p{Ll}\d{0,2} ?Edited by \p{Lu}/u.test(said)) return cleanAuthor(said.replace(/ORELINE\d+ORELINE/g, "").replace(/(?<=\p{Ll})\d{0,2} ?Edited by \p{Lu}.*$/u, ""));
   // The link's own name counts only where no other is given.
-  const s = fileAuthor(said?.replace(others.exec(said)?.index ? new RegExp(`${others.source}[^,]*`, "gi") : others, ""));
+  // An account's number, and the full stop after a book's author ("Marcus Aurelius.").
+  if (said && /^\d{5,}$/.test(said)) return undefined;
+  const s = fileAuthor(said?.replace(/^(?:written )?by:? (?=\p{Lu})/iu, "").replace(/(?<=^\p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+)* \p{Lu}\p{Ll}{4,})\.$/u, "").replace(others.exec(said)?.index ? new RegExp(`${others.source}[^,]*`, "gi") : others, ""));
   if (!s || s.length > 120 || !/^[\p{Lu}\p{Lo}\d@]/u.test(s)) return undefined;
-  const parts = s.split(/\s*,\s*/);
+  // A footer's links run together ("PermissionsAccessibilityDigital Accessibility", HBR).
+  if (/^(?:Permissions|Accessibility|Privacy|Terms|Contact|Careers)(?=\p{Lu}|$)/u.test(s)) return undefined;
+  // What a document is, not who wrote it (the W3C's pages).
+  if (/^W3C (?:Recommendation|Working Draft|Candidate)/.test(s)) return undefined;
+  // No one's name ("Staff", LibreTexts).
+  if (/^(?:Staff|Admin|Administrator|Editor|Guest|Anonymous User|webmaster)$/i.test(s)) return undefined;
+  // A button, not a person ("Buy the Books").
+  if (/^(?:Buy|Shop|Subscribe|Sign (?:up|in)|Log ?in|Download|Follow|Share|Donate|Read (?:more|the)) ?(?:the|our|your|us|to|now|this|all|$)/.test(s)) return undefined;
+  // A byline's day beside its name: "Andrew Gerrand 5 January 2011".
+  const dated = /^(\p{Lu}.*?\p{L}{2})[\s,|·–—-]+(?:\d{1,2} [A-Z][a-z]{2,8}|[A-Z][a-z]{2,8} \d{1,2},?) (?:19|20)\d\d$/u.exec(s);
+  if (dated) return dated[1];
+  // "Posted by Jakob Uszkoreit, Software Engineer, Natural Language Understanding": the name, not the post.
+  const posted = /^(?:Posted|Published|Reviewed) by (\p{Lu}[\p{L}.’'-]*(?: \p{Lu}[\p{L}.’'-]*){1,3})(?:,|$)/u.exec(s);
+  if (posted) return posted[1];
+  const parts = s.replace(/,? \((?:PhD|Ph\.D\.|MD|M\.D\.|EdD)\)|, (?:PhD|Ph\.D\.|MD|M\.D\.|EdD|BSc|MSc|MPH|RDN?|RN|LCSW|PharmD|PsyD|CSCS|CPT|M\.Ed\.|Ed\.D\.|M\.S\.|M\.A\.)(?=,|$)|, Staff$/g, "")
+    // An account beside the name ("Paul Hudson @twostraws"), and Blogger's link to the writer's page.
+    .replace(/(?<=\p{L}{2}) @\w{2,30}$/u, "").replace(/, View my complete profile$/, "").split(/\s*,\s*/);
+  // The same names twice, from two tags of one page; a title won, not a name.
+  // "Richard Stim, Rich Stim": one person, by their long name.
+  const once = [...new Set(parts)].filter((p, _, all) => !all.some((o) => o !== p && o.split(" ").at(-1) === p.split(" ").at(-1) && o.split(" ").length === 2 && p.split(" ").length === 2 && p.split(" ")[0]!.length > 2 && o.length > p.length && o.startsWith(p.split(" ")[0]!)));
+  if (once.length < parts.length || parts.join(", ") !== s) return once.join(", ");
   if (parts.length > 1 && parts.every((p) => p.replace(/\W/g, "").length <= 3)) return undefined;
   return s;
 }
@@ -228,8 +280,11 @@ export function cleanTitle(t: string | undefined, { numbers = false } = {}): str
 /** A date as a page gives one, or undefined unless it is one real date ("1 month ago", "Elapsed00:00" and lists are dropped). */
 export function cleanDate(d: string | undefined): string | undefined {
   // The extractor joins a page's two records of one time ("2020-09-21T23:44:01-04:00, 2020-09-22T03:44:01Z").
-  const s = d?.trim().replace(/^(\d{4}-\d\d-\d\dT[^,\s]+), \d{4}-\d\d-\d\dT[^,\s]+$/, "$1");
+  const s = d?.trim().replace(/^(?:posted|published|updated)(?: on)?:? /i, "").replace(/^(\d{4}-\d\d-\d\dT[^,\s]+), \d{4}-\d\d-\d\dT[^,\s]+$/, "$1");
   if (!s || s.length > 40 || (s.replace(/(:\d\d(?:\.\d+)?) ?[+-]\d{4}$/, "$1").match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
+  // A month alone ("October 2024") is that month, not its first day.
+  const month = /^([A-Z][a-z]{2,8})\.? ((?:19|20)\d\d)$/.exec(s);
+  if (month) return `${month[2]}-${String(new Date(Date.parse(`1 ${month[1]} ${month[2]} UTC`)).getUTCMonth() + 1).padStart(2, "0")}`;
   return s;
 }
 
@@ -240,7 +295,8 @@ export function removeSoftHyphens(doc: Document) {
   const text = doc.createTreeWalker(doc, 4 /* SHOW_TEXT */);
   for (let n = text.nextNode(); n; n = text.nextNode()) {
     if (n.nodeValue?.includes("\u00ad") && !n.parentElement?.closest("pre,code,kbd,samp,script,style,textarea,math,svg"))
-      n.nodeValue = n.nodeValue.replaceAll("\u00ad", "");
+      // A word broken by hand at the end of a line ("open-\u00ad minded") is one word again.
+      n.nodeValue = n.nodeValue.replace(/(?<=\p{L})-\u00ad\s+(?=\p{Ll})/gu, "-").replaceAll("\u00ad", "");
   }
   for (const label of doc.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"],meta[name="dc.title" i],img[alt]')) {
     const key = label.matches("img") ? "alt" : "content";

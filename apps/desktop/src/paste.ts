@@ -1,3 +1,4 @@
+import { linkKey } from "../../../packages/core/src/link-key";
 // What a paste or a typed entry in the add box becomes: links and file paths are fetched or read
 // by `ore add`; anything else is kept as text (`ore add --stdin`).
 
@@ -19,7 +20,7 @@ export function fileKind(path: string): FileKind | null {
 }
 
 /** Text pasted from a page (a ChatGPT answer) carries its HTML too, which keeps what the plain text loses. */
-export type Entry = { kind: "link"; url: string } | { kind: "file"; path: string } | { kind: "text"; text: string; html?: string } | { kind: "tab" };
+export type Entry = { kind: "link"; url: string; /** A course already here: only the lessons it lacks. */ update?: boolean } | { kind: "file"; path: string } | { kind: "text"; text: string; html?: string } | { kind: "tab" };
 
 /** Files Ore can't read but knows for files: their path is a file, which `ore add` refuses with the next step.
  *  Taken as text, a ZIP's path was saved as a source holding only the path. A list, not any ending: a line of his
@@ -87,7 +88,7 @@ export const isCourseLink = (url: string) =>
 export const addArgs = (e: Entry): { args: string[]; stdin: string | null } =>
   e.kind === "text" ? (e.html ? { args: ["add", "--stdin", "--html"], stdin: e.html } : { args: ["add", "--stdin"], stdin: e.text })
   : e.kind === "tab" ? { args: ["add", "--tab"], stdin: null }
-  : e.kind === "link" && isCourseLink(e.url) ? { args: ["add", e.url, "--course"], stdin: null }
+  : e.kind === "link" && isCourseLink(e.url) ? { args: ["add", e.url, "--course", ...(e.update ? ["--update"] : [])], stdin: null }
   : { args: ["add", e.kind === "link" ? e.url : e.path], stdin: null };
 
 /** Another reader's export of what he follows: its feeds are followed, not added as a source. */
@@ -153,3 +154,7 @@ export const noteImage = (path: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(p
 
 /** The file extension for a pasted image's type (`image/jpeg` → `jpg`), as `ore notes --attach - --ext` takes it. */
 export const imageExt = (mime: string) => (mime.split("/")[1] ?? "").replace("jpeg", "jpg").replace(/\+xml$/, "");
+
+/** The same page written another way (http, www., a closing slash, a #place, a share's tags, a video's short link). */
+const pageKey = (url: string) => linkKey(url.replace(/#.*$/, "")).replace(/\/(?=$|\?)/, "");
+export const sameLink = (a: string, b: string) => pageKey(a) === pageKey(b);

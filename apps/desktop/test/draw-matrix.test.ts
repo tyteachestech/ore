@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { addMatrix, cellOf, clone, DEFAULT_STYLE, duplicate, layoutMatrix, setLabel, fromScene, growMatrix, remove, toScene } from "../src/draw/model";
+import { addMatrix, cellOf, clone, DEFAULT_STYLE, duplicate, layoutMatrix, setLabel, fromScene, remove, toScene } from "../src/draw/model";
+import { insertLine, matrixSize } from "../src/draw/extras";
 
 for (const missing of [0, 1, 2, 3]) {
   for (const direction of ["row", "col"] as const) {
@@ -7,7 +8,7 @@ for (const missing of [0, 1, 2, 3]) {
       const original = addMatrix([], [100, 200], 2, 2, DEFAULT_STYLE).els;
       const mid = cellOf(original[0]!)!.matrix;
       const kept = remove(original, new Set([original[missing]!.id]));
-      const grown = growMatrix(kept, mid, direction);
+      const grown = insertLine(kept, mid, direction, matrixSize(kept, mid)[direction]);
       expect(grown).toHaveLength(5);
       for (const cell of grown) {
         expect(cell.type).toBe("rectangle");

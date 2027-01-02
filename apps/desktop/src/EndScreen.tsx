@@ -6,13 +6,16 @@ import { ExerciseText } from "./ExerciseText";
 import { change } from "./change";
 import { cueOf, keepField, planChange, PlanField, planSettled, Stone, TryLine, usesOf, whenSaid } from "./Forge";
 import { Grow } from "./Grow";
-import { Hint } from "./Hint";
+import { escTaken, Hint } from "./Hint";
+import { ArrowSquareOut } from "./icons";
+import { citeExercises, copyCited } from "./cite";
+import { WithMenu } from "./Menu";
 import { waiting } from "./Home";
 import { Letters } from "./Letters";
 import { Mole } from "./Mole";
 import { MoleSays } from "./MoleSays";
-import { keepKeysIn } from "./keys";
-import type { Notify } from "./util";
+import { is, keepKeysIn } from "./keys";
+import { errorText, type Notify } from "./util";
 import { PHONE, type ReviewProgress, type Skill, type Try } from "./ore";
 import { SkillSaid } from "./Skills";
 import type { End } from "./review-session";
@@ -130,7 +133,7 @@ const AHEAD_AT = 350, SAID_AT = 900;
 /** The end of a session (D62, D467 "Look ahead"): the day's minutes, what came back to him, and the days
  *  ahead with each exercise on the one it returns; then what he showed, and the mole's one line. The count is of
  *  memories kept, never a score. */
-export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig }: { end: End; skills: Skill[]; notify: Notify; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {
+export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig, onOpenSource }: { /** Opens where a missed exercise came from; the ending waits behind it. */ onOpenSource?: (item: string, at: string | undefined, exercise: string) => void; end: End; skills: Skill[]; notify: Notify; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {
   // The screen opens at its top, with Done holding the keys: on a short phone it is taller than the window, and the
   // scroll the last exercise left (its rating buttons at the foot) and a plain autoFocus on Done opened it past the
   // goal line and the mole (Codex UX sweep).
@@ -153,6 +156,9 @@ export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig }
   const [missedOpen, setMissedOpen] = useState(false);
   const missedLink = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const copy = (ms: typeof missed) => void copyCited(citeExercises(ms)).then(() => notify("Copied as Markdown"), (e) => notify(errorText(e), "error"));
+  const copyRef = useRef(copy);
+  copyRef.current = copy;
   const missedList = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!missedOpen) {
@@ -165,7 +171,12 @@ export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig }
     if (body) body.scrollTop = 0;
     // The count he pressed is gone: the list takes the keys, so arrows scroll it and ↵ is not Done by accident.
     missedList.current?.focus({ preventScroll: true });
-    const on = (e: KeyboardEvent) => e.key === "Escape" && setMissedOpen(false);
+    const on = (e: KeyboardEvent) => {
+      if (missedList.current?.closest("[hidden]")) return; // he is reading the source behind it
+      if (e.key === "Escape" && !escTaken(e)) (e.preventDefault(), setMissedOpen(false));
+      // No words selected: ⌘C is the list he is looking at.
+      if (is(e, "copy") && getSelection()?.isCollapsed !== false) (e.preventDefault(), copyRef.current(missed));
+    };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [missedOpen]);
@@ -288,10 +299,21 @@ export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig }
           <p className="quiz-kicker">Missed today</p>
           <ul>
             {missed.map((m) => (
-              <li key={m.card}>
-                <span className="end-missed-q"><ExerciseText text={m.question} inline /></span>
-                <span className="end-missed-a"><ExerciseText text={m.answer} inline /></span>
-              </li>
+              <WithMenu key={m.card} hold actions={() => [
+                ...(m.item && onOpenSource ? [{ id: "source", label: "Open in source", run: () => onOpenSource(m.item!, m.at, m.card) }] : []),
+                { id: "copy", label: "Copy as Markdown", run: () => copy([m]) },
+                ...(missed.length > 1 ? [{ id: "copy-all", label: `Copy all ${missed.length}`, run: () => copy(missed) }] : []),
+              ]}>
+                <li>
+                  <span className="end-missed-q"><ExerciseText text={m.question} inline /></span>
+                  <span className="end-missed-a"><ExerciseText text={m.answer} inline /></span>
+                  {m.item && onOpenSource && (
+                    <button className="end-missed-from" onClick={() => onOpenSource(m.item!, m.at, m.card)}>
+                      Open in source <ArrowSquareOut size={12} aria-hidden="true" />
+                    </button>
+                  )}
+                </li>
+              </WithMenu>
             ))}
           </ul>
         </section>

@@ -26,21 +26,36 @@ export function dateRows(q: string, now = new Date()): DateRow[] {
   const words = named.filter(([n]) => n.startsWith(s));
   if (words.length) return words.map(([n, k]) => row(plus(today, k), n[0]!.toUpperCase() + n.slice(1)));
 
+  // "next week", "last month": the same day then.
+  const MONTH = (n: number) => {
+    const t = new Date(today.getFullYear(), today.getMonth() + n, 1);
+    // The 31st of a month with 30 days is its last day, never the 1st of the one after.
+    return new Date(t.getFullYear(), t.getMonth(), Math.min(today.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()));
+  };
+  const whole: [string, () => Date][] = [["next week", () => plus(today, 7)], ["last week", () => plus(today, -7)], ["next month", () => MONTH(1)], ["last month", () => MONTH(-1)]];
+  const spans = s.length > 2 ? whole.filter(([n]) => n.startsWith(s)) : [];
+  const spanRows = spans.map(([n, d]) => row(d(), n[0]!.toUpperCase() + n.slice(1)));
+
   let m: RegExpMatchArray | null;
   const one = (d: Date | null) => (d ? [row(d)] : []);
   if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return one(on(+m[1]!, +m[2]! - 1, +m[3]!));
   if ((m = s.match(/^in (\d{1,3}) (day|days|week|weeks)$/))) return one(plus(today, +m[1]! * (m[2]!.startsWith("week") ? 7 : 1)));
+  if ((m = s.match(/^in (\d{1,2}) months?$/))) return one(MONTH(+m[1]!));
+  if ((m = s.match(/^(\d{1,2}) months? ago$/))) return one(MONTH(-m[1]!));
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/))) return one(on(m[3] ? +m[3] : today.getFullYear(), +m[1]! - 1, +m[2]!));
   if ((m = s.match(/^(\d{1,3}) (day|days|week|weeks) ago$/))) return one(plus(today, -m[1]! * (m[2]!.startsWith("week") ? 7 : 1)));
   if ((m = s.match(/^(next |last )?([a-z]+)$/))) {
     const day = prefix(m[2]!, DAYS);
     if (day >= 0) {
       // The coming one, never today. "next": that day of next week (on a Thursday, next Friday is a
       // week tomorrow). "last": the one before today.
-      if (m[1] === "last ") return one(plus(today, -(((today.getDay() - day + 7) % 7) || 7)));
+      // "next mon" is Monday before it is the month.
+      if (m[1] === "last ") return [...one(plus(today, -(((today.getDay() - day + 7) % 7) || 7))), ...spanRows];
       const ahead = ((day - today.getDay() + 7) % 7) || 7;
-      return one(plus(today, m[1] === "next " && today.getDay() + ahead <= 6 ? ahead + 7 : ahead));
+      return [...one(plus(today, m[1] === "next " && today.getDay() + ahead <= 6 ? ahead + 7 : ahead)), ...spanRows];
     }
   }
+  if (spanRows.length) return spanRows;
   // "nov 12", "12 november", with a year or without (this year).
   if ((m = s.match(/^([a-z]+) (\d{1,2})(?: (\d{4}))?$/)) || (m = s.match(/^(\d{1,2}) ([a-z]+)(?: (\d{4}))?$/))) {
     const [a, b] = /^\d/.test(m[1]!) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];

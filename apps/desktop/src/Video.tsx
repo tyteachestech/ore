@@ -1,11 +1,11 @@
 import { bufferingState } from "./video-stall";
-import { Pause, Play } from "./icons";
+import { Highlighter, Pause, Play } from "./icons";
 import { resizeDrag } from "./drag";
 import * as Popover from "@radix-ui/react-popover";
 import * as Slider from "@radix-ui/react-slider";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { Hint } from "./Hint";
-import { useTapCloses } from "./Menu";
+import { useTapCloses, WithMenu, type MenuAction } from "./Menu";
 import { Working } from "./Working";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { load, save } from "./util";
@@ -53,6 +53,7 @@ export type Player = {
 
 /** Where a source's video picks up next time: where he stopped, or the start once it played to the
  *  end (YouTube's own resume), so a finished video reopens at 0, paused. */
+const LEFT = "ore.time-left";
 export const resumeAt = (t: number, duration: number, ended: boolean) => (ended || (duration > 0 && t >= duration - 1) ? 0 : Math.floor(t));
 
 /** How long a player waits for its video or file before it says it hasn't come. */
@@ -558,7 +559,7 @@ type Tick = { t: number; mark?: { intent: Intent; text: string } };
 /** The pinned video and its control row (D48). Copies Eleven Reader's player: a full-width scrubber,
  *  then −15, play and +30 as plain text and a dot triangle in the middle (D209), time on the left and speed on
  *  the right. YouTube's own controls are off. Every control shows its shortcut on hover (Hint). */
-export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, book = false, owed = false, ticks = [], sections = [] }: { player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; book?: boolean; owed?: boolean; ticks?: Tick[]; sections?: Section[] }) {
+export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, book = false, owed = false, ticks = [], sections = [], menu, onHighlight }: { /** Highlights what was just said, without stopping it. */ onHighlight?: () => void; /** What a right-click on the controls offers for the moment playing. */ menu?: (t: number) => MenuAction[]; player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; book?: boolean; owed?: boolean; ticks?: Tick[]; sections?: Section[] }) {
   const [scrub, setScrub] = useState<number | null>(null);
   /** Where the pointer is over the bar, as a share of it; null when it is elsewhere. */
   const [over, setOver] = useState<{ at: number; width: number; below: boolean } | null>(null);
@@ -567,6 +568,8 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
   const box = useRef<HTMLDivElement>(null);
   const size = useVideoWidth(box);
   const shown = scrub ?? player.elapsed;
+  /** The time left, as he hears it: at his speed (Overcast, YouTube's own tap on the time). */
+  const [left, setLeft] = useState(() => load(LEFT) === "1");
   const total = player.duration;
   const off = !player.ready;
   const canSeek = total > 0 && (player.ready || (player.multipart && player.error !== null));
@@ -686,11 +689,14 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
           );
         })()}
       </Slider.Root>
+      <WithMenu actions={menu ? () => menu(shown) : []}>
       <div className="controls">
-        <span className="time">
-          {clock(shown)}
-          <span className="total"> / {total ? clock(total) : "–:––"}</span>
-        </span>
+        <Hint text={total ? (left ? "Show the whole length" : "Show the time left at this speed") : undefined} side="top" off={!total}>
+          <button className="time" onClick={() => total && setLeft((v) => (save(LEFT, v ? "" : "1"), !v))}>
+            {clock(shown)}
+            <span className="total"> / {!total ? "–:––" : left ? `${clock(Math.max(0, total - shown) / player.rate)} left` : clock(total)}</span>
+          </button>
+        </Hint>
         <div className="transport">
           <Hint text="Back 15 seconds" keys={["back", "back-alt"]} side="top">
             <button className="ctl skip" aria-label="Back 15 seconds" onClick={() => player.skip(-15)} disabled={off}>
@@ -716,10 +722,20 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
               </button>
             </Hint>
           ) : (
-            <Speed rate={player.rate} onRate={player.setRate} />
+            <>
+              {onHighlight && player.started && (
+                <Hint text="Highlight what was just said" keys="highlight" side="top">
+                  <button className="ctl" aria-label="Highlight what was just said" onClick={onHighlight}>
+                    <Highlighter size={15} aria-hidden="true" />
+                  </button>
+                </Hint>
+              )}
+              <Speed rate={player.rate} onRate={player.setRate} />
+            </>
           )}
         </div>
       </div>
+      </WithMenu>
     </div>
   );
 }

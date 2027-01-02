@@ -8,7 +8,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { addHighlight, annotationRevs, readAnnotations, reanchorAnnotations, reviseAnnotation, type Annotation, type Intent } from "../annotations.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
-import { FEED_REFUSAL, isFeedText } from "../feed-link.ts";
+import { FEED_REFUSAL, isFeedText, showLink } from "../feed-link.ts";
 import { isUlid, localDay, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
 import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, wordCount as listedWords, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
@@ -22,6 +22,7 @@ import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
 import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, IncompletePage, outsideCode, refusal, unanswered, wordCount } from "./check.ts";
+import { addressDate } from "./site-words.ts";
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -132,7 +133,7 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   // Inline `$…$` math in the reader's own `$$…$$` (D38), as a web page's is; prices and code stay as written.
   body = inlineMath(body.replace(/^\n+/, ""));
   // Raw HTML the reader would hide (Codex sweep 4); turndown loads only for a file that has some.
-  if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
+  if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe|a|em|i|strong|b|sup|sub|span)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   const title = one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback);
   // A tool's note over the first heading ("README.md is generated from README.Rmd"), which hid it from the two rules below; never Ore's own page marks.
@@ -162,7 +163,6 @@ async function vimeoDate(id: string): Promise<string | undefined> {
 /** Video sites (and SoundCloud) yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
 export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/|(?:w\.)?soundcloud\.com\/(?:player\/?\?(?:.*&)?url=|(?!(?:player|discover|search|you|charts|pages|stations)(?![\w-]))[\w-]+\/(?!(?:sets|tracks|albums|reposts|likes|popular-tracks|followers|following|comments)(?![\w-]))[\w-]+))/;
 /** A podcast's own page on Apple Podcasts or Spotify: a list of episodes, which came in as an article of their blurbs. */
-const SHOW = /^https?:\/\/(?:podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id\d+|open\.spotify\.com\/(?:intl-\w+\/)?show\/)/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
 const X_POST = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/\w+\/status\//;
 /** File types Ore reads, by extension. */
@@ -201,7 +201,7 @@ const noPaste = (what: string) => `${what} If it has a transcript or text, copy 
 /** Links Ore can't read yet, refused before anything downloads, with the next step. */
 function refuseLink(url: string): string | null {
   if (isPlaylistUrl(url)) return "That link is a playlist. Add it as a course (in the app it’s offered as one; in Terminal, `ore add <link> --course`) to get each video as a lesson.";
-  if (SHOW.test(url)) return "That link is a whole show, not one episode. Open the episode you want there and add its link instead.";
+  if (showLink(url)) return "That link is a whole show, not one episode. Follow it in the Feed to get its new episodes, or open the episode you want there and add its link instead.";
   if (X_POST.test(url)) return `X only shows posts to signed-in browsers. Open the post in Safari or Chrome and ${FROM_TAB}, or copy it and paste it here instead.`;
   return null;
 }
@@ -310,7 +310,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
   }
   if (kind === "ipynb") {
     const n = (await import("./notebook.ts")).notebookToDoc(text, base && /^https?:/.test(base) ? base : existsSync(name) ? `file://${resolve(name).split("/").map(encodeURIComponent).join("/")}` : undefined);
-    return { type: "article", title: n.title ?? fileStem(name), author: n.author, url, body: n.body, source: { ext: "ipynb", data: bytes }, assets: n.assets };
+    return { type: "article", title: n.title ?? fileStem(name).replace(/(?<=\w)_+(?=\w)/g, " "), author: n.author, published: n.published, url, body: n.body, source: { ext: "ipynb", data: bytes }, assets: n.assets };
   }
   if (kind === "srt" || kind === "vtt") {
     const vtt = kind === "srt" ? srtToVtt(text) : text;
@@ -532,6 +532,21 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   const arxivPdf = opts.type !== "pdf" && arxivId(url) ? url.replace(/\/(?:abs|html)\//, "/pdf/") : undefined;
   const rw = arxivId(url) && !arxivPdf ? null : (await import("./links.ts")).rewrite(url);
   if (rw?.kind === "readme") return readme(url, rw);
+  const { cardOf, readmeText } = await import("./readme.ts"), card = cardOf(url);
+  const kept = card && (await fetch(card.raw, { headers: { "user-agent": UA } }).catch(() => null));
+  if (card && kept?.ok) {
+    const text = (await import("./links.ts")).absolutize(readmeText(await kept.text()).replace(/^(#{1,2} )(?:Model|Dataset) Card (?:for|of) (?:["“]([^"”\n]+)["”]|(?=\S))/im, "$1$2"), card.raw);
+    // An empty or one-line card: the page has more to say.
+    if (text.replace(/^---\n[\s\S]*?\n---\n/, "").split(/\s+/).length > 40) {
+      const file = await markdownFile(text, card.name);
+      return { type: "markdown", ...file, author: file.author ?? card.owner, url, source: { ext: "md", data: text } };
+    }
+  }
+  const thread = (await (await import("./posts.ts")).threadOf(url)) ?? (await (await import("./apple.ts")).applePage(url));
+  if (thread) {
+    const d = await (await import("./web.ts")).htmlToDoc(thread.html, url, 0);
+    return { type: "article", title: thread.title, author: thread.author, published: thread.published, url, body: d.markdown, source: { ext: "html", data: thread.html } };
+  }
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.
   const host = new URL(url).host;
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
@@ -573,11 +588,17 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
     await res.body?.cancel();
     throw new Error(FEED_REFUSAL);
   }
-  const bytes = await readCapped(res);
+  let bytes = await readCapped(res);
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(urlName, ctype) ?? "html");
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
-  const html = kind === "html" ? decodeText(bytes) : undefined;
+  let html = kind === "html" ? decodeText(bytes) : undefined;
+  // A PLOS paper's formulas and tables are pictures on its page, and math and tables in its file.
+  const plos = html?.includes('id=10.1371/') && /^https:\/\/journals\.plos\.org\/\w+\/article\?(?:.*&)?id=([^&#]+)/.exec(res.url || url);
+  if (html && plos && /\.[et]\d+"/.test(html)) {
+    const file = await fetch(new URL(`article/file?id=${plos[1]}&type=manuscript`, res.url || url), { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (file?.ok) bytes = new TextEncoder().encode((html = (await import("./mathml.ts")).plosParts(html, decodeText(await readCapped(file)))));
+  }
   // A link named as a file may answer with a page that sends on to it (Standard Ebooks' "Your Download Has Started!").
   const sends = html ?? (bytes[0] === 0x3c ? decodeText(bytes) : undefined);
   const next = sends !== undefined && hops < 3 ? forwarded(sends, res.url || url, url) : undefined;
@@ -673,7 +694,7 @@ async function get(url: string, host: string, again = true): Promise<Response> {
     throw new Error(
       BOT.test(text) || /captcha/i.test(page.slice(0, 100_000))
         ? `${host} showed a bot check instead of the page, so Ore couldn’t read it. Open it in your browser, pass the check, and ${FROM_TAB}, or paste its text here instead.`
-        : res.status === 401 || res.status === 403 || res.status === 406
+        : res.status === 401 || res.status === 402 || res.status === 403 || res.status === 406
           ? `${host} wouldn’t let Ore in (HTTP ${res.status}); it may need a sign-in. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`
           : res.status === 429
             ? `${host} is getting too many requests right now (HTTP 429). Try again in a few minutes, or open it in your browser and ${FROM_TAB}.`
@@ -706,8 +727,8 @@ async function readme(url: string, { owner, repo, file: one }: { owner: string; 
       const d = await (await import("./web.ts")).htmlToDoc(html, raw);
       return { type: "article", title: d.title === raw ? `${owner}/${repo}` : d.title, author: d.author ?? owner, url, body: d.markdown, source: { ext: "html", data: html } };
     }
-    const text = absolutize(await res.text(), raw);
-    const file = await markdownFile(text, `${owner}/${repo}`);
+    const text = absolutize((await import("./readme.ts")).readmeText(await res.text()), raw);
+    const file = await markdownFile(text, repo);
     return { type: "markdown", ...file, author: file.author ?? owner, url, source: { ext: "md", data: text } };
   }
   throw new Error(`Couldn’t find a README in ${owner}/${repo}. Check the link, or open the file you want on GitHub and add that link instead.`);
@@ -814,7 +835,8 @@ export async function addSource(lib: Library, input: string, opts: AddOptions = 
 
 async function prepareSource(input: string, opts: AddOptions, isUrl: boolean) {
   const draft = isUrl ? await arxivListing(input, await fromUrl(input, opts)) : await fromFile(resolve(input), opts, input);
-  if (isUrl && !draft.published && opts.published) draft.published = cleanDate(opts.published);
+  // A day read only from the address says less than the feed's own.
+  if (isUrl && opts.published && (!draft.published || draft.published === addressDate(input))) draft.published = cleanDate(opts.published);
   if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
   return withImages(draft, opts.imagesIn);
 }

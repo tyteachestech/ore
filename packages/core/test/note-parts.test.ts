@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { appendNoteText } from "../src/notes.ts";
-import { noteParts, partHeads, proseLines } from "../src/note-parts.ts";
+import { noteParts, partHeads, partText, proseLines } from "../src/note-parts.ts";
 
 // F2183: a `# comment` in a code block was counted as a heading, so Contents' picks landed one heading off.
 test("a note's part headings leave out lines in code blocks and closing #s", () => {
@@ -93,4 +93,11 @@ test("a paragraph without spaces between Japanese sentences has one idea per sen
   // What someone said, and who said it, is one idea.
   expect(noteParts("## Weather\n\n「行こう。」と彼は言った。“走吧。”他说。「見えた？」 晴れた！")[0]!.lines).toEqual(["「行こう。」と彼は言った。", "“走吧。”他说。", "「見えた？」", "晴れた！"]);
   expect(noteParts("## Phones\n\n寒い。 iPhoneは高い。")[0]!.lines).toEqual(["寒い。", "iPhoneは高い。"]);
+});
+
+test("a part is copied as he wrote it, its code and the parts under it with it, up to the next of its level", () => {
+  const note = "# Learning\n\n## Spacing\n\nSpace it.\n\n```sh\n# not a heading\n```\n\n### Why\n\nHard is good.\n\n## Testing\n\nRecall.\n";
+  const at = noteParts(note).findIndex((p) => p.heading === "Spacing");
+  expect(partText(note, at)).toBe("## Spacing\n\nSpace it.\n\n```sh\n# not a heading\n```\n\n### Why\n\nHard is good.");
+  expect(partText(note, 99)).toBe("");
 });

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 
+/** Minutes a day he can pick, and the one he has. */
+export const goalOptions = (now: number) => [...new Set([5, 10, 15, 20, 30, 45, 60, now])].sort((a, b) => a - b);
+
 /** How far along something is, as one smooth arc from 12 o'clock in `--ring` (the skill's colour, or green for the
  *  goal), then a paler `ghost` arc for what today would add, over the track. `since`: where it stood before today, so
  *  today's part stands out. */

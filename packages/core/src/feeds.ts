@@ -1,4 +1,4 @@
-import { isFeedText } from "./feed-link.ts";
+import { feedAddress, isFeedText } from "./feed-link.ts";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -227,7 +227,8 @@ export async function parseFeed(xml: string, base: string): Promise<{ title: str
     if (enc) return abs(enc.getAttribute("url"), enc);
     const content = ["content:encoded", "content", "description", "summary"].flatMap((name) => kids(el, name)).find((c) => c.textContent?.trim());
     const html = content?.textContent ?? "";
-    return abs(/<img[^>]+src=["']([^"']+)["']/i.exec(html)?.[1], content ?? el);
+    const src = /<img[^>]+src=["']([^"']+)["']/i.exec(html)?.[1];
+    return abs(src && unescape(src), content ?? el);
   };
   const author = (el: El) => {
     const a = kids(el, "author")[0];
@@ -251,12 +252,16 @@ export async function parseFeed(xml: string, base: string): Promise<{ title: str
     // A script or style goes with what is in it; then the tags; then the entities, once, so markup the post wrote
     // out as text (&lt;details&gt;) stays text.
     const plain = unescape(oneLine(html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " "))).replace(/\s+/g, " ").trim();
+    // Three dots alone say nothing (Substack's, for a post with no line of its own).
+    if (!/[\p{L}\p{N}]/u.test(plain)) return undefined;
     return (plain.length > SUMMARY_MAX ? plain.slice(0, SUMMARY_MAX).replace(/\s+\S*$/, "") : plain) || undefined;
   };
   const seen = new Set<string>();
   const posts = entries
     .flatMap((e): Omit<Post, "feed">[] => {
-      const url = link(e);
+      // An episode may have no page of its own: its recording is what it links.
+      const sound = kids(e, "enclosure").find((x) => /^audio\//.test(x.getAttribute("type") ?? ""));
+      const url = link(e) ?? abs(sound?.getAttribute("url"), e);
       if (!url || !/^https?:/.test(url)) return [];
       return [{ url, title: title(e) || host(url), author: author(e), published: date(text(e, "published", "pubdate", "dc:date", "updated")), image: image(e), summary: summary(e) }];
     })
@@ -265,7 +270,18 @@ export async function parseFeed(xml: string, base: string): Promise<{ title: str
     .filter((p) => !seen.has(p.url) && !!seen.add(p.url));
   const siteElement = atom ? kids(channel, "link").find((l) => (l.getAttribute("rel") ?? "alternate") === "alternate") : kids(channel, "link").find((l) => l.textContent?.trim()); // not WordPress's <atom:link rel="self"/> above it
   const siteLink = abs(atom ? siteElement?.getAttribute("href") : siteElement?.textContent, siteElement ?? channel);
-  return { title: title(channel) || host(base), site: siteLink, posts };
+  return { title: feedName(title(channel), siteLink ?? base) || host(base), site: siteLink, posts };
+}
+
+/** A feed's own name, without the line that sells it or says it is a feed ("Aeon | a world of ideas", "Articles on Smashing
+ *  Magazine — For Web Designers And Developers", "Works in Progress RSS Feed"): the part that is the site's address, else all of it. */
+export function feedName(title: string, site: string): string {
+  const t = title.replace(/^Articles on (?=\p{Lu})/u, "").replace(/(?<=\S)[\s:–—|-]+(?:(?:the )?(?:full )?(?:RSS|Atom)(?: feed)?|the full feed|feed)$/i, "").trim();
+  const squash = (s: string) => s.toLowerCase().replace(/^the /, "").replace(/[^\p{L}\p{N}]/gu, "");
+  const at = URL.canParse(site) ? new URL(site).hostname.replace(/^(?:www|blog|feeds?)\./, "") : "";
+  const label = squash(at.split(".")[0]!), parts = t.split(/ [|–—-] |: /);
+  const own = parts.find((p) => squash(p).length > 3 && (squash(p) === label || (label.length > 3 && squash(p).startsWith(label))));
+  return parts.length > 1 && own && !/^youtube/.test(label) ? own.trim() : t;
 }
 
 type Read = { url: string; title: string; site?: string; posts: Omit<Post, "feed">[] };
@@ -311,11 +327,17 @@ export async function readFeed(url: string): Promise<Read> {
 export type Found = { url: string; title: string; site?: string; posts: number; newest?: string };
 const found = (r: Read, site?: string): Found => ({ url: r.url, title: r.title, site: r.site ?? site, posts: r.posts.length, newest: r.posts.find((p) => p.published)?.published });
 
+/** Where podcasts keep their feeds: a show's page links its own, and often has no other. */
+const PODCAST_FEED = /^https?:\/\/(?:feeds\.(?:megaphone\.fm|transistor\.fm|simplecast\.com|acast\.com|buzzsprout\.com|libsyn\.com|captivate\.fm|fireside\.fm|npr\.org|soundcloud\.com|redcircle\.com)|anchor\.fm\/s\/\w+\/podcast\/rss|rss\.(?:art19|com)|\w+\.libsyn\.com\/rss)/i;
+
 /** The feed behind a link: the link itself when it is one, else the feed its page names, else the
  *  usual places (`/feed`, `/rss.xml`, …). A newsletter that only comes by email says what to do. */
 export async function findFeed(url: string): Promise<Found> {
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error("Follow takes a web link (http or https) to a blog, newsletter or YouTube channel.");
   if (YT_FEED.test(url)) return found(await readFeed(url));
+  const { showFeed } = await import("./ingest/audio.ts");
+  const show = await showFeed(url);
+  if (show) return found(await readFeed(show), url);
   const got = await fetchText(url);
   if (isFeedText(got.text)) return found({ url: got.url, ...(await parseFeed(got.text, got.url)) });
   // A wiki (Wikipedia, any MediaWiki) names feeds of its edits, in every language: nothing to follow.
@@ -327,26 +349,64 @@ export async function findFeed(url: string): Promise<Found> {
     .map((m) => m[0])
     .filter((tag) => /rel=["']?alternate/i.test(tag) && /type=["']?application\/(rss|atom)\+xml/i.test(tag) && !/opds/i.test(tag))
     .map((tag) => /href=["']([^"']+)["']/i.exec(tag)?.[1])
-    .filter((h): h is string => !!h)
+    .filter((h): h is string => !!h && !/\bjobs?\b/i.test(h))
     // Comment feeds come after the posts' own.
     .sort((a, b) => Number(/comment/i.test(a)) - Number(/comment/i.test(b)));
   const origin = new URL(got.url).origin;
-  const guesses = ["/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml", "/feed/"].map((p) => origin + p);
+  // Under the page he gave first ("…/blog" + "/rss.xml"), then under the site.
+  const under = new URL(got.url).pathname.replace(/\/$/, ""), spots = ["/feed", "/rss.xml", "/feed.xml", "/rss", "/index.xml", "/atom.xml", "/feed.atom", "/feed/rss/", "/feeds/all.xml"];
+  const guesses = [...(under.split("/").length === 2 && !/\.\w+$/.test(under) ? [...spots.map((p) => origin + under + p), `${origin}${under}?format=rss`, `${origin}${under}.rss`] : []), ...spots.map((p) => origin + p), ...(under ? [] : ["/blog/feed", "/blog/rss.xml", "/blog.rss", "/blog?format=rss"].map((p) => origin + p))];
   const own = named.map((h) => new URL(h.replace(/&amp;/g, "&"), got.url).href);
   /** Why the feed the page names didn't answer, if it didn't: said instead of "no feed". */
   let namedError: string | undefined;
-  for (const candidate of [...own, ...guesses]) {
+  /** The best so far. A feed with nothing in it, of comments or jobs, or long left behind by another of the site's (Quanta's
+   *  first is from 2013) is only taken when there is no better one. */
+  let best: Found | undefined;
+  const live = (f: Found) => f.posts > 0 && !/^comments (?:on|for)\b/i.test(f.title) && (!f.newest || Date.now() - Date.parse(f.newest) < 180 * 86400_000);
+  const better = (f: Found) => !best || (f.posts > 0 && (best.posts === 0 || Date.parse(f.newest ?? "") > Date.parse(best.newest ?? "") + 3 * 365 * 86400_000) && !/^comments (?:on|for)\b/i.test(f.title));
+  for (const candidate of own.slice(0, 6)) {
     if (tried.has(candidate)) continue;
     tried.add(candidate);
     try {
-      if (own.includes(candidate)) return found(await readFeed(candidate), origin);
-      const f = await fetchText(candidate);
-      if (!isFeedText(f.text) && !/(rss|atom)\+xml/.test(f.type)) continue;
-      return found({ url: f.url, ...(await parseFeed(f.text, f.url)) }, origin);
+      const f = found(await readFeed(candidate), origin);
+      if (better(f)) best = f;
+      if (live(f)) return f;
     } catch (e) {
-      if (own.includes(candidate)) namedError ??= (e as Error).message;
+      namedError ??= (e as Error).message;
     }
   }
+  // A blog gone quiet is still the one he asked for: the site's own /feed may be another publication. One left behind for
+  // years is not (Quanta's, James Clear's).
+  if (best && best.posts > 0 && best.newest && Date.now() - Date.parse(best.newest) < 2 * 365 * 86400_000 && !/^comments (?:on|for)\b/i.test(best.title)) return best;
+  // The link a page shows its readers ("RSS" in its foot), then the usual places, asked a few at a time: the first that answers.
+  const domain = host(got.url).split(".").slice(-2).join(".");
+  const shown = [...got.text.matchAll(/<a\b[^>]*\bhref=["']?([^"'\s>]+)/gi)].map((m) => m[1]!.replace(/&amp;/g, "&")).filter((h) => URL.canParse(h, got.url)).map((h) => new URL(h, got.url).href)
+    .filter((h) => /^https?:/.test(h) && ((feedAddress(h) && new URL(h).host.endsWith(domain)) || PODCAST_FEED.test(h)) && !/comment|\b(?:jobs?|careers)\b/i.test(h) && !/(?:feedly|inoreader|wikipedia|facebook|linkedin|twitter|x)\.(?:com|org)/i.test(new URL(h).host));
+  // Its writing before its podcast, kept on another host.
+  const mine = shown.filter((h) => !PODCAST_FEED.test(h)), rest = [...new Set([...mine.slice(0, 6), ...guesses, ...shown.filter((h) => PODCAST_FEED.test(h)).slice(0, 3)])].filter((c) => !tried.has(c));
+  for (let i = 0; i < rest.length; i += 6) {
+    const answers = await Promise.all(rest.slice(i, i + 6).map(async (c) => {
+      try {
+        const f = await fetchText(c);
+        if (!isFeedText(f.text) && !/(rss|atom)\+xml/.test(f.type)) return undefined;
+        return found({ url: f.url, ...(await parseFeed(f.text, f.url)) }, origin);
+      } catch {
+        return undefined;
+      }
+    }));
+    for (const f of answers) if (f && f.posts > 0 && better(f)) best = f;
+    const first = answers.find((f) => f && live(f));
+    if (first) return first;
+  }
+  if (best && best.posts > 0 && !(Date.now() - Date.parse(best.newest ?? "") > 2 * 365 * 86400_000)) return best;
+  // A podcast's own site may name its feed nowhere, and link the show on Apple Podcasts.
+  const listed = /\bhref=["'](https?:\/\/podcasts\.apple\.com\/[^"']*?\/id\d+)(?![^"']*[?&;]i=)/i.exec(got.text)?.[1];
+  const behind = listed && (await showFeed(listed).catch(() => undefined));
+  if (behind) {
+    const f = await readFeed(behind).then((r) => found(r, origin), () => undefined);
+    if (f && better(f)) return f;
+  }
+  if (best && (best.posts > 0 || !namedError)) return best;
   if (namedError) throw new Error(`${host(got.url)} has a feed, but it didn’t answer: ${namedError} Try again in a while.`);
   throw new Error(`Found no feed on ${host(got.url)}. If it only comes by email, sign up with an address from kill-the-newsletter.com and follow the feed it gives you.`);
 }
@@ -369,8 +429,8 @@ export async function followFeed(lib: Library, url: string, opts: { skills?: str
 
 type Outline = { title: string; xmlUrl: string; htmlUrl?: string };
 
-const unescape = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
-  e[0] === "#" ? ((n) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ""))(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" } as Record<string, string>)[e.toLowerCase()]!);
+const unescape = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|rsquo|lsquo|rdquo|ldquo|hellip|mdash|ndash);/gi, (_, e: string) =>
+  e[0] === "#" ? ((n) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ""))(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", hellip: "…", mdash: "—", ndash: "–" } as Record<string, string>)[e.toLowerCase()]!);
 
 /** Every feed an OPML file lists, in its order, at any depth (Folo nests his folders in Articles, Videos…).
  *  An entry that isn't a web link (`rsshub://…`, `feed://…`) comes with why it can't be read. */

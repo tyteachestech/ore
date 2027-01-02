@@ -8,6 +8,7 @@ import { MoreButton, type MenuAction } from "../Menu";
 import { blockMenu } from "./block-menu";
 import { BlockSelection, moveBy, selectBlocks, selectedBlock } from "./blockops";
 import { canEdit, caretCell, editTable, sizeOf, type TableEdit } from "./tables";
+import { beforeDeletes, colMore, rowMore } from "./table-menu";
 import { barAction, barState, type BarAction } from "./kbbar";
 import type { LinkTarget } from "./NoteEditor";
 import { SelectionBar } from "./SelectionBar";
@@ -39,7 +40,7 @@ const more = (el: HTMLElement | null) => void el?.toggleAttribute("data-more", e
  *  Indent and outdent show only in a list, where they do something. In a table, the table's edits take the place of the block kinds. A tap keeps the keyboard up (no blur), and
  *  acts as one editor step. Over selected text it is the format bar. Move (from ⋮⋮) picks the block up: the bar
  *  becomes ↑ ↓ Done, one step a tap (D235). */
-export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorView | undefined; targets: LinkTarget[]; onPicture: () => void }) {
+export function KeyboardBar({ view, targets, onPicture, replacePicture }: { replacePicture: (pos: number) => void; view: () => EditorView | undefined; targets: LinkTarget[]; onPicture: () => void }) {
   const [on, setOn] = useState(false);
   // The block menu takes focus from the note while open; the bar stays under it.
   const [menu, setMenu] = useState(false);
@@ -118,6 +119,7 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
   // The ⋮⋮ menu of the Mac, for the caret's block: a finger can't drag inside text iOS selects on a long-press.
   const blockActions = (): MenuAction[] =>
     blockMenu(v, {
+      replacePicture,
       move: [
         {
           id: "move",
@@ -138,7 +140,13 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
     const c = caretCell(v.state);
     if (!c) return [];
     const { rows, cols } = sizeOf(v.state, c.table);
-    return TABLE.filter(([e]) => canEdit(rows, cols, c.row, c.col, e)).map(([e, label]) => ({
+    const act: Parameters<typeof rowMore>[0] = (make) => () => {
+      const now = caretCell(v.state);
+      const tr = now && make(v.state, now);
+      if (tr) v.dispatch(tr);
+      v.focus();
+    };
+    const list = TABLE.filter(([e]) => canEdit(rows, cols, c.row, c.col, e)).map(([e, label]) => ({
       id: e,
       label,
       danger: e.endsWith("delete"),
@@ -150,6 +158,8 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
         v.focus();
       },
     }));
+    const col = list.findIndex((x) => x.id === "col-left");
+    return [...beforeDeletes(list.slice(0, col), rowMore(act, "Duplicate row")), ...beforeDeletes(list.slice(col), colMore(v.state, c, act, "Duplicate column"))];
   };
   const active = (a: BarAction) => (a === "todo" && s.on === "todo") || (a === "bullet" && s.on === "bullet") || (a === "heading" && s.on === "h2");
   const tap = (a: BarAction) => {

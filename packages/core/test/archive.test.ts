@@ -53,6 +53,26 @@ describe("search terms with + or #", () => {
   });
 });
 
+describe("a search for the words side by side, and without a word", () => {
+  test('"spaced repetition" finds the phrase only, and -electrical leaves out the sources that hold it', async () => {
+    const lib = await tempLibrary();
+    const phrase = (await addSnippet(lib, { text: "Spaced repetition beats cramming before an exam." })).item.meta.id;
+    const apart = (await addSnippet(lib, { text: "Repetition that is spaced out over weeks beats cramming." })).item.meta.id;
+    const power = (await addSnippet(lib, { text: "Spaced repetition of electrical tests on a power transformer." })).item.meta.id;
+    const items = (q: string) => [...new Set(search(lib, q))].sort();
+    expect(items("spaced repetition")).toEqual([phrase, apart, power].sort());
+    expect(items('"spaced repetition"')).toEqual([phrase, power].sort());
+    expect(items("“spaced repetition” -electrical")).toEqual([phrase]);
+    expect(items('cramming -"spaced repetition"')).toEqual([apart]);
+    // Still typing the phrase, a hyphen inside a word and a lone -word ask as they did.
+    expect(items('"spaced repet')).toEqual([phrase, apart, power].sort());
+    expect(items("-electrical")).toEqual([power]);
+    // A highlight in a source that holds the word goes with it.
+    await addHighlight(findItem(lib, power), { exact: "Spaced repetition", intent: "keep" });
+    expect(items("spaced -electrical")).toEqual([phrase, apart].sort());
+  });
+});
+
 describe("search in other scripts (Codex sweep 4)", () => {
   test("a word inside Japanese, Chinese or Thai prose, written without spaces, is found", async () => {
     const lib = await tempLibrary();

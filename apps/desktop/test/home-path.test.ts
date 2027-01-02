@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { asking, todaysPath } from "../src/home-path";
+import { asking, notToday, todaysPath } from "../src/home-path";
 import type { Item, Question, Skill, Try } from "../src/ore";
 
 const now = Date.parse("2026-12-29T15:00:00"), day = "2026-12-29", today = new Date(now).toISOString();
@@ -163,4 +163,19 @@ test("Home opens on what a long case asks, not on its first lines", () => {
   const case_ = long.replace(asks, "");
   expect(asking(`${case_}What does this plan get wrong by the handbook's own rules? Why?`)).toBe("What does this plan get wrong by the handbook's own rules? Why?");
   for (const whole of ["What is spacing? Say why.", `${long} It costs $5.`, long.replace("?", ".")]) expect(asking(whole)).toBe(whole);
+});
+
+test("a step set aside gives way to the next one, all day, and the others stay as they were", () => {
+  const all = { questions: [ask("q1"), ask("q2", { ts: "2026-12-10T00:00:00Z" })], tries: [plan("t1"), plan("t2")] };
+  const first = run(all);
+  const kept = notToday(first.kept, first.path.read!.item.id);
+  const next = run({ ...all, kept });
+  expect(next.path.read?.item.id).toBe("b");
+  expect([next.path.ask?.q.id, next.path.plan?.t.id]).toEqual([first.path.ask?.q.id, first.path.plan?.t.id]);
+  // Kept through the day's later reads, and read on in meanwhile it still doesn't come back by itself.
+  const later = run({ ...all, kept: next.kept, movedAt: (id) => (id === "a" ? today : "") });
+  expect(later.path.read?.item.id).toBe("b");
+  const q = run({ ...all, kept: notToday(next.kept, next.path.ask!.q.id) }).path;
+  expect([q.read?.item.id, q.ask?.q.id]).toEqual(["b", "q2"]);
+  expect(run({ ...all, kept: notToday(notToday(next.kept, "q1"), "q2") }).path.ask).toBeUndefined();
 });

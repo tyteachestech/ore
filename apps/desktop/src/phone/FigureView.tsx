@@ -1,15 +1,15 @@
 // A picture in the text, opened over the whole screen as Books and Photos open one on the iPhone: it grows
 // from where it sat, pinch or a double tap zooms it, a drag pans it once zoomed, and a tap or a swipe down
-// puts it back where it was. The Mac's figure view (Reader.tsx FigureZoom) also draws boxes for exercises;
+// puts it back where it was. A swipe sideways goes to the next picture in the text. The Mac's figure view (Reader.tsx FigureZoom) also draws boxes for exercises;
 // on the phone a drag on the picture is the finger's, so that stays on the Mac.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { still } from "../still";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 
-export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from: DOMRect; onClose: () => void }) {
+export function FigureView({ img, from, stepped, onStep, onClose }: { img: HTMLImageElement; from: DOMRect; /** Swiped to from another picture: there at once. */ stepped?: boolean; /** A swipe sideways: the picture before or after it in the text (Photos). */ onStep?: (by: 1 | -1) => void; onClose: () => void }) {
   const reduced = still();
-  const [open, setOpen] = useState(reduced);
+  const [open, setOpen] = useState(reduced || !!stepped);
   const [drag, setDrag] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const leaving = useRef(false);
@@ -75,7 +75,9 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
       }}
       onTouchMove={(e) => {
         if (!swipe.current || e.touches.length !== 1) return void (swipe.current = null, setDrag(0));
-        setDrag(Math.max(0, e.touches[0]!.clientY - swipe.current.y));
+        const across = down.current ? e.touches[0]!.clientX - down.current.x : 0;
+        const by = e.touches[0]!.clientY - swipe.current.y;
+        setDrag(Math.abs(across) > Math.abs(by) ? 0 : Math.max(0, by));
       }}
       onTouchEnd={(e) => {
         const s = swipe.current;
@@ -104,6 +106,8 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
           return setDrag(0);
         }
         lastTap.current = null; // a drag or pinch: the tap before it was no first half of a double one
+        const across = p && down.current && s ? p.clientX - down.current.x : 0;
+        if (s && p && Math.abs(across) > 50 && Math.abs(across) > 1.5 * Math.abs(p.clientY - s.y)) return setDrag(0), onStep?.(across < 0 ? 1 : -1);
         if (!s || drag < 6) return setDrag(0);
         if (drag > 100 || drag / Math.max(1, e.timeStamp - s.t) > 0.5) back();
         else setDrag(0);
