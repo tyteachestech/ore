@@ -7,7 +7,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited, copyLinks } from "../cite";
 import { PostThumb } from "../Feed";
-import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedGroups, fileFeed, renameFeed, unreadPosts, useFeedRead, markFeedLater, markFeedRead, moveFeed, postDay, shownPosts, unfollowFeed, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedGroups, useFeedLanding, fileFeed, renameFeed, unreadPosts, useFeedRead, markFeedLater, markFeedRead, moveFeed, postDay, shownPosts, unfollowFeed, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { SkillIcon } from "../IconPicker";
@@ -99,7 +99,7 @@ function MuteSheet({ feed, onMute, onClose }: { feed: FeedInfo; /** One word mut
 
 /** The Feed's list. `tick`: bumped when a post he read was closed, so read marks and kept posts show.
  *  `refresh`: set to the check for new posts, which the list's pull runs (Mail, News). */
-export function PhoneFeed({ skills, tick, notify, onOpen, onFollow, refresh }: { skills: Skill[]; tick: number; notify: Notify; onOpen: (post: FeedPost) => Promise<void>; onFollow: () => void; refresh: MutableRefObject<(() => void) | null> }) {
+export function PhoneFeed({ skills, tick, notify, onOpen, onFollow, refresh, at }: { /** The feed he picked in Search. */ at?: { url: string } | null; skills: Skill[]; tick: number; notify: Notify; onOpen: (post: FeedPost) => Promise<void>; onFollow: () => void; refresh: MutableRefObject<(() => void) | null> }) {
   const { data, loadError, check, checking, trying, retryRead, feedsIo, marks, setMute } = useFeedRead(tick, notify);
   const [view, setViewState] = useState<FeedViewId>(() => {
     const v = load("ore.feed.view");
@@ -134,7 +134,10 @@ export function PhoneFeed({ skills, tick, notify, onOpen, onFollow, refresh }: {
     wasNone.current = none;
   }, [none]);
   const shown = useMemo(() => shownPosts(data?.posts ?? [], { view, show, kept }), [data, view, show, kept]);
-  const groups = useMemo(() => feedGroups(feeds, shown), [feeds, shown]);
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
+  const showWhole = (url: string) => setWhole((w) => new Set(w).add(url));
+  const groups = useMemo(() => feedGroups(feeds, shown, whole), [feeds, shown, whole]);
+  useFeedLanding(at, !!data, (url) => (setView("byfeed"), showWhole(url)));
 
   const setRead = (p: FeedPost) => void markFeedRead(p, !p.read, marks);
   const setLater = (p: FeedPost) => void markFeedLater(p, !p.later, marks);
@@ -259,7 +262,7 @@ export function PhoneFeed({ skills, tick, notify, onOpen, onFollow, refresh }: {
         </>
       ) : (
         groups.map((g) => (
-          <section key={g.feed.url}>
+          <section key={g.feed.url} data-feed={g.feed.url}>
             {renaming === g.feed.url ? (
               <div className="phone-row-rename">
                 <TitleField value={g.feed.title} label="Feed name" onSave={(t) => renameFeed(g.feed, t, feedsIo)} onClose={() => setRenaming(null)} />
@@ -271,6 +274,7 @@ export function PhoneFeed({ skills, tick, notify, onOpen, onFollow, refresh }: {
             )}
             {g.feed.error && failed(g.feed)}
             {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : g.feed.error ? null : <p className="quiet phone-feed-none">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
+            {g.more > 0 && <button className="phone-feed-more" onClick={() => showWhole(g.feed.url)}>Show all {g.posts.length + g.more}</button>}
           </section>
         ))
       )}

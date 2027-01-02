@@ -274,8 +274,25 @@ export const postDay = (iso?: string, now = Date.now()) => {
 export const shownPosts = (posts: FeedPost[], { view, show, kept, reading }: { view: FeedViewId; show: FeedShow; kept?: ReadonlySet<string>; reading?: string | null }) =>
   posts.filter((p) => p.url === reading || (view === "later" ? !!p.later : !p.later && (show === "all" || !p.read || !!kept?.has(p.url))));
 
-/** By feed: each feed, in his order, with its newest shown posts. */
-export const feedGroups = (feeds: FeedInfo[], shown: FeedPost[]) => feeds.map((f) => ({ feed: f, posts: shown.filter((p) => p.feed === f.url).slice(0, PER_GROUP) }));
+/** By feed: each feed, in his order, with its newest shown posts; all of them for a feed he opened (`whole`). `more`:
+ *  how many it holds back. */
+export const feedGroups = (feeds: FeedInfo[], shown: FeedPost[], whole?: ReadonlySet<string>) => feeds.map((f) => {
+  const posts = shown.filter((p) => p.feed === f.url);
+  const listed = whole?.has(f.url) ? posts : posts.slice(0, PER_GROUP);
+  return { feed: f, posts: listed, more: posts.length - listed.length };
+});
+
+/** A feed picked in Search: By feed, all its posts, its name at the top. `at` is a new object for each pick, landed on
+ *  once, also when a post closes and the Feed is drawn again. */
+const landed = new WeakSet<object>();
+export function useFeedLanding(at: { url: string } | null | undefined, ready: boolean, land: (url: string) => void) {
+  useEffect(() => {
+    if (!at || !ready || landed.has(at)) return;
+    landed.add(at);
+    land(at.url);
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-feed="${CSS.escape(at.url)}"]`)?.scrollIntoView({ block: "start" })));
+  });
+}
 
 /** Leaving a post opened from the Feed (`previews`: the previews open, by id, with their titles): kept as a source if
  *  he highlighted or wrote in it, and said so; else dropped. Its note's last save lands first: one that failed keeps

@@ -181,3 +181,6 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 177. Diagrams: Make the same size evens out picked shapes.
 178. Diagrams: Copy as SVG and Copy as text take only what is selected, as Copy as PNG did.
 179. Diagrams: a pasted web address becomes the picked shape's link, or a linked name on an empty spot.
+180. Search: a feed you follow is found by name and opens the Feed at it (Mac and iPhone).
+181. Search: a saved tutor chat is found by its title and opens where you left it.
+182. Feed: By feed has Show all under a feed with more than five posts, which the view used to hide (Mac and iPhone).

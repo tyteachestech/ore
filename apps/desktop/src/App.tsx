@@ -782,6 +782,7 @@ export function App() {
   }, []);
 
   /** The Feed: posts from what he follows, none saved until he keeps something from one. */
+  const [feedAt, setFeedAt] = useState<{ url: string } | null>(null);
   const goFeed = useCallback(() => {
     setOpenId(null);
     setFinishing(false);
@@ -2425,7 +2426,7 @@ export function App() {
         {(onFeed || feedSplit) && (
           <div className={feedSplit ? `feed-col${feedAway ? " away" : ""}` : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost.url : null} stepOut={feedStep} checkOut={feedCheck} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost.url : null} stepOut={feedStep} checkOut={feedCheck} at={feedAt} />
             </Boundary>
           </div>
         )}
@@ -2659,6 +2660,8 @@ export function App() {
           }}
           onOpen={openSource}
           onAsk={(q) => openTutor(q)}
+          onFeed={(url) => (goFeed(), setFeedAt({ url }))}
+          onChat={(id) => (openTutor(), void tutor.open(id))}
           onLink={{
             follow: (url) => (progress("Finding its feed…"), void followFeed(url, []).then((why) => why && notify(why, "error"))),
             add: (url) => void addSources([{ kind: "link", url }], addTo ? [addTo] : []),

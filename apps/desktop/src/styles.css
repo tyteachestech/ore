@@ -3635,6 +3635,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .feed-tools { margin-left: auto; display: flex; align-items: center; gap: 4px; font-weight: 400; }
 .feed-head .more { opacity: 0; }
 .feed-head:hover .more, .feed-head .more:focus-visible, .feed-head .more[aria-expanded="true"] { opacity: 1; }
+.feed-more { padding: 0 4px 8px; }
 .group-empty { padding: 4px 12px 8px; color: var(--faint); font-size: 13px; }
 .feed-error { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; font-weight: 400; }
 .feed-error .err { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--error); }
@@ -4412,6 +4413,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-feed-error span { flex: 1 0 100%; min-width: 0; }
 .phone-feed-error .phone-back { flex: none; padding-inline: 0 12px; min-height: 44px; font-size: 15px; white-space: nowrap; }
 .phone-feed-error .phone-back:disabled { opacity: 0.45; }
+.phone-feed-more { min-height: 44px; color: var(--muted); font-size: 15px; }
 .phone-feed-none { margin: 0; min-height: 44px; display: flex; align-items: center; color: var(--faint); font-size: 15px; }
 /* By feed: a feed's name takes a long press for its menu. */
 .phone-feed section > h2 { outline: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

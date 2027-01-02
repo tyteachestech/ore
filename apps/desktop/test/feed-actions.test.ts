@@ -241,6 +241,9 @@ test("By feed lists each feed's five newest of what the view shows, in the feeds
   const posts = [...Array.from({ length: 7 }, (_, n) => post(`p${n}`)), post("q", { feed: "f2", read: true })];
   const groups = feedGroups(feeds, shownPosts(posts, { view: "byfeed", show: "unread" }));
   expect(groups.map((g) => [g.feed.url, g.posts.map((p) => p.url)])).toEqual([["f2", []], ["f1", ["p0", "p1", "p2", "p3", "p4"]]]);
+  expect(groups.map((g) => g.more)).toEqual([0, 2]);
+  const all = feedGroups(feeds, shownPosts(posts, { view: "byfeed", show: "unread" }), new Set(["f1"]))[1]!;
+  expect([all.posts.length, all.more]).toEqual([7, 0]);
 });
 
 test("leaving a post he highlighted keeps it and says so; one he left untouched is dropped with nothing said", async () => {

@@ -735,6 +735,7 @@ function LibraryApp() {
     setAsking(null);
     flushSync(() => (setNaming(false), setSearching(true)));
   };
+  const [feedAt, setFeedAt] = useState<{ url: string } | null>(null);
   const feedRefresh = useRef<(() => void) | null>(null);
   /** Keep Sources' filters together with its scroll position when he goes elsewhere and back. */
   const [filters, setFilters] = useState<Filter[]>([]);
@@ -1619,7 +1620,7 @@ function LibraryApp() {
               </div>
             )}
             {rootTab === "feed" ? (
-              <PhoneFeed skills={skills} tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
+              <PhoneFeed skills={skills} tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} at={feedAt} />
             ) : rootTab === "today" ? (
               <Home
                 onAdd={() => (setNaming(false), setAdding({}))}
@@ -1930,6 +1931,7 @@ function LibraryApp() {
           onSkillNote={(id, query) => { setSkillFind({ id, query }); setSkill(id); }}
           onOpen={(id, at) => open(id, at, "search")}
           left={searched}
+          onFeed={(url) => (setFeedAt({ url }), go("feed"))}
           onLink={{
             follow: (url) => setFollowing(url),
             add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),

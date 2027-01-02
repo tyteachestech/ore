@@ -1,6 +1,6 @@
 import { more } from "./more";
 import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
-import { CaretRight, Check, Folder, GraduationCap, X } from "./icons";
+import { CaretRight, ChatCircleDots, Check, Folder, GraduationCap, Rss, X } from "./icons";
 import { Command } from "cmdk";
 import { flushSync } from "react-dom";
 import { LongList } from "./Lite";
@@ -22,7 +22,7 @@ import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
 import type { MenuAction } from "./Menu";
 import { entries } from "./paste";
-import { feedProof, type FoundFeed } from "./feed-actions";
+import { feedProof, type FeedData, type FoundFeed } from "./feed-actions";
 
 /** `typed`: a row found only once he types (F136), so one of a set, like an ambience channel, never crowds the list ⌘K opens on. */
 /** `sub`: a row that opens a list of its own (a source's Skills, Importance); once he types, its choices are rows too. */
@@ -51,6 +51,9 @@ type Props = {
   onAsk?: (question: string) => void;
   /** A link typed or pasted as the query (D390): follow the feed behind it, or add it as a source. */
   onLink?: { follow: (url: string) => void; add: (url: string) => void };
+  /** Opens the Feed at one he follows; a saved chat in the tutor (the Mac). Both are found by name once he types. */
+  onFeed?: (url: string) => void;
+  onChat?: (id: string) => void;
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];
   /** The source that is open, for its own lists among ⌘K's rows. */
@@ -284,7 +287,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, openSource, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, onFeed, onChat, sourceActions, openSource, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
   const [q, setQ] = useState(left?.current?.q ?? "");
   const pasted = useRef<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
@@ -542,6 +545,18 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     if (!PHONE && unfolded.size) sheet.current?.querySelector('[cmdk-item][data-selected="true"] + [cmdk-item]:has(.under)')?.scrollIntoView({ block: "nearest" });
   }, [unfolded, matches]);
 
+  // His feeds and saved chats, read once, at the first letter. A read that fails only leaves these rows out.
+  const [kept, setKept] = useState<{ feeds: { url: string; title: string }[]; chats: { id: string; title: string }[] } | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!query || asked.current) return;
+    asked.current = true;
+    void Promise.all([
+      onFeed ? ore<FeedData>("feed").then((d) => d.feeds, () => []) : [],
+      onChat ? ore<{ id: string; title: string }[]>("chat").catch(() => []) : [],
+    ]).then(([feeds, chats]) => up.current && setKept({ feeds, chats }));
+  }, [query]);
+
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
   const searching = !page && query.length >= 2 && matches === null;
@@ -658,6 +673,8 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
         { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" /><Name>{c}</Name></>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <Name>Rename collection “{c}”…</Name>, run: () => onCollection(c, true) },
       ]) : []),
+      group("Feeds", query ? (kept?.feeds ?? []).map((f) => ({ value: `feed ${f.url}`, name: f.title, label: <><Rss size={16} className="palette-icon" aria-hidden="true" /><Name><Marked text={f.title} query={query} /></Name></>, run: () => onFeed!(f.url) })) : []),
+      rankGroup("Chats", query ? (kept?.chats ?? []).map((c) => ({ value: `chat ${c.id}`, name: c.title, label: <><ChatCircleDots size={16} className="palette-icon" aria-hidden="true" /><Name><Marked text={c.title} query={query} /></Name></>, run: () => onChat!(c.id) })) : [], query, undefined, 5),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
       // so a title match is never pushed down by a word deep in a long source.
       group(

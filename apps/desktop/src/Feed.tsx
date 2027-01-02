@@ -18,7 +18,7 @@ import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { more } from "./more";
-import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, fileFeed, renameFeed, unreadPosts, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, useFeedLanding, fileFeed, renameFeed, unreadPosts, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, type Skill } from "./ore";
 import { SkillChips, SkillPicker } from "./Skills";
 import { errorText, load, save, typedLast, type Notify } from "./util";
@@ -126,7 +126,7 @@ function FirstFeed({ follow }: { follow: ReturnType<typeof useFirstFollow> }) {
  *  follows. Nothing here is in the library: opening a post reads it, and a highlight or a note line
  *  keeps it as a source. Three lists in tabs (Recent, By feed, Later), and one Unread / All switch for
  *  the first two at the bar's right. */
-export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
+export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreateSkill, notify, reading = null, stepOut, checkOut, at }: {
   skills: Skill[];
   /** Bumped when a post he read was closed, so read marks and kept posts show. */
   tick: number;
@@ -143,6 +143,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   stepOut?: MutableRefObject<((by: 1 | -1) => void) | null>;
   /** Set to the view menu's Check for new posts, so ⌘K offers it by the same words (F1207); none while a check runs. */
   checkOut?: MutableRefObject<(() => void) | null>;
+  /** The feed he picked in Search. */
+  at?: { url: string } | null;
 }) {
   const keys = useKeymap();
   // A post is fetched before it opens: its row says so until the reader shows it.
@@ -224,7 +226,10 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   }, [reading]);
   // A post on Later is in Later only, read or not; the post open beside the list keeps its row wherever he marks it from.
   const shown = useMemo(() => shownPosts(data?.posts ?? [], { view, show, kept, reading }), [data, view, show, kept, reading]);
-  const groups = useMemo(() => feedGroups(feeds, shown), [feeds, shown]);
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
+  const showWhole = (url: string) => setWhole((w) => new Set(w).add(url));
+  const groups = useMemo(() => feedGroups(feeds, shown, whole), [feeds, shown, whole]);
+  useFeedLanding(at, !!data, (url) => (setView("byfeed"), showWhole(url)));
   /** The posts in screen order, for the arrow keys. */
   const order = view === "byfeed" ? groups.flatMap((g) => g.posts) : shown;
   const current = keyed ? order.find((p) => p.url === cursor) : undefined;
@@ -525,6 +530,11 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
               )}
             >
               {g.posts.length ? g.posts.map((p) => row(p, false)) : !g.feed.error && <div className="group-empty" role="row"><span role="gridcell">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</span></div>}
+              {g.more > 0 && (
+                <div className="feed-more" role="row">
+                  <span role="gridcell"><button className="show-all" onClick={() => showWhole(g.feed.url)}>Show all {g.posts.length + g.more}</button></span>
+                </div>
+              )}
             </FeedGroup>
           ))}
         </SortableContext>
