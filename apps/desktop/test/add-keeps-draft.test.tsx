@@ -36,7 +36,7 @@ async function addBox(onCreate: Parameters<typeof AddBox>[0]["onCreate"] = async
   let shown = true;
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const render = () => act(async () => root.render(<TooltipProvider>{shown && (
-    <AddBox skill={null} skills={skills} have={[]} notify={quiet}
+    <AddBox skill={null} skills={skills} have={[]} onOpen={() => {}} notify={quiet}
       onCreate={onCreate} onFollow={async () => null} onPickFiles={async () => []}
       onAdd={(list, picked) => new Promise((done) => adds.push({ list, skills: picked, done }))}
       onClose={() => { shown = false; void render(); }}

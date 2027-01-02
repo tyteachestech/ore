@@ -7,8 +7,8 @@ import { Hint } from "./Hint";
 import { Trap, useEscCloses } from "./Trap";
 import { is } from "./keys";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { ore, type Peek, type Skill } from "./ore";
-import { peekLine, usePeek } from "./link-peek";
+import { ore, type Item, type Peek, type Skill } from "./ore";
+import { alreadyHere, peekLine, usePeek } from "./link-peek";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
 import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, linkedFile, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
 import { SkillChips, SkillPicker } from "./Skills";
@@ -114,11 +114,12 @@ type Left = { value: string; pasted: Pasted | null; picked: string[]; files: str
 /** An add that fails after its box closed joins the end: each open takes the next one, with its own skills. */
 const left: { add: Left[]; follow: Left[] } = { add: [], follow: [] };
 
-export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, following, onPickFiles, onClose, giveBack, notify }: {
+export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow, following, onPickFiles, onClose, giveBack, notify }: {
   skill: Skill | null;
   skills: Skill[];
-  /** Links already in the library, never offered from the clipboard. */
-  have: string[];
+  /** Every source, archived ones too: a link already here is never offered from the clipboard, and Add says where it is. */
+  have: Item[];
+  onOpen: (id: string) => void;
   onCreate: (name: string) => Promise<Skill | undefined>;
   onAdd: (list: Entry[], skills: string[], toastError: boolean) => Promise<{ failure: string | null; failed: Entry[]; cancelled: boolean }>;
   /** Follows the feed behind a link (Feed); why it failed, or null. */
@@ -171,7 +172,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A link or file he just copied in another app: the first row while the field is empty; ↵ adds it.
   const [copied, setCopied] = useState<Entry | null>(null);
-  useEffect(() => void takeCopied(have).then(setCopied), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void takeCopied(have.flatMap((i) => (i.url ? [i.url] : []))).then(setCopied), []); // eslint-disable-line react-hooks/exhaustive-deps
   const offer = !value.trim() && !busy && !error && (!following || copied?.kind === "link") ? copied : null;
   // A page's text pasted into the empty box (a ChatGPT answer) goes in as its HTML, images and tables kept.
   const [pasted, setPasted] = useState<Pasted | null>(draft?.pasted ?? null);
@@ -179,7 +180,10 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   const list = withHtml(entries(value, files), pasted);
   const one = list.length === 1 && list[0]!.kind === "link" && (following || !isCourseLink(list[0]!.url)) ? list[0]!.url : null;
   const { feed } = useFeedOf(busy || (one && linkedFile(one)) ? null : one);
-  const peek = usePeek(busy || following ? null : one);
+  const peek = usePeek(busy || following || alreadyHere(one, have) ? null : one);
+  const saved = useMemo(() => alreadyHere(following ? null : one, have), [following, one, have]);
+  /** Nothing to add: it is open to read and under the skills he picked. Else ↵ files it there, or brings it back. */
+  const opens = saved && !saved.item.archived_at && picked.every((k) => saved.item.skills.includes(k)) ? saved.item : null;
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
   const isFeed = !!feed && feed.url === one;
   /** `link`: the feed, when it isn't the one in the box (the link he copied, offered and taken with ↵). */
@@ -240,12 +244,14 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
 
   /** ↵, or a click on the foot's Add: follows a feed's own link, else adds what is in the box (or the copied one). */
   const go = () => {
+    if (opens && !making.current) return close(), onOpen(opens.id);
     if (!following) return void (isFeed && !offer ? follow() : submit(offer ? [offer] : list));
     const link = one ?? (offer?.kind === "link" ? offer.url : null);
     if (link) void follow(link);
     else if (list.length || offer) setError("Following takes one link: a blog, a newsletter or a YouTube channel. Paste its link here.");
   };
 
+  const goes = isFeed || following ? "Follow" : opens ? "Open" : "Add";
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>
@@ -326,11 +332,16 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
               <Rss size={14} aria-hidden="true" />
               Feed · {feed.title} · {feedProof(feed)}
             </span>
-          ) : feed && (!peek || "refused" in peek || frontPage(one!)) ? (
+          ) : feed && !saved && (!peek || "refused" in peek || frontPage(one!)) ? (
             // The page has a feed: what it holds, so he can tell Follow will bring real posts.
             <span className="add-kind">
               <Rss size={14} aria-hidden="true" />
               {feed.title} · {feedProof(feed)}
+            </span>
+          ) : saved ? (
+            <span className="add-kind">
+              <LinkSimple size={14} aria-hidden="true" />
+              <span className="add-what">{saved.said}</span>
             </span>
           ) : <Detected list={list} peek={peek} />}
           <span className="right">
@@ -356,9 +367,9 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
               </Hint>
             )}
             {/* A pointer adds too, not only ↵ (Codex sweep 5). */}
-            <Hint text={<>{isFeed || following ? "Follow" : "Add"}<kbd>↵</kbd></>}>
+            <Hint text={<>{goes}<kbd>↵</kbd></>}>
               <button className="pill-btn add-go" onClick={() => (go(), ref.current?.focus())} disabled={busy || (!list.length && !offer)}>
-                {isFeed || following ? "Follow" : "Add"}
+                {goes}
               </button>
             </Hint>
           </span>

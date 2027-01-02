@@ -10,7 +10,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { pickRun, typeSelect } from "./typeahead";
-import { Article, CaretDown, Check, Plus, Tick, YoutubeLogo } from "./icons";
+import { Article, CaretDown, Check, Clock, Plus, Rss, Tick, YoutubeLogo } from "./icons";
+import { HeadTabs, type HeadTab } from "./HeadTabs";
 import { Hint } from "./Hint";
 import { Grow } from "./Grow";
 import { entries } from "./paste";
@@ -124,8 +125,8 @@ function FirstFeed({ follow }: { follow: ReturnType<typeof useFirstFollow> }) {
 
 /** The Feed (Readwise Reader's Feed, Feedly): posts from the blogs, newsletters and channels he
  *  follows. Nothing here is in the library: opening a post reads it, and a highlight or a note line
- *  keeps it as a source. Two views (Recent, By feed) and one Unread / All switch for both, and Later,
- *  in the list title's view menu, as the sources list has. */
+ *  keeps it as a source. Three lists in tabs (Recent, By feed, Later), and one Unread / All switch for
+ *  the first two at the bar's right. */
 export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
   skills: Skill[];
   /** Bumped when a post he read was closed, so read marks and kept posts show. */
@@ -542,9 +543,14 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
 
   return (
     <>
-      <div className="list-bar">
-        {(!!feeds.length || view === "later" || data?.posts.some((p) => p.later)) && <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />}
-        {checking && !!shown.length && <Working label="Checking…" />}
+      <div className="list-bar source-bar feed-bar">
+        {(!!feeds.length || view === "later" || data?.posts.some((p) => p.later)) && (
+          <>
+            <HeadTabs label="Posts shown" tabs={FEED_TABS} value={view} onChange={(v) => (setView(v), !typedLast() && listRef.current && focusQuietly(listRef.current))} />
+            {checking && !!shown.length && <Working label="Checking…" />}
+            <FeedViewMenu view={view} show={show} setShow={setShow} check={checking ? undefined : () => void check()} />
+          </>
+        )}
       </div>
       {checkError && (
         <div className="feed-error" role="alert">
@@ -660,11 +666,19 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
   );
 }
 
-/** Recent or By feed, and Unread or All for both: the list title's menu, as Linear's view menu. */
-function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; onPick: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
-  const choseView = useRef(false);
-  const item = (value: string, text: string, onSelect?: (e: Event) => void) => (
-    <DropdownMenu.RadioItem value={value} className="menu-item check" onSelect={onSelect}>
+/** The Feed's three lists in view, as the sources' To read and Done are (D226). */
+const FEED_TABS: HeadTab<View>[] = [
+  { id: "recent", label: VIEWS.recent, icon: Article, tone: "read" },
+  { id: "byfeed", label: VIEWS.byfeed, icon: Rss, tone: "read" },
+  { id: "later", label: VIEWS.later, icon: Clock, tone: "read" },
+];
+
+/** Unread or All, and a check for new posts, at the bar's right. Later lists every post kept for later, read or not:
+ *  Unread / All has nothing to switch there. */
+function FeedViewMenu({ view, show, setShow, check }: { view: View; show: Show; setShow: (s: Show) => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+  const item = (value: Show, text: string) => (
+    // Toggling keeps the menu open so he sees the list change (Linear's display options).
+    <DropdownMenu.RadioItem value={value} className="menu-item check" onSelect={(e) => e.preventDefault()}>
       <span className="menu-tick">
         <DropdownMenu.ItemIndicator>
           <Tick />
@@ -675,39 +689,21 @@ function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: V
   );
   return (
     <DropdownMenu.Root modal={false}>
-      <Hint text="Show recent posts, posts by feed or the ones kept for later">
+      <Hint text="Which posts show">
         <DropdownMenu.Trigger asChild>
-          <button className="view-menu">
-            <h2>{VIEWS[view]}</h2>
-            {show === "all" && view !== "later" && <span className="view-sub">All</span>}
+          <button className="view-menu" aria-label={view === "later" ? "Feed options" : `Showing ${show === "all" ? "all" : "unread"} posts`}>
+            {view !== "later" && <span className="view-sub">{show === "all" ? "All" : "Unread"}</span>}
             <CaretDown size={11} weight="bold" aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
       </Hint>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}
-          onCloseAutoFocus={(e) => {
-            // A view picks the posts for ↓. Esc still returns to the button. Don't take back
-            // focus if he's already moved it elsewhere before Radix closes (F1481).
-            if (!choseView.current) return;
-            choseView.current = false;
-            e.preventDefault();
-            if (document.activeElement === document.body) onPick();
-          }}
-        >
-          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => (choseView.current = true, setView(v as View))}>
-            {item("recent", "Recent")}
-            {item("byfeed", "By feed")}
-            {item("later", "Later")}
-          </DropdownMenu.RadioGroup>
-          {/* Later lists every post kept for later, read or not: Unread / All has nothing to switch there. */}
-          {view !== "later" && <DropdownMenu.Separator className="menu-sep" />}
-          {/* Toggling keeps the menu open so he sees the list change (Linear's display options). */}
+        <DropdownMenu.Content className="popover menu-list" align="end" sideOffset={4} collisionPadding={8}>
           {view !== "later" && <DropdownMenu.RadioGroup value={show} onValueChange={(v) => setShow(v as Show)}>
-            {item("unread", "Unread", (e) => e.preventDefault())}
-            {item("all", "All", (e) => e.preventDefault())}
+            {item("unread", "Unread")}
+            {item("all", "All")}
           </DropdownMenu.RadioGroup>}
-          <DropdownMenu.Separator className="menu-sep" />
+          {view !== "later" && <DropdownMenu.Separator className="menu-sep" />}
           <DropdownMenu.Item className="menu-item check" disabled={!check} onSelect={check}>
             <span className="menu-tick" />
             <span className="menu-label">{check ? "Check for new posts" : "Checking…"}</span>

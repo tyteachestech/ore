@@ -1,6 +1,6 @@
 import { more } from "./more";
 import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
-import { CaretRight, Folder, GraduationCap, X } from "./icons";
+import { CaretRight, Check, Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
 import { flushSync } from "react-dom";
 import { LongList } from "./Lite";
@@ -20,11 +20,13 @@ import { Spinner, useLate, Working } from "./Working";
 import { useSwipeDown } from "./phone/sheet";
 import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
+import type { MenuAction } from "./Menu";
 import { entries } from "./paste";
 import { feedProof, type FoundFeed } from "./feed-actions";
 
 /** `typed`: a row found only once he types (F136), so one of a set, like an ambience channel, never crowds the list ⌘K opens on. */
-export type Action = { id: string; label: string; hint?: string; keywords?: string[]; typed?: boolean; run: () => void };
+/** `sub`: a row that opens a list of its own (a source's Skills, Importance), shown until he types: then its choices are rows. */
+export type Action = { id: string; label: string; hint?: string; keywords?: string[]; typed?: boolean; sub?: MenuAction[]; run: () => void };
 
 type Props = {
   actions: Action[];
@@ -51,6 +53,8 @@ type Props = {
   onLink?: { follow: (url: string) => void; add: (url: string) => void };
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];
+  /** The source that is open, for its own lists among ⌘K's rows. */
+  openSource?: Pick<Item, "id" | "title">;
   /** A skill made from the palette (New skill, New collection). */
   /** `here`: Search was still up when it was made, so its page opens. Cancelled meanwhile, he is somewhere else by now. */
   onCreated: (s: Skill, here: boolean) => void;
@@ -201,7 +205,7 @@ function SourcePreview({ item, skills, hit, query }: { item: Item; skills: Skill
 
 /** `score` ranks a row against the query in place of cmdk's fuzzy match on `value`; without one, its
  *  `name` (else `value`) is ranked by `nameRank` and its `keywords` as aliases (`rowScore`). */
-type Row = { value: string; name?: string; score?: number; label: ReactNode; extra?: ReactNode; keywords?: string[]; run: () => void };
+type Row = { value: string; name?: string; score?: number; label: ReactNode; extra?: ReactNode; keywords?: string[]; /** Opens another page of the palette rather than closing it. */ stay?: boolean; run: () => void };
 type Group = { heading: string; score: number; rows: Row[]; scores: number[] };
 
 /** Only the Mac's empty field groups commands by task. Once he types, their full names (including “Go to”)
@@ -248,7 +252,8 @@ export function orderGroups<R>(groups: { heading: string; rows: R[]; scores: num
 /** A match in the text: `what` names a match that isn't in the source's own text; `at` is where it lands (Reader's `jumpTo`). */
 type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string; matches?: number };
 /** A naming step, Raycast-style: the input names the thing, ↵ makes it, Esc goes back. */
-type Page = { kind: "skill"; collection: string } | { kind: "collection" } | { kind: "source"; id: string; title: string };
+/** A source's page may show one of its lists (`list`: skills or importance); `direct`: opened from ⌘K's own list, so Esc goes back there. */
+type Page = { kind: "skill"; collection: string } | { kind: "collection" } | { kind: "source"; id: string; title: string; list?: string; direct?: boolean };
 /** The source a row stands for, if it is one: a title match, a recent one, or a match in its text. */
 const sourceOf = (value: string, hits: Hit[]) => (value.startsWith("source ") ? value.slice(7) : hits.find((h) => h.key === value)?.item);
 
@@ -279,7 +284,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, openSource, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
   const [q, setQ] = useState(left?.current?.q ?? "");
   const pasted = useRef<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
@@ -540,11 +545,23 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
   const searching = !page && query.length >= 2 && matches === null;
+  /** One of a set waits until he types, and the row that stands for the set goes then. */
+  const shownNow = (a: Action) => (query ? !a.sub : !a.typed);
+  /** A row that opens a list, with what is picked in it. */
+  const subRow = (a: Action, on: Extract<Page, { kind: "source" }>): Pick<Row, "extra" | "stay" | "run"> => ({
+    extra: <><span className="sub">{a.sub!.filter((b) => b.checked).map((b) => b.label).join(", ")}</span><CaretRight size={12} aria-hidden="true" /></>,
+    stay: true,
+    run: () => open({ ...on, list: a.id }),
+  });
   let groups: Group[];
   if (page?.kind === "source") {
     // A source's own actions (Raycast's action panel, Dice UI's command-stack): what its ⋯ menu offers,
     // narrowed by what he types.
-    groups = [group("", (sourceActions?.(page.id) ?? []).map((a) => ({ value: a.label, label: a.label, keywords: a.keywords, extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run })))];
+    const all = sourceActions?.(page.id) ?? [];
+    const list = page.list && all.find((a) => a.id === page.list)?.sub;
+    groups = [group("", list
+      ? list.map((b) => ({ value: b.label, label: <>{b.icon}<Name>{b.label}</Name></>, extra: b.checked && <Check size={12} aria-label="Picked" />, run: page.list === "importance" && b.checked ? () => {} : b.run }))
+      : all.filter(shownNow).map((a) => ({ value: a.label, label: a.label, keywords: a.keywords, ...(a.sub ? subRow(a, page) : { extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run }) })))];
   } else if (page) {
     // "Other" is the skills in no collection, so naming it adds a skill there, as naming a collection that exists adds one to it.
     const other = page.kind === "collection" && isOther(query);
@@ -596,12 +613,13 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     };
     titled.current = titledIn(listed, query);
     const commands: Action[] = [
-      ...actions.filter((a) => query || !a.typed),
+      ...actions.filter(shownNow),
       { id: "new-skill", label: "New skill…", keywords: ["add skill", "create skill"], run: () => (onNewSkill ? void run(onNewSkill) : open({ kind: "skill", collection: "" })) },
       { id: "new-collection", label: "New collection…", keywords: ["section", "group", "folder", "create collection"], run: () => open({ kind: "collection" }) },
     ];
     const commandRow = (a: Action): Row => ({
       value: a.label, label: query ? a.label : a.label.replace(/^Go to /, ""), keywords: a.keywords, extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run,
+      ...(a.sub && openSource ? subRow(a, { kind: "source", id: openSource.id, title: openSource.title, direct: true }) : {}),
     });
     groups = [
       // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
@@ -702,7 +720,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     f();
   };
   // A naming step keeps the palette open; every other row closes it first.
-  const pick = (r: Row) => (page?.kind !== "source" && (r.value === "create" || /^New (skill|collection)…$/.test(r.value)) ? r.run() : run(r.run));
+  const pick = (r: Row) => (r.stay || page?.kind !== "source" && (r.value === "create" || /^New (skill|collection)…$/.test(r.value)) ? r.run() : run(r.run));
   /** The source under the highlight, when its row has an action page to step into. */
   const stepInto = !page && sourceActions ? byId.get(sourceOf(selected, hits) ?? "") : undefined;
   /** The matches of the source under the highlight, when there are others to show or fold. */
@@ -729,7 +747,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
     };
   }, []);
 
-  const placeholder = !page ? "Search sources or run a command…" : page.kind === "source" ? `Do what with “${page.title}”?` : page.kind === "collection" ? "Name the collection…" : page.collection ? `Name the first skill in ${page.collection}…` : "Name the skill…";
+  const placeholder = !page ? "Search sources or run a command…" : page.kind === "source" ? (page.list === "skills" ? `File “${page.title}” under…` : page.list ? `How important is “${page.title}”?` : `Do what with “${page.title}”?`) : page.kind === "collection" ? "Name the collection…" : page.collection ? `Name the first skill in ${page.collection}…` : "Name the skill…";
 
   return (
     <Trap>
@@ -780,7 +798,7 @@ export function Palette({ actions, recent, items, loading, loadingSkills, skillE
           } else if (e.key === "Escape" || (e.key === "Backspace" && page && !q)) {
             e.preventDefault();
             e.stopPropagation();
-            if (page) open(null);
+            if (page) open(page.kind === "source" && page.list && !page.direct ? { ...page, list: undefined } : null);
             else onClose();
           }
         }}

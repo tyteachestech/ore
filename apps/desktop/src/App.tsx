@@ -5,7 +5,7 @@ import { tellUndrafted } from "./drafting";
 import { addedAgain, courseAdded, importHistory } from "./import-actions";
 import { sourceLists, useSourceSearch, WantsLine } from "./source-rows";
 import { ranked } from "./match";
-import { AskIcon, ReadIcon, Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, SidebarSimple, X } from "./icons";
+import { AskIcon, ReadIcon, Eye, Archive, ArrowLeft, ArrowRight, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
@@ -45,7 +45,7 @@ import { LongList, OnScreen } from "./Lite";
 import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
-import { comingBackHome, EmptyStart, Home } from "./Home";
+import { comingBackHome, EmptyStart, Home, timeLeft } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost, dropFeedPost, openFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
@@ -128,14 +128,14 @@ function ViewMenu({ status, archived, go }: { status: Tab; archived: boolean; go
   return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} />;
 }
 
-function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (d: Detail) => void; compact: boolean }) {
+/** Set once, so it is an icon: its name is on hover. */
+function RowDetails({ details, toggle }: { details: Detail[]; toggle: (d: Detail) => void }) {
   return (
     <DropdownMenu.Root modal={false}>
       <Hint text="Which details each row shows">
         <DropdownMenu.Trigger asChild>
           <button className="view-menu" aria-label="Row details">
-            {!compact && "Row details"}
-            {compact ? <Eye size={14} aria-hidden="true" /> : <CaretDown size={11} weight="bold" aria-hidden="true" />}
+            <Eye size={14} aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
       </Hint>
@@ -1863,12 +1863,14 @@ export function App() {
     ...(r.archived_at ? [] : [{ id: "archive", label: "Archive", hint: label(keys.archive), danger: true, divider: true, run: () => void archiveSource(r) }]),
   ];
 
-  /** A source's submenu as ⌘K rows of their own: each skill to file under or take it from, each
-   *  importance level it isn't at. */
-  const subActions = (a: MenuAction): Action[] =>
-    a.id === "importance"
-      ? a.sub!.filter((b) => !b.checked).map((b) => ({ id: `${a.id}:${b.id}`, label: `Importance: ${b.label}`, keywords: ["priority", "focus", "normal", "light"], run: b.run }))
-      : a.sub!.map((b) => ({ id: `${a.id}:${b.id}`, label: b.checked ? `Remove from ${b.label}` : `File under ${b.label}`, keywords: ["skill", "move"], run: b.run }));
+  /** A source's submenu in ⌘K: one row that opens its list, and once he types, each of its choices as a row of its own
+   *  (each skill to file under or take it from, each importance level it isn't at). */
+  const subActions = (a: MenuAction): Action[] => [
+    { id: a.id, label: `${a.label}…`, sub: a.sub, run: () => {} },
+    ...(a.id === "importance"
+      ? a.sub!.filter((b) => !b.checked).map((b) => ({ id: `${a.id}:${b.id}`, label: `Importance: ${b.label}`, keywords: ["priority", "focus", "normal", "light"], typed: true, run: b.run }))
+      : a.sub!.map((b) => ({ id: `${a.id}:${b.id}`, label: b.checked ? `Remove from ${b.label}` : `File under ${b.label}`, keywords: ["skill", "move"], typed: true, run: b.run }))),
+  ];
 
   /** What ⌘K offers on a source row of its own (Tab on the row): its ⋯ menu's actions, each skill a row of
    *  its own. Not Rename, which edits a list row in place, nor the list's own Show menu and pin moves. */
@@ -1965,7 +1967,7 @@ export function App() {
 
   /** The other skills a row is under, under its title (D114): its skill pills, as everywhere else. */
   const skillsOf = (ids: string[]) => <SkillChips ids={ids} skills={skills} />;
-  const rowDetails = <RowDetails details={details} toggle={toggleDetail} compact={onSkillPage} />;
+  const rowDetails = <RowDetails details={details} toggle={toggleDetail} />;
   // What a row's handlers and menus call, read when they run: a row re-renders only when what it
   // shows changes (below), so ↑↓ through a long list repaints two rows, not all of them.
   const live = useRef({ openSource, openRow, pickRange, pickToggle, retitle, doneRenaming, refile, createSkill, manyActions, rowActions, many, picked, boxPick });
@@ -2025,6 +2027,8 @@ export function App() {
   };
   const rowView = (r: Item, lesson: boolean, snip: string | undefined, on: boolean, sel: boolean, pickN: number, dragged: boolean) => {
     const others = r.skills.filter((s) => !onSkillPage || s !== skill);
+    const read = Number(load(`ore.pos.${r.id}`)) || 0;
+    const left = r.status === "done" || r.archived_at ? null : timeLeft(r, read, read <= 0);
     // A row in a pick of several acts for the whole pick.
     const acts = () => (live.current.picked.includes(r.id) && live.current.many.length > 1 ? live.current.manyActions() : live.current.rowActions(r));
     return (
@@ -2048,7 +2052,7 @@ export function App() {
         ))}
         {!lesson && (() => {
           // How far he got, as YouTube shows it: a line on the picture's bottom edge (D326).
-          const at = r.status === "done" ? 0 : Number(load(`ore.pos.${r.id}`)) || 0;
+          const at = r.status === "done" ? 0 : read;
           return (
             <span className="thumb-at">
               <Thumb item={r} iconSize={16} />
@@ -2072,7 +2076,7 @@ export function App() {
             <span className="snip">Unavailable</span>
           ) : snip ? (
             <span className="snip">{snippet(snip, q)}</span>
-          ) : !lesson && <span className="row-line row-meta">{authorOf(r)}<span className="kind-line">{kindLabel(kindOf(r))}</span></span>}
+          ) : !lesson && <span className="row-line row-meta">{authorOf(r)}<span className="kind-line">{[kindLabel(kindOf(r)), left].filter(Boolean).join(" · ")}</span></span>}
         </span>
         {!PHONE && onSkillPage && mayAnswer.has(r.id) && (
           <span className="row-q said" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
@@ -2628,6 +2632,7 @@ export function App() {
           leave={reviewing && !reviewing.paused ? leaveForPalette : undefined}
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}
+          openSource={(items ?? []).find((i) => i.id === openId)}
           items={items ?? []}
           loading={!sourcesReady && !listError}
           sourceError={listError}
@@ -2666,7 +2671,8 @@ export function App() {
         <AddBox
           skill={addTo ? skillOf(addTo) : null}
           skills={skills}
-          have={(items ?? []).flatMap((i) => (i.url ? [i.url] : []))}
+          have={[...(items ?? []), ...archived]}
+          onOpen={openSource}
           onCreate={createSkill}
           onAdd={(list, to, toastError) => addSources(list, to, toastError)}
           onFollow={followFeed}

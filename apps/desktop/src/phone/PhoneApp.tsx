@@ -34,7 +34,7 @@ import { BAR_OPEN } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { PickBar } from "../PickBar";
 import { linesOf, type Line } from "../lines";
-import { FIELDS, kindLabel, oneSkill, options, passes, summary, toggle, type Filter } from "../filters";
+import { FIELDS, kindLabel, oneSkill, options, passes, sinceLabel, summary, toggle, type Filter } from "../filters";
 import { Palette, snippet } from "../Palette";
 import { SkillEditor, SkillSaid, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
@@ -596,6 +596,7 @@ function LibraryApp() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [archived, setArchived] = useState<Item[] | null>(null);
   /** Live sources filed under no skill, as the Mac's No skill row counts them. */
+  const known = useMemo(() => [...(items ?? []), ...(archived ?? [])], [items, archived]);
   const loose = useMemo(() => items?.filter((i) => !i.archived_at && !i.preview && !i.skills.length) ?? null, [items]);
   // The preview includes the entire layout. Edits start from the rows on
   // screen, even if their writes must wait for the library to finish reading.
@@ -1285,7 +1286,7 @@ function LibraryApp() {
       });
       return sub.length ? [{ id: f.id, label: f.label, run: () => {}, sub }] : [];
     });
-  const valueLabel = (f: Filter) => (v: string) => (f.field === "skill" ? (v ? skillLabel(v) : "No skill") : f.field === "kind" ? kindLabel(v) : v);
+  const valueLabel = (f: Filter) => (v: string) => (f.field === "skill" ? (v ? skillLabel(v) : "No skill") : f.field === "kind" ? kindLabel(v) : f.field === "opened" ? sinceLabel(v) : v);
   const select = (list: Item[] | null) => !picking && !!list?.length && (
     <button className="phone-head-tool" onClick={() => setPicking([])}>Select</button>
   );
@@ -1705,7 +1706,7 @@ function LibraryApp() {
                     <button className="phone-head-tool phone-list-link" aria-label="Archive" onClick={() => go("archive")}>
                       <Archive size={20} aria-hidden="true" />
                     </button>
-                    {!picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className="phone-head-tool" icon="Filter" actions={filterActions} />}
+                    {!picking && !!items?.length && <MoreButton label="Filter by kind, skill, author or last opened" className="phone-head-tool" icon="Filter" actions={filterActions} />}
                     {select(shownItems)}
                   </>
                 }
@@ -1918,7 +1919,7 @@ function LibraryApp() {
       )}
       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {(!skill || course) && pickBar}
-      {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added} onFollowed={followed}
+      {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} have={known} onOpen={open} onAdded={added} onFollowed={followed}
         onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (
         <SkillEditor

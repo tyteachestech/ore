@@ -1,9 +1,9 @@
-import type { Item, Skill } from "./ore";
+import { lastRead, type Item, type Skill } from "./ore";
 
 // Filters on All sources (D286), Linear's: each field narrows by any of its values
 // picked, and fields narrow together.
 
-export type Field = "kind" | "skill" | "author";
+export type Field = "kind" | "skill" | "author" | "opened";
 export type Filter = { field: Field; values: string[] };
 export type Option = { value: string; label: string; n: number };
 
@@ -11,7 +11,13 @@ export const FIELDS: { id: Field; label: string; plural: string }[] = [
   { id: "kind", label: "Kind", plural: "kinds" },
   { id: "skill", label: "Skill", plural: "skills" },
   { id: "author", label: "Author", plural: "authors" },
+  { id: "opened", label: "Last opened", plural: "dates" },
 ];
+
+/** How long ago he last opened it, in days: he remembers about when he read something, not its title. Each holds the
+ *  ones before it, so one is picked at a time. One never opened counts from when he added it. */
+const SINCE = [["7", "Past week"], ["31", "Past month"], ["92", "Past 3 months"], ["", "Older"]] as const;
+export const sinceLabel = (v: string) => SINCE.find(([d]) => d === v)?.[1] ?? v;
 
 /** Source kinds as he would say them, on the rows, in Add and in the filter alike. */
 const KINDS: Record<string, string> = { article: "Article", youtube: "Video", pdf: "PDF", epub: "Book", markdown: "Text", snippet: "Snippet", slides: "Slides", sheet: "Spreadsheet", notebook: "Notebook", document: "Document", image: "Image", audio: "Audio" };
@@ -38,6 +44,11 @@ export const onlyNoSkill = (filters: Filter[]) => filters.length === 1 && filter
 function valuesOf(i: Item, field: Field): string[] {
   if (field === "kind") return [kindOf(i)];
   if (field === "skill") return i.skills.length ? i.skills : [NO_SKILL];
+  if (field === "opened") {
+    const days = (Date.now() - Date.parse(lastRead(i))) / 86_400_000;
+    const within = SINCE.flatMap(([d]) => (d && days <= Number(d) ? [d] : []));
+    return within.length ? within : [""];
+  }
   return i.author?.trim() ? [i.author.trim()] : [];
 }
 
@@ -47,6 +58,7 @@ export const passes = (i: Item, filters: Filter[]) => filters.every((f) => !f.va
 export function options(items: Item[], field: Field, skillName: (id: string) => string): Option[] {
   const n = new Map<string, number>();
   for (const i of items) for (const v of valuesOf(i, field)) n.set(v, (n.get(v) ?? 0) + 1);
+  if (field === "opened") return SINCE.flatMap(([value, label]) => (n.has(value) ? [{ value, label, n: n.get(value)! }] : []));
   const label = (v: string) => (field === "kind" ? kindLabel(v) : field === "skill" ? (v === NO_SKILL ? "No skill" : skillName(v)) : v);
   return [...n].map(([value, k]) => ({ value, label: label(value), n: k })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
 }
@@ -57,7 +69,7 @@ export function toggle(filters: Filter[], field: Field, value: string, keep = fa
   const at = filters.findIndex((f) => f.field === field);
   if (at < 0) return [...filters, { field, values: [value] }];
   const was = filters[at]!.values;
-  const values = was.includes(value) ? was.filter((v) => v !== value) : [...was, value];
+  const values = was.includes(value) ? was.filter((v) => v !== value) : field === "opened" ? [value] : [...was, value];
   return values.length || keep ? filters.map((f, i) => (i === at ? { field, values } : f)) : filters.filter((_, i) => i !== at);
 }
 

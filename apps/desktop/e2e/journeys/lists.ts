@@ -543,7 +543,7 @@ journey("Find narrowing a 10,000-line note answers each key in well under a seco
 
 journey("All sources' Filter by keys alone: Enter picks the field, Enter picks its first value, and a search that matches no field says so (F218)", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.getByRole("button", { name: "Filter by kind, skill or author" }).click();
+  await page.getByRole("button", { name: "Filter by kind, skill, author or last opened" }).click();
   const menu = page.locator(".filter-menu");
   await page.keyboard.type("zzz");
   await menu.getByText("No filters match").waitFor();
@@ -1300,7 +1300,7 @@ journey("sidebar: its edge drags to resize between a min and a max, Esc puts it 
 
 journey("all sources: a filter is a tag in the search; closing its list leaves the keys there, and ⌫ takes it off", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.getByRole("button", { name: "Filter by kind, skill or author" }).click();
+  await page.getByRole("button", { name: "Filter by kind, skill, author or last opened" }).click();
   await page.getByRole("option", { name: "Kind" }).click();
   await page.locator(".filter-menu [cmdk-item]").first().click();
   await page.keyboard.press("Escape");
@@ -1311,7 +1311,7 @@ journey("all sources: a filter is a tag in the search; closing its list leaves t
   await page.keyboard.press("Backspace");
   await until("⌫ in the empty search takes the tag off", async () => (await tag.count()) === 0);
   // × takes a tag off and leaves the keys in the search, so ⌫ and typing still work.
-  await page.getByRole("button", { name: "Filter by kind, skill or author" }).click();
+  await page.getByRole("button", { name: "Filter by kind, skill, author or last opened" }).click();
   await page.getByRole("option", { name: "Kind" }).click();
   await page.locator(".filter-menu [cmdk-item]").first().click();
   await page.keyboard.press("Escape");
@@ -1330,7 +1330,7 @@ journey("all sources: a filter tag's × fits its button, a highlighted filter ro
   try {
   await page.reload();
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.getByRole("button", { name: "Filter by kind, skill or author" }).click();
+  await page.getByRole("button", { name: "Filter by kind, skill, author or last opened" }).click();
   await page.getByRole("option", { name: "Kind" }).click();
   const row = page.locator(".filter-menu [cmdk-item][data-selected=true]").first();
   await row.locator(".filter-n").waitFor();
@@ -1446,7 +1446,7 @@ journey("list search: every source in the tab and its filters that holds the wor
     made.push(habit.id);
     await page.reload();
     await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.getByRole("button", { name: "Filter by kind, skill or author" }).click();
+    await page.getByRole("button", { name: "Filter by kind, skill, author or last opened" }).click();
     await page.getByRole("option", { name: "Skill" }).click();
     await page.locator(".filter-menu [cmdk-item]").filter({ hasText: "Habits" }).first().click();
     await page.keyboard.press("Escape");
@@ -1514,7 +1514,7 @@ journey("list search: a match in a highlight's note opens that highlight; ↵ on
 
 journey("list search: Back to the list brings its search and filters back (F338)", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.getByRole("button", { name: "Filter by kind, skill or author" }).click();
+  await page.getByRole("button", { name: "Filter by kind, skill, author or last opened" }).click();
   await page.getByRole("option", { name: "Skill" }).click();
   await page.locator(".filter-menu [cmdk-item]").filter({ hasText: "AI" }).first().click();
   await page.keyboard.press("Escape");
