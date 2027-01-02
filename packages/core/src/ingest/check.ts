@@ -171,7 +171,7 @@ export function refusal(title: string, markdown: string, host: string): string |
 
 /** A file's author unless it is only a tool's or a template's default name ("anonymous" is ReportLab's). */
 export const fileAuthor = (a: string | undefined): string | undefined =>
-  a?.trim() && !/^(python-(docx|pptx)|openpyxl|microsoft office user|windows user|user|owner|author|unknown|anonymous|administrator|admin)$/i.test(a.trim()) ? a.trim() : undefined;
+  a?.trim() && !/^(python-(docx|pptx)|openpyxl|microsoft office user|windows user|user|owner|author|unknown|anonymous|administrator|admin|[a-z]{1,3}(?::[a-z]{1,4}){2,})$/i.test(a.trim()) ? a.trim() : undefined;
 
 /** Authors as a reader names them, from a book's creators or a file's author field. A creator a tool left as its default ("Unknown") is no one, and a
  *  library manager's sort form, several in one ("Lovett, Marsha C.;Bridges, Michael W."), is turned back
@@ -182,6 +182,9 @@ export function authorList(creators: string[], { field = false } = {}): string |
   // "Brewer, William F.", or names a library manager joined with ";").
   const sorted = (c: string, given: string) => !field || c.includes(";") || /(?:^|\s)\p{Lu}\.(?:\s|$)/u.test(given);
   const names = creators
+    .map((c) => c.replace(/\s*\((?:authors?|editors?|eds?\.?)\)$/i, "").replace(/(?<=\p{L})\*+(?=,|$)/gu, "").replace(/(?<=\b\p{Lu}\.)(?=\p{Lu}\p{Ll}{2})/gu, " "))
+    // "Ada Reyes and Tomas Bell and Mo Lind", as some tools join them.
+    .map((c) => (field && (c.match(/ and /g)?.length ?? 0) > 1 && c.split(" and ").every((n) => /^(?:\p{Lu}[\p{L}.'’-]* ){1,3}\p{Lu}[\p{L}.'’-]+$/u.test(n) && !/\b(?:Department|Institute|University|Office|Health|Services)\b/.test(n)) ? c.replace(/ and /g, ", ") : c))
     .flatMap((c) => c.split(/\s*;\s*/).map((n) => [c, n] as const))
     // A library's heading for a person, "Thompson, Silvanus P. (Silvanus Phillips), 1851-1916" (Project Gutenberg's pages).
     .map(([c, n]) => [c, n.replace(/(?:\s*\([^()]*\))?,\s*(?:(?:active|approximately|ca\.|b\.|d\.)\s*)?\d{3,4}\??(?:\s*-\s*(?:\d{3,4}\??)?)?(?:\s*(?:BCE?|CE|AD))?\.?$/i, "")] as const)

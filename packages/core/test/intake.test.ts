@@ -9117,6 +9117,11 @@ describe("PDFs the fifth month met", () => {
     expect(body).not.toContain("#");
   });
 
+  test("quotes typed as two marks each are quotes, and a formula's two primes are not", async () => {
+    const said = await read([...dusk(3), [10, "He called it ``the long count'' and wrote f''(x) under it."]]);
+    expect(said).toContain("He called it “the long count” and wrote f''(x) under it.");
+  });
+
   test("a note's number in a font of raised figures is raised, and a number in the text is not", async () => {
     const body = await read([...dusk(3), [10, "They kept it to describe their own system.1 Aside from that, he had 3 Boats.", { down: 30 }]]);
     expect(body).toContain("their own system.¹ Aside from that, he had 3 Boats.");

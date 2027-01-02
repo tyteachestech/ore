@@ -1,0 +1,62 @@
+import { describe, expect, test } from "bun:test";
+import { authorsUnder, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unplotted } from "../src/ingest/pdf-facts.ts";
+import { authorList } from "../src/ingest/check.ts";
+
+describe("what a PDF's first page says of it", () => {
+  const under = (...l: string[]) => authorsUnder(["Counting Boats at Dusk", ...l], "Counting Boats at Dusk");
+  test("a PDF's authors are read from under its title, and a place or a heading there is no one", () => {
+    expect(under("Ada Reyes, Tomas Bell, Mo Lind, Jean van der Berg,", "Sofia Marsh and Werner Vogt", "Harbour.com")).toEqual(["Ada Reyes", "Tomas Bell", "Mo Lind", "Jean van der Berg", "Sofia Marsh", "Werner Vogt"]);
+    expect(under("Ada Reyes ada@quay.example", "Tomas Bell tomas@quay.example", "Department of Boats")).toEqual(["Ada Reyes", "Tomas Bell"]);
+    expect(under("Ada Reyes * 1 Tomas Bell * 1 Mo Lind 2 Sofia Marsh 1 2", "Abstract")).toEqual(["Ada Reyes", "Tomas Bell", "Mo Lind", "Sofia Marsh"]);
+    expect(under("Ada Reyes", "Harbour Associates, Inc.")).toEqual(["Ada Reyes"]);
+    expect(under("Ada Reyes †", "Abstract")).toEqual(["Ada Reyes"]);
+    expect(under("Taking Counts Improves Memory", "Ada L. Reyes, III, and Tomas D. Bell", "Harbour University")).toEqual(["Ada L. Reyes III", "Tomas D. Bell"]);
+    expect(under("What one learns from the quay.", "ADA REYES", "INTRODUCTION")).toEqual(["Ada Reyes"]);
+    expect(under("OpenHarbour", "Abstract")).toEqual(["OpenHarbour"]);
+    expect(authorsUnder(["Harbour Lecture notes", "Ada Reyes", "Part one"], "Harbour Lecture notes")).toEqual(["Ada Reyes"]);
+    expect(authorsUnder(["Counting Boats", "Ada Reyes", "This is a preliminary version."], "Counting Boats", (i) => i < 2)).toEqual(["Ada Reyes"]);
+    for (const none of [["Santa Barbara", "The harbour lies south."], ["Working Paper", "Abstract text"], ["Harbour Press", "New York, London, Paris"], ["The keeper counts boats.", "Every dusk."]]) expect(under(...none)).toEqual([]);
+  });
+  test("a PDF's date is the one it prints: a decision, a journal's line, a day alone, or its one copyright year", () => {
+    expect(printedDate(["No. 20–1. Argued October 31, 2022—Decided June 29, 2023*"])).toBe("June 29, 2023");
+    expect(printedDate(["Journal of Machine Learning Research 15 (2014) 1929-1958 Submitted 11/13; Published 6/14"])).toBe("2014-06");
+    expect(printedDate(["Counting Boats", "August 23, 2026"])).toBe("August 23, 2026");
+    expect(printedDate(["Counting Boats", "Draft of May 2024"])).toBe("2024-05");
+    expect(printedDate(["Counting Boats", "© 1978 ACM 0001-0782/78"])).toBe("1978");
+    expect(printedDate(["Counting Boats", "© 1978 Quay", "© 1984 Pier"])).toBeUndefined();
+    expect(printedDate(["Counting Boats", "© 2008–2010 Quay"])).toBeUndefined();
+    expect(printedDate(["Counting Boats", "They met on May 3, 1999 in the harbour."])).toBeUndefined();
+  });
+  test("an NBER paper has its title, its authors and its month, not its number", () => {
+    expect(nber(["NBER WORKING PAPER SERIES", "BOATS AT", "WORK", "Ada Reyes", "Tomas Bell", "Working Paper 31161 http://www.nber.org/papers/w31161", "Cambridge, MA 02138", "April 2023, revised November 2023"])).toEqual({ title: "BOATS AT WORK", authors: ["Ada Reyes", "Tomas Bell"], date: "2023-04" });
+    expect(FILE_NAMED.test("w31161")).toBe(true);
+    expect(FILE_NAMED.test("printmgr file")).toBe(true);
+    for (const real of ["Boats", "Abstract Algebra", "COVID19 and boats", "Ulysses"]) expect(FILE_NAMED.test(real)).toBe(false);
+  });
+  test("a title that holds the whole reference is the title and its author", () => {
+    expect(reference("Study Strategies to Boost Learning, By Ada Reyes, Harbour Educator, Vol. 37")).toEqual({ title: "Study Strategies to Boost Learning", author: "Ada Reyes" });
+    expect(reference("Can’t Some People Just Count? by Ada T. Reyes, Harbour Educator")).toEqual({ title: "Can’t Some People Just Count?", author: "Ada T. Reyes" });
+    expect(reference("Learning by Doing")).toBeUndefined();
+    expect(reference("What is learned by Heart")).toBeUndefined();
+    expect(tidied("The HARBOUR Time- Sharing System")).toBe("The HARBOUR Time- Sharing System".replace("- ", "-"));
+    expect(tidied("Boats in a Linked Harbour∗")).toBe("Boats in a Linked Harbour");
+  });
+  test("a court's opinion has its name, its day and an outline of whose opinions it holds", () => {
+    expect(opinion("20-1199 Quay Assn., Inc. v. Harbour College (06/29/2023)")).toEqual({ title: "Quay Assn., Inc. v. Harbour College", date: "2023-06-29" });
+    expect(opinionParts(["Syllabus\n\nText.", "Syllabus\n\nMore.", "CHIEF JUSTICE REYES delivered the opinion of the Court.\n\nI\n\nA\n\nThe quay.\n\nJUSTICE BELL wrote of it.", "JUSTICE LIND, with whom JUSTICE BELL joins, dissenting."]))
+      .toEqual(["## Syllabus\n\nText.", "More.", "## CHIEF JUSTICE REYES delivered the opinion of the Court.\n\n### I\n\n#### A\n\nThe quay.\n\nJUSTICE BELL wrote of it.", "## JUSTICE LIND, with whom JUSTICE BELL joins, dissenting."]);
+  });
+  test("a chart drawn in letters is left out, and a bullet in the margin stays", () => {
+    const l = (...t: string[]) => unplotted(t.map((text) => ({ text }))).map((x) => x.text);
+    expect(l("Income", "•", "•", "•", "•", "|| | ||| ||", "|", "• • • ••", "Figure 2. Wages.")).toEqual(["Income", "Figure 2. Wages."]);
+    expect(l("•", "A lamp", "•", "A chair", "- - -", "x + y")).toEqual(["•", "A lamp", "•", "A chair", "- - -", "x + y"]);
+  });
+  test("a maker's words round an author's name go", () => {
+    expect(authorList(["Ada Reyes and Tomas Bell III and Mo A. Lind (Authors)"], { field: true })).toBe("Ada Reyes, Tomas Bell III, Mo A. Lind");
+    expect(authorList(["U.S. Department of Boats and U.S. Department of Health and Human Services"], { field: true })).toBe("U.S. Department of Boats and U.S. Department of Health and Human Services");
+    expect(authorList(["Ada Reyes*, Tomas W.Bell**"], { field: true })).toBe("Ada Reyes, Tomas W. Bell");
+    expect(authorList(["W:CAR:MP:FP"], { field: true })).toBeUndefined();
+    expect(owner("Copyright c©2017. Ada M. Reyes. All rights reserved.")).toBe("Ada M. Reyes");
+    expect(owner("Boats and Harbours. Ada Reyes & Tomas H. Bell. Copyright © 2026. All rights reserved.")).toBe("Ada Reyes, Tomas H. Bell");
+  });
+});

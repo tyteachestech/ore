@@ -6,6 +6,7 @@ import type { PDFPageProxy, TextItem } from "pdfjs-dist/types/src/display/api";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { pdfData } from "./pdf-data.ts";
+import { authorsUnder, FILE_NAMED, nber, opinion, opinionParts, owner, printedDate, reference, tidied, unplotted } from "./pdf-facts.ts";
 import { authorList, cleanDate, cleanTitle, lineBreakSpace, MONO_FONT } from "./check.ts";
 import { recognizedPages } from "./ocr.ts";
 import type { Box, Cell, Region } from "./paddle.ts";
@@ -102,6 +103,8 @@ interface Line {
 
 /** Control characters, and marks with no width, that a PDF's fonts and its metadata leave in the text. The joiners stay: Persian and emoji need them. */
 const visible = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u2060\ufeff]/g, "");
+/** Quotes typed as two marks each, as TeX and old typists do (``so''): one mark, which search and Markdown read. */
+const quoted = (s: string, font: string) => (/``|''|‘‘|’’/.test(s) && !MONO_FONT.test(font) ? s.replace(/``|‘‘/g, "“").replace(/(?<=[\p{L}\d]{2}|[.,;:!?)])(?:''|’’)(?!\()/gu, "”") : s);
 /** What TeX's symbol font, and its italic one, draw for characters 0 to 31, which a PDF may give only by number: a minus
  *  sign came in as a NUL. An italic NUL is any letter the PDF's own table can't name. */
 const TEX_SYMBOLS = "−·×∗÷⋄±∓⊕⊖⊗⊘⊙○∘•≍≡⊆⊇≤≥≼≽∼≈⊂⊃≪≫≺≻";
@@ -146,7 +149,7 @@ function toItem(it: TextItem, font: (name: string) => string, place: (at: number
   const word = /^cambria/i.test(tex) ? it.str.replace(/math/i.test(tex) ? /[\u0590-\u137f]/g : /[\u05ec\u0700-\u137f]/g, (c) => named(c, CAMBRIA) ?? "\ufffd") : /^symbol/i.test(tex) ? it.str.replace(/[\uf020-\uf0ff]/g, (c) => named(c, SYMBOL) ?? c) : it.str;
   const raw = symbols === undefined ? word : it.str.replace(/[\0-\x08\x0b-\x1f]/g, (c) => symbols[c.charCodeAt(0)] || "\ufffd");
   // Wingdings draws a list's squares, arrows and ticks on letters: "§" there is a bullet, not a section sign.
-  const str = /wingdings/i.test(name) && /^[§Øünqvlþ\uF06C\uF06E\uF071\uF075-\uF077\uF095-\uF0A2]$/.test(raw) ? "•" : visible(raw).replace(/[\uFB50-\uFDFF\uFE70-\uFEFE]+/g, (s) => s.normalize("NFKC"));
+  const str = /wingdings/i.test(name) && /^[§Øünqvlþ\uF06C\uF06E\uF071\uF075-\uF077\uF095-\uF0A2]$/.test(raw) ? "•" : quoted(visible(raw), name).replace(/[\uFB50-\uFDFF\uFE70-\uFEFE]+/g, (s) => s.normalize("NFKC"));
   return { str, letters: it.str.trim().length, x, y, end: x + (it.width ?? 0) * (a < 0 ? -1 : 1), size, eol: it.hasEOL, font: name, ...(word !== it.str || /[\u{1d400}-\u{1d7ff}]/u.test(it.str) ? { math: true } : faceOf(name)) };
 }
 
@@ -497,7 +500,7 @@ function codeBack(words: string, blocks: string[]): string {
 }
 
 /** What a page left empty says of itself, a tracking font's filler ("a1111111111"), and a page number between dashes ("- 2 -"). */
-const BLANK = /^(?:(?:this page (?:is |was |has been )?)?intentionally left blank\.?|[a-z](\d)\1{7,}|[-–—] ?\d{1,4} ?[-–—])$/i;
+const BLANK = /^(?:(?:this page (?:is |was |has been )?)?(?:intentionally (?:left )?blank|blank intentionally)\.?|[a-z](\d)\1{7,}|[-–—] ?\d{1,4} ?[-–—])$/i;
 
 /** Running heads and feet ("2  Chapter 1  Introduction", "Section 1.1 What Is AI?  3", a bare page
  *  number): the first or last line of a page, set apart from the text, that is a page number, starts
@@ -1104,6 +1107,13 @@ function headTitle(title: string | undefined, pages: Line[][], cover: string): s
   return pages.flat().map((l) => plain(l.text)).join(" ").match(named)?.find((t) => /^\p{Lu}.*\p{Ll}/u.test(t)) ?? head;
 }
 
+/** A title set in capitals, in the letters the pages after it use. */
+function cased(title: string, pages: Line[][]): string {
+  if (/\p{Ll}/u.test(title)) return title;
+  const named = new RegExp(title.replace(/[^\p{L}\p{N}\s]/gu, ".").replace(/\s+/g, "\\s+"), "giu");
+  return pages.slice(1, 4).flat().map((l) => plain(l.text)).join(" ").match(named)?.find((t) => /^\p{Lu}.*\p{Ll}/u.test(t)) ?? title;
+}
+
 /** An old journal's article has no title set larger: the lines in capitals over "By" and its author. */
 function articleTitle(first: Line[]): string | undefined {
   const by = first.findIndex((l) => /^By \p{Lu}/u.test(plain(l.text)));
@@ -1158,7 +1168,7 @@ async function pdfMeta(doc: PdfDocument): Promise<{ title?: string; author?: str
   // Printed to a file from Word or PowerPoint: a name in one word is the login of whoever printed it, unless page 1 says it too ("UNICEF").
   // So is one in small letters whatever made the file ("ongardie", on the Raft paper by Diego Ongaro).
   const printed = /^Microsoft \w+ - /.test(info.Title ?? "");
-  const says = (line: string) => (printed ? line.split(/[^\p{L}\p{N}]+/u).includes(author) : line.toLowerCase().split(/[^\p{L}\p{N}_-]+/u).includes(author));
+  const says = (line: string) => (printed ? line.split(/[^\p{L}\p{N}]+/u).includes(author) : (author.includes("-") ? line.toLowerCase() : line).split(/[^\p{L}\p{N}_-]+/u).includes(author));
   const login = (printed ? /^[\w.\\@-]+$/ : /^[a-z][a-z\d_-]+$/).test(author) &&
     !(await doc.getPage(1).then((p) => p.getTextContent()).catch(() => null))?.items.some((i) => "str" in i && says(i.str));
   return { title: visible(info.Title ?? "").trim() || undefined, author: login ? undefined : authorList([visible(author).replace(/\s+/g, " ")], { field: true }) };
@@ -1812,7 +1822,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     const before = blocks.length;
     const page = i + 1;
     const read = swapRegions(p.items, regions.filter((r) => r.page === page), blocks, scan);
-    const lines = pageLines(deck || unread[i] ? read : glosses(read, blocks), deck);
+    const lines = unplotted(pageLines(deck || unread[i] ? read : glosses(read, blocks), deck));
     if (unread[i] || (scan && blocks.length === before)) needsRecognition.push(page);
     return lines;
   });
@@ -1914,6 +1924,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     });
   }
   // A metadata title that is only a file or tool name ("1706", "Microsoft Word - draft.docx") loses to page 1's.
+  const said1 = (page: Line[] | undefined) => (page ?? []).map((l) => l.text);
   const said = (page: Line[] | undefined) => (page ?? []).map((l) => plain(l.text)).join(" ");
   // A conference puts a cover sheet of its own before the paper (USENIX), whose page is then the second; so do JSTOR,
   // and a book whose "Chapter 5" opens on a page naming its papers.
@@ -1921,18 +1932,21 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const cover = lines.length > 1 && (jstor || /\bpaper is included in the Proceedings of\b/i.test(said(lines[0])) || (!!half && bare(said(lines[0])).includes(bare(half))));
   const first = lines[cover ? 1 : 0] ?? [];
   // A title field that holds the whole reference: "Principles of Instruction, by Barak Rosenshine; American Educator Vol. 36".
-  const [, named, by] = /^(.{4,}), by (\p{Lu}[^,;()]+)(?:[,;(].*)?$/u.exec(cleanTitle(meta.title) ?? "") ?? [];
-  const given = named ?? (jstor ? articleTitle(first) : cleanTitle(meta.title));
-  const printed = headTitle(titleFrom(first, body), raw, said(first.filter((l) => l.size >= body * 1.15)));
+  const sheet = nber(said1(lines[0])), file = FILE_NAMED.test(meta.title ?? "") ? undefined : cleanTitle(meta.title);
+  const { title: named, author: by } = reference(file) ?? {};
+  const court = opinion(file);
+  const given = court?.title ?? (sheet ? cased(sheet.title, lines) : named ?? (jstor ? articleTitle(first) : file));
+  // A title that is the running head too was taken off page 1 with it ("Learning Transferable Visual Models…", over "Abstract").
+  const opening = cover ? 1 : 0, large = titleFrom(first, body), own1 = large && FILE_NAMED.test(large) ? titleFrom(raw[opening] ?? [], body) : large;
+  const printed = headTitle(own1, raw, said(first.filter((l) => l.size >= body * 1.15)));
   // The same letters as page 1 prints them: "24.09x Guide to Logic", where the file says "2409x guide to logic".
-  const title = given && printed && bare(given) === bare(printed) && /\p{Ll}/u.test(printed) ? printed : given ?? printed;
+  const title = tidied(given && printed && bare(given) === bare(printed) && /\p{Ll}/u.test(printed) ? printed : given ?? printed);
   // Many a file names only its first author, or none.
-  const names = byline(first, title ?? "");
+  const found = sheet?.authors ?? byline(first, title ?? ""), heads = own1 === large ? first : raw[opening] ?? [], names = found.length ? found : authorsUnder(said1(heads), title ?? "", (i) => (heads[i]?.size ?? 0) > body * 1.15);
   // Set larger than the text, they are its byline and no heading (Frontiers).
-  const opening = cover ? 1 : 0;
   pages[opening] = (pages[opening] ?? "").replace(/^#+ (.+)$/gm, (head, t: string) => (names.length && names.every((n) => t.includes(n)) && bare(t).length < bare(names.join("")).length + 20 ? t : head));
-  const markdown = pages.map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";
-  const author = !meta.author || (names.length > 1 && names[0] === meta.author) ? names.join(", ") || by?.trim() : meta.author;
+  const markdown = (court ? opinionParts(pages) : pages).map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";
+  const author = !meta.author || (names.length > 1 && names[0] === meta.author) ? names.join(", ") || by || owner(said(first)) : meta.author;
   const published = /\b(?:Published|PUBLISHED)(?: [Oo]nline)?:? (\p{Lu}\p{L}+ \d{1,2}, \d{4}|\d{1,2} \p{Lu}\p{L}+ \d{4}|\d{4}-\d\d-\d\d)\b/u.exec(plain(pages[0] ?? "").replace(/[*_]+|\s+/g, " ").replace(/ +/g, " "))?.[1];
-  return { title, author, published: cleanDate(published), body: markdown, assets, structure };
+  return { title, author, published: cleanDate(published) ?? court?.date ?? sheet?.date ?? printedDate((raw[opening] ?? []).map((l) => l.text)), body: markdown, assets, structure };
 }

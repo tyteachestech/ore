@@ -324,3 +324,11 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 320. Nineteen more one-person sites name their author, and one person under two names is listed once.
 321. Rows of Previous, Next, Shares, tags and "last edited" are left out at both ends of an article.
 322. Cookie banners, newsletter asks, language links and copy buttons no longer open an article.
+323. PDFs name their authors from page 1 when the file doesn't: long lists, names over addresses, and names parted only by numbers (Dynamo, TensorFlow, CLIP, Lamport's Clocks).
+324. PDFs have a date when page 1 prints one: a journal's line, a draft's day, a copyright year.
+325. An NBER working paper is titled by its name, with its authors and month, no longer "w31161".
+326. Supreme Court opinions get an outline: the syllabus, each justice's opinion, and its parts. They came in as 77,000 words with no heading.
+327. Supreme Court opinions are titled by the case, dated by the day it was decided.
+328. Charts that R draws in letters no longer fill a textbook with thousands of lines of dots and bars (An Introduction to Statistical Learning).
+329. Quotes typed as `` and '' in PDFs are real quotes, so search finds them and they don't turn into code.
+330. A PDF's title no longer holds its author and magazine, a printer's name for the file, or a footnote's star.
