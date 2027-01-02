@@ -8,6 +8,7 @@ import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress, wordCount } from "./check.ts";
 import { addressDate, graphAuthors, keeper, ownerAt, stopsAtJoin, ownRecord, creditLine, dataAuthors, datedByline, ownFacts, ownTitle, proposalFacts, siteFurniture, siteOwner, siteWords } from "./site-words.ts";
+import { withIngredients } from "./recipe.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
@@ -3118,6 +3119,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     let markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
     // A page its own data calls paid, with a paragraph or two and no more: a visitor gets the start of it (Nature's news).
     if ((/"isAccessibleForFree"\s*:\s*"?false/i.test(html) || /^#+ Access options$/m.test(markdown)) && wordCount(markdown) < 200 && !/"@type"\s*:\s*"?VideoObject/.test(html)) throw new IncompletePage(`${/^https?:/.test(url) ? URL.parse(url)?.host : "This page"} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
+    // A page that says it isn't there, sent as if it were.
+    if (/^https?:/.test(url) && /^(?:(?:error )?404|page not found|not found)(?: (?:error|not found|page not found))?\s*(?:$|[:|–—.-])/i.test(title) && wordCount(markdown) < 400) throw new IncompletePage(`${URL.parse(url)?.host} says this page isn’t there any more. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`);
     if (/^https?:/.test(url) && stopsAtJoin(markdown)) throw new IncompletePage(`${URL.parse(url)?.host} only shows the start of this article to visitors. If you can read it, open it in your browser and ${FROM_TAB}, or paste its text here instead.`);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
@@ -3134,7 +3137,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const person = !all || /\([^)]*\),/.test(all) || site.some((n) => n && name(n) === name(all)) ? creditLine(markdown, url) ?? graphAuthors(html) ?? keeper(html) : undefined;
       const who = person ?? all ?? siteOwner(parseHTML(html).document as unknown as Document, url, markdown);
       const published = front.published ?? said.published ?? facts?.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? "") ?? addressDate(url) ?? record?.year ?? dateIn(both?.[1] ?? "") ?? dateIn(/^[*_]*(?:Originally published|Published|Posted)(?: on)?:? ([A-Z][a-z]{2,8} \d{1,2}, (?:19|20)\d\d)\.?[*_]*$/m.exec(markdown)?.[1] ?? "");
-      return { ...(video ? { lessonVideo: video } : {}), title, author: who, published, markdown: rebuilt || sequence ? markdown + "\n" : siteWords(markdown, url, published, who), ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: who, published, markdown: rebuilt || sequence ? markdown + "\n" : withIngredients(siteWords(markdown, url, published, who, title), html), ...(assets.length ? { assets } : {}) };
     }
   } catch (e) {
     if (e instanceof IncompletePage) throw e;

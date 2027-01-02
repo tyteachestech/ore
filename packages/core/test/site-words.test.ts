@@ -459,3 +459,80 @@ describe("manuals, encyclopedias and essays, found on 180 more live pages", () =
     expect(markdown).not.toMatch(/\[\[|\]\]/);
   });
 });
+
+describe("blogs, recipes, health and art pages, found on 200 more live pages", () => {
+  const ps = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${P} ${n}`).join("\n\n");
+  const out = (md: string, url = "https://quarry.example/a", title = "Ropes: a guide") => siteWords(md, url, undefined, undefined, title);
+  const doc = (body: string, url = "https://quarry.example/a", title = "Ropes", more: Parameters<typeof page>[1] = {}) => htmlToDoc(page(title, { ...more, body }), url);
+  test("what a site sets over the text goes: its way back up, its customers, its words to programs, the title again", () => {
+    for (const top of [
+      "[Home](https://quarry.example/)\n\n[Learn](https://quarry.example/blog/)\n\nKnots and ropes",
+      "[Home](https://quarry.example/) » » [Knots](https://quarry.example/knots) »\n\n## Ropes: a guide",
+      "## Ropes", "## 1.4.3 Ropes: a guide",
+      "#### 85% of Fortune 100 companies choose Quarry\n\n- ![Amazon](a.png)\n- ![Dell](b.png)\n- ![Merck](c.png)",
+      "###### Access the essential membership\n\n[Try for Free](https://quarry.example/signup/)\n\nGoogle Advert",
+      "This documentation is available as Markdown for AI agents and LLMs. See the [full index](https://quarry.example/llms.txt).",
+      "Ask AI about this page",
+      "[← Read the story](https://quarry.example/story)",
+      `Ada's site:\n\n${Array.from({ length: 12 }, (_, i) => `[Page ${i}](https://quarry.example/${i})`).join("  \n")}`,
+      `[1](#one)\n\n[\n\nOne knot\n\n](#one)\n\n${["two", "three", "four", "five"].map((w, i) => `[${i + 2}](#${w})\n\n[Knot ${w}](#${w})`).join("\n\n")}`,
+    ]) expect(out(`${top}\n\n${ps}`)).toBe(`${ps}\n`);
+  });
+  test("what a site sets under the text goes: requests to sign up, shops, links to its parts, its page numbers", () => {
+    for (const end of [
+      "## Get more\n\nJoin 325,000+ writers", "Practical tutorials. Over 60,000 subscribed. One-click unsubscribe.",
+      "**Let Quarry make tying easier. All in one place. Sign up free today.**",
+      "### Get your rope now\n\n[Buy for Mac](https://quarry.example/shop/) [Buy for Windows](https://quarry.example/shop/)",
+      "[Create a knot template](https://quarry.example/create-account?from=a)",
+      "Was this article helpful?\n\nYesNo\n\nNext you should read",
+      `I need help with...\n\n${["Knots", "Ropes", "Cords", "Twine"].map((w) => `[${w}](https://quarry.example/${w})`).join("\n\n")}`,
+      "Continue to:  \n[Knots](https://quarry.example/knots)  \n[Cords](https://quarry.example/cords)",
+      `${["C#", "Go", "Java", "PHP", "Ruby"].map((w) => `[![Ropes in ${w}](a.svg)](https://quarry.example/${w} "Ropes in ${w}")`).join(" ")}`,
+      "[![AI Tutor](a.png)](https://tutor.example/)",
+      "1725,1726,1727,1728,3135,3136", "![Quarry Editorial](a.png) (ra, il, mrn)",
+      "[Previous Cords](https://quarry.example/c) [Next Twine](https://quarry.example/t)",
+      "About Dr. Ada Reyes, Ph.D.\n\nAda Reyes, Ph.D., is a rope maker known in three countries.",
+      "- [One knot](#one)\n- [Two knots](#two)\n- [Three](#three)\n\n## Sell more rope\n\n**Rope Rocket** is our tool for selling rope.",
+      "‍",
+    ]) expect(out(`${ps}\n\n${end}`)).toBe(`${ps}\n`);
+  });
+  test("an author's own last words stay: a list of links they wrote, a part about a subject, one picture, a note", () => {
+    for (const end of [
+      "For more, see [Knots](https://quarry.example/knots) and [Cords](https://quarry.example/cords).",
+      "About Stoicism\n\nIt is a school of thought that began in Athens and is read to this day.",
+      "![The finished rope](a.png)", "Sign up for the race early: the best ropes go to whoever comes first, and every year a hundred people who came late went home with none at all to show for their morning.",
+      "[^1]: Ada said so.",
+    ]) expect(out(`${ps}\n\n${end}`)).toBe(`${ps}\n\n${end}\n`);
+  });
+  test("a first letter on its own line joins its word, dashes with no space are a list, and “Beat 1” is no heading", () => {
+    expect(out(`R\n\nafael made his career. ${P}\n\n${ps}`)).toStartWith("Rafael made his career.");
+    expect(out(`${P}\n\n–tie it\n\n–pull it\n\n–cut it\n\n${ps}`)).toContain("\n- tie it\n- pull it\n- cut it\n");
+    const slides = Array.from({ length: 9 }, (_, i) => `### Beat ${i + 1}\n\n${P} ${i}`).join("\n\n");
+    expect(out(slides)).not.toContain("Beat");
+  });
+  test("a recipe whose ingredients sit beside its steps has them over the steps", async () => {
+    const data = { "@context": "https://schema.org", "@type": "Recipe", name: "Bread", recipeIngredient: ["4 1/2 cups (540g) bread flour", "1 tablespoon sugar", "2 teaspoons yeast"] };
+    const html = (body: string) => page("Bread", { body: `<script type="application/ld+json">${JSON.stringify(data)}</script>${body}` });
+    const { markdown } = await htmlToDoc(html(`${prose}<h2>Instructions</h2><p>Mix the flour and the sugar with the yeast. ${P}</p>`), "https://quarry.example/bread");
+    expect(markdown).toContain("## Ingredients\n\n- 4 1/2 cups (540g) bread flour\n- 1 tablespoon sugar\n- 2 teaspoons yeast\n\n## Instructions");
+    const had = await htmlToDoc(html(`${prose}<h2>Ingredients</h2><ul><li>4 1/2 cups (540g) bread flour</li><li>1 tablespoon sugar</li></ul><p>${P}</p>`), "https://quarry.example/bread");
+    expect(had.markdown.match(/Ingredients/g)).toHaveLength(1);
+  });
+  test("a page that says it isn't there is refused, not saved as “404”", async () => {
+    await expect(doc(prose, "https://quarry.example/gone", "404")).rejects.toThrow("isn’t there any more");
+    expect((await doc(prose, "https://quarry.example/404", "404 errors, explained")).title).toBe("404 errors, explained");
+  });
+  test("titles lose the site's name, and authors its clock", async () => {
+    expect((await doc(prose, "https://www.quarry.com/a", "Rope vs. cord on Quarry.com")).title).toBe("Rope vs. cord");
+    expect((await doc(prose, "https://adareyes.com/a", "Ada Reyes · The Rope’s Grain")).title).toBe("The Rope’s Grain");
+    expect((await htmlToDoc(page("Knots - the short way - Algorithms for Ropes", { body: prose, over: '<a href="/">Algorithms for Ropes</a>' }).replace("<h1>Knots</h1>", "<h1>Knots - the short way</h1>"), "https://ropes.example/a.html")).title).toBe("Knots - the short way");
+    expect(cleanAuthor("Ada Reyes · Last updated on")).toBe("Ada Reyes");
+  });
+  test("who wrote it, from the line on them under the text, and from a one-person site", async () => {
+    expect((await doc(`${prose}<p><a href="https://quarry.example/authors/ada-reyes">Ada Reyes</a></p><p>Ada is a freelance rope maker.</p>`)).author).toBe("Ada Reyes");
+    expect((await doc(prose, "https://tonsky.me/blog/ropes/")).author).toBe("Nikita Prokopov");
+  });
+  test("an advert a site sets in every page of its own goes", () => {
+    expect(out(`**Want to start a startup?** Get funded by [Y Combinator](http://ycombinator.com/apply.html).\n\n${ps}`, "https://paulgraham.com/ds.html")).toBe(`${ps}\n`);
+  });
+});

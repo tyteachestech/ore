@@ -287,3 +287,26 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 283. Search: "spaced repetition" in quotes finds the words side by side, in ⌘K, lists and everything he saved
 284. Search: -word leaves out every source that holds it, its highlights too
 285. Shortcuts sheet: lists the keys for the first and last row, exact words and -word, and what Copy link to original covers
+286. iPhone: a menu held open inside a bottom sheet (Sections, ⋯) shows over the sheet, not behind it.
+287. A recipe whose ingredients sit in a box beside the steps (King Arthur) comes in with its ingredients over the steps.
+288. A page that says "404" but is sent as a real page is refused with the next step, not saved as a source.
+289. A title said twice at the top of a page (again as a heading, or with its section number) is said once.
+290. Breadcrumbs, menus and "← Read the story" links over an article no longer open it.
+291. A wall of customer logos or a "try it free" button over a guide no longer opens it.
+292. Notes to AI agents, "Ask AI" and "available as Markdown" lines no longer open docs pages.
+293. A numbered table of contents whose links were split over lines no longer fills the start of a page.
+294. A large first letter on its own line joins its word, so the first sentence can be highlighted and read aloud.
+295. Lines that start with a dash and no space come in as a list.
+296. "Slide 3" and "Beat 4" are no longer headings in the outline of a slide story.
+297. A contents list said again at the end with the site's promos goes.
+298. Newsletter asks and subscriber counts in a page's last lines go.
+299. Sign-up, template and shop buttons under a guide go.
+300. "Was this helpful?", Previous and Next, and rows of section links at the end of docs go.
+301. Banners for other companies, and book covers that lead to a shop, no longer end an article.
+302. Rows of language icons and links to other tutorials (GeeksforGeeks, refactoring.guru) no longer end a page.
+303. "About the author" and the author's bio no longer end the text, or get read aloud as part of it.
+304. The author is found from the line about them under the text when the page's data names none.
+305. Eleven well-known one-person sites (Practical Typography, Crafting Interpreters, Krebs on Security, Tonsky and others) name their author.
+306. Titles lose a site's name said with "on", "at", "·" or a second dash.
+307. An author's name loses the "Last updated on" stuck to it.
+308. Adverts that Paul Graham's, Wait But Why's, Todoist's and Inclusive Components' pages set in every article go.
