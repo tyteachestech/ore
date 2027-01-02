@@ -2,7 +2,7 @@ import { Rss, BookOpenText, FilePdf, FileText, FileX, Globe, GraduationCap, Head
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Grow } from "./Grow";
 import { feedProof, type FoundFeed } from "./Feed";
-import { FEED_REFUSAL, feedAddress } from "../../../packages/core/src/feed-link";
+import { FEED_REFUSAL, feedAddress, isItself, showLink } from "../../../packages/core/src/feed-link";
 import { Hint } from "./Hint";
 import { Trap, useEscCloses } from "./Trap";
 import { is } from "./keys";
@@ -186,7 +186,7 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
   /** Nothing to add: it is open to read and under the skills he picked. Else ↵ files it there, or brings it back. */
   const opens = saved && !saved.item.archived_at && picked.every((k) => saved.item.skills.includes(k)) ? saved.item : null;
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
-  const isFeed = !!feed && feed.url === one;
+  const isFeed = !!feed && isItself(feed, one);
   /** `link`: the feed, when it isn't the one in the box (the link he copied, offered and taken with ↵). */
   const follow = async (link = one, chosen?: string[]) => {
     if (!link || busy) return;
@@ -233,7 +233,7 @@ export function AddBox({ skill, skills, have, onOpen, onCreate, onAdd, onFollow,
     // Only what Ore refused as a feed, or what is addressed like one, is looked up: a page that failed says why at once.
     // Still busy while it looks, so nothing else starts meanwhile.
     const link = what.length === 1 && what[0]!.kind === "link" ? what[0]!.url : null;
-    if (failure && !cancelled && link && (failure.endsWith(FEED_REFUSAL) || feedAddress(link)) && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link, chosen) : late();
+    if (failure && !cancelled && link && (failure.endsWith(FEED_REFUSAL) || feedAddress(link) || showLink(link)) && isItself(await ore<FoundFeed>("feed", "find", link).catch(() => null), link)) return open.current ? follow(link, chosen) : late();
     if (!open.current) return late();
     setBusy(false);
     ref.current?.focus(); // the button he pressed was disabled while it ran, and took the keys with it

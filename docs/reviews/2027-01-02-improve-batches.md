@@ -332,3 +332,10 @@ Tyler, 2027-01-02: batches of 40 until at least 400 changes, on top of round one
 328. Charts that R draws in letters no longer fill a textbook with thousands of lines of dots and bars (An Introduction to Statistical Learning).
 329. Quotes typed as `` and '' in PDFs are real quotes, so search finds them and they don't turn into code.
 330. A PDF's title no longer holds its author and magazine, a printer's name for the file, or a footnote's star.
+331. Following a site with several feeds takes its posts, not its comments, its job ads or a feed it stopped using years ago (Quanta and James Clear followed a dead one).
+332. Following a site that names its feed nowhere finds the RSS link in its foot, so Martin Fowler, DeepMind, LangChain and Ahrefs can be followed.
+333. Following "site.com/blog" looks under /blog first, and knows more of the usual places (Nielsen Norman Group).
+334. Paste a podcast's Apple Podcasts or Spotify page and Ore follows the show, on the Mac and the iPhone. It used to only refuse it.
+335. A podcast's own site that only links Apple Podcasts can be followed (Huberman Lab, Acquired).
+336. A followed feed is named like its site: "Smashing Magazine", not "Articles on Smashing Magazine — For Web Designers And Developers".
+337. Feed pictures whose address was written with codes now load, and a post whose summary was only "..." shows none.

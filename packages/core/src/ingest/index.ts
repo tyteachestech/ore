@@ -8,7 +8,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { addHighlight, annotationRevs, readAnnotations, reanchorAnnotations, reviseAnnotation, type Annotation, type Intent } from "../annotations.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
-import { FEED_REFUSAL, isFeedText } from "../feed-link.ts";
+import { FEED_REFUSAL, isFeedText, showLink } from "../feed-link.ts";
 import { isUlid, localDay, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
 import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, wordCount as listedWords, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
@@ -163,7 +163,6 @@ async function vimeoDate(id: string): Promise<string | undefined> {
 /** Video sites (and SoundCloud) yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
 export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/|(?:w\.)?soundcloud\.com\/(?:player\/?\?(?:.*&)?url=|(?!(?:player|discover|search|you|charts|pages|stations)(?![\w-]))[\w-]+\/(?!(?:sets|tracks|albums|reposts|likes|popular-tracks|followers|following|comments)(?![\w-]))[\w-]+))/;
 /** A podcast's own page on Apple Podcasts or Spotify: a list of episodes, which came in as an article of their blurbs. */
-const SHOW = /^https?:\/\/(?:podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id\d+|open\.spotify\.com\/(?:intl-\w+\/)?show\/)/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
 const X_POST = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/\w+\/status\//;
 /** File types Ore reads, by extension. */
@@ -202,7 +201,7 @@ const noPaste = (what: string) => `${what} If it has a transcript or text, copy 
 /** Links Ore can't read yet, refused before anything downloads, with the next step. */
 function refuseLink(url: string): string | null {
   if (isPlaylistUrl(url)) return "That link is a playlist. Add it as a course (in the app it’s offered as one; in Terminal, `ore add <link> --course`) to get each video as a lesson.";
-  if (SHOW.test(url)) return "That link is a whole show, not one episode. Open the episode you want there and add its link instead.";
+  if (showLink(url)) return "That link is a whole show, not one episode. Follow it in the Feed to get its new episodes, or open the episode you want there and add its link instead.";
   if (X_POST.test(url)) return `X only shows posts to signed-in browsers. Open the post in Safari or Chrome and ${FROM_TAB}, or copy it and paste it here instead.`;
   return null;
 }

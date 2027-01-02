@@ -8944,7 +8944,7 @@ describe("shapes the live check found", () => {
 
   test("a podcast's own page asks for an episode instead of saving its list", async () => {
     const lib = await tempLibrary();
-    for (const link of ["https://podcasts.apple.com/us/podcast/the-show/id123456789", "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk"]) await expect(addSource(lib, link)).rejects.toThrow(/whole show, not one episode\. Open the episode/);
+    for (const link of ["https://podcasts.apple.com/us/podcast/the-show/id123456789", "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk"]) await expect(addSource(lib, link)).rejects.toThrow(/whole show, not one episode\. Follow it in the Feed/);
     expect(listItems(lib)).toHaveLength(0);
   });
 

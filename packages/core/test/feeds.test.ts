@@ -5,7 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
 import { cachedCatalog, listedItem, sourceCatalog } from "../src/catalog.ts";
 import { cleanDate } from "../src/ingest/check.ts";
-import { arrangeFeeds, clearPreviews, closePost, unkeepPost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
+import { feedName, arrangeFeeds, clearPreviews, closePost, unkeepPost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, keepPreview, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
@@ -117,6 +117,57 @@ describe("reading feeds", () => {
       "https://books.example.com/ebooks/7.opds": [ATOM, "application/atom+xml"],
     });
     await expect(findFeed("https://books.example.com/ebooks/7")).rejects.toThrow("Found no feed");
+  });
+});
+
+describe("which feed a site's address follows", () => {
+  const PAGE = (body: string, head = "") => [`<html><head>${head}</head><body>${body}</body></html>`, "text/html"] as [string, string];
+  const LINK = (href: string) => `<link rel="alternate" type="application/rss+xml" href="${href}">`;
+  const ago = (days: number) => new Date(Date.now() - days * 86400_000).toUTCString();
+  const FEED = (title: string, days = 3, item = "<link>https://a.example.com/p/one</link>") => [`<rss version="2.0"><channel><title>${title}</title><link>https://a.example.com</link><item><title>One</title>${item}<pubDate>${ago(days)}</pubDate></item></channel></rss>`, "application/rss+xml"] as [string, string];
+
+  test("the posts, not the comments or a feed left behind years ago, when the page names several", async () => {
+    serve(new Set(), {
+      "https://a.example.com/": PAGE("", LINK("/comments/feed") + LINK("/old.xml") + LINK("/posts.xml") + LINK("/jobs.xml")),
+      "https://a.example.com/comments/feed": FEED("Comments on: A"),
+      "https://a.example.com/old.xml": FEED("A", 4000),
+      "https://a.example.com/posts.xml": FEED("A"),
+    });
+    expect((await findFeed("https://a.example.com/")).url).toBe("https://a.example.com/posts.xml");
+  });
+
+  test("the RSS link a page shows its readers, and the place under the page he gave", async () => {
+    serve(new Set(), {
+      "https://a.example.com/": PAGE(`<a href="/essays/rss.xml">RSS</a>`),
+      "https://a.example.com/essays/rss.xml": FEED("A"),
+      "https://b.example.com/blog": PAGE("No link"),
+      "https://b.example.com/blog/rss.xml": FEED("B"),
+      "https://b.example.com/feed": FEED("The shop"),
+    });
+    expect((await findFeed("https://a.example.com/")).url).toBe("https://a.example.com/essays/rss.xml");
+    expect((await findFeed("https://b.example.com/blog")).url).toBe("https://b.example.com/blog/rss.xml");
+  });
+
+  test("a podcast from its Apple Podcasts page, or from its own site that only links one", async () => {
+    serve(new Set(), {
+      "https://itunes.apple.com/lookup?id=42": [JSON.stringify({ results: [{ feedUrl: "https://host.example.com/show" }] }), "application/json"],
+      "https://host.example.com/show": FEED("The Show", 3, `<enclosure url="https://host.example.com/one.mp3" type="audio/mpeg" length="1"/>`),
+      "https://show.example.com/": PAGE(`<a href="https://podcasts.apple.com/us/podcast/the-show/id42">Apple</a>`),
+    });
+    expect(await findFeed("https://podcasts.apple.com/us/podcast/the-show/id42")).toMatchObject({ url: "https://host.example.com/show", title: "The Show", posts: 1 });
+    expect((await findFeed("https://show.example.com/")).url).toBe("https://host.example.com/show");
+  });
+
+  test("a feed is named as its site is, without the tagline or the word RSS", () => {
+    expect(feedName("Articles on Smashing Magazine — For Web Designers And Developers", "https://www.smashingmagazine.com")).toBe("Smashing Magazine");
+    expect(feedName("Aeon | a world of ideas", "https://aeon.co")).toBe("Aeon");
+    expect(feedName("Simon Willison's Weblog", "https://simonwillison.net")).toBe("Simon Willison's Weblog");
+  });
+
+  test("a post's picture address and summary come unescaped, and an empty summary is dropped", async () => {
+    const f = await parseFeed(FEED("A", 3, `<link>https://a.example.com/p/one</link><description><![CDATA[<img src="https://a.example.com/i.png?w=1&#038;h=2">...]]></description>`)[0], "https://a.example.com/feed");
+    expect(f.posts[0]!.image).toBe("https://a.example.com/i.png?w=1&h=2");
+    expect(f.posts[0]!.summary).toBeUndefined();
   });
 });
 

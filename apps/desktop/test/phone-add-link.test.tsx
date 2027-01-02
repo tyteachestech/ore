@@ -34,6 +34,7 @@ const article = "https://example.org/feed/story";
 for (const [name, input, found, wait, action] of [
   ["a confirmed feed", rss, rss, true, "Follow"],
   ["a feed submitted before the preview", rss, rss, false, "Follow"],
+  ["a podcast's page on Apple Podcasts", "https://podcasts.apple.com/us/podcast/the-show/id42", rss, true, "Follow"],
   ["an article that advertises a different feed", article, rss, true, "Add"],
   ["an offline link", rss, null, false, "Add"],
   ["a list of links", rss + "\n" + article, rss, false, "Add"],
@@ -61,7 +62,7 @@ for (const [name, input, found, wait, action] of [
       expect(submit.textContent).toBe(action);
     }
     await act(async () => submit.click());
-    expect(writes).toEqual(action === "Follow" ? [["feed", "follow", rss, "--skill", "reading"]]
+    expect(writes).toEqual(action === "Follow" ? [["feed", "follow", input, "--skill", "reading"]]
       : input.split("\n").map((url) => ["inbox", "--add", url, "--skill", "reading"]));
     expect(followed).toEqual(action === "Follow" ? [rss] : []);
     await act(async () => root.unmount());
