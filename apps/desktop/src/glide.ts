@@ -28,6 +28,8 @@ export function glidePlan(before: Map<string, number>, after: Map<string, number
 export const motionMs = (name: string, fallback: number) => cssMs(getComputedStyle(document.documentElement).getPropertyValue(name)) || fallback;
 /** A CSS time in ms: the release build writes 300ms as .3s (F2413). */
 export const cssMs = (time: string) => parseFloat(time) * (/\ds\s*$/.test(time) ? 1000 : 1);
+/** How much of what is left a value covers in `ms`, easing `k` of it every 60th of a second: the same pace on a 60 and a 120 Hz screen. */
+export const easeStep = (k: number, ms: number) => 1 - (1 - k) ** (Math.max(0, ms) * 0.06);
 const ease = () => getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "ease-out";
 
 export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, view: string) {

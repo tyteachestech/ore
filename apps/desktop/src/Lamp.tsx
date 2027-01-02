@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { easeStep } from "./glide";
 import { still } from "./still";
 
 /* The lamp (D263): how a thing that is running right now says so. Its icon turns amber inside a thin ring that breathes
@@ -36,13 +37,14 @@ export function LampRing({ level }: { level: () => number }) {
   read.current = level;
   useEffect(() => {
     if (still()) return;
-    let raf = 0, lv = 0;
-    const tick = () => {
-      lv += (read.current() - lv) * 0.12;
+    let raf = 0, lv = 0, last = performance.now();
+    const tick = (now: number) => {
+      lv += (read.current() - lv) * easeStep(0.12, now - last);
+      last = now;
       ref.current?.style.setProperty("opacity", String(0.25 + 0.75 * Math.min(1, lv)));
       raf = requestAnimationFrame(tick);
     };
-    tick();
+    tick(last);
     return () => cancelAnimationFrame(raf);
   }, []);
   return <span ref={ref} className="lamp-ring" aria-hidden="true" />;

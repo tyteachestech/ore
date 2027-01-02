@@ -708,6 +708,32 @@ fn spelling_on() {
     }
 }
 
+/// Draws at the screen's own rate. WebKit holds a page near 60 frames a second, on a 120 Hz screen too, and only a
+/// private setting lifts it (Safari has it under Feature Flags). Everything is asked for first, so on a macOS without
+/// it the window stays at 60.
+#[cfg(target_os = "macos")]
+fn full_frame_rate(w: &tauri::WebviewWindow) {
+    use objc2::{class, msg_send, rc::Retained, runtime::AnyObject, sel};
+    use objc2_foundation::{ns_string, NSArray, NSString};
+    let _ = w.with_webview(|v| unsafe {
+        let web: &AnyObject = &*v.inner().cast();
+        let config: Retained<AnyObject> = msg_send![web, configuration];
+        let prefs: Retained<AnyObject> = msg_send![&*config, preferences];
+        let listed: bool = msg_send![class!(WKPreferences), respondsToSelector: sel!(_features)];
+        let settable: bool = msg_send![&*prefs, respondsToSelector: sel!(_setEnabled:forFeature:)];
+        if !listed || !settable {
+            return;
+        }
+        let features: Retained<NSArray<AnyObject>> = msg_send![class!(WKPreferences), _features];
+        for f in features.iter() {
+            let key: Retained<NSString> = msg_send![&*f, key];
+            if &*key == ns_string!("PreferPageRenderingUpdatesNear60FPSEnabled") {
+                let _: () = msg_send![&*prefs, _setEnabled: false, forFeature: &*f];
+            }
+        }
+    });
+}
+
 fn main() {
     // The signed build and the staged copy must both reach Today through this
     // exact bridge. No window, login shell, preferences or reminders in this check.
@@ -777,6 +803,8 @@ fn main() {
         })
         // Images in notes (D38) load from the library through the asset protocol; nothing else on disk does.
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.webview_windows().values().for_each(full_frame_rate);
             // The ground under the page until its first frame: the config's dark one, or the light look's grey.
             if let Some(w) = app.get_webview_window("main") {
                 if matches!(w.theme(), Ok(tauri::Theme::Light)) {

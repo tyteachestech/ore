@@ -107,13 +107,14 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, place, rea
    *  knows which drawn heading is that part. */
   const backTo = (i: number) => {
     let n = 0;
+    const since = performance.now();
     const back = () => {
       const mark = home ? homeSpot(i) : host.current?.querySelector<HTMLElement>(`.part-recall-mark[data-part="${i}"]`);
       mark?.scrollIntoView({ block: "center" });
       mark?.focus({ preventScroll: true });
       // Asked again while the page behind the iPhone's sheet is still out of reach: that drops the focus (F2366).
       if (mark && document.activeElement === mark) return;
-      if (++n < 120) requestAnimationFrame(back);
+      if (++n < 120 || performance.now() - since < 2000) requestAnimationFrame(back);
       else if (!mark && !home) toPart(i);
     };
     requestAnimationFrame(back);

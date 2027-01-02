@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { easeStep } from "./glide";
 import { onlyMoved } from "./Hint";
 import { Letters } from "./Letters";
 import type { CardHistory } from "./ore";
@@ -137,7 +138,7 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
       const s = to.current, dt = Math.min(0.032, last ? (t - last) / 1000 : 0.016);
       last = t;
       for (let i = 0; i < 2; i++) (v += ((s.x - x) * 420 - v * 38) * (dt / 2)), (x += v * (dt / 2));
-      lift += (s.lift - lift) * 0.16;
+      lift += (s.lift - lift) * easeStep(0.16, dt * 1000);
       draw(t);
       const rest = Math.abs(s.x - x) < 0.1 && Math.abs(v) < 1 && Math.abs(s.lift - lift) < 0.01 && !s.landed;
       if (rest) (x = s.x), (v = 0), (lift = s.lift), (frame = last = 0), draw(t);
