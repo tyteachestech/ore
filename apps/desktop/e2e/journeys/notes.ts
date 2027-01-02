@@ -1208,7 +1208,7 @@ journey("note: ↓ at the end of a code block that ends the note makes a line un
   await page.keyboard.type("x = 1");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.type("after");
-  await until("the words land under the block", async () => (await pm.locator("pre").textContent())?.trim() === "x = 1" && (await pm.locator("p", { hasText: "after" }).count()) === 1);
+  await until("the words land under the block", async () => (await pm.locator("pre code").textContent())?.trim() === "x = 1" && (await pm.locator("p", { hasText: "after" }).count()) === 1);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");

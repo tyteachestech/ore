@@ -710,11 +710,14 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .add-box .panel-foot { padding: 10px 12px 12px 16px; }
 .add-box .panel-foot .right { flex: 0 1 auto; min-width: 0; align-items: center; gap: 8px; }
 .add-go { flex: none; height: 30px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
-.add-box .panel-foot .right > .add-file, .add-kind.refused { flex: none; white-space: nowrap; }
-.add-box .add-kind:not(.refused) { flex-shrink: 100; }
+.add-box .panel-foot .right > .add-file { flex: none; white-space: nowrap; }
+.add-box .add-kind { flex-shrink: 100; }
 /* A refused source says why on a line of its own, at the box's width, over the buttons (F387). */
-.add-box .panel-foot:has(.err) { flex-wrap: wrap; row-gap: 8px; }
-.add-box .panel-foot .err { flex: 0 0 100%; }
+.add-box .panel-foot:has(.err, .refused) { flex-wrap: wrap; row-gap: 8px; }
+.add-box .panel-foot :is(.err, .refused) { flex: 0 0 100%; }
+/* Why a page can't be read, whole, over the buttons. */
+.add-kind.refused { align-items: flex-start; line-height: 1.4; white-space: normal; }
+.add-kind.refused svg { margin-top: 1px; }
 /* The link he just copied, offered as the box's first row (Chrome's "Link you copied"); ↵ adds it. */
 .add-copied { display: flex; align-items: center; gap: 10px; margin: 6px 6px 0; width: calc(100% - 12px); padding: 7px 10px; border-radius: 8px; background: var(--bg-hover); color: var(--muted); text-align: left; min-width: 0; }
 .add-copied:hover { background: var(--bg-active); }

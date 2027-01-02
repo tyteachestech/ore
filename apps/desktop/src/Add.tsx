@@ -58,16 +58,14 @@ export function useFeedOf(url: string | null) {
   return { feed: url && found?.from === url ? found.feed : undefined, find };
 }
 
-/** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in, as much as fits, the rest on hover. */
+/** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in. */
 function Peeked({ peek }: { peek: Peek }) {
   if ("refused" in peek)
     return (
-      <Hint text={peek.refused} side="top" align="start">
-        <span className="add-kind refused" tabIndex={0}>
-          <FileX size={14} aria-hidden="true" />
-          <span className="add-what">{peek.refused}</span>
-        </span>
-      </Hint>
+      <span className="add-kind refused">
+        <FileX size={14} aria-hidden="true" />
+        <span className="add-what">{peek.refused}</span>
+      </span>
     );
   const Icon = peek.type === "youtube" ? YoutubeLogo : LinkSimple;
   return (

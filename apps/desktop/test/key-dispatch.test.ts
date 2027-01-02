@@ -20,7 +20,7 @@ function event(key: string, extra: Record<string, unknown> = {}) {
 const surface = { tagName: "DIV", contains: () => false, closest: () => null };
 function review(scope: Record<string, unknown> = {}) {
   return callback("Review", "keyRef.current = ", ";\n  useEffect", {
-    paused: false, under: false, root: { current: surface }, document: { body: surface, querySelectorAll: () => [] },
+    paused: false, under: false, zoom: null, root: { current: surface }, document: { body: surface, querySelectorAll: () => [] },
     is, inTextField, reviewDigit, s: { busy: false }, phase: "checked", asking: false, end: null, quick: false,
     card: { id: "A", kind: "card" }, shownAnswerAt: { current: Date.now() - 1000 }, lastKey: { current: "" }, suggested: 3, landing: { current: null }, PHONE: false, passage: null,
     flushSync: (f: () => void) => f(), sureRef: { current: null },
