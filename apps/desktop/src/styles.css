@@ -2502,7 +2502,9 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .end-missed li { display: grid; gap: 6px; padding: 14px 16px 16px; border-radius: 12px; background: color-mix(in srgb, var(--c-orange) 13%, transparent); overflow-wrap: anywhere; }
 .end-missed-q { color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.35; }
 .end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
-.end-missed-from { justify-self: start; display: inline-flex; align-items: center; gap: 4px; height: 24px; margin: 0 0 -6px -8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+.end-missed-from { justify-self: start; max-width: calc(100% + 16px); display: inline-flex; align-items: center; gap: 4px; height: 24px; margin: 0 0 -6px -8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+.end-missed-from > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.end-missed-from > svg { flex: none; }
 .end-missed-from:is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--text); }
 .end-missed-from:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .phone .end-missed-from { height: 44px; margin-bottom: -14px; font-size: 15px; }

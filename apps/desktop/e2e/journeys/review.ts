@@ -370,6 +370,7 @@ journey("review: the end screen's quiet count of misses opens each missed questi
     await row.waitFor();
     if (!(await row.locator(".end-missed-q").innerText()).includes(question.slice(0, 30))) throw new Error(`the row's question: ${await row.innerText()}`);
     if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
+    if (!(await row.locator(".end-missed-from").innerText()).trim()) throw new Error("the row has no link to its source");
     if (await page.locator(".end-day:visible").count()) throw new Error("the day's ring shows under the list");
     await page.keyboard.press("Escape");
     await page.locator(".end-missed").waitFor({ state: "detached" });

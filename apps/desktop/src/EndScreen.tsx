@@ -245,7 +245,7 @@ export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig, 
         </h2>
       </header>
       <p className="end-recall">
-        {[sessionLine(s), short && "You’re all caught up, so today counts.",
+        {[sessionLine(s), short && "You’re all caught up.",
           ahead.length > 0 && (ahead.length === 1 ? "This is when it comes back." : "This is when each one comes back.")].filter(Boolean).join(" ")}
       </p>
       {ahead.length > 0 && <AheadLine dues={ahead} colorOf={(id) => skill(id)?.color} go={step !== "start"} />}
@@ -295,21 +295,21 @@ export function EndScreen({ end, skills, quick, notify, onDone, onAgain, onDig, 
       )}
       {/* The day's screen stays as it was behind the list (hidden, not unmounted: nothing plays twice). */}
       {missedOpen && (
-        <section className="end-missed" aria-label="Missed today" tabIndex={-1} ref={missedList}>
-          <p className="quiz-kicker">Missed today</p>
+        <section className="end-missed" aria-label="Missed" tabIndex={-1} ref={missedList}>
+          <p className="quiz-kicker">Missed</p>
           <ul>
             {missed.map((m) => (
               <WithMenu key={m.card} hold actions={() => [
-                ...(m.item && onOpenSource ? [{ id: "source", label: "Open in source", run: () => onOpenSource(m.item!, m.at, m.card) }] : []),
+                ...(m.source && onOpenSource ? [{ id: "source", label: "Open in source", run: () => onOpenSource(m.item!, m.at, m.card) }] : []),
                 { id: "copy", label: "Copy as Markdown", run: () => copy([m]) },
                 ...(missed.length > 1 ? [{ id: "copy-all", label: `Copy all ${missed.length}`, run: () => copy(missed) }] : []),
               ]}>
                 <li>
                   <span className="end-missed-q"><ExerciseText text={m.question} inline /></span>
                   <span className="end-missed-a"><ExerciseText text={m.answer} inline /></span>
-                  {m.item && onOpenSource && (
+                  {m.source && onOpenSource && (
                     <button className="end-missed-from" onClick={() => onOpenSource(m.item!, m.at, m.card)}>
-                      Open in source <ArrowSquareOut size={12} aria-hidden="true" />
+                      <span>{m.source}</span><ArrowSquareOut size={12} aria-hidden="true" />
                     </button>
                   )}
                 </li>

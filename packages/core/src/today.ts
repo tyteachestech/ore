@@ -416,7 +416,7 @@ export function reminderNote(lib: Library, now = new Date()): { notify: boolean;
   const t = today(lib, now);
   return {
     notify: !!t.reminder && t.counts && !t.met && t.due > 0,
-    title: t.plan ? `After ${t.plan}, I review.` : "Time for today’s review",
-    body: `About ${Math.max(1, Math.round(t.slice_ms / 60_000))} min of your most urgent exercises.`,
+    title: t.plan ? `After ${t.plan}, I review.` : "A short review, if you like",
+    body: `About ${Math.max(1, Math.round(t.slice_ms / 60_000))} min, the most useful ones first.`,
   };
 }

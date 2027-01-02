@@ -8,6 +8,7 @@ import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
+import { findItem } from "./items.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority, type Skill } from "./skills.ts";
@@ -184,7 +185,7 @@ export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "
  *  order he met them, with its answer, for the end screen to show once more. A relearn pass he then got right
  *  leaves it here: it was still a miss today. Read from the log, so a rating taken back is gone from it; an
  *  exercise whose file is gone since is left out, and so is a figure exercise. */
-export function sessionMissed(lib: Library, id: string): { card: string; question: string; answer: string; item?: string; at?: string }[] {
+export function sessionMissed(lib: Library, id: string): { card: string; question: string; answer: string; item?: string; source?: string; at?: string }[] {
   const first = new Map<string, { rating: number; variant?: string }>();
   for (const x of readReviews(lib)) if (x.session === id && !first.has(x.card)) first.set(x.card, x);
   return [...first].flatMap(([card, { rating, variant }]) => {
@@ -196,7 +197,9 @@ export function sessionMissed(lib: Library, id: string): { card: string; questio
       // A remix (D66) in the words he saw; the original's if that version is gone since.
       let shown: { question: string; answer: string } = c;
       if (variant) try { shown = findVariant(lib, card, variant); } catch {}
-      return [{ card, question: shown.question, answer: shown.answer, item: c.meta.item, ...(c.meta.annotation ? { at: c.meta.annotation } : {}) }];
+      let source: string | undefined; // its title, the link the list shows; none for a source that is gone
+      if (c.meta.item) try { source = findItem(lib, c.meta.item).meta.title; } catch {}
+      return [{ card, question: shown.question, answer: shown.answer, item: c.meta.item, ...(source ? { source } : {}), ...(c.meta.annotation ? { at: c.meta.annotation } : {}) }];
     } catch {
       return [];
     }

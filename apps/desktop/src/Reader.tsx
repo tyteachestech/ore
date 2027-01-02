@@ -2513,7 +2513,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   // D15: a selection becomes a Keep highlight at once; the popup only refines it.
   /** Makes the highlight; its id (a stand-in until the write is back), or undefined when there is nothing to highlight. */
-  function createHighlight(sel: Range, intent: Intent = "keep", aim?: Aim, popupToo = true, lookedUp = false): string | undefined {
+  function createHighlight(sel: Range, intent: Intent = "keep", aim?: Aim, popupToo = true, how?: "looked-up" | "heard"): string | undefined {
     const index = idx.current;
     if (!doc || !src || !index) return;
     const range = pastStamp(wholeMath(sel)); // a formula is highlighted whole, as it is saved, and a transcript's time is not
@@ -2525,7 +2525,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // Never without a place: the core saves the match nearest it, not the first one in the source; Collected lists it under its heading at once.
     const start = q?.start ?? sourceHint(src, index, range);
     const args = ["highlight", p.id, opt("exact", exact), "--intent", intent, "--start", String(start)];
-    if (lookedUp) args.push("--looked-up");
+    if (how) args.push(`--${how}`);
+    const lookedUp = how === "looked-up";
     const tmp = hl.standIn();
     // Words already highlighted keep their colour: the popup opens on the highlight they have.
     const had = [...ranges.current.values()].some((r) => r.compareBoundaryPoints(Range.START_TO_START, range) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, range) >= 0);
@@ -2536,7 +2537,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       savePlace.current();
     }
     let moveRange: ((on: boolean) => void) | undefined;
-    hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }) }, {
+    hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }), ...(how === "heard" && { heard: true }) }, {
       moved: (on) => moveRange?.(on),
       // The save is back: the passage's place moves to the saved id, before the list does.
       saved: (ann, was) => {
@@ -2653,7 +2654,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** H or 0–3 on the focus: highlights its text as that type, as a mouse selection would (D15). */
   /** While something plays or is read aloud: the sentence just said becomes a highlight, and it plays on. Nobody is
-   *  quick enough for the word itself, so it goes back a few seconds and out to whole sentences. */
+   *  quick enough for the word itself, so it goes back a few seconds and out to whole sentences at once, and the AI then
+   *  widens it to the whole point (`fullPoint`). */
   function highlightSaid(intent: Intent = "keep") {
     const index = idx.current;
     const el = docEl.current;
@@ -2669,7 +2671,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!said) return;
     const inside = holderOf(said);
     if (inside) return p.notify("That is highlighted already.");
-    createHighlight(said.cloneRange(), intent, undefined, false);
+    createHighlight(said.cloneRange(), intent, undefined, false, "heard");
     p.notify(`Highlighted “${brief(said.toString().replace(/\s+/g, " ").trim())}”`);
   }
   function highlightFocus(intent: Intent) {
@@ -2741,6 +2743,25 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** Where a highlight this screen hasn't drawn yet sits on the page: one made or grown on another screen since. */
   const rangeOfAnn = (a: Annotation) => (idx.current && src && doc?.body !== undefined ? rangeFor(idx.current, src, doc.body, { ...a, start: a.anchor?.start ?? a.start }) : null);
+  const rangeNow = useRef(rangeOfAnn);
+  rangeNow.current = rangeOfAnn;
+
+  // Highlights made by ear, here or on the iPhone, where no AI runs: each grows to the whole point once, while he listens on.
+  const widening = useRef(new Set<string>());
+  useEffect(() => {
+    if (PHONE || !ready) return;
+    for (const a of anns) {
+      if (!a.heard || a.widened || a.id.startsWith("pending-") || widening.current.has(a.id)) continue;
+      widening.current.add(a.id);
+      void hl.fullPoint(a.id).then((at) => {
+        const r = at && rangeNow.current(at);
+        if (!at) return;
+        if (r) ranges.current.set(a.id, r);
+        else ranges.current.delete(a.id); // not drawn yet: found from its words
+        setRepaint((n) => n + 1);
+      });
+    }
+  }, [anns, ready]);
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
@@ -3014,7 +3035,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!annOf(from.id)?.looked_up) void realId(from.id).then((id) => hl.lookedUp(id));
     } else if (!holderOf(range)) {
       // Inside a passage he highlighted, no second highlight is stacked on it (the passage is his mark).
-      ann = createHighlight(range, "keep", undefined, false, true) ?? null;
+      ann = createHighlight(range, "keep", undefined, false, "looked-up") ?? null;
     }
     // Explain is taller than the highlight popup: below the term unless there's room above.
     const at = placeFor(range, 380);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { useOpening, useOpenThings } from "./HomeNow";
-import { asking, endOf, leftAt, lengthOf, loadPath, notToday, savePath, todaysPath } from "./home-path";
+import { asking, endOf, leftAt, lengthOf, loadPath, savePath, todaysPath } from "./home-path";
 import { TryLine, whenSaid } from "./Forge";
 import { KeyPointOff, Pin, Target } from "./icons";
 import { PathStep, StepBody, stepProps, StepSub } from "./PathStep";
@@ -315,29 +315,12 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     reading: recent.filter((i) => !archivedOnly(i.skills, skills)),
   });
   const read = path.read?.item;
-  const jump = today || error ? jumpBack(items.filter((i) => i.pinned_at || !kept.not?.includes(i.id)), recent.filter((i) => !kept.not?.includes(i.id)), skills, read?.id, PHONE ? 4 : 6) : [];
+  const jump = today || error ? jumpBack(items, recent, skills, read?.id, PHONE ? 4 : 6) : [];
   const chose = JSON.stringify(keep);
   // Only a whole choice is kept: one made before his sources or questions were read would lose this morning's.
   useEffect(() => { if (ready) savePath(JSON.parse(chose)); }, [chose, ready]);
-  const [, setSkips] = useState(0);
-  /** Off today's path and out of Jump back in until tomorrow; the path takes the next one. */
-  const skip = (id: string): MenuAction => ({
-    id: "not-today", label: "Not today", divider: true,
-    run: () => {
-      const was = loadPath(day);
-      const put = (to: typeof was) => async () => (savePath(to), setSkips((n) => n + 1));
-      const without = notToday(was, id);
-      void put(without)();
-      notify("Set aside until tomorrow", "quiet", put(was), put(without));
-    },
-  });
   const copyWords = (text: string) => void navigator.clipboard.writeText(text).then(() => notify("Copied"), (e) => notify(errorText(e), "error"));
-  const actionsFor = (i: Item) => {
-    if (!sourceMenu) return [];
-    const acts = withRename(sourceMenu(i), i);
-    const at = acts.findIndex((a) => a.danger);
-    return i.pinned_at && i.id !== read?.id ? acts : acts.toSpliced(at < 0 ? acts.length : at, 0, skip(i.id));
-  };
+  const actionsFor = (i: Item) => (sourceMenu ? withRename(sourceMenu(i), i) : []);
   const setGoal = (minutes: number) => today && void change(notify, valueChange({
     message: `${minutes} minutes a day`, kind: "quiet", key: "settings", field: "goal goal_minutes", before: today.goal_minutes, after: minutes,
     show: (m) => setToday((t) => t && { ...t, goal_minutes: m, goal_ms: t.goal_ms ? m * 60_000 : t.goal_ms }),
@@ -562,7 +545,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
             { id: "open", label: "Open question", run: goAsk },
             { id: "source", label: "Open its source", run: () => onOpenSource(path.ask!.q.item) },
             { id: "copy", label: "Copy question", run: () => copyWords(questionText(path.ask!.q)) },
-            ...(path.ask.done ? [] : [skip(path.ask.q.id)]),
           ]}>
           <PathStep className="home-thing" data-id={path.ask.q.id} step={state("ask")} mark={<QuestionMark q={path.ask.q} size={20} />} onClick={pressed(goAsk)}>
               <button className="home-title home-open" onClick={goAsk}><span>{doneWord(path.ask.done)}{questionText(path.ask.q)}</span></button>
@@ -576,7 +558,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
           <WithMenu hold actions={[
             { id: "open", label: "Open plan", run: goPlan },
             { id: "source", label: "Open its source", run: () => onOpenSource(path.plan!.t.item) },
-            ...(path.plan.done ? [] : [skip(path.plan.t.id)]),
           ]}>
           <PathStep className="home-thing" data-id={path.plan.t.id} step={state("plan")} mark={<TryMark t={path.plan.t} size={20} />} data-color={path.plan.skill.color} onClick={pressed(goPlan)}>
               <button className="home-title home-open" onClick={goPlan}><span>{doneWord(path.plan.done)}<TryLine t={path.plan.t} /></span></button>
@@ -631,8 +612,8 @@ const READ_NEW = "All caught up. Read something new.";
  *  says what to do, not "Read something new". */
 function subline(t: Today, empty?: boolean, hasRead?: boolean): string {
   if (!t.counts) return t.due ? "Today is off. Exercises are ready if you feel like it." : "Today is off.";
-  // Caught up short of the goal still counts (D60); say why, or a full ring beside "<1 of 10" reads as a bug.
-  if (t.met && t.active_ms < t.goal_ms) return t.new_waiting ? `All caught up, so today counts. ${waiting(t)}` : "All caught up, so today counts.";
+  // Caught up short of the goal still counts (D60), and the full ring beside "<1 of 10" needs its reason said.
+  if (t.met && t.active_ms < t.goal_ms) return t.new_waiting ? `All caught up. ${waiting(t)}` : "All caught up.";
   if (t.met) return t.caught_up ? (t.new_waiting ? `Goal met. ${waiting(t)}` : "Goal met and all caught up.") : "Goal met. The rest is extra.";
   if (t.due) return "";
   return t.new_waiting ? `All caught up. ${waiting(t)}` : empty ? "" : hasRead ? "All caught up." : READ_NEW;

@@ -8,6 +8,7 @@ import { openIndex, rebuildIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
 import { lineId, readReviews, reviewHistory, reviewTimes } from "../src/reviews.ts";
+import { findItem } from "../src/items.ts";
 import { endSession, openSessionId, readSessions, reopenSession, sessionAhead, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
@@ -221,7 +222,7 @@ describe("review loop", () => {
     // Its relearn pass, passed: it was still a miss today. b, passed first and missed after, was not.
     const pass = await recordReview(lib, a.meta.id, { rating: 3, confidence: 2 });
     await recordReview(lib, b.meta.id, { rating: 1, confidence: 2 });
-    expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "What beats restudy?", answer: "A", item: a.meta.item }]);
+    expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "What beats restudy?", answer: "A", item: a.meta.item, source: findItem(lib, a.meta.item!).meta.title }]);
     // A miss taken back is no miss; another session's misses are its own.
     await undoReview(lib, a.meta.id, pass.ts);
     await undoReview(lib, a.meta.id, miss.ts);
@@ -254,7 +255,7 @@ describe("review loop", () => {
     const s = await startSession(lib);
     await recordReview(lib, a.meta.id, { rating: 1, confidence: 2, variant: "V1" });
     await recordReview(lib, fig.meta.id, { rating: 1, confidence: 2 });
-    expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "Which practice beats rereading?", answer: "Testing yourself", item: a.meta.item }]);
+    expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "Which practice beats rereading?", answer: "Testing yourself", item: a.meta.item, source: findItem(lib, a.meta.item!).meta.title }]);
     // The list leaves the figure out; the receipt's count, which says whether the day was hard, doesn't.
     expect(await endSession(lib)).toMatchObject({ kept: 0, missed_count: 2 });
   });

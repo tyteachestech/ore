@@ -153,6 +153,43 @@ journey("a recording plays in place: its player over the transcript, its marked 
   await until("Space pauses it", async () => (await player.getByRole("button", { name: "Play", exact: true }).count()) === 1);
 });
 
+journey("H while a recording plays marks the sentence just said at once, then it grows to the whole point, back and forward, as it plays on", async (page) => {
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith("Lecture 4"))!;
+  const { body } = (await ore("show", id)) as { body: string };
+  const start = body.indexOf("So space your"), exact = body.slice(start, body.indexOf("retrieve again.") + 15);
+  const asked: string[] = [];
+  let answer = () => {};
+  const waits = new Promise<void>((ok) => (answer = ok));
+  // The AI's answer, as `ore full-point` gives it (packages/core/test/full-point.test.ts tests how it is chosen).
+  await page.route(/\/ore$/, async (route) => {
+    const args = (route.request().postDataJSON() as { args?: string[] }).args ?? [];
+    if (args[0] !== "full-point") return route.fallback();
+    asked.push(args[1]!);
+    await waits;
+    await route.fulfill({ json: { id: args[1], rev: 2, exact, prefix: "", suffix: "", start, end: start + exact.length, heard: true, widened: { vendor: "claude", model: "mock", prompt_version: "full-point@1" } } });
+  });
+  await openSource(page, "Lecture 4");
+  const player = page.locator(".player.audio");
+  await until("its length is read from the file", async () => (await player.locator(".time").innerText()).includes("1:00"));
+  await page.locator(".doc .ts").filter({ hasText: "00:30" }).click();
+  await until("it plays", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+  await page.mouse.click(5, 300);
+  await page.keyboard.press("l"); // 30 s on, then 15 back: the words of 0:41
+  await page.keyboard.press("j");
+  await until("its words are being said", async () => /^0:4[5-9]/.test((await player.locator(".time").innerText()).trim()));
+  await page.keyboard.press("h");
+  await page.locator(".toast", { hasText: "Highlighted “So space your practice tests" }).waitFor();
+  const painted = () => page.evaluate(() => [...CSS.highlights].flatMap(([name, h]) => (/keep/.test(name) ? [...h].map((r) => (r as Range).toString().replace(/\s+/g, " ").trim()) : [])));
+  await until("the sentence is marked at once", async () => (await painted()).some((t) => /^So space.*right away\.$/.test(t)));
+  await until("the AI is asked about the saved highlight", async () => asked.length === 1);
+  if (!(await player.getByRole("button", { name: "Pause" }).count())) throw new Error("H stopped the recording");
+  answer();
+  await until("the highlight holds the whole point", async () => (await painted()).some((t) => /^So space.*retrieve again\.$/.test(t))).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(await painted())}`); });
+  if (asked.length !== 1) throw new Error(`asked ${asked.length} times`);
+  await page.keyboard.press("Space");
+  await ore("annotate", asked[0]!, "--status", "deleted"); // a later journey counts its highlights
+});
+
 journey("a recording whose file is slow says it is loading, and one that never comes says so with Try again (Codex sweep 5)", async (page) => {
   // The recording's file is held: no bytes and no error, as a stalled disk or address gives.
   const held: (() => Promise<void>)[] = [];

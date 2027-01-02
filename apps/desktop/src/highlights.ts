@@ -556,6 +556,23 @@ export function highlights(io: {
         // Not saved: the highlight is still his, only the plan won't know he looked it up.
       }
     },
+    /** A highlight made by ear takes the whole point, back and forward, once the AI has read round it. Quiet: one it
+     *  can't read round stays as he made it. Gives back the highlight when its place here changed. */
+    async fullPoint(id: string): Promise<Annotation | undefined> {
+      const moved = () => edits.get(idOf(id))?.span, was = moved();
+      try {
+        const rid = await realId(id);
+        const a = await io.run<Annotation>("full-point", rid);
+        const mine = find(rid);
+        // He let go of an edge, or took it away, while the AI read: his stands.
+        if (!a.widened || !mine || moved() !== was) return;
+        landedAt.set(rid, ++landings);
+        set((l) => l.map((x) => (x.id === rid ? { ...x, exact: a.exact, prefix: a.prefix, suffix: a.suffix, start: a.start, end: a.end, rev: Math.max(x.rev, a.rev), heard: a.heard, widened: a.widened, anchor: undefined } : x)));
+        return a.exact !== mine.exact || a.start !== mine.start ? a : undefined;
+      } catch {
+        // No AI, or no answer: tried again when he next opens the source, and before exercises are written from it.
+      }
+    },
     /** Taken as a read of the library is asked for, and handed to `read` with its answer. */
     reading: () => landings,
     /** The library's highlights, read as the source opens (`again` false) or again while it is open: then what he

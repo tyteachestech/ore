@@ -42,7 +42,7 @@ afterEach(async () => {
   reduce = false;
   for (const done of [...open]) await done();
 });
-async function mount(e: never, roll = 0, quick = false, onDone: () => void = () => {}) {
+async function mount(e: never, roll = 0, quick = false, onDone: () => void = () => {}, onOpenSource?: (...a: unknown[]) => void) {
   const body = document.createElement("div");
   body.className = "review-body";
   document.body.appendChild(body);
@@ -51,7 +51,7 @@ async function mount(e: never, roll = 0, quick = false, onDone: () => void = () 
   const random = Math.random;
   Math.random = () => roll;
   try {
-    await act(async () => root.render(<TooltipProvider><EndScreen end={e} notify={quiet} skills={skills} quick={quick} onDone={onDone} onAgain={() => {}} onDig={() => {}} /></TooltipProvider>));
+    await act(async () => root.render(<TooltipProvider><EndScreen end={e} notify={quiet} skills={skills} quick={quick} onDone={onDone} onAgain={() => {}} onDig={() => {}} onOpenSource={onOpenSource} /></TooltipProvider>));
   } finally {
     Math.random = random;
   }
@@ -149,7 +149,7 @@ test("what he recalled is said as it was: all of it, one, none, and a day caught
   expect(await said({ kept: 1, ahead: [{ due: days(1), skill: "ai" }] })).toBe("Remembered 1 of 1. This is when it comes back.");
   // Nothing recalled is never counted out loud (D62); the days ahead still say when.
   expect(await said({ kept: 0, missed_count: 2 })).toBe("This is when each one comes back.");
-  expect(await said({ kept: 5 }, { ...today(true, 240_000), caught_up: true })).toBe("Remembered 5 of 5. You’re all caught up, so today counts. This is when each one comes back.");
+  expect(await said({ kept: 5 }, { ...today(true, 240_000), caught_up: true })).toBe("Remembered 5 of 5. You’re all caught up. This is when each one comes back.");
   // An app that ran before the CLI knew the days ahead shows none.
   expect(await said({ kept: 5, ahead: undefined })).toBe("Remembered 5 of 5.");
 });
@@ -200,7 +200,7 @@ test("what the mole says at a session's end (D243): one line, the rarest true th
   const line = (o: Partial<Parameters<typeof endSays>[0]>) => endSays({ ...base, session: session({}), ...o })?.text;
   expect(line({})).toBe("Gneiss work.");
   expect(line({ closed: true })).toBe("Goal met. You rock.");
-  expect(line({ short: true })).toBe("Seam’s empty. Today counts.");
+  expect(line({ short: true })).toBe("Seam’s empty. Good place to stop.");
   expect(line({ closed: true, short: true })).toBe(PUNS.closed[0]!);
   // No guilt for a session of misses, whatever else is true (D62).
   const missed = "Schist happens. Every miss comes back sooner.";
@@ -288,14 +288,20 @@ test("what he missed today: a quiet count beside Done opens each missed question
   const none = await mount(end([]));
   expect(none.q(".end-missed-open")).toBe(0);
   await none.done();
-  const e = end([]) as unknown as { session: { missed: { card: string; question: string; answer: string }[] } };
-  e.session.missed = [{ card: "c1", question: "What beats restudy?", answer: "Retrieval practice" }, { card: "c2", question: "Which word links the beats?", answer: "Because" }];
-  const s = await mount(e as never);
+  const e = end([]) as unknown as { session: { missed: { card: string; question: string; answer: string; item?: string; source?: string; at?: string }[] } };
+  const opened: unknown[][] = [];
+  e.session.missed = [{ card: "c1", question: "What beats restudy?", answer: "Retrieval practice", item: "i1", source: "Make It Stick", at: "a1" }, { card: "c2", question: "Which word links the beats?", answer: "Because" }];
+  const s = await mount(e as never, 0, false, () => {}, (...a) => void opened.push(a));
   const link = s.body.querySelector<HTMLButtonElement>(".end-missed-open")!;
   expect(link.textContent).toBe("2 missed");
   expect(s.q(".end-missed")).toBe(0);
   await act(async () => link.click());
-  expect([...s.body.querySelectorAll(".end-missed li")].map((li) => li.textContent)).toEqual(["What beats restudy?Retrieval practice", "Which word links the beats?Because"]);
+  expect([...s.body.querySelectorAll(".end-missed li")].map((li) => li.textContent)).toEqual(["What beats restudy?Retrieval practiceMake It Stick", "Which word links the beats?Because"]);
+  // The source's own title is the link, and it opens at the passage; a source that is gone has none.
+  const links = [...s.body.querySelectorAll<HTMLButtonElement>(".end-missed-from")];
+  expect(links.map((b) => b.textContent)).toEqual(["Make It Stick"]);
+  await act(async () => links[0]!.click());
+  expect(opened).toEqual([["i1", "a1", "c1"]]);
   // The list takes the screen: the day's screen waits behind it, and Done is still there.
   expect(s.q(".review-end[data-missed]")).toBe(1);
   expect(s.q(".quiz-go")).toBe(1);

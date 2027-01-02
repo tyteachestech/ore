@@ -105,10 +105,10 @@ describe("daily plan and reminder (D67)", () => {
     const later = T();
     expect(reminderNote(lib, later).notify).toBe(false); // no time set
     await setReviewSettings(lib, { reminder: "08:30", plan: "my morning coffee" });
-    expect(reminderNote(lib, later)).toEqual({ notify: true, title: "After my morning coffee, I review.", body: "About 1 min of your most urgent exercises." });
+    expect(reminderNote(lib, later)).toEqual({ notify: true, title: "After my morning coffee, I review.", body: "About 1 min, the most useful ones first." });
     await expect(setReviewSettings(lib, { reminder: "8:30" })).rejects.toThrow("HH:MM");
     await setReviewSettings(lib, { plan: "" });
-    expect(reminderNote(lib, later).title).toBe("Time for today’s review");
+    expect(reminderNote(lib, later).title).toBe("A short review, if you like");
     for (const c of cards) await recordReview(lib, c.meta.id, { rating: 3, confidence: 2, now: later }); // caught up: met
     expect(reminderNote(lib, later).notify).toBe(false);
   });

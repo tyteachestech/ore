@@ -28,7 +28,7 @@ export function reminderTimes(t: Pick<Today, "reminder" | "weekdays_only" | "cou
 /** What the notification says: his plan as its title, as on the Mac (core reminderNote). */
 export function reminderText(t: Pick<Today, "plan" | "slice_ms" | "goal_minutes">, today: boolean): { title: string; body: string } {
   const min = today ? Math.max(1, Math.round(t.slice_ms / 60_000)) : t.goal_minutes;
-  return { title: t.plan ? `After ${t.plan}, I review.` : "Time for today’s review", body: `About ${min} min of your most urgent exercises.` };
+  return { title: t.plan ? `After ${t.plan}, I review.` : "A short review, if you like", body: `About ${min} min, the most useful ones first.` };
 }
 
 const plugin = () => import("@tauri-apps/plugin-notification");
