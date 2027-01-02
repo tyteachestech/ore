@@ -34,6 +34,11 @@ const VEGA = "a chart the page draws with Vega (Altair)";
 const MANUAL = "a manual keeps the code in its tabs";
 const MARKDEEP = "a Markdeep book has its headings";
 const LAID_OUT = "a page laid out in a table has its paragraphs";
+const APPLE = "a page of Apple's guidelines comes in from the file";
+const SKY = "Bluesky: the whole thread comes in from any of its posts";
+const TOOT = "Mastodon: a thread comes in from its middle";
+const CARD = "a Hugging Face card is found behind a model's";
+const README_IN = "a README comes in without its badges";
 const IN_PRE = "an essay a site sets in a block of code is paragraphs";
 const MATHML = "MathML formulas are imported once";
 const MATRIX = "adjacent MathML tables in one matrix keep their rows and columns";
@@ -75,6 +80,9 @@ const GRID: Record<string, Row> = {
   "Page laid out in a table, its headings in larger type (chemguide)": { title: LAID_OUT, author: na, date: na, text: LAID_OUT, headings: LAID_OUT, images: LAID_OUT, code: na, tables: LAID_OUT, math: na, language: LANG, junk: WEB_JUNK },
   "Essay set in a block of code (antirez)": { title: IN_PRE, author: na, date: na, text: IN_PRE, headings: IN_PRE, images: na, code: IN_PRE, tables: na, math: na, language: LANG, junk: WEB_JUNK },
   "Manual with its code in tabs (Mintlify: LangChain, the Model Context Protocol)": { title: MANUAL, author: na, date: na, text: MANUAL, headings: MANUAL, images: na, code: MANUAL, tables: na, math: na, language: LANG, junk: WEB_JUNK },
+  "Apple's documentation and Human Interface Guidelines": { title: APPLE, author: APPLE, date: APPLE, text: APPLE, headings: APPLE, images: APPLE, code: APPLE, tables: APPLE, math: na, language: LANG, junk: WEB_JUNK },
+  "Thread of posts (Bluesky, Mastodon)": { title: SKY, author: SKY, date: TOOT, text: "Mastodon: a thread longer than one answer holds", headings: na, images: TOOT, code: na, tables: na, math: na, language: LANG, junk: WEB_JUNK },
+  "Hugging Face model or dataset card": { title: CARD, author: CARD, date: na, text: CARD, headings: CARD, images: README_IN, code: "a README's code keeps its empty lines", tables: TABLES, math: na, language: LANG, junk: CARD },
   "Page whose share picture is one of its own": { title: "a page's own share picture (og:image) stays in the article", author: "a page's own share picture (og:image) stays in the article", date: "a page's own share picture (og:image) stays in the article", text: "a page's own share picture (og:image) stays in the article", headings: na, images: "a page's own share picture (og:image) stays in the article", code: na, tables: na, math: na, language: na, junk: WEB_JUNK },
   "Page with fold-out boxes, drawings and a date only on screen": { title: FOLD_OUT, author: na, date: FOLD_OUT, text: FOLD_OUT, headings: FOLD_OUT, images: FOLD_OUT, code: na, tables: na, math: na, language: na, junk: FOLD_OUT },
   "Page whose parts sit in odd boxes (an anchored heading, a comparison in a figure, code with hover notes)": { title: na, author: "WordPress's link to an author's other posts", date: na, text: ODD_HEADS, headings: "a heading inside the link to itself stays", images: "a picture hidden only on paper, or boxed with its credit", code: "code leaves out what an editor shows on hover", tables: ODD_FIGURE, math: na, language: na, junk: "a sign-up box after an article still goes" },

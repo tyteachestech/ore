@@ -544,7 +544,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   }
   const thread = (await (await import("./posts.ts")).threadOf(url)) ?? (await (await import("./apple.ts")).applePage(url));
   if (thread) {
-    const d = await (await import("./web.ts")).htmlToDoc(thread.html, url);
+    const d = await (await import("./web.ts")).htmlToDoc(thread.html, url, 0);
     return { type: "article", title: thread.title, author: thread.author, published: thread.published, url, body: d.markdown, source: { ext: "html", data: thread.html } };
   }
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.

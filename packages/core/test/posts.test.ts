@@ -41,12 +41,13 @@ describe("a thread of posts", () => {
   test("Mastodon: a thread comes in from its middle, its addresses whole, no one else's replies", async () => {
     const toot = (id: string, to: string | null, content: string, who = "1") => ({ id, created_at: `2026-04-0${id}T09:00:00Z`, content, visibility: "public", in_reply_to_id: to, account: { id: who, username: "ann", display_name: "Ann Learner :verified:" }, media_attachments: [] });
     answers({
-      "statuses/2/context": { ancestors: [toot("1", null, "<p>Sleep fixes memories.</p>")], descendants: [toot("4", "2", "<p>Wow</p>", "9"), toot("3", "2", "<p>So nap.</p>")] },
+      "files.example": {},
+      "statuses/2/context": { ancestors: [toot("1", null, "<p>Sleep fixes memories.</p>")], descendants: [toot("4", "2", "<p>Wow</p>", "9"), { ...toot("3", "2", "<p>So nap.</p>"), media_attachments: [{ type: "image", url: "https://files.example/nap.png", description: "A nap" }] }] },
       "statuses/2": toot("2", "1", '<p>The study: <a href="https://example.org/a/long/paper"><span class="invisible">https://</span><span class="ellipsis">example.org/a/lo</span><span class="invisible">ng/paper</span></a></p>'),
     });
     const { meta, body } = await addSource(await tempLibrary(), "https://social.example/@ann/2");
     expect([meta.title, meta.author, meta.published]).toEqual(["Sleep fixes memories", "Ann Learner", "2026-04-01"]);
-    expect(body.replace(/\s+/g, " ").trim()).toBe("Sleep fixes memories. The study: https://example.org/a/long/paper So nap.");
+    expect(body.replace(/\s+/g, " ").trim()).toBe("Sleep fixes memories. The study: [https://example.org/a/long/paper](https://example.org/a/long/paper) So nap. ![A nap](https://files.example/nap.png)");
   });
 
   test("Mastodon: a thread longer than one answer holds comes in from its first post to its last", async () => {

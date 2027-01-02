@@ -277,7 +277,8 @@ export function sweep(phone: boolean) {
       if (t.clientHeight <= 1 || t.clientWidth <= 1) continue;
       const s = getComputedStyle(t);
       if (s.overflowY !== "visible" && !/auto|scroll/.test(s.overflowY) && t.scrollHeight > t.clientHeight + 2 && !/\d/.test(s.webkitLineClamp)) return add("cut text", el, `its words are ${t.scrollHeight} px high in ${t.clientHeight} px`);
-      if (t === el) continue;
+      // A number rolling to its next one leaves and comes through a slot that hides it.
+      if (t === el || t.closest(".roll-slot")) continue;
       const [r, q] = [t.getBoundingClientRect(), el.getBoundingClientRect()];
       if (getComputedStyle(el).overflow === "visible" && s.position !== "absolute" && (r.bottom > q.bottom + 2 || r.top < q.top - 2 || r.right > q.right + 2 || r.left < q.left - 2)) return add("cut text", el, `its words run ${Math.round(Math.max(r.bottom - q.bottom, q.top - r.top, r.right - q.right, q.left - r.left))} px out of it`);
     }
